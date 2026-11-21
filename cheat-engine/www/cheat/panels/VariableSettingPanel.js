@@ -5,6 +5,7 @@ import SearchField from "../components/SearchField.js";
 import { lockTableMixin } from "../js/LockTableMixin.js";
 import { isVariablesReady, requireVariablesReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
+import { matchesLockFilter } from "../js/LockFilter.js";
 import { matchesKeyword } from "../js/SearchFilter.js";
 import { markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
@@ -42,10 +43,20 @@ export default {
                     :label="t('variable.hideNameless')">
                 </v-checkbox>
                 <v-spacer></v-spacer>
+                <v-select
+                    v-model="lockFilter"
+                    :items="lockFilterOptions"
+                    density="compact"
+                    hide-details
+                    variant="outlined"
+                    style="width: 120px;"
+                    :aria-label="t('common.lockFilter')">
+                </v-select>
                 <v-tooltip location="bottom">
                     <template #activator="{ props }">
                         <v-btn
-                            color="amber"
+                            :color="allFilteredLocked ? 'amber' : 'grey-lighten-1'"
+                            class="ml-2"
                             v-bind="props"
                             icon
                             size="x-small"
@@ -192,6 +203,7 @@ export default {
     filteredTableItems() {
       return this.tableItems.filter(
         (item) =>
+          matchesLockFilter(this.lockFilter, item.lockEnabled) &&
           !(this.excludeNameless && !item.name) &&
           matchesKeyword(
             this.search,

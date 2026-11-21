@@ -11,6 +11,11 @@ import {
   itemLockKey,
   normalizeItemAmount,
 } from "../js/ItemLockHelper.js";
+import {
+  LOCK_FILTER_ALL,
+  getLockFilterOptions,
+  matchesLockFilter,
+} from "../js/LockFilter.js";
 import { LockService } from "../js/LockService.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
@@ -53,6 +58,16 @@ export default {
                     </template>
                     <span>{{ allFilteredLocked ? t("items.unlockAll") : t("items.lockAll") }}</span>
                 </v-tooltip>
+                <v-select
+                    v-model="lockFilter"
+                    :items="lockFilterOptions"
+                    density="compact"
+                    hide-details
+                    variant="outlined"
+                    class="ml-2"
+                    style="width: 120px;"
+                    :aria-label="t('common.lockFilter')">
+                </v-select>
             </div>
             <v-row
                     class="ma-0 pa-0">
@@ -123,8 +138,9 @@ export default {
     return {
       excludeNameless: true,
       onlyOwnedItems: false,
+      lockFilter: LOCK_FILTER_ALL,
       tableItems: [],
-      panelStateExtraKeys: ["excludeNameless", "onlyOwnedItems"],
+      panelStateExtraKeys: ["excludeNameless", "onlyOwnedItems", "lockFilter"],
     };
   },
 
@@ -196,6 +212,10 @@ export default {
         : "item";
     },
 
+    lockFilterOptions() {
+      return getLockFilterOptions();
+    },
+
     allFilteredLocked() {
       return this.areAllFilteredLocked();
     },
@@ -207,6 +227,10 @@ export default {
         }
 
         if (this.onlyOwnedItems && item.amount === 0) {
+          return false;
+        }
+
+        if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
           return false;
         }
 

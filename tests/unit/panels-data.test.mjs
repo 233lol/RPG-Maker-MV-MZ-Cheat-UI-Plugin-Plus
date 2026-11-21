@@ -244,6 +244,36 @@ test("SwitchSettingPanel.filteredTableItems / allSwitchOn：搜索、隐藏无�
   assert.equal(SwitchSettingPanel.computed.allSwitchOn.call(panel), true);
 });
 
+test("SwitchSettingPanel.filteredTableItems：按锁定状态过滤", () => {
+  const panel = makeSwitchPanel({
+    lockFilter: "locked",
+    excludeNameless: false,
+    tableItems: [
+      { id: 0, name: "", value: false, lockEnabled: true },
+      { id: 1, name: "A", value: false, lockEnabled: true },
+      { id: 2, name: "B", value: false, lockEnabled: false },
+      { id: 3, name: "C", value: false, lockEnabled: 1 },
+    ],
+  });
+
+  const ids = () =>
+    SwitchSettingPanel.computed.filteredTableItems
+      .call(panel)
+      .map((item) => item.id);
+
+  assert.deepEqual(ids(), [1, 3], "已锁定：0 号占位仍然不显示");
+
+  panel.lockFilter = "unlocked";
+  assert.deepEqual(ids(), [2]);
+
+  panel.lockFilter = "all";
+  assert.deepEqual(ids(), [1, 2, 3]);
+
+  // 旧配置 / 手工改坏的值按全部处理
+  panel.lockFilter = "bad";
+  assert.deepEqual(ids(), [1, 2, 3]);
+});
+
 test("SwitchSettingPanel.onItemChange：数据就绪时写回游戏并刷新显示", () => {
   const writes = [];
   let refreshed = 0;
@@ -420,6 +450,35 @@ test("VariableSettingPanel.filteredTableItems：按名称 / 值搜索并隐藏�
       .map((item) => item.id),
     [2],
   );
+});
+
+test("VariableSettingPanel.filteredTableItems：按锁定状态过滤", () => {
+  const panel = makeVariablePanel({
+    lockFilter: "locked",
+    excludeNameless: false,
+    tableItems: [
+      { id: 0, name: "", value: "", lockEnabled: true },
+      { id: 1, name: "A", value: 1, lockEnabled: true },
+      { id: 2, name: "B", value: 2, lockEnabled: false },
+      { id: 3, name: "C", value: 3, lockEnabled: 1 },
+    ],
+  });
+
+  const ids = () =>
+    VariableSettingPanel.computed.filteredTableItems
+      .call(panel)
+      .map((item) => item.id);
+
+  assert.deepEqual(ids(), [0, 1, 3], "变量面板按锁定时 0 号仍按名字规则显示");
+
+  panel.lockFilter = "unlocked";
+  assert.deepEqual(ids(), [2]);
+
+  panel.lockFilter = "all";
+  assert.deepEqual(ids(), [0, 1, 2, 3]);
+
+  panel.lockFilter = "bad";
+  assert.deepEqual(ids(), [0, 1, 2, 3]);
 });
 
 test("VariableSettingPanel.openJsonEditor / closeJsonEditor：对象格式化与异常兜底", () => {

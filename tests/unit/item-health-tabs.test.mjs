@@ -300,6 +300,38 @@ test("ItemTableTab.filteredTableItems：隐藏无名 / 只看持有 / 关键字�
   assert.equal(names().length, 4);
 });
 
+test("ItemTableTab.filteredTableItems：按锁定状态过滤", () => {
+  const panel = makeItemPanel({
+    lockFilter: "locked",
+    excludeNameless: false,
+    onlyOwnedItems: false,
+    tableItems: [
+      { name: "A", description: "", amount: 1, lockEnabled: true },
+      { name: "B", description: "", amount: 0, lockEnabled: false },
+      { name: "C", description: "", amount: 2, lockEnabled: true },
+    ],
+  });
+
+  const names = () =>
+    ItemTableTab.computed.filteredTableItems
+      .call(panel)
+      .map((item) => item.name);
+
+  assert.deepEqual(names(), ["A", "C"]);
+
+  panel.lockFilter = "unlocked";
+  assert.deepEqual(names(), ["B"]);
+
+  panel.onlyOwnedItems = true;
+  assert.deepEqual(names(), [], "锁定状态与只看持有叠加");
+
+  panel.lockFilter = "all";
+  assert.deepEqual(names(), ["A", "C"]);
+
+  panel.lockFilter = "bad";
+  assert.deepEqual(names(), ["A", "C"]);
+});
+
 test("ItemTableTab.onItemChange：队伍未就绪时提示且不写游戏数据", () => {
   const messages = [];
   Alert.setHandler((level, msg, err) => messages.push({ level, msg, err }));

@@ -10,6 +10,7 @@
 //   readValue(id)         游戏里的当前值
 //   writeValue(id, value) 写回游戏
 //   normalizeValue(value) 展示 / 存锁定表前的归一化（变量需要 markRaw）
+import { LOCK_FILTER_ALL, getLockFilterOptions } from "./LockFilter.js";
 import { LockService } from "./LockService.js";
 import { tablePanelMixin } from "./TablePanelMixin.js";
 import { t } from "./strings.js";
@@ -69,11 +70,13 @@ export const lockTableMixin = {
     return {
       lockKind: "switch",
       excludeNameless: true,
+      // 「全部 / 已锁定 / 未锁定」，见 LockFilter.js
+      lockFilter: LOCK_FILTER_ALL,
       // e2e / 调试读取的名字表（面板通过 computed 暴露成 switchNames 等）
       names: [],
       tableItems: [],
       persistedLockMap: {},
-      panelStateExtraKeys: ["excludeNameless"],
+      panelStateExtraKeys: ["excludeNameless", "lockFilter"],
     };
   },
 
@@ -88,6 +91,10 @@ export const lockTableMixin = {
       return this.lockKind === "variable"
         ? t("variable.label")
         : t("switch.label");
+    },
+
+    lockFilterOptions() {
+      return getLockFilterOptions();
     },
 
     allFilteredLocked() {

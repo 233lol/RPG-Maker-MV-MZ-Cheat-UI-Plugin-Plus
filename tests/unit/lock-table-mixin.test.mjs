@@ -85,10 +85,21 @@ test("lockTableMixin.data：默认字段与面板状态额外键", () => {
 
   assert.equal(data.lockKind, "switch");
   assert.equal(data.excludeNameless, true);
+  assert.equal(data.lockFilter, "all");
   assert.deepEqual(data.names, []);
   assert.deepEqual(data.tableItems, []);
   assert.deepEqual(data.persistedLockMap, {});
-  assert.deepEqual(data.panelStateExtraKeys, ["excludeNameless"]);
+  assert.deepEqual(data.panelStateExtraKeys, ["excludeNameless", "lockFilter"]);
+});
+
+test("lockTableMixin.lockFilterOptions：全部 / 已锁定 / 未锁定", () => {
+  const options = computed.lockFilterOptions.call({});
+
+  assert.deepEqual(
+    options.map((option) => option.value),
+    ["all", "locked", "unlocked"],
+  );
+  assert.ok(options.every((option) => typeof option.title === "string"));
 });
 
 test("allFilteredLocked：忽略占位项，空列表不算全锁", () => {
