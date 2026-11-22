@@ -7,7 +7,7 @@ import {
 } from "../js/LockFilter.js";
 import { t } from "../js/strings.js";
 
-// 图标只取决于过滤值，抽成模块函数方便单测直接调用。
+// 菜单项前的锁图标：表示选项代表的锁定状态，不是按钮本身的状态。
 function iconOf(value) {
   if (value === LOCK_FILTER_LOCKED) {
     return "mdi-lock";
@@ -21,6 +21,7 @@ function iconOf(value) {
 }
 
 // 锁定状态过滤的紧凑入口：一个图标按钮 + 下拉菜单。
+// 按钮用「过滤」图标而不是锁图标，避免被误认为“一键锁定”操作。
 // 之前用 v-select 放在工具栏里会占掉 120px 宽、40px 高，菜单入口只占一个按钮。
 export default {
   name: "LockFilterButton",
@@ -50,10 +51,6 @@ export default {
     // 只有不是「全部」时才高亮，和锁定按钮的灰色 / 琥珀色语义一致。
     active() {
       return this.modelValue !== LOCK_FILTER_ALL;
-    },
-
-    icon() {
-      return iconOf(this.modelValue);
     },
 
     currentTitle() {
@@ -93,7 +90,7 @@ export default {
             :color="active ? 'amber' : 'grey-lighten-1'"
             :title="tooltipText"
             :aria-label="tooltipText">
-            <v-icon>{{ icon }}</v-icon>
+            <v-icon>mdi-filter-variant</v-icon>
         </v-btn>
     </template>
     <v-list density="compact" min-width="160">

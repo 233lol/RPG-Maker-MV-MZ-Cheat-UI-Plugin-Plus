@@ -149,15 +149,15 @@ test("LockFilterButton：图标 / 高亮 / 菜单选择与标题", () => {
   };
 
   assert.equal(
-    LockFilterButton.computed.icon.call({ modelValue: "all" }),
+    LockFilterButton.methods.iconOf.call(panel, "all"),
     "mdi-lock-outline",
   );
   assert.equal(
-    LockFilterButton.computed.icon.call({ modelValue: "locked" }),
+    LockFilterButton.methods.iconOf.call(panel, "locked"),
     "mdi-lock",
   );
   assert.equal(
-    LockFilterButton.computed.icon.call({ modelValue: "unlocked" }),
+    LockFilterButton.methods.iconOf.call(panel, "unlocked"),
     "mdi-lock-open-variant",
   );
 
