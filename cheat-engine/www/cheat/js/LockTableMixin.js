@@ -10,7 +10,7 @@
 //   readValue(id)         游戏里的当前值
 //   writeValue(id, value) 写回游戏
 //   normalizeValue(value) 展示 / 存锁定表前的归一化（变量需要 markRaw）
-import { LOCK_FILTER_ALL, getLockFilterOptions } from "./LockFilter.js";
+import { LOCK_FILTER_ALL } from "./LockFilter.js";
 import { LockService } from "./LockService.js";
 import { tablePanelMixin } from "./TablePanelMixin.js";
 import { t } from "./strings.js";
@@ -91,10 +91,6 @@ export const lockTableMixin = {
       return this.lockKind === "variable"
         ? t("variable.label")
         : t("switch.label");
-    },
-
-    lockFilterOptions() {
-      return getLockFilterOptions();
     },
 
     allFilteredLocked() {

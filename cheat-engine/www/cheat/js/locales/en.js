@@ -5,7 +5,7 @@ export default {
     search: "Search...",
     perPage: "Per page",
     all: "All",
-    lockFilter: "Lock status",
+    lockFilterValue: "Lock status: {value}",
     lockFilterAll: "All",
     lockFilterLocked: "Locked",
     lockFilterUnlocked: "Unlocked",

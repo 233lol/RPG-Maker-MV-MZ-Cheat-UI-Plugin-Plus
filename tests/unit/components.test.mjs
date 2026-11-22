@@ -6,6 +6,7 @@ import PaginationFooter from "../../cheat-engine/www/cheat/components/Pagination
 import SearchField from "../../cheat-engine/www/cheat/components/SearchField.js";
 import RefreshButton from "../../cheat-engine/www/cheat/components/RefreshButton.js";
 import KeyInputField from "../../cheat-engine/www/cheat/components/KeyInputField.js";
+import LockFilterButton from "../../cheat-engine/www/cheat/components/LockFilterButton.js";
 import PanelErrorBoundary from "../../cheat-engine/www/cheat/components/PanelErrorBoundary.js";
 import AlertSnackbar from "../../cheat-engine/www/cheat/components/AlertSnackbar.js";
 import ConfirmDialog from "../../cheat-engine/www/cheat/components/ConfirmDialog.js";
@@ -15,6 +16,7 @@ import {
   getPageBounds,
   getItemsPerPageOptions,
 } from "../../cheat-engine/www/cheat/js/PaginationHelper.js";
+import { getLockFilterOptions } from "../../cheat-engine/www/cheat/js/LockFilter.js";
 import { formatPanelError } from "../../cheat-engine/www/cheat/js/PanelError.js";
 import { ConfirmDialog as ConfirmDialogService } from "../../cheat-engine/www/cheat/js/DialogHelper.js";
 
@@ -133,6 +135,74 @@ test("PaginationFooter / SearchField / RefreshButton：props 默认值保持可�
 
   assert.deepEqual(SearchField.emits, ["update:modelValue"]);
   assert.deepEqual(RefreshButton.emits, ["click"]);
+});
+
+test("LockFilterButton：图标 / 高亮 / 菜单选择与标题", () => {
+  const emitted = [];
+  const panel = {
+    ...LockFilterButton.methods,
+    modelValue: "all",
+    menu: true,
+    $emit(event, value) {
+      emitted.push([event, value]);
+    },
+  };
+
+  assert.equal(
+    LockFilterButton.computed.icon.call({ modelValue: "all" }),
+    "mdi-lock-outline",
+  );
+  assert.equal(
+    LockFilterButton.computed.icon.call({ modelValue: "locked" }),
+    "mdi-lock",
+  );
+  assert.equal(
+    LockFilterButton.computed.icon.call({ modelValue: "unlocked" }),
+    "mdi-lock-open-variant",
+  );
+
+  assert.equal(
+    LockFilterButton.computed.active.call({ modelValue: "all" }),
+    false,
+  );
+  assert.equal(
+    LockFilterButton.computed.active.call({ modelValue: "locked" }),
+    true,
+  );
+
+  const options = getLockFilterOptions();
+  assert.equal(
+    LockFilterButton.computed.currentTitle.call({
+      modelValue: "locked",
+      options,
+    }),
+    "已锁定",
+  );
+  assert.equal(
+    LockFilterButton.computed.currentTitle.call({
+      modelValue: "unknown",
+      options,
+    }),
+    "全部",
+  );
+  assert.equal(
+    LockFilterButton.computed.tooltipText.call({ currentTitle: "已锁定" }),
+    "锁定状态：已锁定",
+  );
+
+  panel.select("all");
+  assert.deepEqual(emitted, []);
+  assert.equal(panel.menu, false);
+
+  panel.menu = true;
+  panel.select("locked");
+  assert.deepEqual(emitted, [["update:modelValue", "locked"]]);
+  assert.equal(panel.menu, false);
+
+  assert.deepEqual(LockFilterButton.data.call({}), { menu: false });
+  assert.deepEqual(LockFilterButton.emits, ["update:modelValue"]);
+  assert.equal(LockFilterButton.props.modelValue.default, "all");
+  assert.equal(LockFilterButton.props.size.default, "x-small");
 });
 
 test("KeyInputField：显示、可删除状态与样式变体", () => {

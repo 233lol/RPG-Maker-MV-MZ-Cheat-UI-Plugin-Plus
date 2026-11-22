@@ -5,7 +5,7 @@ export default {
     search: "検索...",
     perPage: "1ページ",
     all: "すべて",
-    lockFilter: "ロック状態",
+    lockFilterValue: "ロック状態：{value}",
     lockFilterAll: "すべて",
     lockFilterLocked: "ロック中",
     lockFilterUnlocked: "未ロック",

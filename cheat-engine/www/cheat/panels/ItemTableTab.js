@@ -1,4 +1,5 @@
 // @ts-check
+import LockFilterButton from "../components/LockFilterButton.js";
 import PaginationFooter from "../components/PaginationFooter.js";
 import { t } from "../js/strings.js";
 import RefreshButton from "../components/RefreshButton.js";
@@ -11,11 +12,7 @@ import {
   itemLockKey,
   normalizeItemAmount,
 } from "../js/ItemLockHelper.js";
-import {
-  LOCK_FILTER_ALL,
-  getLockFilterOptions,
-  matchesLockFilter,
-} from "../js/LockFilter.js";
+import { LOCK_FILTER_ALL, matchesLockFilter } from "../js/LockFilter.js";
 import { LockService } from "../js/LockService.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
@@ -25,7 +22,12 @@ export default {
 
   mixins: [tablePanelMixin, gameDataWatcherMixin],
 
-  components: { PaginationFooter, RefreshButton, SearchField },
+  components: {
+    LockFilterButton,
+    PaginationFooter,
+    RefreshButton,
+    SearchField,
+  },
 
   template: `
 <v-card flat class="ma-0 pa-0">
@@ -58,16 +60,11 @@ export default {
                     </template>
                     <span>{{ allFilteredLocked ? t("items.unlockAll") : t("items.lockAll") }}</span>
                 </v-tooltip>
-                <v-select
+                <lock-filter-button
                     v-model="lockFilter"
-                    :items="lockFilterOptions"
-                    density="compact"
-                    hide-details
-                    variant="outlined"
-                    class="ml-2"
-                    style="width: 120px;"
-                    :aria-label="t('common.lockFilter')">
-                </v-select>
+                    size="small"
+                    class="ml-2">
+                </lock-filter-button>
             </div>
             <v-row
                     class="ma-0 pa-0">
@@ -210,10 +207,6 @@ export default {
       return ["item", "weapon", "armor"].includes(this.stateKey)
         ? this.stateKey
         : "item";
-    },
-
-    lockFilterOptions() {
-      return getLockFilterOptions();
     },
 
     allFilteredLocked() {

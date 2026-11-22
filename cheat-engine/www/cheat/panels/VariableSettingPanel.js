@@ -1,4 +1,5 @@
 // @ts-check
+import LockFilterButton from "../components/LockFilterButton.js";
 import PaginationFooter from "../components/PaginationFooter.js";
 import RefreshButton from "../components/RefreshButton.js";
 import SearchField from "../components/SearchField.js";
@@ -15,7 +16,12 @@ export default {
 
   mixins: [lockTableMixin, gameDataWatcherMixin],
 
-  components: { PaginationFooter, RefreshButton, SearchField },
+  components: {
+    LockFilterButton,
+    PaginationFooter,
+    RefreshButton,
+    SearchField,
+  },
 
   template: `
 <v-card flat class="ma-0 pa-0">
@@ -43,15 +49,7 @@ export default {
                     :label="t('variable.hideNameless')">
                 </v-checkbox>
                 <v-spacer></v-spacer>
-                <v-select
-                    v-model="lockFilter"
-                    :items="lockFilterOptions"
-                    density="compact"
-                    hide-details
-                    variant="outlined"
-                    style="width: 120px;"
-                    :aria-label="t('common.lockFilter')">
-                </v-select>
+                <lock-filter-button v-model="lockFilter"></lock-filter-button>
                 <v-tooltip location="bottom">
                     <template #activator="{ props }">
                         <v-btn

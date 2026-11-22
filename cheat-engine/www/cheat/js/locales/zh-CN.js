@@ -5,7 +5,7 @@ export default {
     search: "搜索...",
     perPage: "每页",
     all: "全部",
-    lockFilter: "锁定状态",
+    lockFilterValue: "锁定状态：{value}",
     lockFilterAll: "全部",
     lockFilterLocked: "已锁定",
     lockFilterUnlocked: "未锁定",
