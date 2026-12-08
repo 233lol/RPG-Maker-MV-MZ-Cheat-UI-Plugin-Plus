@@ -718,6 +718,8 @@ export default {
   gameOptions: {
     title: "Game Options",
     unavailable: "The game is not fully loaded yet; options are unavailable.",
+    behavior: "Behavior",
+    volume: "Volume",
     alwaysDash: "Always Dash",
     commandRemember: "Remember Commands",
     bgmVolume: "BGM volume",

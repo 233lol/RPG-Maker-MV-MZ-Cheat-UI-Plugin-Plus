@@ -16,49 +16,88 @@ export default {
 
   template: `
 <v-card flat class="ma-0 pa-0">
-    <div class="d-flex align-center">
+    <div class="d-flex align-center mb-3">
+        <v-icon color="primary" class="mr-2" size="small">mdi-cog-outline</v-icon>
         <span class="text-title-medium">{{ t("gameOptions.title") }}</span>
         <v-spacer></v-spacer>
+        <v-btn size="small" variant="text" @click="resetToDefaults">
+            {{ t("common.restoreDefault") }}
+        </v-btn>
         <refresh-button @click="initializeVariables"></refresh-button>
     </div>
 
-    <div v-if="!available" class="text-body-small text-grey-lighten-1 mt-2">
+    <div v-if="!available" class="text-body-small text-grey-lighten-1">
         {{ t("gameOptions.unavailable") }}
     </div>
 
     <template v-else>
-        <v-checkbox
-            v-model="alwaysDash"
-            density="compact"
-            hide-details
-            :label="t('gameOptions.alwaysDash')"
-            @update:model-value="onBooleanChange('alwaysDash', alwaysDash)">
-        </v-checkbox>
-        <v-checkbox
-            v-model="commandRemember"
-            density="compact"
-            hide-details
-            :label="t('gameOptions.commandRemember')"
-            @update:model-value="onBooleanChange('commandRemember', commandRemember)">
-        </v-checkbox>
+        <v-card variant="tonal" class="mb-3">
+            <v-card-item class="py-1">
+                <template #prepend>
+                    <v-icon size="small" class="mr-2">mdi-gamepad-variant-outline</v-icon>
+                </template>
+                <template #title>
+                    <span class="text-body-medium">{{ t("gameOptions.behavior") }}</span>
+                </template>
+            </v-card-item>
+            <v-divider></v-divider>
+            <div class="px-3 py-1">
+                <v-switch
+                    v-model="alwaysDash"
+                    density="compact"
+                    hide-details
+                    color="primary"
+                    :label="t('gameOptions.alwaysDash')"
+                    @update:model-value="onBooleanChange('alwaysDash', alwaysDash)">
+                </v-switch>
+                <v-switch
+                    v-model="commandRemember"
+                    density="compact"
+                    hide-details
+                    color="primary"
+                    :label="t('gameOptions.commandRemember')"
+                    @update:model-value="onBooleanChange('commandRemember', commandRemember)">
+                </v-switch>
+            </div>
+        </v-card>
 
-        <v-slider
-            v-for="volume in volumeRows"
-            :key="volume.key"
-            v-model="volumes[volume.key]"
-            class="mt-2"
-            :min="0"
-            :max="100"
-            :step="1"
-            :label="t(volume.labelKey)"
-            thumb-label="always"
-            hide-details
-            @end="onVolumeEnd(volume.key)">
-        </v-slider>
-
-        <v-btn size="small" class="mt-2" @click="resetToDefaults">
-            {{ t("common.restoreDefault") }}
-        </v-btn>
+        <v-card variant="tonal">
+            <v-card-item class="py-1">
+                <template #prepend>
+                    <v-icon size="small" class="mr-2">mdi-volume-high</v-icon>
+                </template>
+                <template #title>
+                    <span class="text-body-medium">{{ t("gameOptions.volume") }}</span>
+                </template>
+            </v-card-item>
+            <v-divider></v-divider>
+            <v-card-text class="pt-2 pb-1">
+                <v-row dense>
+                    <v-col
+                        v-for="volume in volumeRows"
+                        :key="volume.key"
+                        cols="12"
+                        md="6">
+                        <div class="d-flex align-center">
+                            <span class="text-body-small">{{ t(volume.labelKey) }}</span>
+                            <v-spacer></v-spacer>
+                            <span class="text-caption text-grey">{{ volumes[volume.key] }}%</span>
+                        </div>
+                        <v-slider
+                            v-model="volumes[volume.key]"
+                            class="mt-0"
+                            density="compact"
+                            color="primary"
+                            :min="0"
+                            :max="100"
+                            :step="1"
+                            hide-details
+                            @end="onVolumeEnd(volume.key)">
+                        </v-slider>
+                    </v-col>
+                </v-row>
+            </v-card-text>
+        </v-card>
     </template>
 </v-card>
     `,

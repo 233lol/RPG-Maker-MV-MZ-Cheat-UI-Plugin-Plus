@@ -729,6 +729,8 @@ export default {
   gameOptions: {
     title: "ゲームオプション",
     unavailable: "ゲームがまだ読み込み中のため、オプションを変更できません。",
+    behavior: "動作",
+    volume: "音量",
     alwaysDash: "常時ダッシュ",
     commandRemember: "コマンド記憶",
     bgmVolume: "BGM 音量",

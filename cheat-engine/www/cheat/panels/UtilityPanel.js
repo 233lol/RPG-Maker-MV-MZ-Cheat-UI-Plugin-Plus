@@ -29,99 +29,200 @@ export default {
 
   template: `
 <v-card flat class="ma-0 pa-0">
-    <div class="d-flex align-center">
+    <div class="d-flex align-center mb-3">
+        <v-icon color="primary" class="mr-2" size="small">mdi-toolbox-outline</v-icon>
         <span class="text-title-medium">{{ t("utility.title") }}</span>
         <v-spacer></v-spacer>
         <refresh-button @click="initializeVariables"></refresh-button>
     </div>
 
-    <v-card-subtitle class="pa-0 mt-2">{{ t("utility.pictures") }}</v-card-subtitle>
-    <div v-if="pictures.length === 0" class="text-body-small text-grey-lighten-1">
-        {{ t("utility.noPictures") }}
-    </div>
-    <div
-        v-for="picture in pictures"
-        :key="picture.id"
-        class="d-flex align-center">
-        <span class="flex-grow-1 text-body-small">
-            {{ t("utility.pictureMeta", { id: picture.id, x: picture.x, y: picture.y, name: picture.name }) }}
-        </span>
-        <v-btn icon size="x-small" :title="t('utility.erasePicture')" @click="erasePicture(picture.id)">
-            <v-icon size="small">mdi-close</v-icon>
-        </v-btn>
-    </div>
-    <v-btn
-        size="small"
-        class="mt-1"
-        :disabled="pictures.length === 0"
-        @click="eraseAllPictures">
-        {{ t("utility.eraseAllPictures") }}
-    </v-btn>
+    <v-card variant="tonal" class="mb-3">
+        <v-card-item class="py-1">
+            <template #prepend>
+                <v-icon size="small" class="mr-2">mdi-image-multiple-outline</v-icon>
+            </template>
+            <template #title>
+                <span class="text-body-medium">{{ t("utility.pictures") }}</span>
+            </template>
+            <template #append>
+                <v-btn
+                    size="x-small"
+                    variant="text"
+                    color="error"
+                    :disabled="pictures.length === 0"
+                    @click="eraseAllPictures">
+                    {{ t("utility.eraseAllPictures") }}
+                </v-btn>
+            </template>
+        </v-card-item>
+        <v-divider></v-divider>
+        <v-list v-if="pictures.length > 0" density="compact" class="py-0">
+            <v-list-item
+                v-for="picture in pictures"
+                :key="picture.id"
+                class="py-1">
+                <template #prepend>
+                    <v-icon size="small" class="mr-3 text-grey">mdi-image-outline</v-icon>
+                </template>
+                <v-list-item-title class="text-body-small text-truncate">
+                    {{ picture.name }}
+                </v-list-item-title>
+                <v-list-item-subtitle class="text-caption">
+                    #{{ picture.id }} · ({{ picture.x }}, {{ picture.y }})
+                </v-list-item-subtitle>
+                <template #append>
+                    <v-btn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        :title="t('utility.erasePicture')"
+                        @click="erasePicture(picture.id)">
+                        <v-icon size="small">mdi-close</v-icon>
+                    </v-btn>
+                </template>
+            </v-list-item>
+        </v-list>
+        <div v-else class="text-body-small text-grey pa-3">
+            {{ t("utility.noPictures") }}
+        </div>
+    </v-card>
 
-    <v-card-subtitle class="pa-0 mt-4">{{ t("utility.screenEffects") }}</v-card-subtitle>
-    <div
-        v-for="effect in effectRows"
-        :key="effect.kind"
-        class="d-flex align-center">
-        <span class="flex-grow-1 text-body-small">
-            {{ t(effect.labelKey) }} ·
-            {{ effect.active ? t("utility.active") : t("utility.inactive") }}
-        </span>
-        <v-btn
-            size="x-small"
-            variant="text"
-            :disabled="!effect.active"
-            @click="clearEffect(effect.kind)">
-            {{ t("utility.clearEffect") }}
-        </v-btn>
-    </div>
-    <v-btn size="small" class="mt-1" @click="clearAllEffects">
-        {{ t("utility.clearAllEffects") }}
-    </v-btn>
+    <v-card variant="tonal" class="mb-3">
+        <v-card-item class="py-1">
+            <template #prepend>
+                <v-icon size="small" class="mr-2">mdi-auto-fix</v-icon>
+            </template>
+            <template #title>
+                <span class="text-body-medium">{{ t("utility.screenEffects") }}</span>
+            </template>
+            <template #append>
+                <v-btn size="x-small" variant="text" @click="clearAllEffects">
+                    {{ t("utility.clearAllEffects") }}
+                </v-btn>
+            </template>
+        </v-card-item>
+        <v-divider></v-divider>
+        <v-list density="compact" class="py-0">
+            <v-list-item
+                v-for="effect in effectRows"
+                :key="effect.kind"
+                class="py-1">
+                <template #prepend>
+                    <v-icon
+                        size="small"
+                        class="mr-3"
+                        :color="effect.active ? 'success' : 'grey'">
+                        {{ effect.active ? "mdi-check-circle" : "mdi-circle-outline" }}
+                    </v-icon>
+                </template>
+                <v-list-item-title class="text-body-small">
+                    {{ t(effect.labelKey) }}
+                </v-list-item-title>
+                <template #append>
+                    <v-chip
+                        size="x-small"
+                        variant="tonal"
+                        :color="effect.active ? 'success' : 'grey'">
+                        {{ effect.active ? t("utility.active") : t("utility.inactive") }}
+                    </v-chip>
+                    <v-btn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        class="ml-1"
+                        :disabled="!effect.active"
+                        :title="t('utility.clearEffect')"
+                        @click="clearEffect(effect.kind)">
+                        <v-icon size="small">mdi-close</v-icon>
+                    </v-btn>
+                </template>
+            </v-list-item>
+        </v-list>
+    </v-card>
 
-    <v-card-subtitle class="pa-0 mt-4">{{ t("utility.audio") }}</v-card-subtitle>
-    <div
-        v-for="channel in audioRows"
-        :key="channel.kind"
-        class="d-flex align-center">
-        <span class="flex-grow-1 text-body-small">
-            {{ t(channel.labelKey) }} · {{ channel.name || t("utility.noAudio") }}
-        </span>
-        <v-btn
-            size="x-small"
-            variant="text"
-            :disabled="!channel.name"
-            @click="stopAudio(channel.kind)">
-            {{ t("utility.stop") }}
-        </v-btn>
-    </div>
-    <v-btn size="small" class="mt-1" @click="stopAllAudio">
-        {{ t("utility.stopAllAudio") }}
-    </v-btn>
+    <v-card variant="tonal" class="mb-3">
+        <v-card-item class="py-1">
+            <template #prepend>
+                <v-icon size="small" class="mr-2">mdi-volume-high</v-icon>
+            </template>
+            <template #title>
+                <span class="text-body-medium">{{ t("utility.audio") }}</span>
+            </template>
+            <template #append>
+                <v-btn size="x-small" variant="text" color="warning" @click="stopAllAudio">
+                    {{ t("utility.stopAllAudio") }}
+                </v-btn>
+            </template>
+        </v-card-item>
+        <v-divider></v-divider>
+        <v-list density="compact" class="py-0">
+            <v-list-item
+                v-for="channel in audioRows"
+                :key="channel.kind"
+                class="py-1">
+                <template #prepend>
+                    <v-chip size="x-small" variant="flat" color="grey-darken-2" class="mr-3">
+                        {{ t(channel.labelKey) }}
+                    </v-chip>
+                </template>
+                <v-list-item-title class="text-body-small text-truncate">
+                    {{ channel.name || t("utility.noAudio") }}
+                </v-list-item-title>
+                <template #append>
+                    <v-btn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        :disabled="!channel.name"
+                        :title="t('utility.stop')"
+                        @click="stopAudio(channel.kind)">
+                        <v-icon size="small">mdi-stop</v-icon>
+                    </v-btn>
+                </template>
+            </v-list-item>
+        </v-list>
+    </v-card>
 
-    <v-card-subtitle class="pa-0 mt-4">{{ t("utility.timer") }}</v-card-subtitle>
-    <div class="text-body-small">
-        {{ t("utility.timerState", { time: timer.seconds, running: timer.working ? t("utility.running") : t("utility.stopped") }) }}
-    </div>
-    <div class="d-flex align-center mt-1" style="gap: 8px;">
-        <v-text-field
-            v-model.number="timerInput"
-            type="number"
-            min="0"
-            density="compact"
-            variant="outlined"
-            hide-details
-            :label="t('utility.timerSeconds')"
-            style="max-width: 130px;"
-            @keydown.stop></v-text-field>
-        <v-checkbox
-            v-model="timerRunning"
-            density="compact"
-            hide-details
-            :label="t('utility.timerRunning')"></v-checkbox>
-        <v-btn size="small" @click="applyTimer">{{ t("utility.applyTimer") }}</v-btn>
-        <v-btn size="small" variant="text" @click="stopTimer">{{ t("utility.stopTimer") }}</v-btn>
-    </div>
+    <v-card variant="tonal">
+        <v-card-item class="py-1">
+            <template #prepend>
+                <v-icon size="small" class="mr-2">mdi-timer-outline</v-icon>
+            </template>
+            <template #title>
+                <span class="text-body-medium">{{ t("utility.timer") }}</span>
+            </template>
+            <template #append>
+                <span class="text-caption text-grey">
+                    {{ t("utility.timerState", { time: timer.seconds, running: timer.working ? t("utility.running") : t("utility.stopped") }) }}
+                </span>
+            </template>
+        </v-card-item>
+        <v-divider></v-divider>
+        <div class="d-flex flex-wrap align-center px-3 py-2" style="gap: 12px;">
+            <v-text-field
+                v-model.number="timerInput"
+                type="number"
+                min="0"
+                density="compact"
+                variant="outlined"
+                hide-details
+                :label="t('utility.timerSeconds')"
+                style="width: 120px; flex: 0 0 120px;"
+                @keydown.stop></v-text-field>
+            <v-checkbox
+                v-model="timerRunning"
+                density="compact"
+                hide-details
+                class="flex-grow-0"
+                :label="t('utility.timerRunning')"></v-checkbox>
+            <v-btn size="small" color="primary" variant="flat" @click="applyTimer">
+                {{ t("utility.applyTimer") }}
+            </v-btn>
+            <v-btn size="small" variant="text" @click="stopTimer">
+                {{ t("utility.stopTimer") }}
+            </v-btn>
+        </div>
+    </v-card>
 </v-card>
     `,
 

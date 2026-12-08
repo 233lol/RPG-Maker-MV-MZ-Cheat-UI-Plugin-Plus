@@ -695,6 +695,8 @@ export default {
   gameOptions: {
     title: "游戏选项",
     unavailable: "游戏尚未加载完成，选项暂不可用。",
+    behavior: "行为",
+    volume: "音量",
     alwaysDash: "总是奔跑",
     commandRemember: "记住指令位置",
     bgmVolume: "BGM 音量",
