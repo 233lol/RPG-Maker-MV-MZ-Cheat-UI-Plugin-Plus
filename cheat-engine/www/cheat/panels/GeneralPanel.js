@@ -59,9 +59,10 @@ export default {
     class="ma-0 pa-0"
     flat>
     <v-card-text 
-        class="py-0">
+        class="py-0 d-flex flex-wrap align-center">
         <v-checkbox
             v-model="noClip"
+            class="mr-4 flex-grow-0"
             density="compact"
             hide-details
             :label="t('general.noClip')"
@@ -69,6 +70,7 @@ export default {
         </v-checkbox>
         <v-checkbox
             v-model="mouseTeleport"
+            class="flex-grow-0"
             density="compact"
             hide-details
             :label="t('general.mouseTeleport')"
