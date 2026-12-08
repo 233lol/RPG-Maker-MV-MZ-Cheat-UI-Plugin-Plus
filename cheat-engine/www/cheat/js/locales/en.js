@@ -84,6 +84,8 @@ export default {
     enemyHp1: "Enemy HP 1",
     inspectEvent: "Inspect Current Event",
     openRepl: "Open REPL",
+    debugMenu: "Debug Menu",
+    openDevTools: "DevTools",
     language: "Language",
     partyNotReady: "Party data is not ready, cannot change gold",
     repl: {
@@ -699,6 +701,7 @@ export default {
     modifyPartyHp: "change party HP",
     encounterBattle: "trigger an encounter",
     teleport: "teleport",
+    openDebugMenu: "open the debug menu",
   },
 
   alerts: {
@@ -711,6 +714,10 @@ export default {
     loadRejected: "The game rejected this load",
     forceSaveEnabled: "Save restrictions cleared — you can save now",
     forceSaveFailed: "Failed to clear save restrictions",
+    debugMenuUnavailable: "This game has no built-in debug menu",
+    debugMenuFailed: "Failed to open the debug menu",
+    devToolsUnavailable: "DevTools are not available in this environment",
+    devToolsFailed: "Failed to open DevTools",
     recoveredEnemies: "Recovered all enemies",
     recoveredParty: "Recovered all party members",
     filledEnemyTp: "Filled TP for all enemies",

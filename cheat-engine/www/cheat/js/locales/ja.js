@@ -84,6 +84,8 @@ export default {
     enemyHp1: "敵 HP 1",
     inspectEvent: "現在のイベントを確認",
     openRepl: "REPL を開く",
+    debugMenu: "デバッグメニュー",
+    openDevTools: "デベロッパーツール",
     language: "表示言語",
     partyNotReady: "パーティデータが未初期化のため、所持金を変更できません",
     repl: {
@@ -710,6 +712,7 @@ export default {
     modifyPartyHp: "味方 HP の変更",
     encounterBattle: "エンカウントの発生",
     teleport: "テレポート",
+    openDebugMenu: "デバッグメニューを開く",
   },
 
   alerts: {
@@ -722,6 +725,10 @@ export default {
     loadRejected: "ゲームがこのロードを拒否しました",
     forceSaveEnabled: "セーブ制限を解除しました。保存できます",
     forceSaveFailed: "セーブ制限の解除に失敗しました",
+    debugMenuUnavailable: "この環境には内蔵デバッグメニューがありません",
+    debugMenuFailed: "デバッグメニューを開けませんでした",
+    devToolsUnavailable: "この環境ではデベロッパーツールを開けません",
+    devToolsFailed: "デベロッパーツールを開けませんでした",
     recoveredEnemies: "すべての敵を回復しました",
     recoveredParty: "味方をすべて回復しました",
     filledEnemyTp: "すべての敵の TP を補給しました",

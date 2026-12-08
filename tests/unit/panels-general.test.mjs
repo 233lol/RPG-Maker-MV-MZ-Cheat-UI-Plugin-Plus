@@ -59,6 +59,8 @@ function resetTestGlobals() {
     "$gameMap",
     "$gameSystem",
     "$dataSystem",
+    "SceneManager",
+    "Scene_Debug",
   ]) {
     globalThis[name] = null;
   }
@@ -1183,6 +1185,64 @@ test("GeneralPanel.forceSave：转调 SaveCheat", () => {
   }
 
   assert.deepEqual(calls, [[]]);
+});
+
+test("GeneralPanel.openDebugMenu / openDevTools", () => {
+  const alerts = captureAlerts();
+  const panel = makeGeneralPanel();
+
+  globalThis.$gamePlayer = {};
+  globalThis.$gameParty = {};
+  globalThis.$gameMap = {};
+  globalThis.$gameSystem = {};
+
+  try {
+    // 没有内置调试菜单
+    assert.equal(panel.openDebugMenu(), false);
+    assert.equal(alerts.at(-1).level, "warn");
+
+    const pushed = [];
+    globalThis.Scene_Debug = class Scene_Debug {};
+    globalThis.SceneManager = {
+      push(scene) {
+        pushed.push(scene);
+      },
+    };
+
+    assert.equal(panel.openDebugMenu(), true);
+    assert.equal(pushed[0], globalThis.Scene_Debug);
+
+    globalThis.SceneManager.push = () => {
+      throw new Error("no debug scene");
+    };
+    assert.equal(panel.openDebugMenu(), false);
+    assert.equal(alerts.at(-1).level, "error");
+
+    // NW.js 开发者工具
+    const shown = [];
+    globalThis.nw = {
+      Window: {
+        get() {
+          return {
+            showDevTools() {
+              shown.push(1);
+            },
+          };
+        },
+      },
+    };
+
+    assert.equal(panel.openDevTools(), true);
+    assert.equal(shown.length, 1);
+
+    delete globalThis.nw;
+    assert.equal(panel.openDevTools(), false);
+    assert.equal(alerts.at(-1).level, "warn");
+  } finally {
+    delete globalThis.Scene_Debug;
+    delete globalThis.SceneManager;
+    delete globalThis.nw;
+  }
 });
 
 test("GeneralPanel wrappers forward to SceneCheat / BattleCheat", () => {

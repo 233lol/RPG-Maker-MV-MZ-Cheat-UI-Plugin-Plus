@@ -10,6 +10,7 @@ import {
 
 import RefreshButton from "../components/RefreshButton.js";
 import { Alert } from "../js/AlertHelper.js";
+import { requireGameReady } from "../js/GameState.js";
 import interpretCodes from "../js/eventCodes.js";
 import { writeGold } from "../js/game-system/stats.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -164,6 +165,11 @@ export default {
     <v-card-text class="pt-0">
         <v-btn size="small" color="indigo" @click="inspectCurrentEvent">{{ t("general.inspectEvent") }}</v-btn>
         <v-btn size="small" color="deep-purple" class="ml-2" @click="openDebugRepl">{{ t("general.openRepl") }}</v-btn>
+    </v-card-text>
+
+    <v-card-text class="pt-0">
+        <v-btn size="small" @click="openDebugMenu">{{ t("general.debugMenu") }}</v-btn>
+        <v-btn size="small" class="ml-2" @click="openDevTools">{{ t("general.openDevTools") }}</v-btn>
     </v-card-text>
 
     <v-dialog v-model="showEventInspectDialog" max-width="1200" persistent>
@@ -675,6 +681,42 @@ export default {
 
     closeDebugRepl() {
       this.showDebugReplDialog = false;
+    },
+
+    openDebugMenu() {
+      if (typeof Scene_Debug === "undefined" || !Scene_Debug) {
+        Alert.warn(t("alerts.debugMenuUnavailable"));
+        return false;
+      }
+
+      if (!requireGameReady(t("features.openDebugMenu"))) {
+        return false;
+      }
+
+      try {
+        SceneManager.push(Scene_Debug);
+        return true;
+      } catch (error) {
+        console.warn("[cheat plugin] 打开调试菜单失败", error);
+        Alert.error(t("alerts.debugMenuFailed"), error);
+        return false;
+      }
+    },
+
+    openDevTools() {
+      try {
+        if (typeof nw === "object" && nw && nw.Window) {
+          nw.Window.get().showDevTools();
+          return true;
+        }
+
+        Alert.warn(t("alerts.devToolsUnavailable"));
+      } catch (error) {
+        console.warn("[cheat plugin] 打开开发者工具失败", error);
+        Alert.error(t("alerts.devToolsFailed"), error);
+      }
+
+      return false;
     },
 
     updatePopupEscapeKeyGuard() {

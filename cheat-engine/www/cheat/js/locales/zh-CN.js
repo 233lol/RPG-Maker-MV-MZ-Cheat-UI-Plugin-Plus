@@ -83,6 +83,8 @@ export default {
     enemyHp1: "敌人1血",
     inspectEvent: "检查当前事件",
     openRepl: "打开REPL",
+    debugMenu: "调试菜单",
+    openDevTools: "开发者工具",
     language: "界面语言",
     partyNotReady: "队伍数据尚未初始化，无法修改金钱",
     repl: {
@@ -677,6 +679,7 @@ export default {
     modifyPartyHp: "修改队员 HP",
     encounterBattle: "触发遇敌",
     teleport: "传送",
+    openDebugMenu: "打开调试菜单",
   },
 
   alerts: {
@@ -689,6 +692,10 @@ export default {
     loadRejected: "游戏拒绝了本次读档",
     forceSaveEnabled: "已解除存档限制，现在可以保存",
     forceSaveFailed: "解除存档限制失败",
+    debugMenuUnavailable: "当前环境没有内置调试菜单",
+    debugMenuFailed: "打开调试菜单失败",
+    devToolsUnavailable: "当前环境无法打开开发者工具",
+    devToolsFailed: "打开开发者工具失败",
     recoveredEnemies: "恢复所有敌人的生命值",
     recoveredParty: "恢复所有己方成员",
     filledEnemyTp: "补满所有敌人的TP",

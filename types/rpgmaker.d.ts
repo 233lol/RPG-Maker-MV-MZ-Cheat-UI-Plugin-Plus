@@ -72,6 +72,7 @@ declare var Scene_Map: any;
 declare var Scene_Battle: any;
 declare var Scene_Save: any;
 declare var Scene_Load: any;
+declare var Scene_Debug: any;
 declare var Scene_Base: any;
 declare var Window_Message: any;
 declare var Window_ScrollText: any;
