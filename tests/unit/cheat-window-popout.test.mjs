@@ -172,7 +172,6 @@ test("closeForGameShutdown：关闭独立窗口且不再恢复嵌入窗口", () 
 
 test("游戏窗口关闭 / 刷新时同步关闭独立窗口", () => {
   const listeners = {};
-  const nwHandlers = {};
   let restored = 0;
 
   const win = {
@@ -192,18 +191,7 @@ test("游戏窗口关闭 / 刷新时同步关闭独立窗口", () => {
       listeners[type] = handler;
     },
   };
-  globalThis.nw = {
-    Window: {
-      open() {},
-      get() {
-        return {
-          on(type, handler) {
-            nwHandlers[type] = handler;
-          },
-        };
-      },
-    },
-  };
+  globalThis.nw = { Window: { open() {} } };
 
   const originalOpen = GeneralCheat.openCheatModal;
   GeneralCheat.openCheatModal = () => {
@@ -213,15 +201,17 @@ test("游戏窗口关闭 / 刷新时同步关闭独立窗口", () => {
   try {
     assert.equal(CheatWindowPopout.open(), true);
     assert.equal(typeof listeners.beforeunload, "function");
-    assert.equal(typeof nwHandlers.close, "function");
+    assert.equal(typeof listeners.pagehide, "function");
+    assert.equal(typeof listeners.unload, "function");
 
-    // beforeunload（刷新 / 关闭）先触发
+    // 刷新 / 关闭时触发页面卸载事件
     listeners.beforeunload();
     assert.equal(win.closed, true);
     assert.equal(CheatWindowPopout.isPopoutOpen(), false);
 
-    // 再模拟 nw.js close 事件，重复调用仍然安全
-    assert.doesNotThrow(() => nwHandlers.close());
+    // 重复触发其它卸载事件仍然安全
+    assert.doesNotThrow(() => listeners.pagehide());
+    assert.doesNotThrow(() => listeners.unload());
 
     // 子窗口关闭回调不应恢复嵌入窗口
     globalThis.window.__CHEAT_POPOUT_CLOSED__();

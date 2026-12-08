@@ -15,7 +15,6 @@ let popoutWindow = null;
 let restoring = false;
 let gameClosing = false;
 const boundWindows = new WeakSet();
-const boundNwWindows = new WeakSet();
 
 function getOpener() {
   return /** @type {any} */ (window);
@@ -182,30 +181,22 @@ function destroyChildWindow() {
 }
 
 // 游戏窗口关闭 / 刷新时，子窗口不会自动跟着退出，需要主动关掉。
+//
+// 注意不要监听 NW.js 的 "close" 事件：在 NW.js 里注册该监听会让窗口默认
+// 关闭被取消，必须由监听器自己调用 this.close(true)，会绕过游戏自己的
+// 关闭确认 / 存档逻辑。这里只用不会阻止关闭的页面卸载事件。
 function bindGameShutdown() {
   try {
-    if (!boundWindows.has(window)) {
-      boundWindows.add(window);
-      window.addEventListener("beforeunload", closeForGameShutdown);
+    if (boundWindows.has(window)) {
+      return;
+    }
+
+    boundWindows.add(window);
+
+    for (const type of ["beforeunload", "pagehide", "unload"]) {
+      window.addEventListener(type, closeForGameShutdown);
     }
   } catch (error) {
     // 测试 / 非浏览器环境
-  }
-
-  try {
-    if (typeof nw === "object" && nw && nw.Window) {
-      const nwWindow = nw.Window.get();
-
-      if (
-        nwWindow &&
-        typeof nwWindow.on === "function" &&
-        !boundNwWindows.has(nwWindow)
-      ) {
-        boundNwWindows.add(nwWindow);
-        nwWindow.on("close", closeForGameShutdown);
-      }
-    }
-  } catch (error) {
-    // nw.Window.get() 不可用时只依赖 beforeunload
   }
 }
