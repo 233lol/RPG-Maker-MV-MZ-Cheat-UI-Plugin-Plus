@@ -18,6 +18,7 @@ const PANELS = [
   { nav: "save-backup-panel", component: "SaveBackupPanel" },
   { nav: "teleport-panel", component: "TeleportPanel" },
   { nav: "map-event-panel", component: "MapEventPanel" },
+  { nav: "utility-panel", component: "UtilityPanel" },
   { nav: "shortcut-panel", component: "ShortcutPanel" },
 ];
 
@@ -222,7 +223,7 @@ export function registerCore({ test, page, type, state }) {
     assert.equal(result.show, false);
   });
 
-  test("18 个面板全部能挂载并读取游戏数据", async () => {
+  test("19 个面板全部能挂载并读取游戏数据", async () => {
     const result = await page.evaluate(async (panels) => {
       const api = window.__cheatTest;
       const output = {};

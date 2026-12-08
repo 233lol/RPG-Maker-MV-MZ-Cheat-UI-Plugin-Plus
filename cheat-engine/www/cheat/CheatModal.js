@@ -23,6 +23,7 @@ import SaveSlotPanel from "./panels/SaveSlotPanel.js";
 import SaveBackupPanel from "./panels/SaveBackupPanel.js";
 import TeleportPanel from "./panels/TeleportPanel.js";
 import MapEventPanel from "./panels/MapEventPanel.js";
+import UtilityPanel from "./panels/UtilityPanel.js";
 import ShortcutPanel from "./panels/ShortcutPanel.js";
 
 export default {
@@ -47,6 +48,7 @@ export default {
     SaveBackupPanel,
     TeleportPanel,
     MapEventPanel,
+    UtilityPanel,
     ShortcutPanel,
   },
 
@@ -248,6 +250,11 @@ export default {
           name: t("nav.mapEvent"),
           icon: "mdi-map-search",
           component: "map-event-panel",
+        },
+        {
+          name: t("nav.utility"),
+          icon: "mdi-toolbox-outline",
+          component: "utility-panel",
         },
         {
           name: t("nav.shortcut"),

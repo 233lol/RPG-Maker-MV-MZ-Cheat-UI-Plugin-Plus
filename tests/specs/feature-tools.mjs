@@ -236,6 +236,42 @@ export function registerFeatureTools({ test, page }) {
     assert.equal(result.changedPlaytime, result.originalPlaytime + 1);
   });
 
+  test("实用工具：清除屏幕效果并设置计时器", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const panel = await api.openPanel("utility-panel", "UtilityPanel");
+
+      $gameScreen.startFlash([255, 0, 0, 255], 60);
+      panel.initializeVariables();
+      const flashBefore = panel.effects.flash;
+
+      panel.clearAllEffects();
+      panel.initializeVariables();
+      const flashAfter = panel.effects.flash;
+
+      $gameTimer.start(600);
+      panel.initializeVariables();
+      const timerBefore = panel.timer.seconds;
+
+      panel.timerInput = 5;
+      panel.timerRunning = false;
+      panel.applyTimer();
+      const timerAfter = panel.timer.seconds;
+      const workingAfter = $gameTimer.isWorking();
+
+      panel.stopTimer();
+      panel.initializeVariables();
+
+      return { flashBefore, flashAfter, timerBefore, timerAfter, workingAfter };
+    });
+
+    assert.equal(result.flashBefore, true);
+    assert.equal(result.flashAfter, false);
+    assert.equal(result.timerBefore, 10);
+    assert.equal(result.timerAfter, 5);
+    assert.equal(result.workingAfter, false);
+  });
+
   test("独立窗口：standalone.html 加载并代理游戏全局", async () => {
     const result = await page.evaluate(async () => {
       const waitFor = (check, timeout = 20000, interval = 100) =>
