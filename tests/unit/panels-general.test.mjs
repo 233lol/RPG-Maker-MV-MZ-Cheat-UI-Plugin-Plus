@@ -7,6 +7,7 @@ import {
   GameSpeedCheat,
   SpeedCheat,
   SceneCheat,
+  SaveCheat,
   BattleCheat,
 } from "../../cheat-engine/www/cheat/js/CheatHelper.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
@@ -1167,6 +1168,21 @@ test("ShortcutPanel.created：语言变化后重建快捷键文案", () => {
     panel.__unsubscribeLocale?.();
     setLocale(originalLocale);
   }
+});
+
+test("GeneralPanel.forceSave：转调 SaveCheat", () => {
+  const calls = [];
+  const original = SaveCheat.forceSave;
+  SaveCheat.forceSave = (...args) => calls.push(args);
+
+  try {
+    const panel = makeGeneralPanel();
+    panel.forceSave();
+  } finally {
+    SaveCheat.forceSave = original;
+  }
+
+  assert.deepEqual(calls, [[]]);
 });
 
 test("GeneralPanel wrappers forward to SceneCheat / BattleCheat", () => {

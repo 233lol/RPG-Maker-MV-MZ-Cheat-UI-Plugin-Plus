@@ -4,6 +4,7 @@ import {
   GameSpeedCheat,
   SpeedCheat,
   SceneCheat,
+  SaveCheat,
   BattleCheat,
 } from "../js/CheatHelper.js";
 
@@ -150,7 +151,8 @@ export default {
     <v-card-text class="py-0">
         <v-btn size="small" @click="gotoTitle">{{ t("general.backToTitle") }}</v-btn>
         <v-btn size="small" class="mr-1" @click="toggleSaveScene">{{ t("general.saveScene") }}</v-btn>
-        <v-btn size="small" @click="toggleLoadScene">{{ t("general.loadScene") }}</v-btn>
+        <v-btn size="small" class="mr-1" @click="toggleLoadScene">{{ t("general.loadScene") }}</v-btn>
+        <v-btn size="small" @click="forceSave">{{ t("general.forceSave") }}</v-btn>
     </v-card-text>
 
     <v-card-text>
@@ -483,6 +485,10 @@ export default {
 
     toggleLoadScene() {
       SceneCheat.toggleLoadScene();
+    },
+
+    forceSave() {
+      SaveCheat.forceSave();
     },
 
     victory() {

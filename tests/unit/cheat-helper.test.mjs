@@ -51,6 +51,7 @@ const {
   GameSpeedCheat,
   SpeedCheat,
   SceneCheat,
+  SaveCheat,
   BattleCheat,
   MessageCheat,
 } = await import("../../cheat-engine/www/cheat/js/CheatHelper.js");
@@ -790,6 +791,57 @@ test("SceneCheat.quickLoad：成功时进入地图，失败时提示错误", asy
 
   DataManager.loadGame = async () => false;
   assert.equal(await SceneCheat.quickLoad(1), false);
+  assert.equal(alerts.at(-1).level, "error");
+});
+
+/* ------------------------------------------------------------------- SaveCheat */
+
+test("SaveCheat：读取存档开关、强制解除限制与失败提示", () => {
+  const alerts = captureAlerts();
+
+  assert.equal(SaveCheat.isSaveEnabled(), false);
+  assert.equal(SaveCheat.forceSave(), false);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  makeGameReady();
+  let enabled = 0;
+  globalThis.$gameSystem = {
+    _saveEnabled: false,
+    isSaveEnabled() {
+      return this._saveEnabled;
+    },
+    enableSave() {
+      enabled++;
+      this._saveEnabled = true;
+    },
+  };
+
+  assert.equal(SaveCheat.isSaveEnabled(), false);
+  assert.equal(SaveCheat.forceSave(), true);
+  assert.equal(enabled, 1);
+  assert.equal(globalThis.$gameSystem._saveEnabled, true);
+  assert.equal(alerts.at(-1).level, "success");
+
+  // 没有 enableSave 的引擎 / 插件：直接写回 _saveEnabled
+  globalThis.$gameSystem = { _saveEnabled: false };
+  assert.equal(SaveCheat.isSaveEnabled(), false);
+  assert.equal(SaveCheat.forceSave(), true);
+  assert.equal(globalThis.$gameSystem._saveEnabled, true);
+
+  // isSaveEnabled 抛错时按未开启处理
+  globalThis.$gameSystem = {
+    isSaveEnabled() {
+      throw new Error("bad state");
+    },
+  };
+  assert.equal(SaveCheat.isSaveEnabled(), false);
+
+  globalThis.$gameSystem = {
+    enableSave() {
+      throw new Error("boom");
+    },
+  };
+  assert.equal(SaveCheat.forceSave(), false);
   assert.equal(alerts.at(-1).level, "error");
 });
 
