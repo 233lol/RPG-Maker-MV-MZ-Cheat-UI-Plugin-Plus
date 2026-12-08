@@ -12,6 +12,7 @@ import RefreshButton from "../components/RefreshButton.js";
 import { Alert } from "../js/AlertHelper.js";
 import { requireGameReady } from "../js/GameState.js";
 import * as CheatWindowPopout from "../js/CheatWindowPopout.js";
+import * as MouseTeleport from "../js/MouseTeleport.js";
 import interpretCodes from "../js/eventCodes.js";
 import { writeGold } from "../js/game-system/stats.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -65,6 +66,13 @@ export default {
             hide-details
             :label="t('general.noClip')"
             @change="onNoClipChange">
+        </v-checkbox>
+        <v-checkbox
+            v-model="mouseTeleport"
+            density="compact"
+            hide-details
+            :label="t('general.mouseTeleport')"
+            @change="onMouseTeleportChange">
         </v-checkbox>
     </v-card-text>
     
@@ -327,6 +335,7 @@ export default {
       localeOptions: getAvailableLocales(),
 
       noClip: false,
+      mouseTeleport: false,
       gold: 0,
       speed: 0,
       fixSpeed: false,
@@ -412,6 +421,7 @@ export default {
       // 联想到是作弊面板的问题。
       // 4 是引擎自己的默认移动速度（Game_CharacterBase.initialize）。
       this.noClip = $gamePlayer ? $gamePlayer._through : false;
+      this.mouseTeleport = MouseTeleport.isMouseTeleportEnabled();
       this.speed = $gamePlayer ? $gamePlayer.moveSpeed() : 4;
       this.fixSpeed = SpeedCheat.isFixed();
       this.gold = $gameParty ? $gameParty._gold : 0;
@@ -429,6 +439,11 @@ export default {
 
     onNoClipChange() {
       GeneralCheat.toggleNoClip();
+      this.initializeVariables();
+    },
+
+    onMouseTeleportChange() {
+      MouseTeleport.setMouseTeleportEnabled(this.mouseTeleport, true);
       this.initializeVariables();
     },
 

@@ -12,6 +12,7 @@ import {
   MessageCheat,
 } from "./CheatHelper.js";
 import { ShortcutMap } from "./ShortcutHelper.js";
+import * as MouseTeleport from "./MouseTeleport.js";
 import { t } from "./strings.js";
 
 // default shortcut settings
@@ -68,6 +69,10 @@ const defaultShortcutSettings = {
 
   toggleNoClip: {
     shortcut: "alt w",
+  },
+
+  toggleMouseTeleport: {
+    shortcut: "alt m",
   },
 
   enemyWound: {
@@ -258,6 +263,14 @@ const shortcutConfig = {
     desc: "",
     enterAction(param) {
       GeneralCheat.toggleNoClip(true);
+    },
+  },
+
+  toggleMouseTeleport: {
+    nameKey: "shortcutAction.toggleMouseTeleport",
+    descKey: "shortcutAction.toggleMouseTeleportDesc",
+    enterAction(param) {
+      MouseTeleport.toggleMouseTeleport(true);
     },
   },
 

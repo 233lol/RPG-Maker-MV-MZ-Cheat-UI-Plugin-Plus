@@ -67,6 +67,7 @@ export default {
 
   general: {
     noClip: "穿墙",
+    mouseTeleport: "鼠标点击传送",
     gold: "钱",
     moveSpeed: "移动速度",
     fixedSpeed: "固定速度",
@@ -596,6 +597,8 @@ export default {
     forceDefeat: "强制失败",
     forceEscape: "强制逃跑",
     toggleNoClip: "切换无碰撞（穿墙）",
+    toggleMouseTeleport: "切换鼠标点击传送",
+    toggleMouseTeleportDesc: "开启后点击游戏画面即可把角色移到该位置",
     enemyWound: "设置敌人 HP 为 1",
     enemyRecovery: "恢复所有敌人",
     enemyRecoveryDesc: "填充 HP/MP 到最大",
@@ -700,6 +703,8 @@ export default {
     devToolsFailed: "打开开发者工具失败",
     popoutUnsupported: "当前环境不支持独立窗口",
     popoutFailed: "打开独立窗口失败",
+    mouseTeleportEnabled: "鼠标点击传送：已开启",
+    mouseTeleportDisabled: "鼠标点击传送：已关闭",
     recoveredEnemies: "恢复所有敌人的生命值",
     recoveredParty: "恢复所有己方成员",
     filledEnemyTp: "补满所有敌人的TP",

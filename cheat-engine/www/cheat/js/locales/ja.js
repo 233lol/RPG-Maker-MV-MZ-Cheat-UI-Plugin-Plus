@@ -68,6 +68,7 @@ export default {
 
   general: {
     noClip: "壁抜け",
+    mouseTeleport: "マウスクリックテレポート",
     gold: "所持金",
     moveSpeed: "移動速度",
     fixedSpeed: "速度固定",
@@ -628,6 +629,9 @@ export default {
     forceDefeat: "強制敗北",
     forceEscape: "強制逃走",
     toggleNoClip: "壁抜けを切り替え",
+    toggleMouseTeleport: "マウスクリックテレポートを切り替え",
+    toggleMouseTeleportDesc:
+      "有効にすると、ゲーム画面をクリックした位置へ移動します",
     enemyWound: "敵 HP を 1 に設定",
     enemyRecovery: "すべての敵を回復",
     enemyRecoveryDesc: "HP/MP を最大まで回復",
@@ -733,6 +737,8 @@ export default {
     devToolsFailed: "デベロッパーツールを開けませんでした",
     popoutUnsupported: "この環境では別ウィンドウを開けません",
     popoutFailed: "別ウィンドウを開けませんでした",
+    mouseTeleportEnabled: "マウスクリックテレポート：オン",
+    mouseTeleportDisabled: "マウスクリックテレポート：オフ",
     recoveredEnemies: "すべての敵を回復しました",
     recoveredParty: "味方をすべて回復しました",
     filledEnemyTp: "すべての敵の TP を補給しました",

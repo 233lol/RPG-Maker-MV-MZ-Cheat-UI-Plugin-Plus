@@ -101,6 +101,7 @@ test("GeneralPanel.initializeVariables：游戏未就绪时使用安全默认值
   }
 
   assert.equal(panel.noClip, false);
+  assert.equal(panel.mouseTeleport, false);
   assert.equal(panel.speed, 4);
   assert.equal(panel.fixSpeed, false);
   assert.equal(panel.gold, 0);

@@ -304,4 +304,55 @@ export function registerFeatureTools({ test, page }) {
     assert.equal(result.systemShared, true);
     assert.equal(result.hasWindow, true);
   });
+
+  test("鼠标点击传送：点击画布后角色移动到目标格", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const panel = await api.openPanel("general-panel", "GeneralPanel");
+
+      const canvas =
+        document.getElementById("gameCanvas") ||
+        document.querySelector("canvas");
+
+      if (!canvas) {
+        throw new Error("找不到游戏画布");
+      }
+
+      const original = { x: $gamePlayer.x, y: $gamePlayer.y };
+      const rect = canvas.getBoundingClientRect();
+
+      try {
+        panel.mouseTeleport = true;
+        panel.onMouseTeleportChange();
+
+        const event = new PointerEvent("pointerdown", {
+          bubbles: true,
+          cancelable: true,
+          button: 0,
+          clientX: rect.left + rect.width * 0.25,
+          clientY: rect.top + rect.height * 0.25,
+        });
+
+        canvas.dispatchEvent(event);
+
+        return {
+          enabled: panel.mouseTeleport,
+          prevented: event.defaultPrevented,
+          original,
+          moved: { x: $gamePlayer.x, y: $gamePlayer.y },
+        };
+      } finally {
+        panel.mouseTeleport = false;
+        panel.onMouseTeleportChange();
+        $gamePlayer.setPosition(original.x, original.y);
+      }
+    });
+
+    assert.equal(result.enabled, true);
+    assert.equal(result.prevented, true);
+    assert.notDeepEqual(
+      [result.moved.x, result.moved.y],
+      [result.original.x, result.original.y],
+    );
+  });
 }

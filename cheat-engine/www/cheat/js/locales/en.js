@@ -68,6 +68,7 @@ export default {
 
   general: {
     noClip: "No Clip",
+    mouseTeleport: "Mouse Teleport",
     gold: "Gold",
     moveSpeed: "Move Speed",
     fixedSpeed: "Fixed Speed",
@@ -617,6 +618,9 @@ export default {
     forceDefeat: "Force defeat",
     forceEscape: "Force escape",
     toggleNoClip: "Toggle no-clip (walk through walls)",
+    toggleMouseTeleport: "Toggle mouse teleport",
+    toggleMouseTeleportDesc:
+      "While enabled, clicking the game moves the player to that tile",
     enemyWound: "Set enemy HP to 1",
     enemyRecovery: "Recover all enemies",
     enemyRecoveryDesc: "Fill HP/MP to maximum",
@@ -722,6 +726,8 @@ export default {
     devToolsFailed: "Failed to open DevTools",
     popoutUnsupported: "Detached windows are not supported here",
     popoutFailed: "Failed to open the detached window",
+    mouseTeleportEnabled: "Mouse teleport: on",
+    mouseTeleportDisabled: "Mouse teleport: off",
     recoveredEnemies: "Recovered all enemies",
     recoveredParty: "Recovered all party members",
     filledEnemyTp: "Filled TP for all enemies",
