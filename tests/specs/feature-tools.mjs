@@ -326,6 +326,52 @@ export function registerFeatureTools({ test, page }) {
     assert.equal(result.refreshedBgm, 42);
   });
 
+  test("外观：不透明度 / 明暗主题 / 强调色即时生效", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const panel = await api.openPanel("appearance-panel", "AppearancePanel");
+      const appElement = document.querySelector(".v-application");
+
+      try {
+        panel.onOpacityEnd(40);
+        const opacity = getComputedStyle(document.documentElement)
+          .getPropertyValue("--cheat-window-opacity")
+          .trim();
+
+        panel.onThemeChange(false);
+        await panel.$nextTick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const lightTheme = !!appElement?.classList.contains("v-theme--light");
+
+        panel.setAccent("#4caf50");
+        await panel.$nextTick();
+        await new Promise((resolve) => setTimeout(resolve, 0));
+
+        const primary = getComputedStyle(appElement)
+          .getPropertyValue("--v-theme-primary")
+          .trim();
+
+        return {
+          opacity,
+          lightTheme,
+          primary,
+          accent: panel.accent,
+          opacityPercent: panel.opacityPercent,
+        };
+      } finally {
+        panel.reset();
+        await panel.$nextTick();
+      }
+    });
+
+    assert.equal(result.opacity, "0.4");
+    assert.equal(result.opacityPercent, 40);
+    assert.equal(result.lightTheme, true);
+    assert.equal(result.accent, "#4caf50");
+    assert.match(result.primary, /76,\s*175,\s*80/);
+  });
+
   test("独立窗口：standalone.html 加载并代理游戏全局", async () => {
     const result = await page.evaluate(async () => {
       const waitFor = (check, timeout = 20000, interval = 100) =>

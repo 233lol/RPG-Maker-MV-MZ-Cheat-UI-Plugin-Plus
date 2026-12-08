@@ -25,6 +25,7 @@ import TeleportPanel from "./panels/TeleportPanel.js";
 import MapEventPanel from "./panels/MapEventPanel.js";
 import UtilityPanel from "./panels/UtilityPanel.js";
 import GameOptionsPanel from "./panels/GameOptionsPanel.js";
+import AppearancePanel from "./panels/AppearancePanel.js";
 import ShortcutPanel from "./panels/ShortcutPanel.js";
 
 export default {
@@ -51,6 +52,7 @@ export default {
     MapEventPanel,
     UtilityPanel,
     GameOptionsPanel,
+    AppearancePanel,
     ShortcutPanel,
   },
 
@@ -262,6 +264,11 @@ export default {
           name: t("nav.gameOptions"),
           icon: "mdi-cog-outline",
           component: "game-options-panel",
+        },
+        {
+          name: t("nav.appearance"),
+          icon: "mdi-palette-outline",
+          component: "appearance-panel",
         },
         {
           name: t("nav.shortcut"),

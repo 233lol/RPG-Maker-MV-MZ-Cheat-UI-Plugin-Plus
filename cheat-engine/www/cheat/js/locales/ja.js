@@ -65,6 +65,7 @@ export default {
     mapEvent: "マップイベント",
     utility: "便利ツール",
     gameOptions: "ゲームオプション",
+    appearance: "外観",
     shortcut: "ショートカット",
   },
 
@@ -714,6 +715,15 @@ export default {
     applyTimer: "適用",
     stopTimer: "停止",
     done: "実行しました",
+  },
+
+  appearance: {
+    title: "外観",
+    opacity: "ウィンドウの不透明度",
+    darkTheme: "ダークテーマ",
+    accent: "アクセントカラー",
+    reset: "初期値に戻す",
+    resetDone: "外観を初期値に戻しました",
   },
 
   gameOptions: {

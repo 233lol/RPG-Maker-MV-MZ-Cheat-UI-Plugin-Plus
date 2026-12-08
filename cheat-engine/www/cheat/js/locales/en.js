@@ -65,6 +65,7 @@ export default {
     mapEvent: "Map Events",
     utility: "Utilities",
     gameOptions: "Game Options",
+    appearance: "Appearance",
     shortcut: "Shortcuts",
   },
 
@@ -703,6 +704,15 @@ export default {
     applyTimer: "Apply",
     stopTimer: "Stop",
     done: "Done",
+  },
+
+  appearance: {
+    title: "Appearance",
+    opacity: "Window opacity",
+    darkTheme: "Dark theme",
+    accent: "Accent color",
+    reset: "Restore defaults",
+    resetDone: "Default appearance restored",
   },
 
   gameOptions: {

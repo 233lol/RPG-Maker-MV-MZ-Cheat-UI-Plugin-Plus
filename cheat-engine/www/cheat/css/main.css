@@ -54,7 +54,8 @@ body::-webkit-scrollbar {
 
 .opaque-on-mouseover {
   transition: opacity 0.3s;
-  opacity: 0.3;
+  /* 默认 90%；外观面板可调，悬停时始终完全不透明方便阅读 */
+  opacity: var(--cheat-window-opacity, 0.9);
 }
 
 .opaque-on-mouseover:hover {

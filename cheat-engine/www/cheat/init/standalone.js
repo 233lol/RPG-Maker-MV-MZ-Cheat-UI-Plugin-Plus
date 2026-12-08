@@ -159,4 +159,3 @@ main().catch((error) => {
   );
   console.error("[cheat plugin] 独立窗口启动失败", error);
 });
-

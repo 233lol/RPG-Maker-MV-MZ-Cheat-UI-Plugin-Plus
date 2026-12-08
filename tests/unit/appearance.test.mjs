@@ -1,0 +1,123 @@
+import test, { afterEach, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  DEFAULT_APPEARANCE,
+  MAX_OPACITY,
+  MIN_OPACITY,
+  applyAppearanceTheme,
+  getAppearance,
+  resetAppearance,
+  setAppearance,
+  subscribeAppearance,
+} from "../../cheat-engine/www/cheat/js/Appearance.js";
+
+function reset() {
+  resetAppearance();
+  delete globalThis.document;
+}
+
+beforeEach(reset);
+afterEach(reset);
+
+test("默认外观：90% 不透明度、深色主题、蓝色强调色", () => {
+  assert.deepEqual(getAppearance(), DEFAULT_APPEARANCE);
+  assert.equal(DEFAULT_APPEARANCE.opacity, 0.9);
+  assert.equal(DEFAULT_APPEARANCE.theme, "dark");
+});
+
+test("setAppearance：收敛不透明度 / 主题 / 强调色并广播", () => {
+  const seen = [];
+  const unsubscribe = subscribeAppearance((value) => seen.push(value));
+
+  try {
+    const result = setAppearance({ opacity: 0.5 });
+    assert.equal(result.opacity, 0.5);
+
+    setAppearance({ opacity: 99 });
+    assert.equal(getAppearance().opacity, MAX_OPACITY);
+
+    setAppearance({ opacity: -1 });
+    assert.equal(getAppearance().opacity, MIN_OPACITY);
+
+    setAppearance({ opacity: "bad" });
+    assert.equal(getAppearance().opacity, DEFAULT_APPEARANCE.opacity);
+
+    setAppearance({ theme: "light" });
+    assert.equal(getAppearance().theme, "light");
+    setAppearance({ theme: "purple" });
+    assert.equal(getAppearance().theme, "dark");
+
+    setAppearance({ accent: "#ABCDEF" });
+    assert.equal(getAppearance().accent, "#abcdef");
+    setAppearance({ accent: "red" });
+    assert.equal(getAppearance().accent, DEFAULT_APPEARANCE.accent);
+
+    assert.ok(seen.length >= 7);
+  } finally {
+    unsubscribe();
+  }
+});
+
+test("applyAppearanceToDom：写入 CSS 变量", () => {
+  const properties = [];
+  globalThis.document = {
+    documentElement: {
+      style: {
+        setProperty(name, value) {
+          properties.push([name, value]);
+        },
+      },
+    },
+  };
+
+  setAppearance({ opacity: 0.35 });
+
+  assert.deepEqual(properties.at(-1), ["--cheat-window-opacity", "0.35"]);
+});
+
+test("applyAppearanceTheme：切换主题并更新 primary / secondary", () => {
+  setAppearance({ theme: "light", accent: "#4caf50" });
+
+  const theme = {
+    global: { name: { value: "dark" } },
+    themes: {
+      dark: { colors: { primary: "#2196f3", secondary: "#2196f3" } },
+      light: { colors: { primary: "#2196f3", secondary: "#2196f3" } },
+    },
+  };
+
+  applyAppearanceTheme(theme);
+
+  assert.equal(theme.global.name.value, "light");
+  assert.equal(theme.themes.dark.colors.primary, "#4caf50");
+  assert.equal(theme.themes.light.colors.secondary, "#4caf50");
+
+  // 缺少部分结构时安全返回
+  assert.doesNotThrow(() => applyAppearanceTheme(null));
+  assert.doesNotThrow(() =>
+    applyAppearanceTheme({ global: {}, themes: { light: {} } }),
+  );
+});
+
+test("resetAppearance：恢复默认并忽略异常监听器", () => {
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+
+  const unsubscribeBad = subscribeAppearance(() => {
+    throw new Error("boom");
+  });
+
+  try {
+    setAppearance({ opacity: 0.2, theme: "light", accent: "#f44336" });
+    assert.notDeepEqual(getAppearance(), DEFAULT_APPEARANCE);
+
+    resetAppearance();
+    assert.deepEqual(getAppearance(), DEFAULT_APPEARANCE);
+    assert.ok(warnings.length >= 1);
+  } finally {
+    unsubscribeBad();
+    console.warn = originalWarn;
+  }
+});

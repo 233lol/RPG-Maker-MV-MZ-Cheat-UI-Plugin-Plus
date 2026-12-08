@@ -64,6 +64,7 @@ export default {
     mapEvent: "地图事件",
     utility: "实用工具",
     gameOptions: "游戏选项",
+    appearance: "外观",
     shortcut: "快捷键",
   },
 
@@ -680,6 +681,15 @@ export default {
     applyTimer: "应用",
     stopTimer: "停止",
     done: "已执行",
+  },
+
+  appearance: {
+    title: "外观",
+    opacity: "窗口不透明度",
+    darkTheme: "深色主题",
+    accent: "强调色",
+    reset: "恢复默认",
+    resetDone: "已恢复默认外观",
   },
 
   gameOptions: {
