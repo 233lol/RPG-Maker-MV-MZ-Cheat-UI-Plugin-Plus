@@ -86,6 +86,8 @@ export default {
     openRepl: "REPL を開く",
     debugMenu: "デバッグメニュー",
     openDevTools: "デベロッパーツール",
+    popout: "別ウィンドウ",
+    popoutTitle: "チートウィンドウ（別ウィンドウ）",
     language: "表示言語",
     partyNotReady: "パーティデータが未初期化のため、所持金を変更できません",
     repl: {
@@ -729,6 +731,8 @@ export default {
     debugMenuFailed: "デバッグメニューを開けませんでした",
     devToolsUnavailable: "この環境ではデベロッパーツールを開けません",
     devToolsFailed: "デベロッパーツールを開けませんでした",
+    popoutUnsupported: "この環境では別ウィンドウを開けません",
+    popoutFailed: "別ウィンドウを開けませんでした",
     recoveredEnemies: "すべての敵を回復しました",
     recoveredParty: "味方をすべて回復しました",
     filledEnemyTp: "すべての敵の TP を補給しました",

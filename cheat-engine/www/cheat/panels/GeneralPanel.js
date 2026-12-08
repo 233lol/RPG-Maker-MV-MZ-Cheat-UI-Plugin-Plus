@@ -11,6 +11,7 @@ import {
 import RefreshButton from "../components/RefreshButton.js";
 import { Alert } from "../js/AlertHelper.js";
 import { requireGameReady } from "../js/GameState.js";
+import * as CheatWindowPopout from "../js/CheatWindowPopout.js";
 import interpretCodes from "../js/eventCodes.js";
 import { writeGold } from "../js/game-system/stats.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -170,6 +171,7 @@ export default {
     <v-card-text class="pt-0">
         <v-btn size="small" @click="openDebugMenu">{{ t("general.debugMenu") }}</v-btn>
         <v-btn size="small" class="ml-2" @click="openDevTools">{{ t("general.openDevTools") }}</v-btn>
+        <v-btn size="small" class="ml-2" @click="openPopoutWindow">{{ t("general.popout") }}</v-btn>
     </v-card-text>
 
     <v-dialog v-model="showEventInspectDialog" max-width="1200" persistent>
@@ -717,6 +719,15 @@ export default {
       }
 
       return false;
+    },
+
+    openPopoutWindow() {
+      if (!CheatWindowPopout.open()) {
+        return false;
+      }
+
+      GeneralCheat.closeCheatModal();
+      return true;
     },
 
     updatePopupEscapeKeyGuard() {

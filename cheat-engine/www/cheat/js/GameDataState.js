@@ -49,6 +49,24 @@ export function notifyGameDataChanged(reason = "manual") {
       console.warn("[cheat plugin] 游戏数据监听器执行失败", error);
     }
   }
+
+  // 独立作弊窗口监听游戏窗口的这个事件，让自己的模块实例也收到刷新通知。
+  try {
+    if (
+      typeof window !== "undefined" &&
+      window &&
+      typeof window.dispatchEvent === "function" &&
+      typeof CustomEvent === "function"
+    ) {
+      window.dispatchEvent(
+        new CustomEvent("cheat:game-data-changed", {
+          detail: { reason, version },
+        }),
+      );
+    }
+  } catch (error) {
+    // 非浏览器环境 / 旧内核没有 CustomEvent 时忽略
+  }
 }
 
 function wrapMethod(target, name, after) {

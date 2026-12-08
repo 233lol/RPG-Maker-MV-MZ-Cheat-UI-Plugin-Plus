@@ -32,6 +32,9 @@ declare module "path" {
 interface Window {
   __CHEAT_RESIZE_OBSERVER_GUARD__?: any;
   __CHEAT_APPLIED__?: any;
+  __CHEAT_STANDALONE__?: boolean;
+  __CHEAT_STANDALONE_ERROR__?: string;
+  __CHEAT_POPOUT_CLOSED__?: () => void;
 }
 
 declare var nw: {
@@ -45,5 +48,6 @@ declare var nw: {
   };
   Window?: {
     get?: () => any;
+    open?: (url: string, options?: any, callback?: (win: any) => void) => any;
   };
 };

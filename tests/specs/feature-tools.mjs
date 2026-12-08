@@ -235,4 +235,73 @@ export function registerFeatureTools({ test, page }) {
     assert.equal(result.changedSteps, result.originalSteps + 1);
     assert.equal(result.changedPlaytime, result.originalPlaytime + 1);
   });
+
+  test("独立窗口：standalone.html 加载并代理游戏全局", async () => {
+    const result = await page.evaluate(async () => {
+      const waitFor = (check, timeout = 20000, interval = 100) =>
+        new Promise((resolve, reject) => {
+          const started = Date.now();
+          const tick = () => {
+            let value;
+
+            try {
+              value = check();
+            } catch (error) {
+              value = null;
+            }
+
+            if (value) {
+              resolve(value);
+              return;
+            }
+
+            if (Date.now() - started > timeout) {
+              reject(new Error("独立窗口加载超时"));
+              return;
+            }
+
+            setTimeout(tick, interval);
+          };
+
+          tick();
+        });
+
+      const win = window.open(
+        "cheat/standalone.html",
+        "cheat-popout-e2e",
+        "width=640,height=520",
+      );
+
+      try {
+        if (!win) {
+          throw new Error("window.open 返回空");
+        }
+
+        await waitFor(() => win.window && win.window.__CHEAT_STANDALONE__);
+        const child = win.window;
+
+        await waitFor(() => child.document.querySelector(".cheat-window"));
+
+        return {
+          standalone: child.__CHEAT_STANDALONE__ === true,
+          openerWorks: child.opener === window,
+          playerShared: child.$gamePlayer === window.$gamePlayer,
+          systemShared: child.$gameSystem === window.$gameSystem,
+          hasWindow: !!child.document.querySelector(".cheat-window"),
+        };
+      } finally {
+        try {
+          win.close();
+        } catch (error) {
+          // 窗口已经关闭
+        }
+      }
+    });
+
+    assert.equal(result.standalone, true);
+    assert.equal(result.openerWorks, true);
+    assert.equal(result.playerShared, true);
+    assert.equal(result.systemShared, true);
+    assert.equal(result.hasWindow, true);
+  });
 }

@@ -85,6 +85,8 @@ export default {
     openRepl: "打开REPL",
     debugMenu: "调试菜单",
     openDevTools: "开发者工具",
+    popout: "独立窗口",
+    popoutTitle: "作弊窗口（独立）",
     language: "界面语言",
     partyNotReady: "队伍数据尚未初始化，无法修改金钱",
     repl: {
@@ -696,6 +698,8 @@ export default {
     debugMenuFailed: "打开调试菜单失败",
     devToolsUnavailable: "当前环境无法打开开发者工具",
     devToolsFailed: "打开开发者工具失败",
+    popoutUnsupported: "当前环境不支持独立窗口",
+    popoutFailed: "打开独立窗口失败",
     recoveredEnemies: "恢复所有敌人的生命值",
     recoveredParty: "恢复所有己方成员",
     filledEnemyTp: "补满所有敌人的TP",

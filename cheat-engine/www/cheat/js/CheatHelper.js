@@ -12,6 +12,8 @@ export class GeneralCheat {
 
   static openCheatModal(componentName = null) {}
 
+  static closeCheatModal() {}
+
   static toggleNoClip(notify = false) {
     // 键盘监听在 app 挂载时就绑定了，读档 / 加载转圈（MZ 还要初始化 effekseer
     // WASM）这段窗口里 $gamePlayer 还不存在，直接取属性会抛错。
@@ -1036,4 +1038,8 @@ function initialize() {
   );
 }
 
-initialize();
+// 独立窗口只是游戏窗口的另一个 UI：设置已经由游戏窗口读取并应用，
+// 这里再跑一次会重复包装 SceneManager.updateScene / 启动第二个固定速度定时器。
+if (!(typeof window !== "undefined" && window.__CHEAT_STANDALONE__)) {
+  initialize();
+}

@@ -86,6 +86,8 @@ export default {
     openRepl: "Open REPL",
     debugMenu: "Debug Menu",
     openDevTools: "DevTools",
+    popout: "Pop Out",
+    popoutTitle: "Cheat Window (Detached)",
     language: "Language",
     partyNotReady: "Party data is not ready, cannot change gold",
     repl: {
@@ -718,6 +720,8 @@ export default {
     debugMenuFailed: "Failed to open the debug menu",
     devToolsUnavailable: "DevTools are not available in this environment",
     devToolsFailed: "Failed to open DevTools",
+    popoutUnsupported: "Detached windows are not supported here",
+    popoutFailed: "Failed to open the detached window",
     recoveredEnemies: "Recovered all enemies",
     recoveredParty: "Recovered all party members",
     filledEnemyTp: "Filled TP for all enemies",

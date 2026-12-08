@@ -13,6 +13,11 @@ import { isCheatUiTarget, setGameInputBlocked } from "./js/ClickGuard.js";
 import { installGameDataHooks } from "./js/GameDataState.js";
 import { loadPanelState, savePanelState } from "./js/PanelState.js";
 import { Key } from "./js/KeyCodes.js";
+import * as CheatWindowPopout from "./js/CheatWindowPopout.js";
+
+function isStandaloneCheat() {
+  return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
+}
 
 function getInitialPanelName() {
   const state = loadPanelState("main-window", {
@@ -59,7 +64,7 @@ export default {
   data() {
     return {
       currentKey: Key.createEmpty(),
-      show: false,
+      show: isStandaloneCheat(),
       currentComponentName: getInitialPanelName(),
     };
   },
@@ -67,7 +72,12 @@ export default {
   computed: {
     // 地图事件面板需要边看地图边移动 / 点击游戏，其余面板打开时屏蔽游戏输入。
     shouldBlockGameInput() {
-      return this.show && this.currentComponentName !== "map-event-panel";
+      // 独立窗口和游戏不在同一个页面，不需要、也不应该去改游戏窗口的输入状态。
+      return (
+        !isStandaloneCheat() &&
+        this.show &&
+        this.currentComponentName !== "map-event-panel"
+      );
     },
   },
 
@@ -91,8 +101,12 @@ export default {
   },
 
   created() {
-    customizeRPGMakerFunctions();
-    installGameDataHooks();
+    // 独立窗口里引擎钩子和函数补丁已经由游戏窗口安装过；再装一次会重复包装
+    // DataManager / SceneManager，所以只接管本窗口的 UI。
+    if (!isStandaloneCheat()) {
+      customizeRPGMakerFunctions();
+      installGameDataHooks();
+    }
     LockService.ensureLoaded();
 
     GeneralCheat.toggleCheatModal = (componentName = null) => {
@@ -101,6 +115,10 @@ export default {
 
     GeneralCheat.openCheatModal = (componentName = null) => {
       this.openCheatModal(componentName);
+    };
+
+    GeneralCheat.closeCheatModal = () => {
+      this.closeCheatModal();
     };
 
     window.addEventListener("keydown", this.onGlobalKeyDown, true);
@@ -117,6 +135,10 @@ export default {
   beforeUnmount() {
     setGameInputBlocked(false);
     this.releaseCurrentKey();
+
+    if (!isStandaloneCheat()) {
+      CheatWindowPopout.close();
+    }
     window.removeEventListener("keydown", this.onGlobalKeyDown, true);
     window.removeEventListener("keyup", this.onGlobalKeyUp, true);
     window.removeEventListener("keypress", this.onGlobalKeyPress, true);

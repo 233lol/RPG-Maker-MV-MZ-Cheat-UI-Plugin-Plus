@@ -38,6 +38,7 @@ declare var $gameVariables: any;
 declare var $gameSelfSwitches: any;
 declare var $gameTemp: any;
 declare var $gameScreen: any;
+declare var $gameTimer: any;
 declare var $dataSystem: any;
 declare var $dataMap: any;
 declare var $dataMapInfos: any;
