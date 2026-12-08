@@ -64,6 +64,7 @@ export default {
     teleport: "テレポート",
     mapEvent: "マップイベント",
     utility: "便利ツール",
+    gameOptions: "ゲームオプション",
     shortcut: "ショートカット",
   },
 
@@ -713,6 +714,18 @@ export default {
     applyTimer: "適用",
     stopTimer: "停止",
     done: "実行しました",
+  },
+
+  gameOptions: {
+    title: "ゲームオプション",
+    unavailable: "ゲームがまだ読み込み中のため、オプションを変更できません。",
+    alwaysDash: "常時ダッシュ",
+    commandRemember: "コマンド記憶",
+    bgmVolume: "BGM 音量",
+    bgsVolume: "BGS 音量",
+    meVolume: "ME 音量",
+    seVolume: "SE 音量",
+    resetDone: "ゲームオプションを初期値に戻しました",
   },
 
   gameState: {

@@ -64,6 +64,7 @@ export default {
     teleport: "Teleport",
     mapEvent: "Map Events",
     utility: "Utilities",
+    gameOptions: "Game Options",
     shortcut: "Shortcuts",
   },
 
@@ -702,6 +703,18 @@ export default {
     applyTimer: "Apply",
     stopTimer: "Stop",
     done: "Done",
+  },
+
+  gameOptions: {
+    title: "Game Options",
+    unavailable: "The game is not fully loaded yet; options are unavailable.",
+    alwaysDash: "Always Dash",
+    commandRemember: "Remember Commands",
+    bgmVolume: "BGM volume",
+    bgsVolume: "BGS volume",
+    meVolume: "ME volume",
+    seVolume: "SE volume",
+    resetDone: "Game options restored to defaults",
   },
 
   gameState: {

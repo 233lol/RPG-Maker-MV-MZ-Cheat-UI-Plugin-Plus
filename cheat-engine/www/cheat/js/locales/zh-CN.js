@@ -63,6 +63,7 @@ export default {
     teleport: "传送",
     mapEvent: "地图事件",
     utility: "实用工具",
+    gameOptions: "游戏选项",
     shortcut: "快捷键",
   },
 
@@ -679,6 +680,18 @@ export default {
     applyTimer: "应用",
     stopTimer: "停止",
     done: "已执行",
+  },
+
+  gameOptions: {
+    title: "游戏选项",
+    unavailable: "游戏尚未加载完成，选项暂不可用。",
+    alwaysDash: "总是奔跑",
+    commandRemember: "记住指令位置",
+    bgmVolume: "BGM 音量",
+    bgsVolume: "BGS 音量",
+    meVolume: "ME 音量",
+    seVolume: "SE 音量",
+    resetDone: "已恢复游戏选项默认值",
   },
 
   gameState: {

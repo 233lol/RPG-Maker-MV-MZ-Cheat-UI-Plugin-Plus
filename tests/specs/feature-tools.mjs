@@ -272,6 +272,60 @@ export function registerFeatureTools({ test, page }) {
     assert.equal(result.workingAfter, false);
   });
 
+  test("游戏选项：修改开关 / 音量并写回 ConfigManager", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const panel = await api.openPanel(
+        "game-options-panel",
+        "GameOptionsPanel",
+      );
+
+      const original = {
+        alwaysDash: ConfigManager.alwaysDash,
+        commandRemember: ConfigManager.commandRemember,
+        bgmVolume: ConfigManager.bgmVolume,
+      };
+
+      try {
+        panel.alwaysDash = true;
+        panel.onBooleanChange("alwaysDash", true);
+        const alwaysDash = ConfigManager.alwaysDash;
+
+        panel.commandRemember = true;
+        panel.onBooleanChange("commandRemember", true);
+        const commandRemember = ConfigManager.commandRemember;
+
+        panel.volumes.bgmVolume = 42;
+        panel.onVolumeEnd("bgmVolume");
+        const bgmVolume = ConfigManager.bgmVolume;
+        const clamped = panel.volumes.bgmVolume;
+
+        panel.initializeVariables();
+
+        return {
+          available: panel.available,
+          alwaysDash,
+          commandRemember,
+          bgmVolume,
+          clamped,
+          refreshedBgm: panel.volumes.bgmVolume,
+        };
+      } finally {
+        ConfigManager.alwaysDash = original.alwaysDash;
+        ConfigManager.commandRemember = original.commandRemember;
+        ConfigManager.bgmVolume = original.bgmVolume;
+        ConfigManager.save();
+      }
+    });
+
+    assert.equal(result.available, true);
+    assert.equal(result.alwaysDash, true);
+    assert.equal(result.commandRemember, true);
+    assert.equal(result.bgmVolume, 42);
+    assert.equal(result.clamped, 42);
+    assert.equal(result.refreshedBgm, 42);
+  });
+
   test("独立窗口：standalone.html 加载并代理游戏全局", async () => {
     const result = await page.evaluate(async () => {
       const waitFor = (check, timeout = 20000, interval = 100) =>
