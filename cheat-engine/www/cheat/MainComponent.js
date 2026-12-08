@@ -137,7 +137,7 @@ export default {
     this.releaseCurrentKey();
 
     if (!isStandaloneCheat()) {
-      CheatWindowPopout.close();
+      CheatWindowPopout.closeForGameShutdown();
     }
     window.removeEventListener("keydown", this.onGlobalKeyDown, true);
     window.removeEventListener("keyup", this.onGlobalKeyUp, true);

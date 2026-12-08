@@ -135,6 +135,49 @@ test("CheatModal：cardStyle 与组件名到导航项的映射", () => {
   );
 });
 
+test("CheatModal：独立窗口铺满视口且不改写游戏内几何", () => {
+  const modal = makeModal({
+    geometry: { x: 10, y: 20, width: 500, height: 400 },
+  });
+
+  globalThis.window = { __CHEAT_STANDALONE__: true };
+
+  try {
+    assert.deepEqual(CheatModal.computed.cardStyle.call(modal), {
+      left: "0px",
+      top: "0px",
+      width: "100%",
+      height: "100%",
+      minWidth: "0px",
+      minHeight: "0px",
+      maxWidth: "none",
+      maxHeight: "none",
+      resize: "none",
+    });
+
+    // 独立窗口里拖动条不生效
+    modal.startDrag({
+      button: 0,
+      target: { closest: () => null },
+    });
+    assert.equal(modal.__dragState, undefined);
+
+    // 读到游戏内几何但只记下来，不覆盖当前 geometry
+    modal.applyPanelState({
+      geometry: { x: 5, y: 6, width: 700, height: 500 },
+    });
+    assert.equal(modal.geometry.x, 10);
+    assert.equal(modal.geometry.width, 500);
+
+    // 写回时保持游戏内原有几何，避免全屏尺寸污染嵌入窗口
+    assert.deepEqual(modal.getPanelStateSnapshot(), {
+      geometry: { x: 5, y: 6, width: 700, height: 500 },
+    });
+  } finally {
+    delete globalThis.window;
+  }
+});
+
 test("CheatModal：根节点 / 聚焦 / 几何信息收敛", () => {
   const focused = [];
   const element = {

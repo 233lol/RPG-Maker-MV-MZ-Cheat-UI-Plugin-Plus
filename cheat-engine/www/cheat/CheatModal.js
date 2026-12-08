@@ -28,6 +28,10 @@ import GameOptionsPanel from "./panels/GameOptionsPanel.js";
 import AppearancePanel from "./panels/AppearancePanel.js";
 import ShortcutPanel from "./panels/ShortcutPanel.js";
 
+function isStandaloneWindow() {
+  return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
+}
+
 export default {
   name: "CheatModal",
 
@@ -279,6 +283,21 @@ export default {
     },
 
     cardStyle() {
+      // 独立窗口：作弊卡片直接铺满整个子窗口，不再沿用游戏内窗口的位置和尺寸。
+      if (isStandaloneWindow()) {
+        return {
+          left: "0px",
+          top: "0px",
+          width: "100%",
+          height: "100%",
+          minWidth: "0px",
+          minHeight: "0px",
+          maxWidth: "none",
+          maxHeight: "none",
+          resize: "none",
+        };
+      }
+
       return {
         left: `${this.geometry.x}px`,
         top: `${this.geometry.y}px`,
@@ -488,6 +507,11 @@ export default {
     },
 
     startDrag(event) {
+      // 独立窗口铺满视口，拖动/缩放手柄没有意义，也避免写回游戏内几何信息。
+      if (isStandaloneWindow()) {
+        return;
+      }
+
       // 拖动条上的关闭按钮不能触发拖动
       if (event.button !== 0 || event.target.closest("button")) {
         return;
@@ -545,12 +569,26 @@ export default {
     },
 
     getPanelStateSnapshot() {
+      // 独立窗口不保存自己的全屏尺寸，否则会把游戏内窗口的位置/大小覆盖掉。
+      if (isStandaloneWindow()) {
+        return {
+          geometry: this.__savedGeometry || getDefaultGeometry(),
+        };
+      }
+
       return { geometry: this.geometry };
     },
 
     applyPanelState(state) {
-      if (state.geometry) {
-        this.geometry = this.clampGeometry(state.geometry);
+      if (!state.geometry) {
+        return;
+      }
+
+      const geometry = this.clampGeometry(state.geometry);
+      this.__savedGeometry = geometry;
+
+      if (!isStandaloneWindow()) {
+        this.geometry = geometry;
       }
     },
 

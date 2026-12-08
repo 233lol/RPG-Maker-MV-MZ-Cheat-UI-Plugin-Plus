@@ -418,12 +418,21 @@ export function registerFeatureTools({ test, page }) {
 
         await waitFor(() => child.document.querySelector(".cheat-window"));
 
+        const card = child.document
+          .querySelector(".cheat-window")
+          .getBoundingClientRect();
+
         return {
           standalone: child.__CHEAT_STANDALONE__ === true,
           openerWorks: child.opener === window,
           playerShared: child.$gamePlayer === window.$gamePlayer,
           systemShared: child.$gameSystem === window.$gameSystem,
-          hasWindow: !!child.document.querySelector(".cheat-window"),
+          hasWindow: !!card,
+          fullSize:
+            Math.abs(card.width - child.innerWidth) <= 2 &&
+            Math.abs(card.height - child.innerHeight) <= 2,
+          inner: [child.innerWidth, child.innerHeight],
+          card: [card.width, card.height],
         };
       } finally {
         try {
@@ -439,6 +448,11 @@ export function registerFeatureTools({ test, page }) {
     assert.equal(result.playerShared, true);
     assert.equal(result.systemShared, true);
     assert.equal(result.hasWindow, true);
+    assert.equal(
+      result.fullSize,
+      true,
+      `独立窗口里的作弊菜单没有铺满：窗口 ${result.inner}，卡片 ${result.card}`,
+    );
   });
 
   test("鼠标点击传送：点击画布后角色移动到目标格", async () => {

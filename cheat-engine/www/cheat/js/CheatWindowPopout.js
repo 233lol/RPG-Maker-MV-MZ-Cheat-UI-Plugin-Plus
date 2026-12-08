@@ -13,6 +13,9 @@ const OPEN_FEATURES = "width=920,height=720,min_width=420,min_height=320";
 /** @type {any} */
 let popoutWindow = null;
 let restoring = false;
+let gameClosing = false;
+const boundWindows = new WeakSet();
+const boundNwWindows = new WeakSet();
 
 function getOpener() {
   return /** @type {any} */ (window);
@@ -24,7 +27,8 @@ function buildUrl() {
 }
 
 function restoreEmbeddedCheat() {
-  if (restoring) {
+  // 游戏主窗口正在关闭时不要再把嵌入窗口打开。
+  if (restoring || gameClosing) {
     return;
   }
 
@@ -65,6 +69,8 @@ export function isPopoutOpen() {
 }
 
 export function open() {
+  gameClosing = false;
+
   if (!isPopoutSupported()) {
     Alert.warn(t("alerts.popoutUnsupported"));
     return false;
@@ -79,6 +85,8 @@ export function open() {
 
     return true;
   }
+
+  bindGameShutdown();
 
   const opener = getOpener();
 
@@ -143,6 +151,19 @@ function watchClosedWindow() {
 }
 
 export function close() {
+  return destroyChildWindow();
+}
+
+/**
+ * 游戏主窗口关闭时调用：先标记关闭中（避免子窗口回调控件恢复嵌入窗口），
+ * 再关闭独立窗口。
+ */
+export function closeForGameShutdown() {
+  gameClosing = true;
+  return destroyChildWindow();
+}
+
+function destroyChildWindow() {
   const win = popoutWindow;
   popoutWindow = null;
   closeWatcherToken++;
@@ -157,5 +178,34 @@ export function close() {
   } catch (error) {
     console.warn("[cheat plugin] 关闭独立窗口失败", error);
     return false;
+  }
+}
+
+// 游戏窗口关闭 / 刷新时，子窗口不会自动跟着退出，需要主动关掉。
+function bindGameShutdown() {
+  try {
+    if (!boundWindows.has(window)) {
+      boundWindows.add(window);
+      window.addEventListener("beforeunload", closeForGameShutdown);
+    }
+  } catch (error) {
+    // 测试 / 非浏览器环境
+  }
+
+  try {
+    if (typeof nw === "object" && nw && nw.Window) {
+      const nwWindow = nw.Window.get();
+
+      if (
+        nwWindow &&
+        typeof nwWindow.on === "function" &&
+        !boundNwWindows.has(nwWindow)
+      ) {
+        boundNwWindows.add(nwWindow);
+        nwWindow.on("close", closeForGameShutdown);
+      }
+    }
+  } catch (error) {
+    // nw.Window.get() 不可用时只依赖 beforeunload
   }
 }

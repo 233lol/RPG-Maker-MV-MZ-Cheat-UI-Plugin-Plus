@@ -129,3 +129,104 @@ test("open：window.open 抛错时提示并清空引用", () => {
 test("close：没有子窗口时安全返回", () => {
   assert.equal(CheatWindowPopout.close(), false);
 });
+
+test("closeForGameShutdown：关闭独立窗口且不再恢复嵌入窗口", () => {
+  const calls = [];
+  let restored = 0;
+
+  const win = {
+    closed: false,
+    close() {
+      calls.push("close");
+      this.closed = true;
+    },
+    focus() {},
+  };
+
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+
+  const originalOpen = GeneralCheat.openCheatModal;
+  GeneralCheat.openCheatModal = () => {
+    restored++;
+  };
+
+  try {
+    assert.equal(CheatWindowPopout.open(), true);
+    assert.equal(CheatWindowPopout.closeForGameShutdown(), true);
+    assert.deepEqual(calls, ["close"]);
+    assert.equal(CheatWindowPopout.isPopoutOpen(), false);
+
+    // 子窗口 beforeunload 回调不能把嵌入窗口重新打开
+    globalThis.window.__CHEAT_POPOUT_CLOSED__();
+    assert.equal(restored, 0);
+  } finally {
+    GeneralCheat.openCheatModal = originalOpen;
+  }
+});
+
+test("游戏窗口关闭 / 刷新时同步关闭独立窗口", () => {
+  const listeners = {};
+  const nwHandlers = {};
+  let restored = 0;
+
+  const win = {
+    closed: false,
+    close() {
+      this.closed = true;
+    },
+    focus() {},
+  };
+
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+    addEventListener(type, handler) {
+      listeners[type] = handler;
+    },
+  };
+  globalThis.nw = {
+    Window: {
+      open() {},
+      get() {
+        return {
+          on(type, handler) {
+            nwHandlers[type] = handler;
+          },
+        };
+      },
+    },
+  };
+
+  const originalOpen = GeneralCheat.openCheatModal;
+  GeneralCheat.openCheatModal = () => {
+    restored++;
+  };
+
+  try {
+    assert.equal(CheatWindowPopout.open(), true);
+    assert.equal(typeof listeners.beforeunload, "function");
+    assert.equal(typeof nwHandlers.close, "function");
+
+    // beforeunload（刷新 / 关闭）先触发
+    listeners.beforeunload();
+    assert.equal(win.closed, true);
+    assert.equal(CheatWindowPopout.isPopoutOpen(), false);
+
+    // 再模拟 nw.js close 事件，重复调用仍然安全
+    assert.doesNotThrow(() => nwHandlers.close());
+
+    // 子窗口关闭回调不应恢复嵌入窗口
+    globalThis.window.__CHEAT_POPOUT_CLOSED__();
+    assert.equal(restored, 0);
+  } finally {
+    GeneralCheat.openCheatModal = originalOpen;
+  }
+});
