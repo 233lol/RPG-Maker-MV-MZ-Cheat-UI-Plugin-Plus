@@ -60,8 +60,11 @@ Vue 2 + Vuetify 2 迁移至 Vue 3，UI 框架已升级至 Vuetify 4。
 ```shell
 pnpm preview          # 默认 http://127.0.0.1:8080/preview/
 pnpm preview --port 9000
+pnpm preview --port 9000 --host 0.0.0.0   # 局域网其他设备访问
 ```
 
+- 从其他设备访问时用 `--host 0.0.0.0`，再打开 `http://<本机IP>:9000/preview/`；
+  直接访问 `/preview`（不带结尾斜杠）会自动重定向到 `/preview/`。
 - 使用 `preview/mock-game.js` 的演示数据（角色 / 物品 / 事件 / 开关变量 / 图片 / 计时器等），
   复用真实的 `cheat/init/setup.js` 挂载作弊界面。
 - 顶部工具栏可切换面板与界面语言；导航、面板状态、主题等交互与游戏内一致。

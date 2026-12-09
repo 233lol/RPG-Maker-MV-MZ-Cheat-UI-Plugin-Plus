@@ -5,6 +5,7 @@
 // 直接双击 preview/index.html。用法：
 //   pnpm preview
 //   pnpm preview --port 9000
+//   pnpm preview --port 9000 --host 0.0.0.0   # 允许局域网访问
 import { createReadStream, statSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
@@ -34,8 +35,9 @@ const MIME_TYPES = {
 
 /**
  * @param {string[]} argv
+ * @returns {{ port: number, host: string }}
  */
-function parseArgs(argv) {
+export function parseArgs(argv) {
   const options = { port: 8080, host: "127.0.0.1" };
 
   for (let index = 0; index < argv.length; index++) {
@@ -70,21 +72,31 @@ function parseArgs(argv) {
 }
 
 /**
+ * 把请求路径解析成「文件」或「目录补斜杠重定向」。
+ *
+ * 目录必须带结尾斜杠，否则 `./preview.css` 这类相对路径会被浏览器解析到
+ * 上一层（例如 /preview -> /preview.css），样式和脚本都会 404。
+ *
  * @param {string} urlPath
- * @returns {string | null}
+ * @param {string} [root]
+ * @returns {{ redirect: string } | { filePath: string } | null}
  */
-function resolveFile(urlPath) {
+export function resolveRequestPath(urlPath, root = ROOT) {
   let decoded;
 
   try {
-    decoded = decodeURIComponent(urlPath.split("?")[0]);
+    decoded = decodeURIComponent(String(urlPath || "/").split("?")[0]);
   } catch (error) {
     return null;
   }
 
-  const candidate = path.resolve(ROOT, `.${decoded}`);
+  if (!decoded.startsWith("/")) {
+    decoded = `/${decoded}`;
+  }
 
-  if (candidate !== ROOT && !candidate.startsWith(ROOT + path.sep)) {
+  const candidate = path.resolve(root, `.${decoded}`);
+
+  if (candidate !== root && !candidate.startsWith(root + path.sep)) {
     return null;
   }
 
@@ -92,49 +104,104 @@ function resolveFile(urlPath) {
     const stat = statSync(candidate);
 
     if (stat.isDirectory()) {
-      return resolveFile(`${decoded.replace(/\/?$/, "/")}index.html`);
+      if (!decoded.endsWith("/")) {
+        return { redirect: `${decoded}/` };
+      }
+
+      return resolveRequestPath(`${decoded}index.html`, root);
     }
 
-    return stat.isFile() ? candidate : null;
+    return stat.isFile() ? { filePath: candidate } : null;
   } catch (error) {
     return null;
   }
 }
 
-const server = createServer((request, response) => {
-  const filePath = resolveFile(request.url || "/");
-
-  if (!filePath) {
-    response.writeHead(404, { "Content-Type": "text/plain; charset=utf-8" });
-    response.end("404 Not Found");
-    return;
-  }
-
-  const type =
-    MIME_TYPES[path.extname(filePath).toLowerCase()] ||
-    "application/octet-stream";
-
-  response.writeHead(200, {
-    "Content-Type": type,
+/**
+ * @param {import("node:http").ServerResponse} response
+ * @param {number} status
+ * @param {Record<string, string>} headers
+ * @param {string} body
+ */
+function sendText(response, status, headers, body) {
+  response.writeHead(status, {
+    "Content-Type": "text/plain; charset=utf-8",
     "Cache-Control": "no-store",
+    ...headers,
   });
+  response.end(body);
+}
 
-  if (request.method === "HEAD") {
-    response.end();
-    return;
-  }
+export function createPreviewServer() {
+  return createServer((request, response) => {
+    const resolved = resolveRequestPath(request.url || "/");
 
-  createReadStream(filePath)
-    .on("error", () => {
-      response.destroy();
-    })
-    .pipe(response);
-});
+    if (!resolved) {
+      sendText(response, 404, {}, "404 Not Found");
+      return;
+    }
 
-const options = parseArgs(process.argv.slice(2));
-const previewUrl = `http://${options.host}:${options.port}/preview/`;
+    if ("redirect" in resolved) {
+      response.writeHead(302, {
+        Location: resolved.redirect,
+        "Cache-Control": "no-store",
+      });
+      response.end();
+      return;
+    }
 
-server.listen(options.port, options.host, () => {
-  console.log(`Cheat UI Preview: ${previewUrl}`);
-  console.log("按 Ctrl+C 停止。预览只展示界面，不连接真实游戏。");
-});
+    const filePath = resolved.filePath;
+    const type =
+      MIME_TYPES[path.extname(filePath).toLowerCase()] ||
+      "application/octet-stream";
+
+    response.writeHead(200, {
+      "Content-Type": type,
+      "Cache-Control": "no-store",
+    });
+
+    if (request.method === "HEAD") {
+      response.end();
+      return;
+    }
+
+    createReadStream(filePath)
+      .on("error", () => {
+        response.destroy();
+      })
+      .pipe(response);
+  });
+}
+
+/**
+ * @param {{ port?: number, host?: string }} [options]
+ */
+export function startPreviewServer(options = parseArgs([])) {
+  const port = options.port || 8080;
+  const host = options.host || "127.0.0.1";
+  const server = createPreviewServer();
+
+  return new Promise((resolve) => {
+    server.listen(port, host, () => {
+      const displayHost =
+        host === "0.0.0.0" || host === "::" ? "127.0.0.1" : host;
+
+      console.log(`Cheat UI Preview: http://${displayHost}:${port}/preview/`);
+
+      if (displayHost !== host) {
+        console.log(`局域网访问: http://<本机IP>:${port}/preview/`);
+      }
+
+      console.log("按 Ctrl+C 停止。预览只展示界面，不连接真实游戏。");
+      resolve(server);
+    });
+  });
+}
+
+const isMain =
+  typeof process.argv[1] === "string" &&
+  path.resolve(process.argv[1]) === fileURLToPath(import.meta.url);
+
+if (isMain) {
+  startPreviewServer(parseArgs(process.argv.slice(2)));
+}
