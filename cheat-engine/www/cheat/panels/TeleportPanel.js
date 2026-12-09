@@ -87,12 +87,12 @@ export default {
          :items-per-page-options="itemsPerPageOptions">
         <template #top>
             <search-field v-model="search" field-class=""></search-field>
-            <v-switch
+            <v-checkbox
                 v-model="excludeFullPath"
                 density="compact"
                 hide-details
                 :label="t('teleport.hideFullPath')">
-            </v-switch>
+            </v-checkbox>
         </template>
         <template
             #item.fullPath="{ item }">

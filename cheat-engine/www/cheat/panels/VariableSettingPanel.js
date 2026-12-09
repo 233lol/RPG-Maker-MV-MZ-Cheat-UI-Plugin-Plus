@@ -42,12 +42,12 @@ export default {
                 </refresh-button>
             </div>
             <div class="d-flex align-center px-3 pt-3 pb-3">
-                <v-switch
+                <v-checkbox
                     v-model="excludeNameless"
                     density="compact"
                     hide-details
                     :label="t('variable.hideNameless')">
-                </v-switch>
+                </v-checkbox>
                 <v-spacer></v-spacer>
                 <lock-filter-button v-model="lockFilter"></lock-filter-button>
                 <v-tooltip location="bottom">

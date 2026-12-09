@@ -51,13 +51,13 @@ export default {
                 <v-window-item value="attributes">
                     <v-card flat class="ma-0">
                         <v-card-actions class="pa-0">
-                            <v-switch
+                            <v-checkbox
                                 v-model="actor.godMode"
                                 density="compact"
                                 hide-details
                                 :label="t('stats.godMode')"
                                 @change="onGodModeChange(actor)">
-                            </v-switch>
+                            </v-checkbox>
                             <v-spacer></v-spacer>
                             <refresh-button
                                 variant="elevated"

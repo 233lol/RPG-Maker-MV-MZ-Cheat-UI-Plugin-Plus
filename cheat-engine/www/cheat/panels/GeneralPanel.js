@@ -60,22 +60,22 @@ export default {
     flat>
     <v-card-text 
         class="py-0 d-flex flex-wrap align-center">
-        <v-switch
+        <v-checkbox
             v-model="noClip"
             class="mr-4 flex-grow-0"
             density="compact"
             hide-details
             :label="t('general.noClip')"
             @change="onNoClipChange">
-        </v-switch>
-        <v-switch
+        </v-checkbox>
+        <v-checkbox
             v-model="mouseTeleport"
             class="flex-grow-0"
             density="compact"
             hide-details
             :label="t('general.mouseTeleport')"
             @change="onMouseTeleportChange">
-        </v-switch>
+        </v-checkbox>
     </v-card-text>
     
     <v-card-text class="py-0">
@@ -107,14 +107,14 @@ export default {
                 <span class="text-grey-lighten-1 align-self-center ml-2">{{speed.toFixed(1)}}</span>
             </template>
         </v-slider>
-        <v-switch
+        <v-checkbox
             v-model="fixSpeed"
             class="pt-0"
             hide-details
             density="compact"
             :label="t('general.fixedSpeed')"
             @change="onSpeedChange">
-        </v-switch>
+        </v-checkbox>
         
         <v-slider
             v-model="gameSpeed"
@@ -136,22 +136,22 @@ export default {
             </template>
         </v-slider>
         
-        <v-switch
+        <v-checkbox
             v-model="applyAllForGameSpeed"
             class="d-inline-flex pt-0 mr-4"
             hide-details
             density="compact"
             :label="t('general.allScenes')"
             @change="onApplyAllForGameSpeedChange">
-        </v-switch>
-        <v-switch
+        </v-checkbox>
+        <v-checkbox
             v-model="applyBattleForGameSpeed"
             class="d-inline-flex pt-0 mb-0"
             hide-details
             density="compact"
             :label="t('general.inBattle')"
             @change="onApplyBattleForGameSpeedChange">
-        </v-switch>
+        </v-checkbox>
     </v-card-text>
 
     <v-card-subtitle class="mt-3 font-weight-bold">{{ t("general.quickActions") }}</v-card-subtitle>

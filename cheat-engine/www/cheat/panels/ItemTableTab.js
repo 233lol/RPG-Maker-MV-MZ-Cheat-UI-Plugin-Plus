@@ -84,24 +84,24 @@ export default {
                     <v-col
                         cols="12"
                         md="4">
-                        <v-switch
+                        <v-checkbox
                             v-model="excludeNameless"
                             density="compact"
                             hide-details
                             :label="t('items.hideNameless')">
                         
-                        </v-switch>
+                        </v-checkbox>
                     </v-col>
                     <v-col
                         cols="12"
                         md="4">
-                        <v-switch
+                        <v-checkbox
                             v-model="onlyOwnedItems"
                             density="compact"
                             hide-details
                             :label="t('items.onlyOwned')">
                         
-                        </v-switch>
+                        </v-checkbox>
                     </v-col>
                     <v-col
                         cols="12"

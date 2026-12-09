@@ -92,6 +92,14 @@ body::-webkit-scrollbar {
 .v-select__selection {
   font-size: 13px;
 }
+
+/* 开关 / 复选框标签与字段字号对齐；筛选行不允许标签换行，
+   否则「只显示拥有的物品」这类文案会把工具栏挤成两行。 */
+.v-switch .v-label,
+.v-checkbox .v-label {
+  font-size: 13px;
+  white-space: nowrap;
+}
 .cheat-nav .v-list-item__prepend {
   width: 24px !important;
   min-width: 24px !important;

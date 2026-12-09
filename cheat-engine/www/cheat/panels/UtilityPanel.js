@@ -207,12 +207,12 @@ export default {
                 :label="t('utility.timerSeconds')"
                 style="width: 120px; flex: 0 0 120px;"
                 @keydown.stop></v-text-field>
-            <v-switch
+            <v-checkbox
                 v-model="timerRunning"
                 density="compact"
                 hide-details
                 class="flex-grow-0"
-                :label="t('utility.timerRunning')"></v-switch>
+                :label="t('utility.timerRunning')"></v-checkbox>
             <v-btn size="small" color="primary" variant="flat" @click="applyTimer">
                 {{ t("utility.applyTimer") }}
             </v-btn>

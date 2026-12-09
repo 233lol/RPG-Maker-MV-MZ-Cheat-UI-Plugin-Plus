@@ -45,13 +45,13 @@ export default {
                 class="ma-0">
                 <v-card-actions
                     class="pa-0">
-                    <v-switch
+                    <v-checkbox
                         v-model="actor.onlyLearned"
                         density="compact"
                         hide-details
                         :label="t('skill.onlyLearned')"
                         @update:model-value="clampActorPage(actor)">
-                    </v-switch>
+                    </v-checkbox>
                     <v-spacer></v-spacer>
                     <refresh-button
                         variant="elevated"

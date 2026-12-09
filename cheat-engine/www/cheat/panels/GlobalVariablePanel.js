@@ -193,12 +193,12 @@ export default {
             <v-btn size="x-small" value="plugin">{{ t("globalVariable.filterPlugin") }} ({{ pluginCount }})</v-btn>
         </v-btn-toggle>
         <v-spacer></v-spacer>
-        <v-switch
+        <v-checkbox
             v-model="autoRefresh"
             density="compact"
             hide-details
             :label="t('globalVariable.autoRefresh')">
-        </v-switch>
+        </v-checkbox>
         <v-select
             v-model="refreshIntervalMs"
             :items="refreshIntervalOptions"

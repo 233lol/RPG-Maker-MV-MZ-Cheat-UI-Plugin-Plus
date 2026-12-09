@@ -46,13 +46,13 @@ export default {
     </v-row>
     <v-card-text
         class="pa-0 d-flex justify-space-between align-center">
-        <v-switch
+        <v-checkbox
             class="d-inline-flex"
             v-model="hideDesc"
             density="compact"
             hide-details
             :label="t('shortcut.hideDesc')">
-        </v-switch>
+        </v-checkbox>
         <v-tooltip
             location="bottom">
             <template #activator="{ props }">
