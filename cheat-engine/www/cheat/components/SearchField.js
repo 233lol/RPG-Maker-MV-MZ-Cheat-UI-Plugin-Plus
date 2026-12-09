@@ -44,9 +44,6 @@ export default {
 <v-text-field
     :model-value="modelValue"
     :label="resolvedLabel"
-    variant="solo"
-    bg-color="grey-darken-3"
-    density="compact"
     hide-details
     :clearable="clearable"
     :class="fieldClass"

@@ -104,9 +104,8 @@ export default {
         <v-select
             :model-value="itemsPerPage"
             :items="resolvedItemsPerPageOptions"
-            density="compact"
             hide-details
-            variant="outlined"
+            class="page-size-select"
             :style="{ width: selectWidth }"
             @update:model-value="$emit('update:itemsPerPage', $event)">
         </v-select>

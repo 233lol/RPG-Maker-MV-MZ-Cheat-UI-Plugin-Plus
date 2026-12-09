@@ -23,10 +23,7 @@ export default {
     <v-text-field
         ref="locationAliasField"
         :label="t('saveRecall.alias')"
-        variant="solo"
-        bg-color="grey-darken-3"
         v-model="locationAliasInput"
-        density="compact"
         hide-details
         @keydown="onLocationAliasKeyDown"
         @focus="$event.target.select()"

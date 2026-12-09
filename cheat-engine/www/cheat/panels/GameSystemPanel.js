@@ -50,8 +50,6 @@ export default {
                     :label="t('gameSystem.playtime')"
                     :hint="t('gameSystem.playtimeHint', { time: playtimeText })"
                     persistent-hint
-                    variant="outlined"
-                    density="compact"
                     @change="onPlaytimeChange"
                     @focus="$event.target.select()"
                     @keydown.stop>
@@ -63,8 +61,6 @@ export default {
                     type="number"
                     :min="0"
                     :label="t('gameSystem.steps')"
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     @change="onStepsChange"
                     @focus="$event.target.select()"
@@ -77,8 +73,6 @@ export default {
                     type="number"
                     :min="0"
                     :label="t('gameSystem.gold')"
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     class="mt-3"
                     @change="onGoldChange"
@@ -92,8 +86,6 @@ export default {
                     type="number"
                     :min="0"
                     :label="t('gameSystem.saveCount')"
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     class="mt-3"
                     @change="onCounterChange('saveCount')"
@@ -107,8 +99,6 @@ export default {
                     type="number"
                     :min="0"
                     :label="t('gameSystem.battleCount')"
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     class="mt-3"
                     @change="onCounterChange('battleCount')"
@@ -122,8 +112,6 @@ export default {
                     type="number"
                     :min="0"
                     :label="t('gameSystem.winCount')"
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     class="mt-3"
                     @change="onCounterChange('winCount')"
@@ -137,8 +125,6 @@ export default {
                     type="number"
                     :min="0"
                     :label="t('gameSystem.escapeCount')"
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     class="mt-3"
                     @change="onCounterChange('escapeCount')"
@@ -156,8 +142,6 @@ export default {
                     :model-value="mapText"
                     :label="t('gameSystem.currentMap')"
                     readonly
-                    variant="outlined"
-                    density="compact"
                     hide-details>
                 </v-text-field>
             </v-col>
@@ -166,8 +150,6 @@ export default {
                     :model-value="positionText"
                     :label="t('gameSystem.position')"
                     readonly
-                    variant="outlined"
-                    density="compact"
                     hide-details>
                 </v-text-field>
             </v-col>
@@ -176,8 +158,6 @@ export default {
                     :model-value="partySize"
                     :label="t('gameSystem.partySize')"
                     readonly
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     class="mt-3">
                 </v-text-field>
@@ -187,8 +167,6 @@ export default {
                     :model-value="engineText"
                     :label="t('gameSystem.engine')"
                     readonly
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     class="mt-3">
                 </v-text-field>

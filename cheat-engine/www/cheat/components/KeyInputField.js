@@ -9,9 +9,7 @@ export default {
 <v-text-field
     :model-value="showingText"
     :label="label"
-    :variant="variant"
     :bg-color="backgroundColor"
-    density="compact"
     hide-details
     @keydown.stop.prevent="onShortcutInput"
     @focus="$event.target.select()">
@@ -51,16 +49,6 @@ export default {
       default: "",
     },
 
-    solo: {
-      type: Boolean,
-      default: false,
-    },
-
-    outlined: {
-      type: Boolean,
-      default: false,
-    },
-
     backgroundColor: {
       type: String,
       default: undefined,
@@ -73,12 +61,6 @@ export default {
   },
 
   computed: {
-    variant() {
-      if (this.outlined) return "outlined";
-      if (this.solo) return "solo";
-      return undefined;
-    },
-
     // 清除按钮是否可用。
     //
     // 注意：按钮不用 v-if 隐藏，而是 visibility: hidden —— 因为它在字段的

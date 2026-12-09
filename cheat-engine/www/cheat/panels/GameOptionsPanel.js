@@ -31,7 +31,7 @@ export default {
     </div>
 
     <template v-else>
-        <v-card variant="tonal" class="mb-3">
+        <v-card variant="tonal" class="mb-2">
             <v-card-item class="py-1">
                 <template #prepend>
                     <v-icon size="small" class="mr-2">mdi-gamepad-variant-outline</v-icon>

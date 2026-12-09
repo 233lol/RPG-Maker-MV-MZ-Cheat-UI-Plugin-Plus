@@ -18,7 +18,7 @@ export default {
 <v-card flat class="ma-0 pa-0">
     <v-row>
         <v-col cols="12">
-            <v-card variant="outlined" color="primary" class="pa-2">
+            <v-card variant="tonal" color="primary" class="pa-2">
                 <v-row density="compact">
                     <v-col cols="4" class="text-center">
                         <div class="text-body-small text-grey">{{ t("teleport.currentMap") }}</div>
@@ -44,10 +44,7 @@ export default {
                 v-model="inputX"
                 label="X"
                 style="max-width: 100px; margin-top: 8px;"
-                density="compact"
-                bg-color="grey-darken-3"
                 hide-details
-                variant="outlined"
                 @focus="$event.target.select()"
                 @keydown.stop>
             </v-text-field>
@@ -59,10 +56,7 @@ export default {
                 v-model="inputY"
                 label="Y"
                 style="max-width: 100px; margin-top: 8px;"
-                density="compact"
-                bg-color="grey-darken-3"
                 hide-details
-                variant="outlined"
                 @focus="$event.target.select()"
                 @keydown.stop>
             </v-text-field>
@@ -74,7 +68,7 @@ export default {
             <v-btn
                 color="orange"
                 size="small"
-                variant="outlined"
+                variant="tonal"
                 @click="sameMapTeleport">
                 <v-icon start>mdi-map-marker-path</v-icon>
                 {{ t("teleport.currentTeleport") }}
@@ -93,12 +87,12 @@ export default {
          :items-per-page-options="itemsPerPageOptions">
         <template #top>
             <search-field v-model="search" field-class=""></search-field>
-            <v-checkbox
+            <v-switch
                 v-model="excludeFullPath"
                 density="compact"
                 hide-details
                 :label="t('teleport.hideFullPath')">
-            </v-checkbox>
+            </v-switch>
         </template>
         <template
             #item.fullPath="{ item }">

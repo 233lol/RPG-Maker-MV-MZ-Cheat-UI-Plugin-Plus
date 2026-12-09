@@ -67,9 +67,6 @@ export default {
                     item-title="title"
                     item-value="value"
                     :label="t('mapEvent.viewMode')"
-                    density="compact"
-                    variant="solo"
-                    bg-color="grey-darken-3"
                     hide-details
                     class="map-event__view-mode">
                 </v-select>
@@ -148,9 +145,6 @@ export default {
                         item-title="title"
                         item-value="value"
                         :label="t('mapEvent.markerJump')"
-                        density="compact"
-                        variant="solo"
-                        bg-color="grey-darken-3"
                         hide-details
                         class="map-event__marker-jump"
                         @update:model-value="focusMarker">
@@ -206,9 +200,6 @@ export default {
                 item-title="title"
                 item-value="value"
                 :label="t('mapEvent.minimapCornerLabel')"
-                density="compact"
-                variant="solo"
-                bg-color="grey-darken-3"
                 hide-details
                 class="map-event__minimap-field map-event__minimap-corner"
                 @update:model-value="onMinimapChange('corner', $event)">
@@ -219,9 +210,6 @@ export default {
                 min="160"
                 max="480"
                 :label="t('mapEvent.minimapWidth')"
-                density="compact"
-                variant="solo"
-                bg-color="grey-darken-3"
                 hide-details
                 class="map-event__minimap-number"
                 @keydown.stop
@@ -233,9 +221,6 @@ export default {
                 min="120"
                 max="360"
                 :label="t('mapEvent.minimapHeight')"
-                density="compact"
-                variant="solo"
-                bg-color="grey-darken-3"
                 hide-details
                 class="map-event__minimap-number"
                 @keydown.stop
@@ -247,9 +232,6 @@ export default {
                 item-title="title"
                 item-value="value"
                 :label="t('mapEvent.minimapMode')"
-                density="compact"
-                variant="solo"
-                bg-color="grey-darken-3"
                 hide-details
                 class="map-event__minimap-field"
                 @update:model-value="onMinimapChange('mode', $event)">
@@ -304,21 +286,15 @@ export default {
             <v-text-field
                 v-model="currentMapId"
                 :label="t('mapEvent.currentMapId')"
-                density="compact"
                 readonly
-                bg-color="grey-darken-3"
-                hide-details
-                variant="solo">
+                hide-details>
             </v-text-field>
         </v-col>
         <v-col cols="12" md="4">
             <v-text-field
                 v-model="readInterval"
                 :label="t('mapEvent.readInterval')"
-                density="compact"
-                bg-color="grey-darken-3"
                 hide-details
-                variant="solo"
                 @change="onReadIntervalChange"
                 @keydown.stop>
             </v-text-field>
@@ -360,8 +336,6 @@ export default {
                     item-title="title"
                     item-value="id"
                     :label="t('mapEvent.selectEvent')"
-                    density="compact"
-                    variant="outlined"
                     hide-details
                     @update:model-value="onEventSelectionChange"
                     @keydown.stop>
@@ -402,8 +376,6 @@ export default {
                     item-title="title"
                     item-value="id"
                     :label="t('mapEvent.selectCommonEvent')"
-                    density="compact"
-                    variant="outlined"
                     hide-details
                     clearable
                     class="mt-2"

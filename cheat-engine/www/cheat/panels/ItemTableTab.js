@@ -84,24 +84,24 @@ export default {
                     <v-col
                         cols="12"
                         md="4">
-                        <v-checkbox
+                        <v-switch
                             v-model="excludeNameless"
                             density="compact"
                             hide-details
                             :label="t('items.hideNameless')">
                         
-                        </v-checkbox>
+                        </v-switch>
                     </v-col>
                     <v-col
                         cols="12"
                         md="4">
-                        <v-checkbox
+                        <v-switch
                             v-model="onlyOwnedItems"
                             density="compact"
                             hide-details
                             :label="t('items.onlyOwned')">
                         
-                        </v-checkbox>
+                        </v-switch>
                     </v-col>
                     <v-col
                         cols="12"
@@ -112,8 +112,6 @@ export default {
                             item-title="title"
                             item-value="value"
                             :label="t('items.filterType')"
-                            density="compact"
-                            variant="outlined"
                             hide-details
                             @keydown.stop>
                         </v-select>
@@ -126,10 +124,7 @@ export default {
                 style="width: 60px;"
                 class="inline-field"
                 hide-details
-                variant="solo"
-                bg-color="grey-darken-3"
                 v-model="item.amount"
-                density="compact"
                 @change="onItemChange(item)"
                 @focus="$event.target.select()"
                 @keydown.stop>

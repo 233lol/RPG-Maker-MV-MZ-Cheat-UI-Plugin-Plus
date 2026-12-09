@@ -60,30 +60,28 @@ export default {
     flat>
     <v-card-text 
         class="py-0 d-flex flex-wrap align-center">
-        <v-checkbox
+        <v-switch
             v-model="noClip"
             class="mr-4 flex-grow-0"
             density="compact"
             hide-details
             :label="t('general.noClip')"
             @change="onNoClipChange">
-        </v-checkbox>
-        <v-checkbox
+        </v-switch>
+        <v-switch
             v-model="mouseTeleport"
             class="flex-grow-0"
             density="compact"
             hide-details
             :label="t('general.mouseTeleport')"
             @change="onMouseTeleportChange">
-        </v-checkbox>
+        </v-switch>
     </v-card-text>
     
     <v-card-text class="py-0">
         <v-text-field
             v-model="gold"
             :label="t('general.gold')"
-            variant="outlined"
-            density="compact"
             hide-details
             @change="onGoldChange"
             @focus="$event.target.select()"
@@ -98,7 +96,6 @@ export default {
             :max="maxSpeed"
             :step="stepSpeed"
             :thumb-label="true"
-            thumb-color="red"
             hide-details
             @end="onSpeedChange">
             <template #prepend>
@@ -110,14 +107,14 @@ export default {
                 <span class="text-grey-lighten-1 align-self-center ml-2">{{speed.toFixed(1)}}</span>
             </template>
         </v-slider>
-        <v-checkbox
+        <v-switch
             v-model="fixSpeed"
             class="pt-0"
             hide-details
             density="compact"
             :label="t('general.fixedSpeed')"
             @change="onSpeedChange">
-        </v-checkbox>
+        </v-switch>
         
         <v-slider
             v-model="gameSpeed"
@@ -126,7 +123,6 @@ export default {
             :step="stepGameSpeed"
             class="mt-3"
             :thumb-label="true"
-            thumb-color="red"
             hide-details
             @end="onGameSpeedChange">
             <template #prepend>
@@ -140,22 +136,22 @@ export default {
             </template>
         </v-slider>
         
-        <v-checkbox
+        <v-switch
             v-model="applyAllForGameSpeed"
-            class="d-inline-flex pt-0"
+            class="d-inline-flex pt-0 mr-4"
             hide-details
             density="compact"
             :label="t('general.allScenes')"
             @change="onApplyAllForGameSpeedChange">
-        </v-checkbox>
-        <v-checkbox
+        </v-switch>
+        <v-switch
             v-model="applyBattleForGameSpeed"
-            class="d-inline-flex ml-2 pt-0 mb-0"
+            class="d-inline-flex pt-0 mb-0"
             hide-details
             density="compact"
             :label="t('general.inBattle')"
             @change="onApplyBattleForGameSpeedChange">
-        </v-checkbox>
+        </v-switch>
     </v-card-text>
 
     <v-card-subtitle class="mt-3 font-weight-bold">{{ t("general.quickActions") }}</v-card-subtitle>
@@ -254,7 +250,6 @@ export default {
                 <v-textarea
                     v-model="replInput"
                     :label="t('general.repl.input')"
-                    variant="outlined"
                     auto-grow
                     rows="10"
                     hide-details
@@ -269,7 +264,6 @@ export default {
                 <div class="mt-3 mb-1 text-body-small">{{ t("general.repl.output") }}</div>
                 <v-textarea
                     :model-value="replOutputText"
-                    variant="outlined"
                     auto-grow
                     rows="23"
                     readonly

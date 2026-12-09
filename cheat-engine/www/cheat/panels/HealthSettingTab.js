@@ -19,13 +19,10 @@ export default {
         <template #item.hp="{ item }">
             <div class="d-flex align-center" style="gap: 2px; white-space: nowrap;">
                 <v-text-field
-                    bg-color="grey-darken-3"
                     class="inline-field"
                     style="width: 70px; flex: none;"
                     hide-details
-                    variant="solo"
                     v-model="item.hp.hp"
-                    density="compact"
                     @change.stop="onDataChange"
                     @focus="$event.target.select()"
                     @keydown.stop>
@@ -36,13 +33,10 @@ export default {
         <template #item.mp="{ item }">
             <div class="d-flex align-center" style="gap: 2px; white-space: nowrap;">
                 <v-text-field
-                    bg-color="grey-darken-3"
                     class="inline-field"
                     style="width: 70px; flex: none;"
                     hide-details
-                    variant="solo"
                     v-model="item.mp.mp"
-                    density="compact"
                     @change.stop="onDataChange"
                     @focus="$event.target.select()"
                     @keydown.stop>
@@ -53,13 +47,10 @@ export default {
         <template #item.tp="{ item }">
             <div class="d-flex align-center" style="gap: 2px; white-space: nowrap;">
                 <v-text-field
-                    bg-color="grey-darken-3"
                     class="inline-field"
                     style="width: 70px; flex: none;"
                     hide-details
-                    variant="solo"
                     v-model="item.tp.tp"
-                    density="compact"
                     @change.stop="onDataChange"
                     @focus="$event.target.select()"
                     @keydown.stop>

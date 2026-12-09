@@ -54,7 +54,7 @@ export default {
                3. 宽度不能写死 —— 框里只有 14px 放字时「56」会被切成「5」，
                   所以宽度交给 numFieldStyle() 按位数精算（1 位 36px，每多 1 位 +9.5px）。 -->
         <div class="d-flex align-center flex-wrap ga-2 mt-1">
-            <v-checkbox
+            <v-switch
                 v-model="settings.autoOnSave"
                 density="compact"
                 hide-details
@@ -64,13 +64,11 @@ export default {
                 <template #label>
                     <span class="text-body-small">{{ t("saveBackup.autoOnSave") }}</span>
                 </template>
-            </v-checkbox>
+            </v-switch>
             <div class="d-flex align-center ga-1">
                 <span class="text-body-small text-grey-lighten-1">{{ t("saveBackup.every") }}</span>
                 <v-text-field
                     v-model="intervalText"
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     type="number"
                     class="cheat-save-backup-num"
@@ -89,8 +87,6 @@ export default {
                 <span class="text-body-small text-grey-lighten-1">{{ t("saveBackup.keepPerSlot") }}</span>
                 <v-text-field
                     v-model="keepText"
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     type="number"
                     class="cheat-save-backup-num"
@@ -189,11 +185,8 @@ export default {
                 </search-field>
                 <v-select
                     :label="t('saveBackup.slot')"
-                    variant="solo"
-                    bg-color="grey-darken-3"
                     v-model="slotFilter"
                     :items="slotOptions"
-                    density="compact"
                     hide-details
                     style="max-width: 120px;">
                 </v-select>

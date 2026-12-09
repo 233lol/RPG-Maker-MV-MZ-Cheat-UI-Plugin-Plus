@@ -51,13 +51,13 @@ export default {
                 <v-window-item value="attributes">
                     <v-card flat class="ma-0">
                         <v-card-actions class="pa-0">
-                            <v-checkbox
+                            <v-switch
                                 v-model="actor.godMode"
                                 density="compact"
                                 hide-details
                                 :label="t('stats.godMode')"
                                 @change="onGodModeChange(actor)">
-                            </v-checkbox>
+                            </v-switch>
                             <v-spacer></v-spacer>
                             <refresh-button
                                 variant="elevated"
@@ -71,8 +71,6 @@ export default {
                                 <v-text-field
                                     :label="t('stats.name')"
                                     v-model="actor.name"
-                                    variant="outlined"
-                                    density="compact"
                                     hide-details
                                     @change="onNameChange(actor)"
                                     @focus="$event.target.select()"
@@ -82,8 +80,6 @@ export default {
                                 <v-text-field
                                     :label="t('stats.nickname')"
                                     v-model="actor.nickname"
-                                    variant="outlined"
-                                    density="compact"
                                     hide-details
                                     @change="onNicknameChange(actor)"
                                     @focus="$event.target.select()"
@@ -93,8 +89,6 @@ export default {
                         <v-textarea
                             :label="t('stats.profile')"
                             v-model="actor.profile"
-                            variant="outlined"
-                            density="compact"
                             rows="2"
                             hide-details
                             class="mt-2"
@@ -107,8 +101,6 @@ export default {
                                     :label="t('stats.class')"
                                     :items="classOptions"
                                     :model-value="actor.classId"
-                                    variant="outlined"
-                                    density="compact"
                                     hide-details
                                     @update:model-value="onClassChange(actor, $event)">
                                 </v-select>
@@ -121,8 +113,6 @@ export default {
                                 <v-text-field
                                     :label="t('stats.level')"
                                     v-model="actor.level"
-                                    variant="outlined"
-                                    density="compact"
                                     hide-details
                                     @change="onLevelChange(actor)"
                                     @focus="$event.target.select()"
@@ -132,8 +122,6 @@ export default {
                                 <v-text-field
                                     :label="t('stats.exp')"
                                     v-model="actor.exp"
-                                    variant="outlined"
-                                    density="compact"
                                     hide-details
                                     @change="onExpChange(actor)"
                                     @focus="$event.target.select()"
@@ -151,8 +139,6 @@ export default {
                                 <v-text-field
                                     :label="paramNames[paramIdx]"
                                     v-model="actor.param[paramIdx]"
-                                    variant="outlined"
-                                    density="compact"
                                     hide-details
                                     @change="onParamChange(actor, paramIdx)"
                                     @focus="$event.target.select()"
@@ -186,8 +172,6 @@ export default {
                                 <v-select
                                     :items="slot.options"
                                     :model-value="slot.equipId"
-                                    variant="outlined"
-                                    density="compact"
                                     hide-details
                                     @update:model-value="onEquipChange(actor, slot, $event)">
                                 </v-select>
@@ -227,8 +211,6 @@ export default {
                                 v-model="actor.stateToAdd"
                                 :items="actor.availableStateOptions"
                                 :label="t('stats.statePlaceholder')"
-                                variant="outlined"
-                                density="compact"
                                 hide-details
                                 clearable></v-select>
                             <v-btn

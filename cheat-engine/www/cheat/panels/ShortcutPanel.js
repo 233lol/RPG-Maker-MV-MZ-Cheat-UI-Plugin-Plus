@@ -38,9 +38,6 @@ export default {
             <key-input-field
                 v-model="shortcutSearch"
                 :label="t('shortcut.label')"
-                solo
-                density="compact"
-                bg-color="grey-darken-3"
                 hide-details
                 combining-key-alone
                 @change="onShortcutSearchChange">
@@ -49,13 +46,13 @@ export default {
     </v-row>
     <v-card-text
         class="pa-0 d-flex justify-space-between align-center">
-        <v-checkbox
+        <v-switch
             class="d-inline-flex"
             v-model="hideDesc"
             density="compact"
             hide-details
             :label="t('shortcut.hideDesc')">
-        </v-checkbox>
+        </v-switch>
         <v-tooltip
             location="bottom">
             <template #activator="{ props }">
@@ -88,9 +85,6 @@ export default {
                 v-model="item.shortcut"
                 :deletable="!item.necessary"
                 :label="item.shortcut.isEmpty() ? t('shortcut.unassigned') : t('shortcut.label')"
-                solo
-                density="compact"
-                bg-color="grey-darken-3"
                 :combining-key-alone="item.combiningKeyAlone"
                 hide-details
                 @change="onShortcutChange($event, item)">
@@ -129,8 +123,6 @@ export default {
                                 md="3">
                                 <v-text-field
                                     v-model="item.param[paramKey].value"
-                                    variant="outlined"
-                                    density="compact"
                                     hide-details
                     @change="onParameterChange($event, item, paramKey)"
                     :label="item.paramDesc[paramKey].name"

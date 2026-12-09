@@ -185,7 +185,7 @@ export default {
             v-if="isRoot"
             v-model="rootFilter"
             density="compact"
-            variant="outlined"
+            variant="tonal"
             divided
             mandatory>
             <v-btn size="x-small" value="all">{{ t("globalVariable.filterAll") }}</v-btn>
@@ -193,18 +193,16 @@ export default {
             <v-btn size="x-small" value="plugin">{{ t("globalVariable.filterPlugin") }} ({{ pluginCount }})</v-btn>
         </v-btn-toggle>
         <v-spacer></v-spacer>
-        <v-checkbox
+        <v-switch
             v-model="autoRefresh"
             density="compact"
             hide-details
             :label="t('globalVariable.autoRefresh')">
-        </v-checkbox>
+        </v-switch>
         <v-select
             v-model="refreshIntervalMs"
             :items="refreshIntervalOptions"
-            density="compact"
             hide-details
-            variant="outlined"
             style="width: 100px;"
             :disabled="!autoRefresh">
         </v-select>
@@ -279,10 +277,7 @@ export default {
                 <template v-else-if="item.isEditable && !item.fullPath">
                     <v-text-field
                         :model-value="item.valueText"
-                        density="compact"
                         hide-details
-                        variant="solo"
-                        bg-color="grey-darken-3"
                         class="inline-field"
                         style="width: 150px;"
                         @change="onValueInput(item, $event.target.value)"
@@ -435,15 +430,12 @@ export default {
                     v-if="jsonDialog.requireKey"
                     v-model="jsonDialog.keyText"
                     :label="t('globalVariable.propertyName')"
-                    variant="outlined"
-                    density="compact"
                     hide-details
                     class="mb-2"
                     @keydown.stop>
                 </v-text-field>
                 <v-textarea
                     v-model="jsonDialog.text"
-                    variant="outlined"
                     rows="14"
                     auto-grow
                     hide-details
@@ -486,8 +478,6 @@ export default {
                             type="number"
                             min="1"
                             :label="t('globalVariable.maxDepth')"
-                            variant="outlined"
-                            density="compact"
                             hide-details
                             @keydown.stop>
                         </v-text-field>
@@ -498,8 +488,6 @@ export default {
                             type="number"
                             min="1"
                             :label="t('globalVariable.maxKeysPerNode')"
-                            variant="outlined"
-                            density="compact"
                             hide-details
                             @keydown.stop>
                         </v-text-field>
@@ -510,8 +498,6 @@ export default {
                             type="number"
                             min="1"
                             :label="t('globalVariable.maxResults')"
-                            variant="outlined"
-                            density="compact"
                             hide-details
                             @keydown.stop>
                         </v-text-field>
@@ -522,8 +508,6 @@ export default {
                             type="number"
                             min="1"
                             :label="t('globalVariable.maxNodes')"
-                            variant="outlined"
-                            density="compact"
                             hide-details
                             @keydown.stop>
                         </v-text-field>
@@ -534,8 +518,6 @@ export default {
                             type="number"
                             min="1"
                             :label="t('globalVariable.maxTimeMs')"
-                            variant="outlined"
-                            density="compact"
                             hide-details
                             @keydown.stop>
                         </v-text-field>

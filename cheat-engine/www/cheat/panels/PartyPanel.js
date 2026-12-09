@@ -101,8 +101,6 @@ export default {
             v-model="selectedAddId"
             :items="availableOptions"
             :label="t('party.addPlaceholder')"
-            variant="outlined"
-            density="compact"
             hide-details></v-select>
         <v-btn
             class="ml-2"

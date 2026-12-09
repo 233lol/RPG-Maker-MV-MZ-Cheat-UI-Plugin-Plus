@@ -36,7 +36,7 @@ export default {
         <refresh-button @click="initializeVariables"></refresh-button>
     </div>
 
-    <v-card variant="tonal" class="mb-3">
+    <v-card variant="tonal" class="mb-2">
         <v-card-item class="py-1">
             <template #prepend>
                 <v-icon size="small" class="mr-2">mdi-image-multiple-outline</v-icon>
@@ -87,7 +87,7 @@ export default {
         </div>
     </v-card>
 
-    <v-card variant="tonal" class="mb-3">
+    <v-card variant="tonal" class="mb-2">
         <v-card-item class="py-1">
             <template #prepend>
                 <v-icon size="small" class="mr-2">mdi-auto-fix</v-icon>
@@ -140,7 +140,7 @@ export default {
         </v-list>
     </v-card>
 
-    <v-card variant="tonal" class="mb-3">
+    <v-card variant="tonal" class="mb-2">
         <v-card-item class="py-1">
             <template #prepend>
                 <v-icon size="small" class="mr-2">mdi-volume-high</v-icon>
@@ -203,18 +203,16 @@ export default {
                 v-model.number="timerInput"
                 type="number"
                 min="0"
-                density="compact"
-                variant="outlined"
                 hide-details
                 :label="t('utility.timerSeconds')"
                 style="width: 120px; flex: 0 0 120px;"
                 @keydown.stop></v-text-field>
-            <v-checkbox
+            <v-switch
                 v-model="timerRunning"
                 density="compact"
                 hide-details
                 class="flex-grow-0"
-                :label="t('utility.timerRunning')"></v-checkbox>
+                :label="t('utility.timerRunning')"></v-switch>
             <v-btn size="small" color="primary" variant="flat" @click="applyTimer">
                 {{ t("utility.applyTimer") }}
             </v-btn>

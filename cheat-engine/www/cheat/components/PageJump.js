@@ -11,7 +11,6 @@ export default {
     type="number"
     :min="1"
     :max="pageCount"
-    density="compact"
     hide-details
     :aria-label="t('common.jumpToPage')"
     class="page-jump-input"

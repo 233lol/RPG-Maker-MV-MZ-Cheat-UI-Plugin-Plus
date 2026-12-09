@@ -129,8 +129,6 @@ export default {
                     item-title="title"
                     item-value="value"
                     :label="t('eventAnalyzer.eventType')"
-                    density="compact"
-                    variant="outlined"
                     hide-details
                     class="mb-2"
                     @update:model-value="onRootTypeChange">
@@ -142,8 +140,6 @@ export default {
                     item-title="name"
                     item-value="id"
                     :label="t('eventAnalyzer.map')"
-                    density="compact"
-                    variant="outlined"
                     hide-details
                     class="mb-2"
                     @update:model-value="onMapChange">
@@ -189,8 +185,6 @@ export default {
                         item-title="title"
                         item-value="value"
                         :label="t('eventAnalyzer.page')"
-                        density="compact"
-                        variant="outlined"
                         hide-details
                         class="event-analyzer__page"
                         @update:model-value="buildInspector">
@@ -254,8 +248,6 @@ export default {
                             <v-text-field
                                 v-else
                                 :model-value="row.value"
-                                density="compact"
-                                variant="outlined"
                                 hide-details
                                 class="event-analyzer__reference-value"
                                 @keydown.stop

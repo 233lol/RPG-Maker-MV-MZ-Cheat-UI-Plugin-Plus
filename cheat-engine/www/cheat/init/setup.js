@@ -78,6 +78,46 @@ app.use(
       VSnackbar: {
         attach: "#app",
       },
+      // 统一表单控件：紧凑填充框，背景与搜索框一致。
+      VTextField: {
+        variant: "solo",
+        bgColor: "grey-darken-3",
+        density: "compact",
+      },
+      VSelect: {
+        variant: "solo",
+        bgColor: "grey-darken-3",
+        density: "compact",
+      },
+      VAutocomplete: {
+        variant: "solo",
+        bgColor: "grey-darken-3",
+        density: "compact",
+      },
+      VTextarea: {
+        variant: "solo",
+        bgColor: "grey-darken-3",
+        density: "compact",
+      },
+      // 布尔设置统一用开关，尺寸与表单控件保持一致。
+      VSwitch: {
+        color: "primary",
+        density: "compact",
+        hideDetails: true,
+      },
+      VCheckbox: {
+        density: "compact",
+        hideDetails: true,
+      },
+      VSlider: {
+        color: "primary",
+        density: "compact",
+        hideDetails: true,
+      },
+      // 按钮默认使用小号，避免同一面板里 32 / 40 / 44px 混用。
+      VBtn: {
+        size: "small",
+      },
     },
   }),
 );

@@ -24,16 +24,14 @@ export default {
     flat>
     <v-card-subtitle class="text-body-small pb-0">{{ t("battle.title") }}</v-card-subtitle>
     <v-card-text class="pt-0 pb-2">
-        <v-checkbox
+        <v-switch
             v-model="disableRandomEncounter"
             hide-details
             density="compact"
             class="my-0 py-0"
+            :label="t('battle.disableRandomEncounter')"
             @change="onDisableRandomEncounterChange">
-            <template #label>
-                <span class="text-body-small">{{ t("battle.disableRandomEncounter") }}</span>
-            </template>
-        </v-checkbox>
+        </v-switch>
         <v-btn size="small" @click.prevent="encounterBattle">{{ t("battle.encounter") }}</v-btn>
         <v-btn size="small" @click.prevent="victory">{{ t("battle.victory") }}</v-btn>
         <v-btn size="small" @click.prevent="defeat">{{ t("battle.defeat") }}</v-btn>
@@ -106,8 +104,6 @@ export default {
                         v-model="row.stateToAdd"
                         :items="row.availableStateOptions"
                         :label="t('stats.statePlaceholder')"
-                        variant="outlined"
-                        density="compact"
                         hide-details
                         clearable></v-select>
                     <v-btn

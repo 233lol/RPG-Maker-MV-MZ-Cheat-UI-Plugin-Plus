@@ -42,12 +42,12 @@ export default {
                 </refresh-button>
             </div>
             <div class="d-flex align-center px-3 pt-3 pb-3">
-                <v-checkbox
+                <v-switch
                     v-model="excludeNameless"
                     density="compact"
                     hide-details
                     :label="t('variable.hideNameless')">
-                </v-checkbox>
+                </v-switch>
                 <v-spacer></v-spacer>
                 <lock-filter-button v-model="lockFilter"></lock-filter-button>
                 <v-tooltip location="bottom">
@@ -88,13 +88,10 @@ export default {
             </div>
             <v-text-field
                 v-else
-                bg-color="grey-darken-3"
                 class="inline-field"
                 style="width: 90px;"
                 hide-details
-                variant="solo"
                 :model-value="item.value"
-                density="compact"
                 @change="onItemChange(item, $event.target.value)"
                 @focus="$event.target.select()"
                 @keydown.stop>
@@ -133,7 +130,6 @@ export default {
             <v-card-text>
                 <v-textarea
                     v-model="jsonDialog.text"
-                    variant="outlined"
                     auto-grow
                     rows="12"
                     hide-details

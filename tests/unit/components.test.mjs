@@ -205,13 +205,11 @@ test("LockFilterButton：图标 / 高亮 / 菜单选择与标题", () => {
   assert.equal(LockFilterButton.props.size.default, "x-small");
 });
 
-test("KeyInputField：显示、可删除状态与样式变体", () => {
+test("KeyInputField：显示、可删除状态", () => {
   const key = Key.fromString("ctrl c");
   const panel = {
     modelValue: key,
     deletable: true,
-    outlined: false,
-    solo: false,
   };
 
   Object.assign(panel, KeyInputField.methods);
@@ -225,13 +223,6 @@ test("KeyInputField：显示、可删除状态与样式变体", () => {
   panel.deletable = true;
   panel.modelValue = Key.createEmpty();
   assert.equal(KeyInputField.computed.canDelete.call(panel), false);
-
-  assert.equal(KeyInputField.computed.variant.call(panel), undefined);
-  panel.outlined = true;
-  assert.equal(KeyInputField.computed.variant.call(panel), "outlined");
-  panel.outlined = false;
-  panel.solo = true;
-  assert.equal(KeyInputField.computed.variant.call(panel), "solo");
 });
 
 test("KeyInputField.onDeleteClick：只清除可删除的键，并同时 emit change", () => {

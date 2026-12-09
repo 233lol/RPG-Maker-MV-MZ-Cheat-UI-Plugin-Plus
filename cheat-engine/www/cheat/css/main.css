@@ -85,6 +85,13 @@ body::-webkit-scrollbar {
   padding: 0 !important;
   min-height: 24px !important;
 }
+
+/* 全局字段字号：搜索框、下拉框、文本域、表格内联输入框统一 13px，
+   避免同一面板里 16px / 12px 混用。 */
+.v-field__input,
+.v-select__selection {
+  font-size: 13px;
+}
 .cheat-nav .v-list-item__prepend {
   width: 24px !important;
   min-width: 24px !important;
@@ -121,13 +128,33 @@ body::-webkit-scrollbar {
   white-space: nowrap;
 }
 
-.page-jump-input .v-field__field {
-  min-height: 20px !important;
-  padding: 0 2px !important;
+/* 分页栏：每页条数与跳转输入框统一压到 32px，和分页按钮同一档。 */
+.page-size-select {
+  --v-input-control-height: 32px;
 }
+
+.page-size-select .v-field__input {
+  min-height: 26px;
+  padding: 0 6px;
+}
+
+.page-jump-input {
+  --v-input-control-height: 32px;
+}
+
+.page-jump-input .v-field__field {
+  min-height: 26px !important;
+  padding: 0 4px !important;
+}
+
+.page-jump-input .v-field__input {
+  min-height: 26px !important;
+  padding: 0 !important;
+}
+
 .page-jump-input input {
   padding: 0 2px !important;
-  font-size: 11px !important;
+  font-size: 12px !important;
 }
 
 /* global variable tree panel */
@@ -296,8 +323,8 @@ body > .v-overlay__content {
 }
 
 .message-log__size-mode {
-  max-width: 136px;
-  min-width: 120px;
+  max-width: 144px;
+  min-width: 126px;
 }
 
 .message-log__font-size,
@@ -360,8 +387,8 @@ body > .v-overlay__content {
 }
 
 .map-event__minimap-corner {
-  max-width: 136px;
-  min-width: 112px;
+  max-width: 144px;
+  min-width: 118px;
 }
 
 .map-event__minimap-number {
@@ -376,25 +403,6 @@ body > .v-overlay__content {
 .map-event__minimap-opacity {
   min-width: 140px;
   max-width: 180px;
-}
-
-/* 小地图设置 / 消息记录里的紧凑选项框：字号比正文输入框小一档，
-   这样窄框也不会把选项文字截断。 */
-.map-event__view-mode .v-field__input,
-.map-event__view-mode .v-select__selection,
-.map-event__marker-jump .v-field__input,
-.map-event__marker-jump .v-select__selection,
-.map-event__minimap-field .v-field__input,
-.map-event__minimap-field .v-select__selection,
-.map-event__minimap-number .v-field__input,
-.map-event__minimap-number input,
-.message-log__size-mode .v-field__input,
-.message-log__size-mode .v-select__selection,
-.message-log__font-size .v-field__input,
-.message-log__font-size input,
-.message-log__retention .v-field__input,
-.message-log__retention input {
-  font-size: 12px;
 }
 
 .cheat-minimap {
