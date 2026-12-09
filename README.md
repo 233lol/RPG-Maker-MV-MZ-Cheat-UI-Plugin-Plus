@@ -53,6 +53,23 @@ Vue 2 + Vuetify 2 迁移至 Vue 3，UI 框架已升级至 Vuetify 4。
 
 ![调试 REPL](assets/repl.png)
 
+## UI 预览（不需要游戏）
+
+没有测试游戏、也不想装 NW.js 时，可以在普通浏览器里查看完整界面：
+
+```shell
+pnpm preview          # 默认 http://127.0.0.1:8080/preview/
+pnpm preview --port 9000
+```
+
+- 使用 `preview/mock-game.js` 的演示数据（角色 / 物品 / 事件 / 开关变量 / 图片 / 计时器等），
+  复用真实的 `cheat/init/setup.js` 挂载作弊界面。
+- 顶部工具栏可切换面板与界面语言；导航、面板状态、主题等交互与游戏内一致。
+- **只用于人工查看界面，不是功能测试**：存档槽 / 时间机器依赖 NW.js 文件访问会显示提示，
+  地图在没有 tileset 素材时回退雷达视图，消息记录初始为空。
+- 设置写入预览页自己的 `localStorage`，不会影响真实游戏；`preview/` 不会打进 MV/MZ 压缩包。
+- 预览页面需要通过 HTTP 访问（ES Module 限制），不能直接双击 `preview/index.html`。
+
 ## 构建
 
 ### 前置要求
@@ -206,6 +223,8 @@ pnpm test:mz        # 只测 MZ
 | `cheat-engine/www/_cheat_initialize/mv/` | MV 替换用 `main.js` |
 | `cheat-engine/www/_cheat_initialize/mz/` | MZ 替换用 `main.js` |
 | `tools/` | Vendor 构建脚本 |
+| `tools/preview-server.mjs` | 浏览器 UI 预览用的零依赖静态服务器（`pnpm preview`） |
+| `preview/` | 浏览器 UI 预览页与 mock 游戏数据（不打包进 MV/MZ 压缩包） |
 | `tests/` | nw.js 无头端到端测试（需要测试游戏与 nwjs-sdk） |
 | `tests/unit/` | `node --test` 纯函数 / 设置迁移 / 启动逻辑单元测试（CI 可直接运行） |
 | `tests/unit/import-bootstrap.test.mjs` | 用 `node:vm` 执行 classic `init/import.js`，测试版本提示、错误过滤与重复加载保护 |

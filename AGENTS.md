@@ -9,6 +9,7 @@ make mz                  # build only MZ
 make dev                 # build both with the Vue dev build (warnings + Devtools)
 make prod                # switch back to the Vue production build and rebuild
 make check               # lint + format check + unit tests + typecheck (no game required)
+pnpm preview             # browser UI preview with mock data (no game / NW.js required)
 ```
 
 Output: `mv-<hash>.zip` and/or `mz-<hash>.zip`. Packing is done by `node tools/pack.mjs <mv|mz> <output.zip>` (fflate); MV archives are prefixed with `www/` (MV game root), MZ archives are not.
@@ -68,6 +69,8 @@ Code style: `pnpm run lint` (ESLint flat config), `pnpm run format` (Prettier), 
 | `cheat-engine/www/_cheat_initialize/mv/` | MV-specific `main.js` replacement |
 | `cheat-engine/www/_cheat_initialize/mz/` | MZ-specific `main.js` replacement |
 | `tools/` | Vendor build scripts (`build-shiki.mjs`, `copy-vue.mjs`, ...), `pack.mjs` (zip packaging), `Makefile` helpers (`gen-version.mjs`, `link-latest.mjs`, `clean.mjs`)|
+| `tools/preview-server.mjs` | Zero-dependency static server for `pnpm preview` (127.0.0.1 only) |
+| `preview/` | Browser UI preview page + mock RPG Maker data; not included in MV/MZ zips |
 | `tests/` | Headless MV/MZ tests (`tests/run.mjs`, `tests/lib/nw.mjs`, `tests/specs/*`) |
 | `tests/unit/` | `node --test` unit tests for pure helpers, settings migration, and classic-script bootstrap logic (`import-bootstrap.test.mjs` runs `init/import.js` in `node:vm`) (CI) |
 | `CHANGELOG.md` | Semver release history; bump together with `package.json` |

@@ -483,6 +483,62 @@ test("MainComponent.data：恢复上次面板 / 空输入状态", () => {
   assert.equal(data.currentComponentName.includes("-panel"), true);
 });
 
+test("MainComponent：浏览器预览模式自动显示并注册预览桥接", () => {
+  globalThis.window = { __CHEAT_PREVIEW__: true };
+
+  const data = MainComponent.data.call({});
+  assert.equal(data.preview, true);
+  assert.equal(data.show, true);
+
+  const opened = [];
+  const panel = makeMain({
+    preview: true,
+    show: true,
+    $refs: {
+      cheatModal: {
+        navTreeItems: [
+          { name: "General", icon: "", component: "general-panel" },
+          {
+            id: "settings",
+            name: "Settings",
+            icon: "",
+            children: [
+              { name: "Appearance", icon: "", component: "appearance-panel" },
+            ],
+          },
+        ],
+      },
+    },
+    openCheatModal(component) {
+      opened.push(component);
+    },
+  });
+
+  assert.equal(MainComponent.computed.shouldBlockGameInput.call(panel), false);
+  assert.deepEqual(panel.previewNavItems(), [
+    { component: "general-panel", name: "General" },
+    { component: "appearance-panel", name: "Appearance" },
+  ]);
+
+  panel.installPreviewBridge();
+  const bridge = globalThis.window.__CHEAT_PREVIEW_BRIDGE__;
+
+  assert.ok(bridge, "预览桥接应挂到 window");
+  assert.deepEqual(bridge.listPanels(), panel.previewNavItems());
+  bridge.openPanel("appearance-panel");
+  assert.deepEqual(opened, ["appearance-panel"]);
+  assert.equal(bridge.currentPanel(), "general-panel");
+  assert.ok(bridge.locales().some((item) => item.value === "en"));
+
+  const previousLocale = bridge.getLocale();
+  assert.equal(bridge.setLocale("en"), true);
+  assert.equal(bridge.getLocale(), "en");
+  bridge.setLocale(previousLocale);
+
+  // 没有 cheatModal ref 时返回空列表而不是抛错
+  assert.deepEqual(makeMain({ preview: true }).previewNavItems(), []);
+});
+
 test("MainComponent：关闭窗口直接卸载，只保留打开时的 CSS 淡入", () => {
   // 旧实现用 <v-fade-transition>，show=false 后还要等 0.3 秒 leave 动画才移除，
   // 期间窗口仍覆盖页面，看起来像「关不掉」。这里用源码断言防止回退。

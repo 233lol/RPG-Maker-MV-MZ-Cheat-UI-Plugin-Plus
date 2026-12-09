@@ -69,6 +69,17 @@ export default [
     },
   },
   {
+    files: ["preview/**/*.js"],
+    languageOptions: {
+      globals: {
+        ...globals.browser,
+      },
+    },
+    rules: {
+      "no-undef": "off",
+    },
+  },
+  {
     files: ["tools/**/*.mjs", "*.mjs", "eslint.config.mjs"],
     languageOptions: {
       globals: {

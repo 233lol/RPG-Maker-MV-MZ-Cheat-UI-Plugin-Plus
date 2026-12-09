@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Cheat UI Preview</title>
+    <link rel="stylesheet" href="./preview.css" />
+  </head>
+  <body>
+    <header class="preview-bar">
+      <div class="preview-title">Cheat UI <span>Preview</span></div>
+      <label class="preview-field">
+        <span>面板 / Panel</span>
+        <select id="preview-panel"></select>
+      </label>
+      <label class="preview-field">
+        <span>语言 / Language</span>
+        <select id="preview-locale"></select>
+      </label>
+      <span class="preview-badge">mock data · 非功能测试</span>
+      <button id="preview-reload" type="button">重新载入 / Reload</button>
+    </header>
+
+    <p class="preview-hint">
+      预览只展示界面：存档槽 / 时间机器需要 NW.js 文件访问，地图在没有 tileset
+      素材时回退雷达视图，其余面板使用演示数据。
+    </p>
+
+    <div id="app">
+      <v-app>
+        <v-main>
+          <main-component></main-component>
+        </v-main>
+      </v-app>
+    </div>
+
+    <script type="module" src="./preview.js"></script>
+  </body>
+</html>

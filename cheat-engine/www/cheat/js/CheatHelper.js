@@ -1040,6 +1040,11 @@ function initialize() {
 
 // 独立窗口只是游戏窗口的另一个 UI：设置已经由游戏窗口读取并应用，
 // 这里再跑一次会重复包装 SceneManager.updateScene / 启动第二个固定速度定时器。
-if (!(typeof window !== "undefined" && window.__CHEAT_STANDALONE__)) {
+// 浏览器预览没有引擎可补丁，同样跳过。
+const skipGameInit =
+  typeof window !== "undefined" &&
+  (window.__CHEAT_STANDALONE__ === true || window.__CHEAT_PREVIEW__ === true);
+
+if (!skipGameInit) {
   initialize();
 }

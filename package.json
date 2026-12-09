@@ -28,7 +28,8 @@
     "test": "node tools/ensure-cheat-artifacts.mjs && node tests/run.mjs",
     "test:mv": "node tools/ensure-cheat-artifacts.mjs && node tests/run.mjs mv",
     "test:mz": "node tools/ensure-cheat-artifacts.mjs && node tests/run.mjs mz",
-    "test:packaging": "node tests/run-packaging.mjs"
+    "test:packaging": "node tests/run-packaging.mjs",
+    "preview": "node tools/ensure-cheat-artifacts.mjs && node tools/preview-server.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

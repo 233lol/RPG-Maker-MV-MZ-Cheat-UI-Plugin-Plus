@@ -35,6 +35,44 @@ function isStandaloneWindow() {
   return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
 }
 
+function isPreviewWindow() {
+  return typeof window !== "undefined" && window.__CHEAT_PREVIEW__ === true;
+}
+
+// 预览页顶部有工具栏，默认窗口下移一点并限制高度，避免和工具栏叠在一起。
+function getInitialGeometry() {
+  const geometry = getDefaultGeometry();
+
+  if (!isPreviewWindow() || typeof window === "undefined") {
+    return geometry;
+  }
+
+  const top = previewTopOffset();
+  const height = Math.max(320, window.innerHeight - top - 12);
+
+  return { ...geometry, y: top, height };
+}
+
+function previewTopOffset() {
+  try {
+    if (typeof document !== "undefined") {
+      const bar = document.querySelector(".preview-bar");
+
+      if (bar) {
+        const height = bar.getBoundingClientRect().height;
+
+        if (Number.isFinite(height) && height > 0) {
+          return Math.ceil(height) + 10;
+        }
+      }
+    }
+  } catch (error) {
+    // 拿不到工具栏尺寸时使用固定偏移
+  }
+
+  return 56;
+}
+
 export default {
   name: "CheatModal",
 
@@ -158,7 +196,7 @@ export default {
 
   data() {
     return {
-      geometry: getDefaultGeometry(),
+      geometry: getInitialGeometry(),
       navWidth: 160,
       // 默认展开「物品」分组；分组用稳定 id（不是本地化名称），
       // 语言切换后展开状态不会对不上。
@@ -636,7 +674,7 @@ export default {
         return;
       }
 
-      if (state.geometry) {
+      if (state.geometry && !isPreviewWindow()) {
         const geometry = this.clampGeometry(state.geometry);
         this.__savedGeometry = geometry;
 

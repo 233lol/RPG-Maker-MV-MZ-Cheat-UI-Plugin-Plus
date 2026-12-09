@@ -17,9 +17,14 @@ import { Key } from "./js/KeyCodes.js";
 import * as CheatWindowPopout from "./js/CheatWindowPopout.js";
 import { installMessageHistory } from "./js/message/MessageLogRuntime.js";
 import { toggleMinimap } from "./js/map/MinimapSettings.js";
+import { getAvailableLocales, getLocale, setLocale } from "./js/strings.js";
 
 function isStandaloneCheat() {
   return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
+}
+
+function isPreview() {
+  return typeof window !== "undefined" && window.__CHEAT_PREVIEW__ === true;
 }
 
 function getInitialPanelName() {
@@ -62,14 +67,15 @@ export default {
     </cheat-modal>
     <alert-snackbar></alert-snackbar>
     <confirm-dialog></confirm-dialog>
-    <minimap-overlay v-if="!standalone"></minimap-overlay>
+    <minimap-overlay v-if="!standalone && !preview"></minimap-overlay>
 </div>`,
 
   data() {
     return {
       currentKey: Key.createEmpty(),
       standalone: isStandaloneCheat(),
-      show: isStandaloneCheat(),
+      preview: isPreview(),
+      show: isStandaloneCheat() || isPreview(),
       currentComponentName: getInitialPanelName(),
     };
   },
@@ -77,9 +83,10 @@ export default {
   computed: {
     // 地图事件面板需要边看地图边移动 / 点击游戏，其余面板打开时屏蔽游戏输入。
     shouldBlockGameInput() {
-      // 独立窗口和游戏不在同一个页面，不需要、也不应该去改游戏窗口的输入状态。
+      // 独立窗口 / 浏览器预览没有需要屏蔽的游戏输入。
       return (
         !isStandaloneCheat() &&
+        !this.preview &&
         this.show &&
         this.currentComponentName !== "map-event-panel"
       );
@@ -102,15 +109,27 @@ export default {
       if (value) {
         savePanelState("main-window", { lastPanel: value });
       }
+
+      if (this.preview && typeof document !== "undefined") {
+        document.dispatchEvent(
+          new CustomEvent("cheat-preview-panel-changed", {
+            detail: value || "",
+          }),
+        );
+      }
     },
   },
 
   created() {
     // 独立窗口里引擎钩子和函数补丁已经由游戏窗口安装过；再装一次会重复包装
     // DataManager / SceneManager，所以只接管本窗口的 UI。
+    // 浏览器预览没有引擎实例，同样跳过补丁，只保留消息记录占位对象。
     if (!isStandaloneCheat()) {
-      customizeRPGMakerFunctions();
-      installGameDataHooks();
+      if (!isPreview()) {
+        customizeRPGMakerFunctions();
+        installGameDataHooks();
+      }
+
       installMessageHistory(window);
       /** @type {any} */ (window).__CHEAT_TOGGLE_MINIMAP__ = () =>
         toggleMinimap();
@@ -138,11 +157,19 @@ export default {
   mounted() {
     this.setupInputGuard();
     document.addEventListener("focusin", this.onDocumentFocusIn, true);
+
+    if (this.preview) {
+      this.installPreviewBridge();
+    }
   },
 
   beforeUnmount() {
     setGameInputBlocked(false);
     this.releaseCurrentKey();
+
+    if (this.preview && typeof window !== "undefined") {
+      delete window.__CHEAT_PREVIEW_BRIDGE__;
+    }
 
     if (!isStandaloneCheat()) {
       CheatWindowPopout.closeForGameShutdown();
@@ -318,6 +345,47 @@ export default {
     // Ctrl 仍被当成按下）。这里先补 leave，再清空当前组合键。
     onWindowBlur() {
       this.releaseCurrentKey();
+    },
+
+    // 浏览器预览专用：把面板目录 / 语言切换暴露给 preview/ 页面工具栏。
+    // 只在 __CHEAT_PREVIEW__ 下注册，正常游戏不增加任何全局对象。
+    installPreviewBridge() {
+      if (typeof window === "undefined") {
+        return;
+      }
+
+      window.__CHEAT_PREVIEW_BRIDGE__ = {
+        listPanels: () => this.previewNavItems(),
+        currentPanel: () => this.currentComponentName,
+        openPanel: (component) => this.openCheatModal(component),
+        locales: () => getAvailableLocales(),
+        getLocale: () => getLocale(),
+        setLocale: (locale) => setLocale(locale),
+      };
+
+      if (typeof document !== "undefined") {
+        document.dispatchEvent(new CustomEvent("cheat-preview-ready"));
+      }
+    },
+
+    previewNavItems() {
+      const modal = this.$refs.cheatModal;
+      const items = [];
+      const walk = (list) => {
+        for (const item of Array.isArray(list) ? list : []) {
+          if (Array.isArray(item.children)) {
+            walk(item.children);
+          } else if (item.component) {
+            items.push({ component: item.component, name: item.name });
+          }
+        }
+      };
+
+      if (modal) {
+        walk(modal.navTreeItems);
+      }
+
+      return items;
     },
 
     openCheatModal(componentName) {

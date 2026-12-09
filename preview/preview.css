@@ -1,0 +1,110 @@
+/* 浏览器预览页自己的外观；作弊 UI 的样式来自 cheat/css/*.css。 */
+
+:root {
+  color-scheme: dark;
+}
+
+html,
+body {
+  margin: 0;
+  min-height: 100%;
+  background: #0b1017;
+  color: #e6edf3;
+  font-family:
+    "Roboto", "Noto Sans SC", "Microsoft YaHei", system-ui, sans-serif;
+}
+
+body {
+  padding: 0 16px 24px;
+}
+
+.preview-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1100;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 0;
+  background: linear-gradient(180deg, #0b1017 70%, rgba(11, 16, 23, 0.6));
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.preview-title {
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: #8ecdf7;
+}
+
+.preview-title span {
+  color: #7f8b99;
+  font-weight: 400;
+}
+
+.preview-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: #9aa7b5;
+}
+
+.preview-field select {
+  min-width: 150px;
+  max-width: 260px;
+  padding: 4px 8px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: #141c26;
+  color: #e6edf3;
+  font-size: 12px;
+}
+
+.preview-badge {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(142, 205, 247, 0.14);
+  color: #8ecdf7;
+  font-size: 11px;
+}
+
+#preview-reload {
+  margin-left: auto;
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 6px;
+  background: #141c26;
+  color: #e6edf3;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+#preview-reload:hover {
+  background: #1c2836;
+}
+
+.preview-hint {
+  margin: 12px 0 0;
+  max-width: 980px;
+  color: #7f8b99;
+  font-size: 12px;
+  line-height: 1.6;
+}
+
+.preview-error {
+  margin-top: 16px;
+  padding: 12px;
+  border-radius: 8px;
+  background: rgba(244, 67, 54, 0.12);
+  color: #ffb4ab;
+  white-space: pre-wrap;
+  font-size: 12px;
+}
+
+/* 作弊窗口是 position: fixed，导航栏留出顶部工具栏的空间即可。 */
+#app {
+  position: relative;
+  z-index: 10;
+}
