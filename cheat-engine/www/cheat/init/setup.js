@@ -115,6 +115,10 @@ app.use(
         density: "compact",
         hideDetails: true,
       },
+      // 标签页也用紧凑高度，减少面板顶部的空白。
+      VTabs: {
+        density: "compact",
+      },
       // 按钮默认使用小号，避免同一面板里 32 / 40 / 44px 混用。
       VBtn: {
         size: "small",

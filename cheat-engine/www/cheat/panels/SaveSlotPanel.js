@@ -125,7 +125,7 @@ export default {
     tableHeaders() {
       return [
         { title: t("saveSlots.slotHeader"), key: "slot", width: 92 },
-        { title: t("saveSlots.mapHeader"), key: "map" },
+        { title: t("saveSlots.mapHeader"), key: "map", minWidth: 150 },
         { title: t("saveSlots.playtimeHeader"), key: "playtime" },
         { title: t("saveSlots.savedAtHeader"), key: "savedAt" },
         { title: t("saveSlots.sizeHeader"), key: "size", width: 82 },

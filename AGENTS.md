@@ -88,7 +88,7 @@ New features that need on-disk state should use `cheat/js/SettingsPath.js` inste
 
 ## UI style
 
-- Form controls (`v-text-field` / `v-select` / `v-autocomplete` / `v-textarea`) get their look from the Vuetify defaults in `cheat/init/setup.js`: solo variant, `grey-darken-3` background, compact density, and the global 13px field font in `css/main.css`. Do not repeat `variant` / `density` / `bg-color` in panel templates; add a component-level default only when a whole new control class needs different styling.
+- Form controls (`v-text-field` / `v-select` / `v-autocomplete` / `v-textarea`) get their look from the Vuetify defaults in `cheat/init/setup.js`: solo variant, `grey-darken-3` background and compact density. `css/main.css` fixes the shared field size at 32px (10px label + 12px value) and the tab density stays compact. Do not repeat `variant` / `density` / `bg-color` in panel templates; add a component-level default only when a whole new control class needs different styling.
 - Compact filter/setting toggles use `v-checkbox` (`density="compact"`, `hide-details`), so their labels stay narrow in toolbars and table headers. The Switch table rows and the Game Options behavior list keep `v-switch` as a clearer on/off control.
 - Buttons default to `size="small"`; inline table actions use `size="x-small"`. Section cards use `variant="tonal"` with the same `mb-2` / `pa-2` spacing.
 - The pagination footer owns the shared page-size / page-jump sizing (`page-size-select`, `page-jump-input` in `css/main.css`). Keep new table pagination on `PaginationFooter` instead of hand-rolling controls.

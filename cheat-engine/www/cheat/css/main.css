@@ -86,18 +86,30 @@ body::-webkit-scrollbar {
   min-height: 24px !important;
 }
 
-/* 全局字段字号：搜索框、下拉框、文本域、表格内联输入框统一 13px，
-   避免同一面板里 16px / 12px 混用。 */
-.v-field__input,
-.v-select__selection {
-  font-size: 13px;
+/* 全局紧凑尺寸：字段统一 32px，高 10px 标签 + 12px 值；
+   复选框 / 开关行同高，避免同一面板里 40px / 16px 混用。 */
+.v-input {
+  --v-input-control-height: 32px;
 }
 
-/* 开关 / 复选框标签与字段字号对齐；筛选行不允许标签换行，
-   否则「只显示拥有的物品」这类文案会把工具栏挤成两行。 */
+.v-field__input {
+  min-height: 32px !important;
+  padding-top: 14px !important;
+  font-size: 12px !important;
+}
+
+.v-field-label {
+  font-size: 10px !important;
+}
+
+.v-select__selection {
+  font-size: 12px;
+}
+
+/* 复选框 / 开关标签同步缩小；筛选行不允许标签换行。 */
 .v-switch .v-label,
 .v-checkbox .v-label {
-  font-size: 13px;
+  font-size: 12px;
   white-space: nowrap;
 }
 .cheat-nav .v-list-item__prepend {
@@ -136,18 +148,23 @@ body::-webkit-scrollbar {
   white-space: nowrap;
 }
 
-/* 分页栏：每页条数与跳转输入框统一压到 32px，和分页按钮同一档。 */
+/* 表头不允许逐字换行（例如「地图」被挤成两行）。 */
+.v-data-table th .v-data-table-header__content {
+  white-space: nowrap;
+}
+
+/* 分页栏：每页条数与跳转输入框统一压到 28px，和分页按钮同一档。 */
 .page-size-select {
-  --v-input-control-height: 32px;
+  --v-input-control-height: 28px;
 }
 
 .page-size-select .v-field__input {
-  min-height: 26px;
-  padding: 0 6px;
+  min-height: 26px !important;
+  padding: 0 6px !important;
 }
 
 .page-jump-input {
-  --v-input-control-height: 32px;
+  --v-input-control-height: 28px;
 }
 
 .page-jump-input .v-field__field {
