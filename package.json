@@ -34,19 +34,19 @@
   "devDependencies": {
     "@eslint/js": "^10.0.1",
     "@mdi/font": "^7.4.47",
-    "@shikijs/core": "^4.6.0",
-    "@shikijs/engine-oniguruma": "^4.6.0",
-    "@shikijs/langs": "^4.6.0",
-    "@shikijs/themes": "^4.6.0",
+    "@shikijs/core": "^4.6.1",
+    "@shikijs/engine-oniguruma": "^4.6.1",
+    "@shikijs/langs": "^4.6.1",
+    "@shikijs/themes": "^4.6.1",
     "esbuild": "^0.28.2",
-    "eslint": "^10.14.0",
-    "fflate": "^0.8.3",
-    "globals": "^17.14.0",
-    "prettier": "^3.9.10",
-    "shiki": "^4.6.0",
+    "eslint": "^10.16.0",
+    "fflate": "^0.8.4",
+    "globals": "^17.15.0",
+    "prettier": "^3.10.2",
+    "shiki": "^4.6.1",
     "typescript": "^5.9.3",
-    "vue": "^3.5.44",
-    "vuetify": "^4.3.1"
+    "vue": "^3.5.47",
+    "vuetify": "^4.3.6"
   },
   "packageManager": "pnpm@12.16.1"
 }
