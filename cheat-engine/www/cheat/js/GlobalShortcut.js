@@ -14,6 +14,7 @@ import {
 import { ShortcutMap } from "./ShortcutHelper.js";
 import * as MouseTeleport from "./MouseTeleport.js";
 import { t } from "./strings.js";
+import { toggleMinimap } from "./map/MinimapSettings.js";
 
 // default shortcut settings
 const defaultShortcutSettings = {
@@ -31,6 +32,10 @@ const defaultShortcutSettings = {
 
   openMessageLog: {
     shortcut: "ctrl h",
+  },
+
+  toggleMinimap: {
+    shortcut: "alt n",
   },
 
   quickSave: {
@@ -167,6 +172,14 @@ const shortcutConfig = {
     descKey: "shortcutAction.openMessageLogDesc",
     enterAction(param) {
       GeneralCheat.toggleCheatModal("message-log-panel");
+    },
+  },
+
+  toggleMinimap: {
+    nameKey: "shortcutAction.toggleMinimap",
+    descKey: "shortcutAction.toggleMinimapDesc",
+    enterAction(param) {
+      toggleMinimap();
     },
   },
 

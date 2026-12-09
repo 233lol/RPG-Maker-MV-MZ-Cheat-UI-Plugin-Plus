@@ -1,4 +1,5 @@
 // @ts-check
+import SearchField from "../components/SearchField.js";
 import { MapEventClassifier } from "../js/map-event/classifier.js";
 import {
   SELF_SWITCH_KEYS,
@@ -12,6 +13,28 @@ import { markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
 import { KeyValueStorage } from "../js/KeyValueStorage.js";
 import { getCheatSettingsPath } from "../js/SettingsPath.js";
+import { getMapArtwork } from "../js/map/MapArtwork.js";
+import {
+  baseUnit,
+  cameraOrigin,
+  clamp,
+  clampCamera,
+  fitUnit,
+  pointerToTile,
+} from "../js/map/MapGeometry.js";
+import { readMapLayers, writeMapLayers } from "../js/map/MapLayers.js";
+import {
+  filterMarkers,
+  readMapMarkers,
+  readPartyMarkers,
+  readSavedPoints,
+} from "../js/map/MapMarkers.js";
+import {
+  MINIMAP_CORNERS,
+  readMinimapSettings,
+  writeMinimapSettings,
+} from "../js/map/MinimapSettings.js";
+import { drawMapScene } from "../js/map/MapScene.js";
 import { requireGameReady } from "../js/GameState.js";
 import { Alert } from "../js/AlertHelper.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
@@ -31,8 +54,110 @@ function getSharedSettingsStorage() {
 export default {
   name: "MapEventPanel",
 
+  components: { SearchField },
+
   template: `
 <v-card flat class="ma-0 pa-0">
+    <v-row class="mb-2 pa-0">
+        <v-col cols="12">
+            <div class="d-flex align-center flex-wrap ga-2">
+                <v-select
+                    v-model="viewMode"
+                    :items="viewModeItems"
+                    item-title="title"
+                    item-value="value"
+                    :label="t('mapEvent.viewMode')"
+                    density="compact"
+                    variant="outlined"
+                    hide-details
+                    class="map-event__view-mode">
+                </v-select>
+                <template v-if="viewMode === 'realistic'">
+                    <v-btn
+                        icon
+                        size="small"
+                        variant="text"
+                        :title="t('mapEvent.zoomOut')"
+                        :aria-label="t('mapEvent.zoomOut')"
+                        @click="zoomMap(1 / 1.15)">
+                        <v-icon size="small">mdi-magnify-minus</v-icon>
+                    </v-btn>
+                    <v-btn
+                        icon
+                        size="small"
+                        variant="text"
+                        :title="t('mapEvent.zoomIn')"
+                        :aria-label="t('mapEvent.zoomIn')"
+                        @click="zoomMap(1.15)">
+                        <v-icon size="small">mdi-magnify-plus</v-icon>
+                    </v-btn>
+                    <v-btn
+                        icon
+                        size="small"
+                        variant="text"
+                        :title="t('mapEvent.fit')"
+                        :aria-label="t('mapEvent.fit')"
+                        @click="fitMap">
+                        <v-icon size="small">mdi-fit-to-page-outline</v-icon>
+                    </v-btn>
+                    <v-btn
+                        icon
+                        size="small"
+                        variant="text"
+                        :color="followPlayer ? 'primary' : undefined"
+                        :title="t('mapEvent.follow')"
+                        :aria-label="t('mapEvent.follow')"
+                        @click="toggleFollow">
+                        <v-icon size="small">mdi-crosshairs-gps</v-icon>
+                    </v-btn>
+                    <v-menu location="bottom">
+                        <template #activator="{ props }">
+                            <v-btn
+                                v-bind="props"
+                                icon
+                                size="small"
+                                variant="text"
+                                :title="t('mapEvent.layers')"
+                                :aria-label="t('mapEvent.layers')">
+                                <v-icon size="small">mdi-layers-outline</v-icon>
+                            </v-btn>
+                        </template>
+                        <v-list density="compact">
+                            <v-list-item v-for="item in layerItems" :key="item.key">
+                                <v-checkbox
+                                    :model-value="mapLayers[item.key]"
+                                    :label="t(item.labelKey)"
+                                    density="compact"
+                                    hide-details
+                                    @update:model-value="onLayerToggle(item.key, $event)">
+                                </v-checkbox>
+                            </v-list-item>
+                        </v-list>
+                    </v-menu>
+                    <search-field
+                        v-model="mapSearch"
+                        :label="t('mapEvent.searchMarkers')"
+                        class="map-event__search"
+                        clearable>
+                    </search-field>
+                    <v-select
+                        v-if="markerOptions.length"
+                        :model-value="selectedMarker ? selectedMarker.id : null"
+                        :items="markerOptions"
+                        item-title="title"
+                        item-value="value"
+                        :label="t('mapEvent.markerJump')"
+                        density="compact"
+                        variant="outlined"
+                        hide-details
+                        class="map-event__marker-jump"
+                        @update:model-value="focusMarker">
+                    </v-select>
+                </template>
+            </div>
+        </v-col>
+    </v-row>
+
     <v-row class="mb-0 pa-0">
         <v-col cols="12">
             <canvas
@@ -40,12 +165,112 @@ export default {
                 :width="canvasWidth"
                 :height="canvasHeight"
                 :style="canvasStyle"
-                @click="onCanvasClick">
+                @click="onCanvasClick"
+                @wheel="onMapWheel">
             </canvas>
         </v-col>
     </v-row>
-    
-    <v-row class="mb-0 pa-0">
+
+    <v-card
+        v-if="viewMode === 'realistic' && selectedMarker"
+        variant="tonal"
+        class="mt-2 mb-2">
+        <div class="d-flex align-center flex-wrap ga-2 pa-2">
+            <v-icon size="small" color="primary">mdi-map-marker</v-icon>
+            <span class="text-body-medium">{{ selectedMarkerTitle }}</span>
+            <span class="text-caption text-grey">
+                {{ t("mapEvent.selectedHint") }}
+            </span>
+            <v-spacer></v-spacer>
+            <v-btn size="small" color="primary" @click="teleportSelectedMarker">
+                {{ t("mapEvent.teleportHere") }}
+            </v-btn>
+        </div>
+    </v-card>
+
+    <v-card variant="tonal" class="mb-2">
+        <div class="d-flex align-center flex-wrap ga-3 pa-2">
+            <v-switch
+                v-model="minimap.enabled"
+                :label="t('mapEvent.minimapEnabled')"
+                density="compact"
+                hide-details
+                class="map-event__minimap-switch"
+                @update:model-value="onMinimapChange('enabled', $event)">
+            </v-switch>
+            <v-select
+                v-model="minimap.corner"
+                :items="minimapCornerItems"
+                item-title="title"
+                item-value="value"
+                :label="t('mapEvent.minimapCornerLabel')"
+                density="compact"
+                variant="outlined"
+                hide-details
+                class="map-event__minimap-field"
+                @update:model-value="onMinimapChange('corner', $event)">
+            </v-select>
+            <v-text-field
+                v-model.number="minimap.width"
+                type="number"
+                min="160"
+                max="480"
+                :label="t('mapEvent.minimapWidth')"
+                density="compact"
+                variant="outlined"
+                hide-details
+                class="map-event__minimap-number"
+                @keydown.stop
+                @change="saveMinimap({ width: minimap.width })">
+            </v-text-field>
+            <v-text-field
+                v-model.number="minimap.height"
+                type="number"
+                min="120"
+                max="360"
+                :label="t('mapEvent.minimapHeight')"
+                density="compact"
+                variant="outlined"
+                hide-details
+                class="map-event__minimap-number"
+                @keydown.stop
+                @change="saveMinimap({ height: minimap.height })">
+            </v-text-field>
+            <v-select
+                v-model="minimap.mode"
+                :items="minimapModeItems"
+                item-title="title"
+                item-value="value"
+                :label="t('mapEvent.minimapMode')"
+                density="compact"
+                variant="outlined"
+                hide-details
+                class="map-event__minimap-field"
+                @update:model-value="onMinimapChange('mode', $event)">
+            </v-select>
+            <v-switch
+                v-model="minimap.showMarkers"
+                :label="t('mapEvent.minimapMarkers')"
+                density="compact"
+                hide-details
+                class="map-event__minimap-switch"
+                @update:model-value="onMinimapChange('showMarkers', $event)">
+            </v-switch>
+            <v-slider
+                v-model.number="minimap.opacity"
+                :min="0.2"
+                :max="1"
+                :step="0.05"
+                :label="t('mapEvent.minimapOpacity')"
+                density="compact"
+                hide-details
+                class="map-event__minimap-opacity"
+                @end="saveMinimap({ opacity: minimap.opacity })">
+            </v-slider>
+        </div>
+    </v-card>
+
+    <v-row v-if="viewMode === 'radar'" class="mb-0 pa-0">
         <v-col cols="12">
             <div class="text-body-small">
                 <v-chip size="x-small" color="grey">{{ t("mapEvent.walkable") }}</v-chip>
@@ -62,6 +287,7 @@ export default {
     <v-row class="mb-0 pa-0">
         <v-col cols="12" md="4">
             <v-switch
+                v-if="viewMode === 'radar'"
                 v-model="limitedView"
                 :label="t('mapEvent.limitedView')"
                 color="primary"
@@ -218,6 +444,14 @@ export default {
         "mapEventPanel_clickToTeleport",
         true,
       ), // Toggle for click-to-teleport functionality
+      viewMode: this.loadSetting("mapEventPanel_viewMode", "realistic"),
+      mapLayers: readMapLayers(),
+      mapSearch: "",
+      selectedMarker: null,
+      followPlayer: true,
+      realisticUnit: 24,
+      realisticCamera: { x: 0, y: 0 },
+      minimap: readMinimapSettings(),
       currentMapId: 0,
       canvasWidth: 550,
       canvasHeight: 550,
@@ -311,6 +545,14 @@ export default {
       this.saveSetting("mapEventPanel_clickToTeleport", newValue);
     },
 
+    viewMode(newValue) {
+      this.saveSetting("mapEventPanel_viewMode", newValue);
+      this.needsRedraw = true;
+      this.$nextTick(() => {
+        if (this.isCanvasVisible) this.renderMap();
+      });
+    },
+
     "eventTools.show"(visible) {
       if (visible) {
         this.initializeEventTools();
@@ -343,8 +585,127 @@ export default {
       return {
         border: "1px solid #ccc",
         backgroundColor: "#000",
-        cursor: this.clickToTeleportEnabled ? "pointer" : "default",
+        cursor:
+          this.viewMode === "realistic"
+            ? "crosshair"
+            : this.clickToTeleportEnabled
+              ? "pointer"
+              : "default",
+        maxWidth: "100%",
       };
+    },
+
+    realisticView() {
+      if (!this.mapData) {
+        return null;
+      }
+
+      const width = Math.max(1, Number(this.canvasWidth) || 1);
+      const height = Math.max(1, Number(this.canvasHeight) || 1);
+      const mapWidth = Math.max(1, Number(this.mapData.width) || 1);
+      const mapHeight = Math.max(1, Number(this.mapData.height) || 1);
+      const fallback = baseUnit(mapWidth, mapHeight, width, height);
+      const unit =
+        Number.isFinite(this.realisticUnit) && this.realisticUnit > 0
+          ? this.realisticUnit
+          : fallback;
+      const camera = this.followPlayer
+        ? {
+            x: this.playerPosition.x + 0.5,
+            y: this.playerPosition.y + 0.5,
+          }
+        : this.realisticCamera;
+      const clamped = clampCamera(
+        camera,
+        mapWidth,
+        mapHeight,
+        unit,
+        width,
+        height,
+      );
+      const origin = cameraOrigin(clamped, unit, width, height);
+
+      return {
+        width,
+        height,
+        unit,
+        ox: origin.ox,
+        oy: origin.oy,
+        mapWidth,
+        mapHeight,
+        camera: clamped,
+      };
+    },
+
+    markerRows() {
+      return this.collectMarkerRows();
+    },
+
+    markerOptions() {
+      return this.collectMarkerRows().map((marker) => ({
+        title:
+          marker.name +
+          " · " +
+          t(`mapEvent.markerKind.${marker.kind}`) +
+          " (" +
+          (marker.eventId || marker.actorId || marker.x + "," + marker.y) +
+          ")",
+        value: marker.id,
+      }));
+    },
+
+    layerItems() {
+      return [
+        ["background", "background"],
+        ["grid", "grid"],
+        ["shadows", "shadows"],
+        ["upperTiles", "upperTiles"],
+        ["npcs", "npcs"],
+        ["enemies", "enemies"],
+        ["treasures", "treasures"],
+        ["events", "events"],
+        ["player", "player"],
+        ["labels", "labels"],
+      ].map(([key, label]) => ({
+        key,
+        labelKey: "mapEvent.layer." + label,
+      }));
+    },
+
+    minimapCornerItems() {
+      return MINIMAP_CORNERS.map((value) => ({
+        title: t(`mapEvent.minimapCorner.${value}`),
+        value,
+      }));
+    },
+
+    viewModeItems() {
+      return [
+        { title: t("mapEvent.viewRealistic"), value: "realistic" },
+        { title: t("mapEvent.viewRadar"), value: "radar" },
+      ];
+    },
+
+    minimapModeItems() {
+      return [
+        { title: t("mapEvent.minimapModeFollow"), value: "follow" },
+        { title: t("mapEvent.minimapModeFull"), value: "full" },
+      ];
+    },
+
+    selectedMarkerTitle() {
+      if (!this.selectedMarker) {
+        return "";
+      }
+
+      if (this.selectedMarker.name) {
+        return this.selectedMarker.name;
+      }
+
+      return t("mapEvent.selectedTile", {
+        x: this.selectedMarker.x,
+        y: this.selectedMarker.y,
+      });
     },
 
     eventOptions() {
@@ -790,6 +1151,20 @@ export default {
         if (this.mapData !== dataMap) {
           this.mapData = markRaw(dataMap);
           this.needsRedraw = true;
+          this.updateRealisticUnit();
+
+          try {
+            const player =
+              typeof $gamePlayer !== "undefined" ? $gamePlayer : null;
+            this.realisticCamera = player
+              ? { x: Number(player.x) + 0.5, y: Number(player.y) + 0.5 }
+              : { x: dataMap.width / 2, y: dataMap.height / 2 };
+          } catch (error) {
+            this.realisticCamera = {
+              x: dataMap.width / 2,
+              y: dataMap.height / 2,
+            };
+          }
         }
         this.updateCanvasSize();
         return true;
@@ -1131,6 +1506,74 @@ export default {
     },
 
     renderMap() {
+      this.renderedRealistic = false;
+
+      if (this.viewMode === "realistic" && this.renderRealisticMap()) {
+        this.renderedRealistic = true;
+        return;
+      }
+
+      this.renderRadarMap();
+    },
+
+    renderRealisticMap() {
+      const canvas = this.$refs.mapCanvas;
+
+      if (!canvas || !this.mapData) {
+        return false;
+      }
+
+      const ctx = canvas.getContext("2d");
+
+      if (!ctx) {
+        return false;
+      }
+
+      const game = typeof window !== "undefined" ? window : null;
+      const artwork = getMapArtwork(game);
+      const base = artwork
+        ? artwork.render(null, 0, {
+            ...this.mapLayers,
+            upperTiles: this.mapLayers.upperTiles,
+          })
+        : null;
+
+      if (!base) {
+        return false;
+      }
+
+      const view = this.realisticView;
+
+      if (!view) {
+        return false;
+      }
+
+      if (this.followPlayer) {
+        this.realisticCamera = { ...view.camera };
+      }
+
+      this._realisticView = view;
+      const player = this.playerPosition;
+      drawMapScene(ctx, {
+        base,
+        view,
+        layers: this.mapLayers,
+        markers: this.collectMarkerRows(),
+        savedPoints: [],
+        player,
+        selection: this.selectedMarker
+          ? {
+              x: Math.floor(this.selectedMarker.x),
+              y: Math.floor(this.selectedMarker.y),
+            }
+          : null,
+        time: Date.now(),
+      });
+
+      return true;
+    },
+
+    renderRadarMap() {
       const canvas = this.$refs.mapCanvas;
       if (!canvas) return;
 
@@ -1191,6 +1634,188 @@ export default {
       this.drawEnemies(ctx, startX, startY);
 
       this.drawPlayer(ctx, startX, startY);
+    },
+
+    collectMarkerRows() {
+      const game = typeof window !== "undefined" ? window : null;
+
+      if (!game || !this.mapData) {
+        return [];
+      }
+
+      const rows = readMapMarkers(game)
+        .concat(readPartyMarkers(game))
+        .concat(readSavedPoints(game));
+
+      return filterMarkers(rows, this.mapSearch);
+    },
+
+    updateRealisticUnit() {
+      if (!this.mapData) {
+        return;
+      }
+
+      const width = Math.max(1, Number(this.canvasWidth) || 1);
+      const height = Math.max(1, Number(this.canvasHeight) || 1);
+      this.realisticUnit = baseUnit(
+        this.mapData.width,
+        this.mapData.height,
+        width,
+        height,
+      );
+    },
+
+    zoomMap(factor) {
+      if (!this.mapData) {
+        return;
+      }
+
+      const width = Math.max(1, Number(this.canvasWidth) || 1);
+      const height = Math.max(1, Number(this.canvasHeight) || 1);
+      const base = baseUnit(
+        this.mapData.width,
+        this.mapData.height,
+        width,
+        height,
+      );
+
+      this.followPlayer = false;
+      this.realisticCamera = this.realisticView
+        ? { ...this.realisticView.camera }
+        : { x: this.mapData.width / 2, y: this.mapData.height / 2 };
+      this.realisticUnit = clamp(
+        (this.realisticUnit || base) * Number(factor || 1),
+        Math.max(2, base * 0.35),
+        base * 5,
+      );
+      this.needsRedraw = true;
+      this.$nextTick(() => this.renderMap());
+    },
+
+    fitMap() {
+      if (!this.mapData) {
+        return;
+      }
+
+      const width = Math.max(1, Number(this.canvasWidth) || 1);
+      const height = Math.max(1, Number(this.canvasHeight) || 1);
+
+      this.followPlayer = false;
+      this.realisticUnit = fitUnit(
+        this.mapData.width,
+        this.mapData.height,
+        width,
+        height,
+      );
+      this.realisticCamera = {
+        x: this.mapData.width / 2,
+        y: this.mapData.height / 2,
+      };
+      this.needsRedraw = true;
+      this.$nextTick(() => this.renderMap());
+    },
+
+    toggleFollow() {
+      this.followPlayer = !this.followPlayer;
+
+      if (this.followPlayer) {
+        this.realisticCamera = {
+          x: this.playerPosition.x + 0.5,
+          y: this.playerPosition.y + 0.5,
+        };
+      }
+
+      this.needsRedraw = true;
+      this.$nextTick(() => this.renderMap());
+    },
+
+    onMapWheel(event) {
+      if (this.viewMode !== "realistic" || !this.mapData) {
+        return;
+      }
+
+      event.preventDefault();
+      this.zoomMap(event.deltaY < 0 ? 1.15 : 1 / 1.15);
+    },
+
+    onRealisticCanvasClick(event) {
+      const canvas = this.$refs.mapCanvas;
+      const view = this._realisticView;
+
+      if (!canvas || !view || !this.mapData) {
+        return;
+      }
+
+      const tile = pointerToTile(
+        event.clientX,
+        event.clientY,
+        canvas.getBoundingClientRect(),
+        { ox: view.ox, oy: view.oy },
+        view.unit,
+        this.mapData.width,
+        this.mapData.height,
+      );
+
+      if (!tile) {
+        return;
+      }
+
+      const marker = this.markerRows.find(
+        (row) => Math.floor(row.x) === tile.x && Math.floor(row.y) === tile.y,
+      );
+
+      this.selectedMarker = marker || {
+        id: "tile-" + tile.x + "-" + tile.y,
+        x: tile.x,
+        y: tile.y,
+        kind: "tile",
+        name: "",
+      };
+
+      this.needsRedraw = true;
+      this.$nextTick(() => this.renderMap());
+    },
+
+    focusMarker(id) {
+      const marker = this.collectMarkerRows().find((row) => row.id === id);
+
+      if (!marker) {
+        return;
+      }
+
+      this.selectedMarker = marker;
+      this.followPlayer = false;
+      this.realisticCamera = {
+        x: Number(marker.x) + 0.5,
+        y: Number(marker.y) + 0.5,
+      };
+      this.needsRedraw = true;
+      this.$nextTick(() => this.renderMap());
+    },
+
+    teleportSelectedMarker() {
+      if (!this.selectedMarker) {
+        return;
+      }
+
+      this.teleportPlayerTo(
+        Math.floor(Number(this.selectedMarker.x)),
+        Math.floor(Number(this.selectedMarker.y)),
+      );
+    },
+
+    onLayerToggle(key, value) {
+      this.mapLayers = writeMapLayers({ [key]: !!value });
+      this.needsRedraw = true;
+      this.$nextTick(() => this.renderMap());
+    },
+
+    saveMinimap(patch) {
+      this.minimap = writeMinimapSettings(patch);
+    },
+
+    onMinimapChange(key, value) {
+      this.saveMinimap({ [key]: value });
     },
 
     isTooLargeToDrawWalkableBoundaries(width, height) {
@@ -1515,6 +2140,11 @@ export default {
     },
 
     onCanvasClick(event) {
+      if (this.renderedRealistic) {
+        this.onRealisticCanvasClick(event);
+        return;
+      }
+
       if (
         !this.clickToTeleportEnabled ||
         !this.mapData ||

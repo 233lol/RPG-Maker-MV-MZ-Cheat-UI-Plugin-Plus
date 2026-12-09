@@ -1,0 +1,160 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  MARKER_GLYPHS,
+  drawMapScene,
+  drawMarker,
+  drawPlayerArrow,
+  drawSelection,
+  tileCenter,
+} from "../../cheat-engine/www/cheat/js/map/MapScene.js";
+import { MAP_LAYER_DEFAULTS } from "../../cheat-engine/www/cheat/js/map/MapLayers.js";
+
+function createContext() {
+  const calls = [];
+  const record =
+    (name) =>
+    (...args) =>
+      calls.push([name, ...args]);
+  const ctx = {
+    calls,
+    clearRect: record("clearRect"),
+    fillRect: record("fillRect"),
+    drawImage: record("drawImage"),
+    save: record("save"),
+    restore: record("restore"),
+    beginPath: record("beginPath"),
+    closePath: record("closePath"),
+    moveTo: record("moveTo"),
+    lineTo: record("lineTo"),
+    quadraticCurveTo: record("quadraticCurveTo"),
+    arc: record("arc"),
+    fill: record("fill"),
+    stroke: record("stroke"),
+    translate: record("translate"),
+    fillText: record("fillText"),
+    strokeRect: record("strokeRect"),
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    font: "",
+    textAlign: "",
+    textBaseline: "",
+    imageSmoothingEnabled: true,
+  };
+
+  return ctx;
+}
+
+const view = {
+  width: 200,
+  height: 100,
+  unit: 10,
+  ox: 0,
+  oy: 0,
+  mapWidth: 20,
+  mapHeight: 10,
+};
+
+test("tileCenter：格子中心换算", () => {
+  assert.deepEqual(tileCenter({ x: 2, y: 3 }, view), { x: 25, y: 35 });
+});
+
+test("drawMapScene：背景、标记、角色与选中框", () => {
+  const ctx = createContext();
+  const markers = [
+    {
+      id: "event-1",
+      name: "Slime",
+      x: 1,
+      y: 1,
+      kind: "enemy",
+      color: "#f00",
+      opacity: 255,
+    },
+    {
+      id: "event-2",
+      name: "Chest",
+      x: 2,
+      y: 2,
+      kind: "treasure",
+      color: "#ff0",
+      opacity: 255,
+    },
+  ];
+
+  drawMapScene(ctx, {
+    base: { width: 200, height: 100 },
+    view,
+    layers: { ...MAP_LAYER_DEFAULTS, grid: true, labels: true },
+    markers,
+    player: { x: 3, y: 4 },
+    selection: { x: 1, y: 1 },
+    time: 100,
+  });
+
+  const names = ctx.calls.map((call) => call[0]);
+
+  assert.equal(names[0], "clearRect");
+  assert.equal(names.includes("drawImage"), true);
+  assert.equal(names.includes("strokeRect"), true);
+  assert.equal(names.includes("arc"), true);
+  assert.equal(
+    ctx.calls.some((call) => call[0] === "fillText" && call[1] === "Slime"),
+    true,
+  );
+  assert.equal(MARKER_GLYPHS.enemy, "!");
+});
+
+test("drawMapScene：关闭背景 / 网格后不画素材，隐藏标记图层", () => {
+  const ctx = createContext();
+
+  drawMapScene(ctx, {
+    base: { width: 200, height: 100 },
+    view,
+    layers: {
+      ...MAP_LAYER_DEFAULTS,
+      background: false,
+      grid: false,
+      enemies: false,
+      player: false,
+    },
+    markers: [
+      { id: "event-1", name: "Slime", x: 1, y: 1, kind: "enemy", opacity: 255 },
+    ],
+  });
+
+  assert.equal(
+    ctx.calls.some((call) => call[0] === "drawImage"),
+    false,
+  );
+  assert.equal(
+    ctx.calls.some((call) => call[0] === "fillText" && call[1] === "Slime"),
+    false,
+  );
+  assert.equal(
+    ctx.calls.some((call) => call[0] === "arc"),
+    false,
+  );
+});
+
+test("drawMarker / drawPlayerArrow / drawSelection：多余标记跳过", () => {
+  const ctx = createContext();
+  const point = tileCenter({ x: 100, y: 100 }, view);
+
+  drawMarker(ctx, { x: 100, y: 100, kind: "npc", name: "Far" }, view, false);
+  assert.equal(ctx.calls.length, 0);
+
+  drawPlayerArrow(ctx, { x: 1, y: 1 }, false, 0);
+  drawSelection(ctx, { x: 1, y: 1 }, view);
+  assert.equal(
+    ctx.calls.some((call) => call[0] === "arc"),
+    true,
+  );
+  assert.equal(
+    ctx.calls.some((call) => call[0] === "strokeRect"),
+    true,
+  );
+  assert.ok(point.x > 0);
+});

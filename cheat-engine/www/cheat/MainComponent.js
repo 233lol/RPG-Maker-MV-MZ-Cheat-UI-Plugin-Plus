@@ -5,6 +5,7 @@ import { GeneralCheat } from "./js/CheatHelper.js";
 import { LockService } from "./js/LockService.js";
 import AlertSnackbar from "./components/AlertSnackbar.js";
 import ConfirmDialog from "./components/ConfirmDialog.js";
+import MinimapOverlay from "./components/MinimapOverlay.js";
 import {
   clearGameInput,
   customizeRPGMakerFunctions,
@@ -15,6 +16,7 @@ import { loadPanelState, savePanelState } from "./js/PanelState.js";
 import { Key } from "./js/KeyCodes.js";
 import * as CheatWindowPopout from "./js/CheatWindowPopout.js";
 import { installMessageHistory } from "./js/message/MessageLogRuntime.js";
+import { toggleMinimap } from "./js/map/MinimapSettings.js";
 
 function isStandaloneCheat() {
   return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
@@ -42,7 +44,7 @@ function isEditableTarget(target) {
 
 export default {
   name: "MainComponent",
-  components: { CheatModal, AlertSnackbar, ConfirmDialog },
+  components: { CheatModal, AlertSnackbar, ConfirmDialog, MinimapOverlay },
   template: `
 <div 
     class="pa-2"
@@ -60,11 +62,13 @@ export default {
     </cheat-modal>
     <alert-snackbar></alert-snackbar>
     <confirm-dialog></confirm-dialog>
+    <minimap-overlay v-if="!standalone"></minimap-overlay>
 </div>`,
 
   data() {
     return {
       currentKey: Key.createEmpty(),
+      standalone: isStandaloneCheat(),
       show: isStandaloneCheat(),
       currentComponentName: getInitialPanelName(),
     };
@@ -108,6 +112,8 @@ export default {
       customizeRPGMakerFunctions();
       installGameDataHooks();
       installMessageHistory(window);
+      /** @type {any} */ (window).__CHEAT_TOGGLE_MINIMAP__ = () =>
+        toggleMinimap();
     }
     LockService.ensureLoaded();
 

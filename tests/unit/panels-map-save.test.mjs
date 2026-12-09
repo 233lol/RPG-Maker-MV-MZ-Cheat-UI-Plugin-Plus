@@ -286,6 +286,7 @@ test("MapEventPanel：显示尺寸、画布样式与视口内边界判断", () =
     border: "1px solid #ccc",
     backgroundColor: "#000",
     cursor: "pointer",
+    maxWidth: "100%",
   });
 
   panel.clickToTeleportEnabled = false;
