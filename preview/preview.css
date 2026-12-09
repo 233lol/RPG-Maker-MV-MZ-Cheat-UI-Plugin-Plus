@@ -108,3 +108,63 @@ body {
   position: relative;
   z-index: 10;
 }
+
+/* 预览页不播放入场淡入：后台标签页 / 无头环境里动画可能停在 opacity 0。 */
+#app .cheat-window {
+  animation: none !important;
+}
+
+/* 页面内诊断条：挂载失败 / 窗口不可见时显示，方便没有控制台时反馈。 */
+#preview-diagnostics {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 99999;
+  max-height: 42vh;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border: 1px solid rgba(244, 67, 54, 0.55);
+  border-radius: 10px;
+  background: rgba(28, 12, 14, 0.97);
+  color: #ffd7d3;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.55);
+}
+
+.preview-diagnostics__title {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #ffb4ab;
+}
+
+.preview-diagnostics__body {
+  margin: 0;
+  overflow: auto;
+  color: #ffd7d3;
+  font-size: 11px;
+  line-height: 1.55;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.preview-diagnostics__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.preview-diagnostics__actions button {
+  padding: 4px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 6px;
+  background: #2a1a1c;
+  color: #ffe9e6;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.preview-diagnostics__actions button:hover {
+  background: #3a2225;
+}
