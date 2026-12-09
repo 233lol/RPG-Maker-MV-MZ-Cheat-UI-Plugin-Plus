@@ -389,3 +389,122 @@ body > .v-overlay__content {
   width: 100%;
   height: 100%;
 }
+
+/* 事件分析器 */
+.event-analyzer__layout {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.event-analyzer__rail {
+  width: 260px;
+  flex: 0 0 260px;
+  min-width: 0;
+}
+
+.event-analyzer__inspector {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.event-analyzer__list {
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  margin-top: 6px;
+}
+
+.event-analyzer__choice {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  text-align: left;
+  padding: 6px 8px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+  color: inherit;
+  cursor: pointer;
+}
+
+.event-analyzer__choice:last-child {
+  border-bottom: none;
+}
+
+.event-analyzer__choice:hover,
+.event-analyzer__choice.is-selected {
+  background: rgba(33, 150, 243, 0.18);
+}
+
+.event-analyzer__choice small {
+  opacity: 0.65;
+}
+
+.event-analyzer__conditions {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.event-analyzer__references,
+.event-analyzer__commands {
+  max-height: 420px;
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  margin-top: 6px;
+}
+
+.event-analyzer__reference {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.event-analyzer__reference:last-child {
+  border-bottom: none;
+}
+
+.event-analyzer__reference-label {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.event-analyzer__reference-label small {
+  opacity: 0.6;
+}
+
+.event-analyzer__reference-value {
+  max-width: 140px;
+  min-width: 100px;
+}
+
+.event-analyzer__command {
+  display: flex;
+  align-items: center;
+  padding: 3px 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.event-analyzer__page {
+  max-width: 150px;
+  min-width: 110px;
+}
+
+@media (max-width: 720px) {
+  .event-analyzer__layout {
+    flex-direction: column;
+  }
+
+  .event-analyzer__rail {
+    width: 100%;
+    flex-basis: auto;
+  }
+}

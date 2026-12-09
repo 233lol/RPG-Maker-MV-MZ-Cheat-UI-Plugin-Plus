@@ -24,6 +24,7 @@ import SaveBackupPanel from "./panels/SaveBackupPanel.js";
 import TeleportPanel from "./panels/TeleportPanel.js";
 import MapEventPanel from "./panels/MapEventPanel.js";
 import MessageLogPanel from "./panels/MessageLogPanel.js";
+import EventAnalyzerPanel from "./panels/EventAnalyzerPanel.js";
 import UtilityPanel from "./panels/UtilityPanel.js";
 import GameOptionsPanel from "./panels/GameOptionsPanel.js";
 import AppearancePanel from "./panels/AppearancePanel.js";
@@ -56,6 +57,7 @@ export default {
     TeleportPanel,
     MapEventPanel,
     MessageLogPanel,
+    EventAnalyzerPanel,
     UtilityPanel,
     GameOptionsPanel,
     AppearancePanel,
@@ -265,6 +267,11 @@ export default {
           name: t("nav.messageLog"),
           icon: "mdi-message-text-outline",
           component: "message-log-panel",
+        },
+        {
+          name: t("nav.eventAnalyzer"),
+          icon: "mdi-transit-connection-variant",
+          component: "event-analyzer-panel",
         },
         {
           name: t("nav.utility"),

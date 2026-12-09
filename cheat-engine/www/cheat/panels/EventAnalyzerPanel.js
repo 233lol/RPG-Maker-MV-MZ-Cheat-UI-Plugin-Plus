@@ -1,0 +1,857 @@
+// @ts-check
+import SearchField from "../components/SearchField.js";
+import { Alert } from "../js/AlertHelper.js";
+import { isGameReady } from "../js/GameState.js";
+import { t } from "../js/strings.js";
+import { EventDatabase } from "../js/event-analyzer/EventDatabase.js";
+import { SequenceTracer } from "../js/event-analyzer/SequenceTracer.js";
+import {
+  battleConditionLines,
+  extractReferences,
+  facingEventId,
+  readNearbyEvents,
+  readReferenceValue,
+  writeReferenceValue,
+} from "../js/event-analyzer/EventExplorerState.js";
+import {
+  formatPageConditions,
+  getCommandIcon,
+  getCommandLabel,
+} from "../js/event-analyzer/EventAnalyzerCommands.js";
+
+function gameWindow() {
+  try {
+    if (
+      typeof window !== "undefined" &&
+      window.__CHEAT_STANDALONE__ &&
+      window.opener
+    ) {
+      return window.opener;
+    }
+  } catch (error) {
+    // 跨窗口访问失败时退回当前窗口
+  }
+
+  return typeof window !== "undefined" ? window : null;
+}
+
+const TRIGGER_KEYS = ["none", "autorun", "parallel"];
+
+export default {
+  name: "EventAnalyzerPanel",
+
+  components: { SearchField },
+
+  template: `
+<v-card flat class="ma-0 pa-0 event-analyzer">
+    <div class="d-flex align-center mb-2">
+        <v-icon size="small" color="primary" class="mr-2">mdi-transit-connection-variant</v-icon>
+        <span class="text-title-medium">{{ t("eventAnalyzer.title") }}</span>
+        <v-spacer></v-spacer>
+        <v-btn
+            icon
+            size="x-small"
+            variant="text"
+            :title="t('eventAnalyzer.reload')"
+            :aria-label="t('eventAnalyzer.reload')"
+            @click="reload">
+            <v-icon size="small">mdi-refresh</v-icon>
+        </v-btn>
+    </div>
+
+    <v-alert v-if="error" type="error" density="compact" class="mb-2">{{ error }}</v-alert>
+
+    <div class="event-analyzer__layout">
+        <div class="event-analyzer__rail">
+            <div class="d-flex align-center flex-wrap ga-1 mb-2">
+                <v-btn
+                    v-for="mode in entryModes"
+                    :key="mode.value"
+                    size="x-small"
+                    :variant="entryMode === mode.value ? 'flat' : 'text'"
+                    :color="entryMode === mode.value ? 'primary' : undefined"
+                    @click="setEntryMode(mode.value)">
+                    {{ mode.title }}
+                </v-btn>
+            </div>
+
+            <template v-if="entryMode === 'facing'">
+                <v-card v-if="facingEvent" variant="tonal" class="mb-2">
+                    <div class="pa-2">
+                        <div class="text-body-medium">{{ facingEvent.name }}</div>
+                        <div class="text-caption text-grey">
+                            {{ t("eventAnalyzer.eventNumber", { id: facingEvent.id }) }}
+                        </div>
+                    </div>
+                    <v-card-actions class="pt-0">
+                        <v-btn size="small" color="primary" @click="inspectFacing">
+                            {{ t("eventAnalyzer.inspect") }}
+                        </v-btn>
+                    </v-card-actions>
+                </v-card>
+                <div v-else class="text-body-small text-grey pa-2">
+                    {{ t("eventAnalyzer.nothingInFront") }}
+                </div>
+                <v-btn size="x-small" variant="text" @click="setEntryMode('nearby')">
+                    {{ t("eventAnalyzer.browseNearby") }}
+                </v-btn>
+            </template>
+
+            <template v-else-if="entryMode === 'nearby'">
+                <search-field
+                    v-model="nearbySearch"
+                    :label="t('eventAnalyzer.findEvent')"
+                    clearable>
+                </search-field>
+                <div class="event-analyzer__list">
+                    <button
+                        v-for="event in filteredNearbyEvents"
+                        :key="event.id"
+                        type="button"
+                        class="event-analyzer__choice"
+                        :class="{ 'is-selected': selectedEventId === event.id }"
+                        @click="selectEvent(event.mapId, event.id)">
+                        <span>{{ event.name }}</span>
+                        <small>
+                            {{ t("eventAnalyzer.eventDistance", { id: event.id, distance: event.distance }) }}
+                        </small>
+                    </button>
+                    <p v-if="filteredNearbyEvents.length === 0" class="text-body-small text-grey pa-2">
+                        {{ t("eventAnalyzer.noEvents") }}
+                    </p>
+                </div>
+            </template>
+
+            <template v-else>
+                <v-select
+                    v-model="rootType"
+                    :items="rootTypes"
+                    item-title="title"
+                    item-value="value"
+                    :label="t('eventAnalyzer.eventType')"
+                    density="compact"
+                    variant="outlined"
+                    hide-details
+                    class="mb-2"
+                    @update:model-value="onRootTypeChange">
+                </v-select>
+                <v-select
+                    v-if="rootType === 'map'"
+                    v-model="selectedMapId"
+                    :items="availableMaps"
+                    item-title="name"
+                    item-value="id"
+                    :label="t('eventAnalyzer.map')"
+                    density="compact"
+                    variant="outlined"
+                    hide-details
+                    class="mb-2"
+                    @update:model-value="onMapChange">
+                </v-select>
+                <search-field
+                    v-model="eventSearch"
+                    :label="t('eventAnalyzer.searchEvent')"
+                    clearable>
+                </search-field>
+                <div v-if="loadingMaps" class="text-body-small text-grey pa-2">
+                    {{ t("eventAnalyzer.loadingEvents") }}
+                </div>
+                <div class="event-analyzer__list">
+                    <button
+                        v-for="row in filteredBrowseRows"
+                        :key="row.id"
+                        type="button"
+                        class="event-analyzer__choice"
+                        :class="{ 'is-selected': selectedEventId === row.id }"
+                        @click="selectBrowse(row)">
+                        <span>{{ row.name }}</span>
+                        <small>{{ t("eventAnalyzer.eventNumber", { id: row.id }) }}</small>
+                    </button>
+                    <p v-if="!loadingMaps && filteredBrowseRows.length === 0" class="text-body-small text-grey pa-2">
+                        {{ t("eventAnalyzer.noEvents") }}
+                    </p>
+                </div>
+            </template>
+        </div>
+
+        <div class="event-analyzer__inspector">
+            <template v-if="hasSelection">
+                <div class="d-flex align-center flex-wrap ga-2 mb-2">
+                    <div>
+                        <div class="text-body-medium">{{ selectedTitle }}</div>
+                        <div class="text-caption text-grey">{{ selectedSubtitle }}</div>
+                    </div>
+                    <v-spacer></v-spacer>
+                    <v-select
+                        v-if="pageOptions.length > 1"
+                        v-model="selectedPageIndex"
+                        :items="pageOptions"
+                        item-title="title"
+                        item-value="value"
+                        :label="t('eventAnalyzer.page')"
+                        density="compact"
+                        variant="outlined"
+                        hide-details
+                        class="event-analyzer__page"
+                        @update:model-value="buildInspector">
+                    </v-select>
+                </div>
+
+                <div class="d-flex align-center flex-wrap ga-1 mb-2">
+                    <v-btn
+                        v-for="tab in tabs"
+                        :key="tab.value"
+                        size="x-small"
+                        :variant="detailTab === tab.value ? 'flat' : 'text'"
+                        :color="detailTab === tab.value ? 'primary' : undefined"
+                        @click="detailTab = tab.value">
+                        {{ tab.title }}
+                    </v-btn>
+                </div>
+
+                <template v-if="detailTab === 'overview'">
+                    <v-table density="compact" class="mb-2">
+                        <tbody>
+                            <tr>
+                                <td class="font-weight-bold">{{ t("eventAnalyzer.trigger") }}</td>
+                                <td>{{ triggerLabel }}</td>
+                            </tr>
+                            <tr>
+                                <td class="font-weight-bold">{{ t("eventAnalyzer.commandsCount") }}</td>
+                                <td>{{ commandCount }}</td>
+                            </tr>
+                        </tbody>
+                    </v-table>
+                    <div class="text-body-small font-weight-bold mb-1">{{ t("eventAnalyzer.conditions") }}</div>
+                    <ul v-if="conditionLines.length" class="event-analyzer__conditions">
+                        <li v-for="(line, index) in conditionLines" :key="index">{{ line }}</li>
+                    </ul>
+                    <p v-else class="text-body-small text-grey">{{ t("eventAnalyzer.noConditions") }}</p>
+                </template>
+
+                <template v-else-if="detailTab === 'references'">
+                    <search-field
+                        v-model="referenceSearch"
+                        :label="t('eventAnalyzer.searchReference')"
+                        clearable>
+                    </search-field>
+                    <div class="event-analyzer__references">
+                        <div
+                            v-for="row in filteredReferenceRows"
+                            :key="row.type + ':' + row.id + ':' + row.ch"
+                            class="event-analyzer__reference">
+                            <div class="event-analyzer__reference-label">
+                                <span>{{ row.label }}</span>
+                                <small>{{ row.source }}</small>
+                            </div>
+                            <v-switch
+                                v-if="row.type !== 'variable'"
+                                :model-value="!!row.value"
+                                density="compact"
+                                hide-details
+                                @update:model-value="onReferenceChange(row, $event)">
+                            </v-switch>
+                            <v-text-field
+                                v-else
+                                :model-value="row.value"
+                                density="compact"
+                                variant="outlined"
+                                hide-details
+                                class="event-analyzer__reference-value"
+                                @keydown.stop
+                                @change="onReferenceChange(row, $event)">
+                            </v-text-field>
+                        </div>
+                        <p v-if="filteredReferenceRows.length === 0" class="text-body-small text-grey pa-2">
+                            {{ t("eventAnalyzer.noReferences") }}
+                        </p>
+                    </div>
+                </template>
+
+                <template v-else>
+                    <div class="event-analyzer__commands">
+                        <div
+                            v-for="row in treeRows"
+                            :key="row.id"
+                            class="event-analyzer__command"
+                            :style="{ paddingLeft: row.depth * 14 + 'px' }">
+                            <v-icon size="x-small" class="mr-1">{{ row.icon }}</v-icon>
+                            <span>{{ row.label }}</span>
+                        </div>
+                        <p v-if="treeRows.length === 0" class="text-body-small text-grey pa-2">
+                            {{ t("eventAnalyzer.noCommands") }}
+                        </p>
+                    </div>
+                </template>
+            </template>
+            <div v-else class="text-body-small text-grey pa-4">
+                {{ t("eventAnalyzer.selectHint") }}
+            </div>
+        </div>
+    </div>
+</v-card>
+    `,
+
+  data() {
+    return {
+      entryMode: "facing",
+      rootType: "map",
+      selectedMapId: 0,
+      selectedEventId: 0,
+      selectedPageIndex: 0,
+      eventSearch: "",
+      nearbySearch: "",
+      referenceSearch: "",
+      availableMaps: [],
+      browseRows: [],
+      nearbyEvents: [],
+      facingEvent: null,
+      loadingMaps: false,
+      hasSelection: false,
+      selectedTitle: "",
+      selectedSubtitle: "",
+      selectedRecord: null,
+      selectedKind: "map",
+      pageOptions: [],
+      detailTab: "overview",
+      treeRows: [],
+      referenceRows: [],
+      conditionLines: [],
+      commandCount: 0,
+      triggerLabel: "",
+      error: "",
+      db: null,
+      tracer: null,
+      timer: null,
+    };
+  },
+
+  computed: {
+    entryModes() {
+      return [
+        { title: t("eventAnalyzer.facing"), value: "facing" },
+        { title: t("eventAnalyzer.nearby"), value: "nearby" },
+        { title: t("eventAnalyzer.browse"), value: "browse" },
+      ];
+    },
+
+    rootTypes() {
+      return [
+        { title: t("eventAnalyzer.mapEvents"), value: "map" },
+        { title: t("eventAnalyzer.commonEvents"), value: "common" },
+        { title: t("eventAnalyzer.battleEvents"), value: "battle" },
+      ];
+    },
+
+    tabs() {
+      return [
+        { title: t("eventAnalyzer.details"), value: "overview" },
+        { title: t("eventAnalyzer.references"), value: "references" },
+        { title: t("eventAnalyzer.commands"), value: "commands" },
+      ];
+    },
+
+    filteredNearbyEvents() {
+      const query = String(this.nearbySearch || "").toLowerCase();
+
+      return this.nearbyEvents.filter(
+        (row) =>
+          !query || (row.name + " #" + row.id).toLowerCase().includes(query),
+      );
+    },
+
+    filteredBrowseRows() {
+      const query = String(this.eventSearch || "").toLowerCase();
+
+      return this.browseRows.filter(
+        (row) =>
+          !query || (row.name + " #" + row.id).toLowerCase().includes(query),
+      );
+    },
+
+    filteredReferenceRows() {
+      const query = String(this.referenceSearch || "").toLowerCase();
+
+      return this.referenceRows.filter(
+        (row) =>
+          !query ||
+          [row.label, row.source, row.type, row.id]
+            .join(" ")
+            .toLowerCase()
+            .includes(query),
+      );
+    },
+  },
+
+  created() {
+    this.reload();
+    this.timer = setInterval(() => this.refreshContext(), 1000);
+  },
+
+  deactivated() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  },
+
+  activated() {
+    if (!this.timer) {
+      this.timer = setInterval(() => this.refreshContext(), 1000);
+    }
+
+    this.refreshContext();
+  },
+
+  beforeUnmount() {
+    if (this.timer) {
+      clearInterval(this.timer);
+      this.timer = null;
+    }
+  },
+
+  methods: {
+    t,
+
+    createDatabase() {
+      const game = gameWindow();
+
+      if (!game) {
+        return null;
+      }
+
+      const db = new EventDatabase(game);
+      db.loadFromGlobals();
+
+      return { game, db };
+    },
+
+    reload() {
+      const context = this.createDatabase();
+
+      if (!context) {
+        this.error = t("eventAnalyzer.gameNotReady");
+        return;
+      }
+
+      this.error = "";
+      this.db = context.db;
+      this.tracer = new SequenceTracer(context.db, context.game.$dataSystem);
+      this.availableMaps = context.db.getAllMapInfos();
+
+      const currentMapId = context.db.getCurrentMapId();
+
+      if (!this.selectedMapId) {
+        this.selectedMapId = currentMapId;
+      }
+
+      this.refreshContext();
+      this.refreshBrowse();
+    },
+
+    refreshContext() {
+      const game = gameWindow();
+
+      if (!game || !isGameReady()) {
+        this.facingEvent = null;
+        this.nearbyEvents = [];
+        return;
+      }
+
+      this.nearbyEvents = readNearbyEvents(game);
+
+      const facing = facingEventId(game);
+      this.facingEvent =
+        this.nearbyEvents.find((row) => row.id === facing) || null;
+    },
+
+    setEntryMode(mode) {
+      this.entryMode = mode;
+
+      if (mode === "facing" && this.facingEvent) {
+        this.selectEvent(this.facingEvent.mapId, this.facingEvent.id);
+      }
+
+      if (mode === "browse") {
+        this.refreshBrowse();
+      }
+    },
+
+    async onRootTypeChange() {
+      this.eventSearch = "";
+      this.selectedEventId = 0;
+      this.hasSelection = false;
+      await this.refreshBrowse();
+    },
+
+    async onMapChange() {
+      this.eventSearch = "";
+      this.selectedEventId = 0;
+      this.hasSelection = false;
+      await this.refreshBrowse();
+    },
+
+    async refreshBrowse() {
+      if (!this.db || this.entryMode !== "browse") {
+        return;
+      }
+
+      this.loadingMaps = true;
+
+      try {
+        if (this.rootType === "common") {
+          this.browseRows = this.db.getAllCommonEvents();
+        } else if (this.rootType === "battle") {
+          this.browseRows = this.db.getAllBattleTroops();
+        } else {
+          if (this.selectedMapId) {
+            await this.db.loadMap(this.selectedMapId);
+          }
+
+          this.browseRows = this.db
+            .getMapEvents(this.selectedMapId)
+            .map((event) => ({
+              id: event.id,
+              name: event.name || "Event " + event.id,
+            }));
+        }
+      } catch (error) {
+        this.error = String(error && error.message ? error.message : error);
+      } finally {
+        this.loadingMaps = false;
+      }
+    },
+
+    selectBrowse(row) {
+      this.selectEvent(this.selectedMapId, row.id);
+    },
+
+    inspectFacing() {
+      if (this.facingEvent) {
+        this.selectEvent(this.facingEvent.mapId, this.facingEvent.id);
+      }
+    },
+
+    selectEvent(mapId, eventId) {
+      this.selectedMapId = Number(mapId) || 0;
+      this.selectedEventId = Number(eventId) || 0;
+      this.selectedPageIndex = 0;
+      this.buildInspector();
+    },
+
+    async buildInspector() {
+      if (!this.db || !this.tracer || !this.selectedEventId) {
+        this.hasSelection = false;
+        return;
+      }
+
+      this.error = "";
+
+      try {
+        if (this.rootType === "common" && this.entryMode === "browse") {
+          this.buildCommonInspector();
+          return;
+        }
+
+        if (this.rootType === "battle" && this.entryMode === "browse") {
+          this.buildBattleInspector();
+          return;
+        }
+
+        await this.db.loadMap(this.selectedMapId);
+        const event = this.db.getMapEvent(
+          this.selectedMapId,
+          this.selectedEventId,
+        );
+
+        if (!event) {
+          this.hasSelection = false;
+          return;
+        }
+
+        this.selectedKind = "map";
+        this.selectedRecord = event;
+        this.selectedTitle = event.name || "Event " + event.id;
+        this.selectedSubtitle = t("eventAnalyzer.mapEventSubtitle", {
+          id: event.id,
+          map: this.selectedMapId,
+        });
+        this.pageOptions = (event.pages || []).map((page, index) => ({
+          title: t("eventAnalyzer.pageNumber", { page: index + 1 }),
+          value: index,
+        }));
+
+        const page = event.pages && event.pages[this.selectedPageIndex];
+        const trace = this.tracer.traceMapEvent(
+          this.selectedMapId,
+          this.selectedEventId,
+          this.selectedPageIndex,
+        );
+
+        this.applyTrace(trace, page, event.list);
+      } catch (error) {
+        this.error = String(error && error.message ? error.message : error);
+        this.hasSelection = false;
+      }
+    },
+
+    buildCommonInspector() {
+      const record = this.db.getCommonEvent(this.selectedEventId);
+
+      if (!record) {
+        this.hasSelection = false;
+        return;
+      }
+
+      this.selectedKind = "common";
+      this.selectedRecord = record;
+      this.selectedTitle = record.name || "Common Event " + record.id;
+      this.selectedSubtitle = t("eventAnalyzer.commonEventSubtitle", {
+        id: record.id,
+      });
+      this.pageOptions = [];
+
+      const trace = this.tracer.traceCommonEvent(record.id);
+      this.applyTrace(trace, null, record.list);
+      this.triggerLabel = t(
+        `eventAnalyzer.triggerKind.${TRIGGER_KEYS[record.trigger] || "none"}`,
+      );
+    },
+
+    buildBattleInspector() {
+      const record = this.db.getBattleTroop(this.selectedEventId);
+
+      if (!record) {
+        this.hasSelection = false;
+        return;
+      }
+
+      this.selectedKind = "battle";
+      this.selectedRecord = record;
+      this.selectedTitle = record.name || "Troop " + record.id;
+      this.selectedSubtitle = t("eventAnalyzer.battleEventSubtitle", {
+        id: record.id,
+      });
+      this.pageOptions = (record.pages || []).map((page, index) => ({
+        title: t("eventAnalyzer.pageNumber", { page: index + 1 }),
+        value: index,
+      }));
+
+      const page = record.pages && record.pages[this.selectedPageIndex];
+      const trace = this.tracer.traceBattleEvent(
+        record.id,
+        this.selectedPageIndex,
+      );
+
+      this.applyTrace(trace, page, record.list);
+      this.conditionLines = battleConditionLines(
+        page && page.conditions,
+        gameWindow().$dataSystem,
+      );
+      this.triggerLabel = t("eventAnalyzer.triggerKind.battle");
+    },
+
+    applyTrace(trace, page, fallbackList) {
+      if (!trace) {
+        this.hasSelection = false;
+        return;
+      }
+
+      this.hasSelection = true;
+      this.selectedRecord = trace;
+      this.treeRows = flattenNodes(trace.nodes || []);
+      this.commandCount = countNodes(trace.nodes || []);
+      this.conditionLines = formatPageConditions(
+        trace.conditions,
+        gameWindow().$dataSystem,
+      );
+      this.triggerLabel =
+        trace.eventKind === "map"
+          ? this.mapTriggerLabel(page)
+          : this.triggerLabel || t("eventAnalyzer.triggerKind.none");
+
+      const list = page && Array.isArray(page.list) ? page.list : fallbackList;
+      const references = extractReferences(
+        list || [],
+        trace.conditions,
+        {
+          mapId: this.selectedMapId,
+          eventId: this.selectedEventId,
+        },
+        gameWindow().$dataSystem,
+      );
+
+      this.referenceRows = references.map((row) => ({
+        ...row,
+        value: readReferenceValue(row, gameWindow()),
+      }));
+    },
+
+    mapTriggerLabel(page) {
+      if (!page) {
+        return t("eventAnalyzer.triggerKind.none");
+      }
+
+      if (page.trigger === 1) {
+        return t("eventAnalyzer.triggerKind.playerTouch");
+      }
+
+      if (page.trigger === 2) {
+        return t("eventAnalyzer.triggerKind.eventTouch");
+      }
+
+      if (page.trigger === 3) {
+        return t("eventAnalyzer.triggerKind.autorun");
+      }
+
+      if (page.trigger === 4) {
+        return t("eventAnalyzer.triggerKind.parallel");
+      }
+
+      return t("eventAnalyzer.triggerKind.action");
+    },
+
+    onReferenceChange(row, value) {
+      const game = gameWindow();
+
+      if (!game) {
+        return;
+      }
+
+      if (!writeReferenceValue(row, value, game)) {
+        Alert.warn(t("eventAnalyzer.referenceWriteFailed"));
+      }
+
+      row.value = readReferenceValue(row, game);
+    },
+  },
+};
+
+/**
+ * @param {any[]} nodes
+ * @param {number} [depth]
+ * @param {{ value: number }} [nextId]
+ * @returns {any[]}
+ */
+export function flattenNodes(nodes, depth = 0, nextId = { value: 1 }) {
+  const rows = [];
+
+  for (const node of nodes || []) {
+    if (!node) {
+      continue;
+    }
+
+    if (node.kind === "command") {
+      rows.push({
+        id: nextId.value++,
+        depth,
+        icon: getCommandIcon(node.code),
+        label: node.label || getCommandLabel(node.code),
+      });
+    } else if (node.kind === "branch") {
+      rows.push({
+        id: nextId.value++,
+        depth,
+        icon: "mdi-source-branch",
+        label: "IF: " + node.condition,
+      });
+      rows.push(...flattenNodes(node.trueNodes, depth + 1, nextId));
+
+      if (node.falseNodes && node.falseNodes.length) {
+        rows.push({
+          id: nextId.value++,
+          depth,
+          icon: "mdi-source-branch",
+          label: "ELSE",
+        });
+        rows.push(...flattenNodes(node.falseNodes, depth + 1, nextId));
+      }
+    } else if (node.kind === "loop") {
+      rows.push({
+        id: nextId.value++,
+        depth,
+        icon: "mdi-repeat",
+        label: "LOOP",
+      });
+      rows.push(...flattenNodes(node.bodyNodes, depth + 1, nextId));
+    } else if (node.kind === "choices") {
+      rows.push({
+        id: nextId.value++,
+        depth,
+        icon: "mdi-format-list-bulleted",
+        label: "CHOICES: " + (node.choiceTexts || []).join(" / "),
+      });
+
+      for (const branch of node.branches || []) {
+        rows.push({
+          id: nextId.value++,
+          depth: depth + 1,
+          icon: "mdi-menu-right",
+          label: "WHEN: " + branch.label,
+        });
+        rows.push(...flattenNodes(branch.nodes, depth + 2, nextId));
+      }
+    } else if (node.kind === "battle" || node.kind === "battle-ref") {
+      rows.push({
+        id: nextId.value++,
+        depth,
+        icon: "mdi-sword-cross",
+        label: node.label || "BATTLE",
+      });
+
+      for (const section of node.sections || []) {
+        rows.push({
+          id: nextId.value++,
+          depth: depth + 1,
+          icon: "mdi-chevron-right",
+          label: section.label,
+        });
+        rows.push(...flattenNodes(section.nodes, depth + 2, nextId));
+      }
+    } else if (node.kind === "event-ref" || node.kind === "cycle-ref") {
+      rows.push({
+        id: nextId.value++,
+        depth,
+        icon: node.kind === "cycle-ref" ? "mdi-sync-alert" : "mdi-link-variant",
+        label: node.label || "Common Event",
+      });
+      rows.push(...flattenNodes(node.nodes, depth + 1, nextId));
+    }
+  }
+
+  return rows;
+}
+
+/**
+ * @param {any[]} nodes
+ * @returns {number}
+ */
+export function countNodes(nodes) {
+  let count = 0;
+
+  for (const node of nodes || []) {
+    if (!node) {
+      continue;
+    }
+
+    count++;
+
+    if (node.kind === "branch") {
+      count += countNodes(node.trueNodes) + countNodes(node.falseNodes);
+    } else if (node.kind === "loop") {
+      count += countNodes(node.bodyNodes);
+    } else if (node.kind === "choices") {
+      for (const branch of node.branches || []) {
+        count += countNodes(branch.nodes);
+      }
+    } else if (node.kind === "battle") {
+      for (const section of node.sections || []) {
+        count += countNodes(section.nodes);
+      }
+    } else if (node.kind === "event-ref") {
+      count += countNodes(node.nodes);
+    }
+  }
+
+  return count;
+}
