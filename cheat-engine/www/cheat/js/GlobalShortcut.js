@@ -29,6 +29,10 @@ const defaultShortcutSettings = {
     shortcut: "ctrl b",
   },
 
+  openMessageLog: {
+    shortcut: "ctrl h",
+  },
+
   quickSave: {
     shortcut: "ctrl s",
     param: {
@@ -155,6 +159,14 @@ const shortcutConfig = {
     descKey: "shortcutAction.toggleCheatModalToSaveBackupComponentDesc",
     enterAction(param) {
       GeneralCheat.toggleCheatModal("save-backup-panel");
+    },
+  },
+
+  openMessageLog: {
+    nameKey: "shortcutAction.openMessageLog",
+    descKey: "shortcutAction.openMessageLogDesc",
+    enterAction(param) {
+      GeneralCheat.toggleCheatModal("message-log-panel");
     },
   },
 

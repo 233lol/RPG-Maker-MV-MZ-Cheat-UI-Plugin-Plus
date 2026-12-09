@@ -258,3 +258,82 @@ body > .v-overlay-container,
 body > .v-overlay__content {
   z-index: 2000 !important;
 }
+
+/* 消息记录 */
+.message-log__history {
+  min-height: 180px;
+  max-height: 60vh;
+  overflow-y: auto;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-radius: 4px;
+  padding: 2px 4px;
+}
+
+.message-log__row {
+  display: flex;
+  gap: 8px;
+  padding: 6px 4px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.message-log__row:last-child {
+  border-bottom: none;
+}
+
+.message-log__body {
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.message-log__copy {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  line-height: 1.45;
+}
+
+.message-log__speaker {
+  margin-bottom: 2px;
+}
+
+.message-log__size-mode {
+  max-width: 170px;
+  min-width: 140px;
+}
+
+.message-log__font-size,
+.message-log__retention {
+  max-width: 130px;
+  min-width: 110px;
+}
+
+.message-log__switch {
+  flex: 0 0 auto;
+}
+
+.message-portrait {
+  width: 56px;
+  height: 56px;
+  flex: 0 0 56px;
+  border-radius: 4px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+}
+
+.message-portrait canvas {
+  display: block;
+  width: 56px;
+  height: 56px;
+  image-rendering: auto;
+}
+
+.message-portrait__fallback {
+  width: 56px;
+  height: 56px;
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.message-icon {
+  display: inline-block;
+  vertical-align: middle;
+  margin: 0 2px;
+}

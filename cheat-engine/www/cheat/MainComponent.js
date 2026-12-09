@@ -14,6 +14,7 @@ import { installGameDataHooks } from "./js/GameDataState.js";
 import { loadPanelState, savePanelState } from "./js/PanelState.js";
 import { Key } from "./js/KeyCodes.js";
 import * as CheatWindowPopout from "./js/CheatWindowPopout.js";
+import { installMessageHistory } from "./js/message/MessageLogRuntime.js";
 
 function isStandaloneCheat() {
   return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
@@ -106,6 +107,7 @@ export default {
     if (!isStandaloneCheat()) {
       customizeRPGMakerFunctions();
       installGameDataHooks();
+      installMessageHistory(window);
     }
     LockService.ensureLoaded();
 

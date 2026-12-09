@@ -1,0 +1,128 @@
+import test, { after } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+
+import {
+  MessageLogStorage,
+  normalizePersistedRow,
+} from "../../cheat-engine/www/cheat/js/message/MessageLogStorage.js";
+
+const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-message-log-"));
+
+after(() => {
+  fs.rmSync(tempDir, { recursive: true, force: true });
+});
+
+function storageFor(name) {
+  return new MessageLogStorage(path.join(tempDir, name), {
+    getFs: () => fs,
+    getPath: () => path,
+    now: () => 123,
+  });
+}
+
+function row(id, text) {
+  return {
+    id,
+    text,
+    rawText: text,
+    type: "message",
+    speaker: "",
+    speakerDisplay: "",
+    textStyle: "",
+    faceName: "",
+    faceIndex: 0,
+    actorId: 0,
+    speakerIcon: 0,
+    pictureName: "",
+    mapId: 1,
+    mapName: "Town",
+    timestamp: "2020-01-01T00:00:00.000Z",
+  };
+}
+
+test("normalizePersistedRow：拒绝缺字段并补齐默认值", () => {
+  assert.equal(normalizePersistedRow(null), null);
+  assert.equal(normalizePersistedRow({ text: 1 }), null);
+  assert.equal(normalizePersistedRow({ id: "x", text: "hi" }), null);
+
+  const normalized = normalizePersistedRow({ id: "2", text: "hi" });
+
+  assert.equal(normalized.id, 2);
+  assert.equal(normalized.type, "message");
+  assert.equal(normalized.mapId, 0);
+});
+
+test("save / load：只保留最后 N 条", () => {
+  const storage = storageFor("basic.json");
+
+  assert.equal(storage.isAvailable(), true);
+  assert.deepEqual(storage.load(10), []);
+
+  storage.save([row(1, "a"), row(2, "b"), row(3, "c")], 2);
+  const loaded = storage.load(10);
+
+  assert.deepEqual(
+    loaded.map((item) => item.text),
+    ["b", "c"],
+  );
+
+  assert.deepEqual(
+    storage.load(1).map((item) => item.text),
+    ["c"],
+  );
+});
+
+test("load：损坏文件会备份并返回空数组", () => {
+  const storage = storageFor("corrupt.json");
+  const filePath = path.join(tempDir, "corrupt.json");
+
+  fs.writeFileSync(filePath, "{not json", "utf-8");
+
+  assert.deepEqual(storage.load(10), []);
+  assert.equal(
+    fs.existsSync(path.join(tempDir, "corrupt.json.corrupt-123")),
+    true,
+  );
+});
+
+test("load：顶层不是数组同样按损坏处理", () => {
+  const storage = storageFor("object.json");
+
+  fs.writeFileSync(
+    path.join(tempDir, "object.json"),
+    JSON.stringify({ rows: [] }),
+    "utf-8",
+  );
+
+  assert.deepEqual(storage.load(10), []);
+});
+
+test("clear：删除历史文件", () => {
+  const storage = storageFor("clear.json");
+  const filePath = path.join(tempDir, "clear.json");
+
+  storage.save([row(1, "a")], 10);
+  assert.equal(fs.existsSync(filePath), true);
+
+  storage.clear();
+  assert.equal(fs.existsSync(filePath), false);
+
+  // 不存在时重复清空也不报错
+  storage.clear();
+});
+
+test("写入失败不会抛出", () => {
+  const broken = new MessageLogStorage(path.join(tempDir, "broken.json"), {
+    getFs: () => ({
+      mkdirSync() {
+        throw new Error("disk full");
+      },
+    }),
+    getPath: () => path,
+  });
+
+  assert.doesNotThrow(() => broken.save([row(1, "a")], 10));
+});
