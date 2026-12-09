@@ -135,6 +135,70 @@ test("CheatModal：cardStyle 与组件名到导航项的映射", () => {
   );
 });
 
+test("CheatModal：设置分组收拢设置类面板", () => {
+  const modal = makeModal();
+  const groups = modal.navTreeItems.filter((item) =>
+    Array.isArray(item.children),
+  );
+
+  assert.deepEqual(
+    groups.map((group) => group.id),
+    ["items", "settings"],
+  );
+  assert.deepEqual(
+    groups[1].children.map((child) => child.component),
+    ["game-options-panel", "appearance-panel", "shortcut-panel", "about-panel"],
+  );
+
+  // 设置面板不再占用一级入口，其余常用面板仍是一级
+  const topLevelComponents = modal.navTreeItems
+    .filter((item) => !item.children)
+    .map((item) => item.component);
+
+  assert.ok(!topLevelComponents.includes("appearance-panel"));
+  assert.ok(!topLevelComponents.includes("shortcut-panel"));
+  assert.ok(topLevelComponents.includes("utility-panel"));
+
+  assert.deepEqual(modal.groupIds(), ["items", "settings"]);
+  assert.equal(modal.groupIdOf("shortcut-panel"), "settings");
+  assert.equal(modal.groupIdOf("item-setting-panel"), "items");
+  assert.equal(modal.groupIdOf("general-panel"), null);
+  assert.equal(modal.groupIdOf(""), null);
+});
+
+test("CheatModal：分组展开状态自动展开 / 持久化过滤", () => {
+  const modal = makeModal();
+
+  assert.deepEqual(modal.openedGroups, ["items"]);
+
+  modal.ensureActiveGroupOpen("about-panel");
+  assert.deepEqual(modal.openedGroups, ["items", "settings"]);
+
+  // 幂等：重复调用不会插入重复项
+  modal.ensureActiveGroupOpen("about-panel");
+  assert.deepEqual(modal.openedGroups, ["items", "settings"]);
+
+  // 一级面板 / 空值不影响展开状态
+  modal.ensureActiveGroupOpen("general-panel");
+  modal.ensureActiveGroupOpen("");
+  assert.deepEqual(modal.openedGroups, ["items", "settings"]);
+
+  // 旧状态 / 手改数据只保留已知分组 id
+  modal.applyOpenedGroups(["settings", "settings", "bad", 7]);
+  assert.deepEqual(modal.openedGroups, ["settings"]);
+
+  modal.applyOpenedGroups(null);
+  assert.deepEqual(modal.openedGroups, ["settings"]);
+
+  // 没有几何信息时也能恢复展开状态
+  modal.applyPanelState({ openedGroups: ["items", "settings"] });
+  assert.deepEqual(modal.openedGroups, ["items", "settings"]);
+  assert.deepEqual(modal.getPanelStateSnapshot().openedGroups, [
+    "items",
+    "settings",
+  ]);
+});
+
 test("CheatModal：独立窗口铺满视口且不改写游戏内几何", () => {
   const modal = makeModal({
     geometry: { x: 10, y: 20, width: 500, height: 400 },
@@ -172,6 +236,7 @@ test("CheatModal：独立窗口铺满视口且不改写游戏内几何", () => {
     // 写回时保持游戏内原有几何，避免全屏尺寸污染嵌入窗口
     assert.deepEqual(modal.getPanelStateSnapshot(), {
       geometry: { x: 5, y: 6, width: 700, height: 500 },
+      openedGroups: ["items"],
     });
   } finally {
     delete globalThis.window;
@@ -365,6 +430,7 @@ test("CheatModal：面板状态保存 / 恢复与导航点击", () => {
 
   assert.deepEqual(panel.getPanelStateSnapshot(), {
     geometry: { x: 100, y: 100, width: 500, height: 400 },
+    openedGroups: ["items"],
   });
 
   panel.applyPanelState({

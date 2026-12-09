@@ -22,6 +22,7 @@ const PANELS = [
   { nav: "game-options-panel", component: "GameOptionsPanel" },
   { nav: "appearance-panel", component: "AppearancePanel" },
   { nav: "shortcut-panel", component: "ShortcutPanel" },
+  { nav: "about-panel", component: "AboutPanel" },
 ];
 
 function isVersionAtLeast(actual, minimum) {
@@ -156,15 +157,32 @@ export function registerCore({ test, page, type, state }) {
     });
 
     assert.ok(nav.count >= 16, `导航项数量异常: ${nav.count}`);
-    for (const title of [
-      "常用",
-      "物品",
-      "全局变量",
-      "存档时间机器",
-      "快捷键",
-    ]) {
+    for (const title of ["常用", "物品", "全局变量", "存档时间机器", "设置"]) {
       assert.ok(nav.titles.includes(title), `导航缺少「${title}」`);
     }
+
+    // 「设置」默认折叠，展开后才显示外观 / 快捷键 / 关于等子项
+    const settingsRevealed = await page.evaluate(async () => {
+      const modal = document.querySelector("#cheat-modal");
+      const activator = [
+        ...modal.querySelectorAll(".cheat-nav .v-list-item"),
+      ].find((item) => item.textContent.trim() === "设置");
+
+      if (!activator) {
+        return false;
+      }
+
+      activator.click();
+      await new Promise((resolve) => setTimeout(resolve, 350));
+
+      const titles = [
+        ...modal.querySelectorAll(".cheat-nav .v-list-item-title"),
+      ].map((element) => element.textContent.trim());
+
+      return titles.includes("快捷键") && titles.includes("外观");
+    });
+
+    assert.equal(settingsRevealed, true, "展开设置分组后应看到子项");
 
     await page.dispatchShortcut({
       key: "c",

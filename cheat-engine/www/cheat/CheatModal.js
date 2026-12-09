@@ -29,6 +29,7 @@ import UtilityPanel from "./panels/UtilityPanel.js";
 import GameOptionsPanel from "./panels/GameOptionsPanel.js";
 import AppearancePanel from "./panels/AppearancePanel.js";
 import ShortcutPanel from "./panels/ShortcutPanel.js";
+import AboutPanel from "./panels/AboutPanel.js";
 
 function isStandaloneWindow() {
   return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
@@ -62,6 +63,7 @@ export default {
     GameOptionsPanel,
     AppearancePanel,
     ShortcutPanel,
+    AboutPanel,
   },
 
   template: `
@@ -92,9 +94,9 @@ export default {
         <div
             :style="'width: ' + navWidth + 'px;'"
             class="fill-height d-inline pa-1 overflow-y-auto hide-scrollbar">
-            <v-list density="compact" nav class="text-body-small cheat-nav" :opened="openedGroups">
-                <template v-for="item in navTreeItems" :key="item.name">
-                    <v-list-group v-if="item.children" :value="item.name">
+            <v-list density="compact" nav class="text-body-small cheat-nav" v-model:opened="openedGroups">
+                <template v-for="item in navTreeItems" :key="item.id || item.component">
+                    <v-list-group v-if="item.children" :value="item.id">
                         <template v-slot:activator="{ props }">
                             <v-list-item
                                 v-bind="props"
@@ -158,16 +160,23 @@ export default {
     return {
       geometry: getDefaultGeometry(),
       navWidth: 160,
+      // 默认展开「物品」分组；分组用稳定 id（不是本地化名称），
+      // 语言切换后展开状态不会对不上。
+      openedGroups: ["items"],
     };
+  },
+
+  watch: {
+    modelValue: {
+      handler(name) {
+        this.ensureActiveGroupOpen(name);
+      },
+    },
   },
 
   computed: {
     panelStateId() {
       return "cheat-window";
-    },
-
-    openedGroups() {
-      return [t("nav.items")];
     },
 
     navTreeItems() {
@@ -198,6 +207,7 @@ export default {
           component: "party-panel",
         },
         {
+          id: "items",
           name: t("nav.items"),
           icon: "mdi-bag-personal-outline",
           children: [
@@ -279,19 +289,31 @@ export default {
           component: "utility-panel",
         },
         {
-          name: t("nav.gameOptions"),
+          id: "settings",
+          name: t("nav.settings"),
           icon: "mdi-cog-outline",
-          component: "game-options-panel",
-        },
-        {
-          name: t("nav.appearance"),
-          icon: "mdi-palette-outline",
-          component: "appearance-panel",
-        },
-        {
-          name: t("nav.shortcut"),
-          icon: "mdi-keyboard-outline",
-          component: "shortcut-panel",
+          children: [
+            {
+              name: t("nav.gameOptions"),
+              icon: "mdi-tune",
+              component: "game-options-panel",
+            },
+            {
+              name: t("nav.appearance"),
+              icon: "mdi-palette-outline",
+              component: "appearance-panel",
+            },
+            {
+              name: t("nav.shortcut"),
+              icon: "mdi-keyboard-outline",
+              component: "shortcut-panel",
+            },
+            {
+              name: t("nav.about"),
+              icon: "mdi-information-outline",
+              component: "about-panel",
+            },
+          ],
         },
       ];
     },
@@ -340,6 +362,10 @@ export default {
     this.setupResizeObserver();
     window.addEventListener("resize", this.onViewportResize);
     this.focusModal();
+
+    // 面板状态（含展开分组）在 mixin 的 mounted 里恢复，这里再保证
+    // 当前面板所在分组是展开的，否则从「设置」子面板恢复时会看不到高亮项。
+    this.ensureActiveGroupOpen(this.modelValue);
   },
 
   beforeUnmount() {
@@ -583,27 +609,92 @@ export default {
     },
 
     getPanelStateSnapshot() {
+      const openedGroups = Array.isArray(this.openedGroups)
+        ? [...this.openedGroups]
+        : [];
+
       // 独立窗口不保存自己的全屏尺寸，否则会把游戏内窗口的位置/大小覆盖掉。
       if (isStandaloneWindow()) {
         return {
           geometry: this.__savedGeometry || getDefaultGeometry(),
+          openedGroups,
         };
       }
 
-      return { geometry: this.geometry };
+      return { geometry: this.geometry, openedGroups };
     },
 
     applyPanelState(state) {
-      if (!state.geometry) {
+      if (!state || typeof state !== "object") {
         return;
       }
 
-      const geometry = this.clampGeometry(state.geometry);
-      this.__savedGeometry = geometry;
+      if (state.geometry) {
+        const geometry = this.clampGeometry(state.geometry);
+        this.__savedGeometry = geometry;
 
-      if (!isStandaloneWindow()) {
-        this.geometry = geometry;
+        if (!isStandaloneWindow()) {
+          this.geometry = geometry;
+        }
       }
+
+      this.applyOpenedGroups(state.openedGroups);
+    },
+
+    // 展开状态只接受已知分组 id，兼容旧版本 / 手改坏的 panel-state.json。
+    applyOpenedGroups(value) {
+      if (!Array.isArray(value)) {
+        return;
+      }
+
+      const known = new Set(this.groupIds());
+      const next = value.filter(
+        (id) => typeof id === "string" && known.has(id),
+      );
+
+      this.openedGroups = [...new Set(next)];
+    },
+
+    groupIds() {
+      return this.navTreeItems
+        .filter((item) => Array.isArray(item.children) && item.id)
+        .map((item) => item.id);
+    },
+
+    groupIdOf(componentName) {
+      if (!componentName) {
+        return null;
+      }
+
+      for (const item of this.navTreeItems) {
+        if (!Array.isArray(item.children)) {
+          continue;
+        }
+
+        if (item.children.some((child) => child.component === componentName)) {
+          return item.id || null;
+        }
+      }
+
+      return null;
+    },
+
+    ensureActiveGroupOpen(componentName) {
+      const groupId = this.groupIdOf(componentName);
+
+      if (!groupId) {
+        return;
+      }
+
+      if (!Array.isArray(this.openedGroups)) {
+        this.openedGroups = [];
+      }
+
+      if (this.openedGroups.includes(groupId)) {
+        return;
+      }
+
+      this.openedGroups = [...this.openedGroups, groupId];
     },
 
     onNavItemClick(item) {

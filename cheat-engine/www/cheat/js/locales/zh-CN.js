@@ -68,6 +68,8 @@ export default {
     gameOptions: "游戏选项",
     appearance: "外观",
     shortcut: "快捷键",
+    about: "关于",
+    settings: "设置",
   },
 
   general: {
@@ -220,6 +222,13 @@ export default {
     unlockAll: "解锁所有过滤项",
     hideNameless: "隐藏无名物品",
     onlyOwned: "只显示拥有的物品",
+    filterType: "类型",
+    typeAll: "全部类型",
+    typeRegular: "普通物品",
+    typeKey: "关键物品",
+    typeHiddenA: "隐藏物品 A",
+    typeHiddenB: "隐藏物品 B",
+    typeUnclassified: "未分类",
     modifyAmount: "修改物品数量",
   },
 
@@ -842,6 +851,31 @@ export default {
   gameState: {
     notReady: "游戏尚未加载完成",
     notReadyFeature: "游戏尚未加载完成，暂时无法{feature}",
+  },
+
+  about: {
+    title: "关于",
+    hint: "反馈问题时可附上下面的诊断信息，其中不包含存档数据。",
+    version: "版本",
+    view: "显示方式",
+    viewOverlay: "游戏内窗口",
+    viewWindow: "独立窗口",
+    engine: "引擎",
+    gameTitle: "游戏",
+    scene: "当前场景",
+    map: "当前地图",
+    playtest: "试玩模式",
+    playtestOn: "是",
+    playtestOff: "否",
+    language: "界面语言",
+    nwjs: "NW.js",
+    chromium: "Chromium",
+    node: "Node",
+    settingsDir: "设置目录",
+    copySummary: "复制摘要",
+    copyDiagnostics: "复制诊断信息",
+    copied: "已复制到剪贴板",
+    copyFailed: "无法写入剪贴板",
   },
 
   features: {

@@ -5,6 +5,7 @@ import HealthSettingTab from "../../cheat-engine/www/cheat/panels/HealthSettingT
 import ItemTableTab from "../../cheat-engine/www/cheat/panels/ItemTableTab.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 import { LockService } from "../../cheat-engine/www/cheat/js/LockService.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
 const originalAlertHandler = Alert.handler;
 
@@ -15,6 +16,7 @@ afterEach(() => {
   delete globalThis.$dataItems;
   delete globalThis.$dataWeapons;
   delete globalThis.$dataArmors;
+  delete globalThis.$dataSystem;
   Alert.handler = originalAlertHandler;
   Alert.pending = [];
 });
@@ -544,4 +546,112 @@ test("ItemTableTab.onItemChange：锁定中的物品会更新锁定数量", () =
   assert.deepEqual(LockService.getItemLocks(), {
     "item:1": { lockEnabled: true, lockValue: 10 },
   });
+});
+
+test("ItemTableTab：类型筛选状态进入面板持久化字段", () => {
+  const data = ItemTableTab.data();
+
+  assert.equal(data.typeFilter, "all");
+  assert.ok(data.panelStateExtraKeys.includes("typeFilter"));
+});
+
+test("ItemTableTab.typeOptions：附带「全部」选项并翻译原生类型", () => {
+  globalThis.$dataSystem = {
+    weaponTypes: ["", "Sword", "Axe"],
+    equipTypes: ["", "Weapon", "Shield", "Head", "Body", "Accessory"],
+  };
+
+  const weapon = makeItemPanel({
+    stateKey: "weapon",
+    itemKind: "weapon",
+    items: [
+      { id: 1, wtypeId: 1 },
+      { id: 2, wtypeId: 0 },
+      { id: 3, wtypeId: 9 },
+    ],
+  });
+
+  const options = ItemTableTab.computed.typeOptions.call(weapon);
+
+  assert.deepEqual(
+    options.map((option) => option.value),
+    ["all", "0", "1", "9"],
+  );
+  assert.equal(options[0].title, t("items.typeAll"));
+  assert.equal(options[1].title, t("items.typeUnclassified"));
+  assert.equal(options[2].title, "Sword");
+  assert.equal(options[3].title, "#9", "类型表缺失的 id 用 #id 兜底");
+
+  const armor = makeItemPanel({
+    stateKey: "armor",
+    itemKind: "armor",
+    items: [{ id: 1, etypeId: 5 }],
+  });
+
+  assert.equal(
+    ItemTableTab.computed.typeOptions.call(armor).at(-1).title,
+    "Accessory",
+  );
+});
+
+test("ItemTableTab.filteredTableItems：按原生类型过滤，缺少原始条目时不过滤", () => {
+  const panel = makeItemPanel({
+    tableItems: [
+      {
+        name: "Potion",
+        description: "",
+        amount: 0,
+        _item: { id: 1, itypeId: 1 },
+      },
+      { name: "Key", description: "", amount: 0, _item: { id: 2, itypeId: 2 } },
+      { name: "Legacy", description: "", amount: 0 },
+    ],
+    excludeNameless: false,
+    onlyOwnedItems: false,
+    lockFilter: "all",
+    search: "",
+    typeFilter: "2",
+  });
+
+  const names = () =>
+    ItemTableTab.computed.filteredTableItems
+      .call(panel)
+      .map((item) => item.name);
+
+  // 没有原始数据库条目的行无法判断类型，保留而不是隐藏
+  assert.deepEqual(names(), ["Key", "Legacy"]);
+
+  panel.typeFilter = "all";
+  assert.deepEqual(names(), ["Potion", "Key", "Legacy"]);
+
+  panel.typeFilter = "4";
+  assert.deepEqual(names(), ["Legacy"]);
+
+  // 旧版面板状态 / 手工改坏的值按「全部」处理
+  panel.typeFilter = "bad";
+  assert.deepEqual(names(), ["Potion", "Key", "Legacy"]);
+});
+
+test("ItemTableTab.ensureTypeFilter：失效的类型回到全部", () => {
+  globalThis.$dataSystem = {
+    equipTypes: ["", "Weapon", "Shield", "Head", "Body", "Accessory"],
+  };
+
+  const panel = makeItemPanel({
+    stateKey: "armor",
+    itemKind: "armor",
+    items: [{ id: 1, etypeId: 2 }],
+    typeFilter: "9",
+  });
+
+  panel.ensureTypeFilter();
+  assert.equal(panel.typeFilter, "all");
+
+  panel.typeFilter = "2";
+  panel.ensureTypeFilter();
+  assert.equal(panel.typeFilter, "2");
+
+  panel.typeFilter = "all";
+  panel.ensureTypeFilter();
+  assert.equal(panel.typeFilter, "all");
 });

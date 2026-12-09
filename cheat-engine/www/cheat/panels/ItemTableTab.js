@@ -12,10 +12,23 @@ import {
   itemLockKey,
   normalizeItemAmount,
 } from "../js/ItemLockHelper.js";
+import {
+  ITEM_TYPE_ALL,
+  buildItemTypeOptions,
+  matchesItemType,
+} from "../js/ItemTypeFilter.js";
 import { LOCK_FILTER_ALL, matchesLockFilter } from "../js/LockFilter.js";
 import { LockService } from "../js/LockService.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
+
+function readDataSystem() {
+  try {
+    return typeof $dataSystem === "undefined" ? null : $dataSystem;
+  } catch (error) {
+    return null;
+  }
+}
 
 export default {
   name: "ItemTableTab",
@@ -70,7 +83,7 @@ export default {
                     class="ma-0 pa-0">
                     <v-col
                         cols="12"
-                        md="6">
+                        md="4">
                         <v-checkbox
                             v-model="excludeNameless"
                             density="compact"
@@ -81,7 +94,7 @@ export default {
                     </v-col>
                     <v-col
                         cols="12"
-                        md="6">
+                        md="4">
                         <v-checkbox
                             v-model="onlyOwnedItems"
                             density="compact"
@@ -89,6 +102,21 @@ export default {
                             :label="t('items.onlyOwned')">
                         
                         </v-checkbox>
+                    </v-col>
+                    <v-col
+                        cols="12"
+                        md="4">
+                        <v-select
+                            v-model="typeFilter"
+                            :items="typeOptions"
+                            item-title="title"
+                            item-value="value"
+                            :label="t('items.filterType')"
+                            density="compact"
+                            variant="outlined"
+                            hide-details
+                            @keydown.stop>
+                        </v-select>
                     </v-col>
                 </v-row>
         </template>
@@ -136,8 +164,14 @@ export default {
       excludeNameless: true,
       onlyOwnedItems: false,
       lockFilter: LOCK_FILTER_ALL,
+      typeFilter: ITEM_TYPE_ALL,
       tableItems: [],
-      panelStateExtraKeys: ["excludeNameless", "onlyOwnedItems", "lockFilter"],
+      panelStateExtraKeys: [
+        "excludeNameless",
+        "onlyOwnedItems",
+        "lockFilter",
+        "typeFilter",
+      ],
     };
   },
 
@@ -174,6 +208,9 @@ export default {
 
   mounted() {
     this.startLockSync();
+    // 面板状态在 mixin 的 mounted 里恢复；这里再校验一次类型筛选是否还存在于
+    // 当前数据（例如换了游戏 / 数据被插件改写）。
+    this.ensureTypeFilter();
   },
 
   // ItemTableTab 是 keep-alive 面板的子组件，不会收到 activated / deactivated；
@@ -213,6 +250,10 @@ export default {
       return this.areAllFilteredLocked();
     },
 
+    typeOptions() {
+      return this.buildTypeOptions();
+    },
+
     filteredTableItems() {
       const items = this.tableItems.filter((item) => {
         if (this.excludeNameless && !item.name) {
@@ -224,6 +265,10 @@ export default {
         }
 
         if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
+          return false;
+        }
+
+        if (!matchesItemType(this.itemKind, item._item, this.typeFilter)) {
           return false;
         }
 
@@ -290,6 +335,37 @@ export default {
 
           return tableItem;
         });
+
+      this.ensureTypeFilter();
+    },
+
+    buildTypeOptions() {
+      const options = buildItemTypeOptions(
+        this.itemKind,
+        this.items,
+        readDataSystem(),
+      ).map((option) => ({
+        value: option.value,
+        title:
+          option.name ||
+          (option.titleKey ? t(option.titleKey) : `#${option.value}`),
+      }));
+
+      return [{ value: ITEM_TYPE_ALL, title: t("items.typeAll") }, ...options];
+    },
+
+    ensureTypeFilter() {
+      if (this.typeFilter === ITEM_TYPE_ALL) {
+        return;
+      }
+
+      const exists = this.buildTypeOptions().some(
+        (option) => option.value === this.typeFilter,
+      );
+
+      if (!exists) {
+        this.typeFilter = ITEM_TYPE_ALL;
+      }
     },
 
     areAllFilteredLocked() {

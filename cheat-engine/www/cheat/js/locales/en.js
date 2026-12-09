@@ -69,6 +69,8 @@ export default {
     gameOptions: "Game Options",
     appearance: "Appearance",
     shortcut: "Shortcuts",
+    about: "About",
+    settings: "Settings",
   },
 
   general: {
@@ -221,6 +223,13 @@ export default {
     unlockAll: "Unlock all filtered items",
     hideNameless: "Hide unnamed items",
     onlyOwned: "Only show owned items",
+    filterType: "Type",
+    typeAll: "All types",
+    typeRegular: "Regular item",
+    typeKey: "Key item",
+    typeHiddenA: "Hidden item A",
+    typeHiddenB: "Hidden item B",
+    typeUnclassified: "Unclassified",
     modifyAmount: "change item amount",
   },
 
@@ -869,6 +878,31 @@ export default {
   gameState: {
     notReady: "The game is not fully loaded yet",
     notReadyFeature: "The game is not fully loaded yet; cannot {feature}",
+  },
+
+  about: {
+    title: "About",
+    hint: "Attach the diagnostics below when reporting a problem. They contain no save data.",
+    version: "Version",
+    view: "View",
+    viewOverlay: "In-game overlay",
+    viewWindow: "Separate window",
+    engine: "Engine",
+    gameTitle: "Game",
+    scene: "Scene",
+    map: "Map",
+    playtest: "Playtest",
+    playtestOn: "Yes",
+    playtestOff: "No",
+    language: "Language",
+    nwjs: "NW.js",
+    chromium: "Chromium",
+    node: "Node",
+    settingsDir: "Settings folder",
+    copySummary: "Copy summary",
+    copyDiagnostics: "Copy diagnostics",
+    copied: "Copied to clipboard",
+    copyFailed: "Could not copy to the clipboard",
   },
 
   features: {

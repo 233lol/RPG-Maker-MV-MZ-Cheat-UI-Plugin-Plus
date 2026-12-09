@@ -69,6 +69,8 @@ export default {
     gameOptions: "ゲームオプション",
     appearance: "外観",
     shortcut: "ショートカット",
+    about: "このプラグインについて",
+    settings: "設定",
   },
 
   general: {
@@ -221,6 +223,13 @@ export default {
     unlockAll: "表示中の項目のロックをすべて解除",
     hideNameless: "名前のないアイテムを隠す",
     onlyOwned: "所持しているアイテムのみ表示",
+    filterType: "種類",
+    typeAll: "すべての種類",
+    typeRegular: "通常アイテム",
+    typeKey: "大事なもの",
+    typeHiddenA: "隠しアイテム A",
+    typeHiddenB: "隠しアイテム B",
+    typeUnclassified: "未分類",
     modifyAmount: "アイテムの数量を変更",
   },
 
@@ -879,6 +888,31 @@ export default {
   gameState: {
     notReady: "ゲームはまだ読み込み中です",
     notReadyFeature: "ゲームはまだ読み込み中のため、{feature}できません",
+  },
+
+  about: {
+    title: "このプラグインについて",
+    hint: "不具合報告には下の診断情報を添えてください（セーブデータは含みません）。",
+    version: "バージョン",
+    view: "表示",
+    viewOverlay: "ゲーム内ウィンドウ",
+    viewWindow: "独立ウィンドウ",
+    engine: "エンジン",
+    gameTitle: "ゲーム",
+    scene: "現在のシーン",
+    map: "現在のマップ",
+    playtest: "テストプレイ",
+    playtestOn: "はい",
+    playtestOff: "いいえ",
+    language: "表示言語",
+    nwjs: "NW.js",
+    chromium: "Chromium",
+    node: "Node",
+    settingsDir: "設定フォルダー",
+    copySummary: "概要をコピー",
+    copyDiagnostics: "診断情報をコピー",
+    copied: "クリップボードにコピーしました",
+    copyFailed: "クリップボードにコピーできませんでした",
   },
 
   features: {

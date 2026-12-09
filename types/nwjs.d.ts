@@ -43,6 +43,12 @@ declare var nw: {
     quit?: () => void;
     dataPath?: string;
   };
+  Clipboard?: {
+    get?: () => {
+      set?: (text: string, type?: string) => void;
+      get?: (type?: string) => string;
+    };
+  };
   Shell?: {
     openExternal?: (url: string) => void;
   };
