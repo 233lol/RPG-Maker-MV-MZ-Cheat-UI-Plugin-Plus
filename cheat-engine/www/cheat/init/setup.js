@@ -100,6 +100,12 @@ app.use(
         density: "compact",
       },
       // 布尔设置统一用复选框：比开关更紧凑，标签也不会把工具栏挤成两行。
+      // 开关表格行、游戏选项等整行设置仍使用 v-switch。
+      VSwitch: {
+        color: "primary",
+        density: "compact",
+        hideDetails: true,
+      },
       VCheckbox: {
         density: "compact",
         hideDetails: true,

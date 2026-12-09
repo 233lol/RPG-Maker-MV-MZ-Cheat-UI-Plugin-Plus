@@ -42,22 +42,22 @@ export default {
             </v-card-item>
             <v-divider></v-divider>
             <div class="px-3 py-1">
-                <v-checkbox
+                <v-switch
                     v-model="alwaysDash"
                     density="compact"
                     hide-details
                     color="primary"
                     :label="t('gameOptions.alwaysDash')"
                     @update:model-value="onBooleanChange('alwaysDash', alwaysDash)">
-                </v-checkbox>
-                <v-checkbox
+                </v-switch>
+                <v-switch
                     v-model="commandRemember"
                     density="compact"
                     hide-details
                     color="primary"
                     :label="t('gameOptions.commandRemember')"
                     @update:model-value="onBooleanChange('commandRemember', commandRemember)">
-                </v-checkbox>
+                </v-switch>
             </div>
         </v-card>
 
