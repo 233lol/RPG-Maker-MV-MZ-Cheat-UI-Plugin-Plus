@@ -134,7 +134,8 @@ export default {
             item-value="value"
             :label="t('messageLog.textSize')"
             density="compact"
-            variant="outlined"
+            variant="solo"
+            bg-color="grey-darken-3"
             hide-details
             class="message-log__size-mode"
             @update:model-value="onSizeModeChange">
@@ -148,7 +149,8 @@ export default {
             step="1"
             :label="t('messageLog.customSize')"
             density="compact"
-            variant="outlined"
+            variant="solo"
+            bg-color="grey-darken-3"
             hide-details
             class="message-log__font-size"
             @keydown.stop
@@ -182,7 +184,8 @@ export default {
                 :max="retentionMax"
                 :label="t('messageLog.retention')"
                 density="compact"
-                variant="outlined"
+                variant="solo"
+                bg-color="grey-darken-3"
                 hide-details
                 class="message-log__retention"
                 @keydown.stop
