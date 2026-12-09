@@ -157,32 +157,40 @@ export function registerCore({ test, page, type, state }) {
     });
 
     assert.ok(nav.count >= 16, `导航项数量异常: ${nav.count}`);
-    for (const title of ["常用", "物品", "全局变量", "存档时间机器", "设置"]) {
+    for (const title of ["常用", "物品", "全局变量", "存档", "设置"]) {
       assert.ok(nav.titles.includes(title), `导航缺少「${title}」`);
     }
 
-    // 「设置」默认折叠，展开后才显示外观 / 快捷键 / 关于等子项
-    const settingsRevealed = await page.evaluate(async () => {
+    // 「设置」「存档」默认折叠，展开后才显示各自子项
+    const groupsRevealed = await page.evaluate(async () => {
       const modal = document.querySelector("#cheat-modal");
-      const activator = [
-        ...modal.querySelectorAll(".cheat-nav .v-list-item"),
-      ].find((item) => item.textContent.trim() === "设置");
+      const activatorFor = (title) =>
+        [...modal.querySelectorAll(".cheat-nav .v-list-item")].find(
+          (item) => item.textContent.trim() === title,
+        );
+      const settings = activatorFor("设置");
+      const saves = activatorFor("存档");
 
-      if (!activator) {
+      if (!settings || !saves) {
         return false;
       }
 
-      activator.click();
+      settings.click();
+      saves.click();
       await new Promise((resolve) => setTimeout(resolve, 350));
 
       const titles = [
         ...modal.querySelectorAll(".cheat-nav .v-list-item-title"),
       ].map((element) => element.textContent.trim());
 
-      return titles.includes("快捷键") && titles.includes("外观");
+      return (
+        titles.includes("快捷键") &&
+        titles.includes("外观") &&
+        titles.includes("存档时间机器")
+      );
     });
 
-    assert.equal(settingsRevealed, true, "展开设置分组后应看到子项");
+    assert.equal(groupsRevealed, true, "展开设置 / 存档分组后应看到子项");
 
     await page.dispatchShortcut({
       key: "c",

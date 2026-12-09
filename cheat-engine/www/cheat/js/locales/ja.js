@@ -71,6 +71,7 @@ export default {
     shortcut: "ショートカット",
     about: "このプラグインについて",
     settings: "設定",
+    saves: "セーブ",
   },
 
   general: {

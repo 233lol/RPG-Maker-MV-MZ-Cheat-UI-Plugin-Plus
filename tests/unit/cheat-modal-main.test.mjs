@@ -135,33 +135,43 @@ test("CheatModal：cardStyle 与组件名到导航项的映射", () => {
   );
 });
 
-test("CheatModal：设置分组收拢设置类面板", () => {
+test("CheatModal：设置 / 存档分组收拢低频面板", () => {
   const modal = makeModal();
   const groups = modal.navTreeItems.filter((item) =>
     Array.isArray(item.children),
   );
+  const group = (id) => groups.find((item) => item.id === id);
 
   assert.deepEqual(
-    groups.map((group) => group.id),
-    ["items", "settings"],
+    groups.map((item) => item.id),
+    ["items", "saves", "settings"],
   );
   assert.deepEqual(
-    groups[1].children.map((child) => child.component),
+    group("saves").children.map((child) => child.component),
+    ["save-recall-panel", "save-slot-panel", "save-backup-panel"],
+  );
+  assert.deepEqual(
+    group("settings").children.map((child) => child.component),
     ["game-options-panel", "appearance-panel", "shortcut-panel", "about-panel"],
   );
 
-  // 设置面板不再占用一级入口，其余常用面板仍是一级
+  // 收进分组的页面不再占用一级入口，其余常用面板仍是一级
   const topLevelComponents = modal.navTreeItems
     .filter((item) => !item.children)
     .map((item) => item.component);
 
   assert.ok(!topLevelComponents.includes("appearance-panel"));
   assert.ok(!topLevelComponents.includes("shortcut-panel"));
+  assert.ok(!topLevelComponents.includes("save-backup-panel"));
+  assert.ok(!topLevelComponents.includes("save-slot-panel"));
   assert.ok(topLevelComponents.includes("utility-panel"));
+  assert.ok(topLevelComponents.includes("teleport-panel"));
 
-  assert.deepEqual(modal.groupIds(), ["items", "settings"]);
+  assert.deepEqual(modal.groupIds(), ["items", "saves", "settings"]);
   assert.equal(modal.groupIdOf("shortcut-panel"), "settings");
+  assert.equal(modal.groupIdOf("save-backup-panel"), "saves");
   assert.equal(modal.groupIdOf("item-setting-panel"), "items");
+  assert.equal(modal.groupIdOf("teleport-panel"), null);
   assert.equal(modal.groupIdOf("general-panel"), null);
   assert.equal(modal.groupIdOf(""), null);
 });
@@ -174,28 +184,37 @@ test("CheatModal：分组展开状态自动展开 / 持久化过滤", () => {
   modal.ensureActiveGroupOpen("about-panel");
   assert.deepEqual(modal.openedGroups, ["items", "settings"]);
 
+  modal.ensureActiveGroupOpen("save-backup-panel");
+  assert.deepEqual(modal.openedGroups, ["items", "settings", "saves"]);
+
   // 幂等：重复调用不会插入重复项
   modal.ensureActiveGroupOpen("about-panel");
-  assert.deepEqual(modal.openedGroups, ["items", "settings"]);
+  modal.ensureActiveGroupOpen("save-backup-panel");
+  assert.deepEqual(modal.openedGroups, ["items", "settings", "saves"]);
 
   // 一级面板 / 空值不影响展开状态
   modal.ensureActiveGroupOpen("general-panel");
+  modal.ensureActiveGroupOpen("teleport-panel");
   modal.ensureActiveGroupOpen("");
-  assert.deepEqual(modal.openedGroups, ["items", "settings"]);
+  assert.deepEqual(modal.openedGroups, ["items", "settings", "saves"]);
 
   // 旧状态 / 手改数据只保留已知分组 id
   modal.applyOpenedGroups(["settings", "settings", "bad", 7]);
   assert.deepEqual(modal.openedGroups, ["settings"]);
 
+  modal.applyOpenedGroups(["saves", "unknown"]);
+  assert.deepEqual(modal.openedGroups, ["saves"]);
+
   modal.applyOpenedGroups(null);
-  assert.deepEqual(modal.openedGroups, ["settings"]);
+  assert.deepEqual(modal.openedGroups, ["saves"]);
 
   // 没有几何信息时也能恢复展开状态
-  modal.applyPanelState({ openedGroups: ["items", "settings"] });
-  assert.deepEqual(modal.openedGroups, ["items", "settings"]);
+  modal.applyPanelState({ openedGroups: ["items", "settings", "saves"] });
+  assert.deepEqual(modal.openedGroups, ["items", "settings", "saves"]);
   assert.deepEqual(modal.getPanelStateSnapshot().openedGroups, [
     "items",
     "settings",
+    "saves",
   ]);
 });
 

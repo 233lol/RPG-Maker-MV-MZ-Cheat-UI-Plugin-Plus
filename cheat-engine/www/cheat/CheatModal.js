@@ -249,19 +249,26 @@ export default {
           component: "switch-setting-panel",
         },
         {
-          name: t("nav.saveLocation"),
-          icon: "mdi-map-marker-plus",
-          component: "save-recall-panel",
-        },
-        {
-          name: t("nav.saveSlots"),
-          icon: "mdi-content-save-all",
-          component: "save-slot-panel",
-        },
-        {
-          name: t("nav.saveBackup"),
-          icon: "mdi-backup-restore",
-          component: "save-backup-panel",
+          id: "saves",
+          name: t("nav.saves"),
+          icon: "mdi-content-save-outline",
+          children: [
+            {
+              name: t("nav.saveLocation"),
+              icon: "mdi-map-marker-plus",
+              component: "save-recall-panel",
+            },
+            {
+              name: t("nav.saveSlots"),
+              icon: "mdi-content-save-all",
+              component: "save-slot-panel",
+            },
+            {
+              name: t("nav.saveBackup"),
+              icon: "mdi-backup-restore",
+              component: "save-backup-panel",
+            },
+          ],
         },
         {
           name: t("nav.teleport"),

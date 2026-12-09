@@ -71,6 +71,7 @@ export default {
     shortcut: "Shortcuts",
     about: "About",
     settings: "Settings",
+    saves: "Saves",
   },
 
   general: {

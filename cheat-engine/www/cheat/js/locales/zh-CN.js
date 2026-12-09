@@ -70,6 +70,7 @@ export default {
     shortcut: "快捷键",
     about: "关于",
     settings: "设置",
+    saves: "存档",
   },
 
   general: {
