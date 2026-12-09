@@ -17,6 +17,8 @@ previewWindow.__CHEAT_PREVIEW__ = true;
 
 const restoreMock = installMockGame(previewWindow);
 const CHEAT_ROOT = new URL("../cheat-engine/www/cheat/", import.meta.url);
+// ?debug=1 时无条件显示诊断条，便于把状态截图发给开发者。
+const DEBUG = new URLSearchParams(location.search).has("debug");
 
 const STYLE_SHEETS = [
   "css/roboto.css",
@@ -96,7 +98,6 @@ function ensureBanner() {
   banner = document.createElement("section");
   banner.id = "preview-diagnostics";
   banner.setAttribute("role", "alert");
-
   bannerBody = document.createElement("pre");
   bannerBody.className = "preview-diagnostics__body";
 
@@ -159,10 +160,44 @@ function renderBanner() {
   }
 
   if (bannerTitle) {
-    bannerTitle.textContent = "预览界面未正常显示 / Preview diagnostics";
+    bannerTitle.textContent = DEBUG
+      ? "预览诊断（debug）/ Preview diagnostics"
+      : "预览界面未正常显示 / Preview diagnostics";
   }
 
   bannerBody.textContent = buildDiagnostics();
+}
+
+/**
+ * @param {string} text
+ * @param {"ok" | "error" | ""} [state]
+ */
+function setStatus(text, state = "") {
+  const element = document.getElementById("preview-status");
+
+  if (!element) {
+    return;
+  }
+
+  element.textContent = text;
+  element.classList.toggle("preview-status--ok", state === "ok");
+  element.classList.toggle("preview-status--error", state === "error");
+}
+
+/**
+ * @param {Element | null} element
+ */
+function describeElement(element) {
+  if (!element) {
+    return "(none)";
+  }
+
+  const id = element.id ? `#${element.id}` : "";
+  const classes = [...element.classList].slice(0, 4).join(".");
+
+  return `${element.tagName.toLowerCase()}${id}${
+    classes ? `.${classes}` : ""
+  }`.slice(0, 160);
 }
 
 /**
@@ -191,6 +226,20 @@ function buildDiagnostics() {
   const previewBar = document.querySelector(".preview-bar");
   const bridge = previewWindow.__CHEAT_PREVIEW_BRIDGE__;
   const appearanceKeys = [];
+  const cardRect = card ? card.getBoundingClientRect() : null;
+  const marker = cardRect
+    ? document.elementFromPoint(
+        Math.min(
+          window.innerWidth - 1,
+          Math.max(0, cardRect.left + cardRect.width / 2),
+        ),
+        Math.min(
+          window.innerHeight - 1,
+          Math.max(0, cardRect.top + cardRect.height / 2),
+        ),
+      )
+    : null;
+  const appStyle = app ? getComputedStyle(app) : null;
 
   try {
     for (let index = 0; index < localStorage.length; index++) {
@@ -206,12 +255,18 @@ function buildDiagnostics() {
 
   return [
     `url: ${location.href}`,
-    `viewport: ${window.innerWidth}x${window.innerHeight} dpr=${window.devicePixelRatio}`,
+    `viewport: ${window.innerWidth}x${window.innerHeight} dpr=${window.devicePixelRatio} hasFocus=${document.hasFocus()}`,
     `toolbar: ${previewBar ? Math.round(previewBar.getBoundingClientRect().height) + "px" : "(missing)"}`,
     `bridge: ${bridge ? "ready" : "missing"}`,
     `#app children: ${app ? app.children.length : "(no #app)"}`,
     `#app html length: ${app ? app.innerHTML.length : 0}`,
+    `#app computed: position=${appStyle?.position} z-index=${appStyle?.zIndex} display=${appStyle?.display} visibility=${appStyle?.visibility} pointer-events=${appStyle?.pointerEvents}`,
     ...cardDetails(card),
+    `element at card center: ${describeElement(marker)}${
+      card && marker && !card.contains(marker) && marker !== card
+        ? " （可能被其他元素遮挡）"
+        : ""
+    }`,
     `appearance storage: ${appearanceKeys.length ? appearanceKeys.join(" | ") : "(none)"}`,
     "",
     "recent errors:",
@@ -222,6 +277,7 @@ function buildDiagnostics() {
 }
 
 function showDiagnostics() {
+  setStatus("诊断信息已显示", "error");
   renderBanner();
 }
 
@@ -294,6 +350,11 @@ function diagnose(reason, report = true) {
 // 首帧可能还没算好尺寸：等渲染稳定后再检查，失败重试几次。
 function verifyMount(retries = 3) {
   if (diagnose("post-mount", false)) {
+    setStatus("窗口已显示", "ok");
+
+    if (DEBUG) {
+      renderBanner();
+    }
     return;
   }
 
@@ -302,6 +363,7 @@ function verifyMount(retries = 3) {
     return;
   }
 
+  setStatus("窗口不可见", "error");
   diagnose("post-mount", true);
 }
 

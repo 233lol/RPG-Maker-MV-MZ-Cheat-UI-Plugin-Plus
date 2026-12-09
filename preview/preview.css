@@ -70,6 +70,25 @@ body {
   font-size: 11px;
 }
 
+.preview-status {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #b6c2cf;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.preview-status--ok {
+  background: rgba(76, 175, 80, 0.16);
+  color: #9be29f;
+}
+
+.preview-status--error {
+  background: rgba(244, 67, 54, 0.18);
+  color: #ffb4ab;
+}
+
 #preview-reload {
   margin-left: auto;
   padding: 4px 12px;
