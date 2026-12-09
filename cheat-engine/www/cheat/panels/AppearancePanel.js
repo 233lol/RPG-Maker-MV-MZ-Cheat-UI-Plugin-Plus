@@ -34,14 +34,14 @@ export default {
         @end="onOpacityEnd">
     </v-slider>
 
-    <v-switch
+    <v-checkbox
         v-model="darkTheme"
         class="mt-2"
         density="compact"
         hide-details
         :label="t('appearance.darkTheme')"
         @update:model-value="onThemeChange">
-    </v-switch>
+    </v-checkbox>
 
     <div class="text-body-small mt-4">{{ t("appearance.accent") }}</div>
     <div class="d-flex align-center flex-wrap mt-1" style="gap: 6px;">

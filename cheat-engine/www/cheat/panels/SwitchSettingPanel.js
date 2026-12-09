@@ -83,13 +83,13 @@ export default {
         </template>
         <template
             #item.value="{ item }">
-            <v-switch
+            <v-checkbox
                 v-model="item.value"
                 density="compact"
                 hide-details
                 @click.self.stop
                 @change="onItemChange(item)">
-            </v-switch>
+            </v-checkbox>
         </template>
             <template #item.lock="{ item }">
               <v-btn

@@ -186,14 +186,14 @@ export default {
 
     <v-card variant="tonal" class="mb-2">
         <div class="d-flex align-center flex-wrap ga-3 pa-2">
-            <v-switch
+            <v-checkbox
                 v-model="minimap.enabled"
                 :label="t('mapEvent.minimapEnabled')"
                 density="compact"
                 hide-details
                 class="map-event__minimap-switch"
                 @update:model-value="onMinimapChange('enabled', $event)">
-            </v-switch>
+            </v-checkbox>
             <v-select
                 v-model="minimap.corner"
                 :items="minimapCornerItems"
@@ -236,14 +236,14 @@ export default {
                 class="map-event__minimap-field"
                 @update:model-value="onMinimapChange('mode', $event)">
             </v-select>
-            <v-switch
+            <v-checkbox
                 v-model="minimap.showMarkers"
                 :label="t('mapEvent.minimapMarkers')"
                 density="compact"
                 hide-details
                 class="map-event__minimap-switch"
                 @update:model-value="onMinimapChange('showMarkers', $event)">
-            </v-switch>
+            </v-checkbox>
             <v-slider
                 v-model.number="minimap.opacity"
                 :min="0.2"
@@ -274,13 +274,13 @@ export default {
 
     <v-row class="mb-0 pa-0">
         <v-col cols="12" md="4">
-            <v-switch
+            <v-checkbox
                 v-if="viewMode === 'radar'"
                 v-model="limitedView"
                 :label="t('mapEvent.limitedView')"
                 color="primary"
                 hide-details>
-            </v-switch>
+            </v-checkbox>
         </v-col>
         <v-col cols="12" md="4">
             <v-text-field
@@ -354,7 +354,7 @@ export default {
 
                 <div class="font-weight-bold mt-4">{{ t("mapEvent.selfSwitches") }}</div>
                 <div class="d-flex flex-wrap ga-4 mt-1">
-                    <v-switch
+                    <v-checkbox
                         v-for="key in selfSwitchKeys"
                         :key="key"
                         v-model="eventTools.selfSwitches[key]"
@@ -364,7 +364,7 @@ export default {
                         density="compact"
                         hide-details
                         @update:model-value="(value) => onSelfSwitchChange(key, value)">
-                    </v-switch>
+                    </v-checkbox>
                 </div>
 
                 <v-divider class="my-4"></v-divider>

@@ -163,14 +163,14 @@ export default {
 
     <v-card variant="tonal" class="mb-2 message-log__storage">
         <div class="d-flex align-center flex-wrap ga-3 pa-2">
-            <v-switch
+            <v-checkbox
                 v-model="preferences.persist"
                 :label="t('messageLog.persist')"
                 density="compact"
                 hide-details
                 class="message-log__switch"
                 @update:model-value="onPersistChange">
-            </v-switch>
+            </v-checkbox>
             <v-text-field
                 v-model.number="preferences.retention"
                 type="number"
@@ -182,14 +182,14 @@ export default {
                 @keydown.stop
                 @change="savePreferences()">
             </v-text-field>
-            <v-switch
+            <v-checkbox
                 v-model="preferences.clearOnLoad"
                 :label="t('messageLog.clearOnLoad')"
                 density="compact"
                 hide-details
                 class="message-log__switch"
                 @update:model-value="onClearOnLoadChange">
-            </v-switch>
+            </v-checkbox>
             <span class="text-caption text-grey">{{ t("messageLog.persistHint") }}</span>
         </div>
     </v-card>

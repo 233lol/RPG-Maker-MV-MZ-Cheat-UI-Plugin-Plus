@@ -99,12 +99,7 @@ app.use(
         bgColor: "grey-darken-3",
         density: "compact",
       },
-      // 布尔设置统一用开关，尺寸与表单控件保持一致。
-      VSwitch: {
-        color: "primary",
-        density: "compact",
-        hideDetails: true,
-      },
+      // 布尔设置统一用复选框：比开关更紧凑，标签也不会把工具栏挤成两行。
       VCheckbox: {
         density: "compact",
         hideDetails: true,

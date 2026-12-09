@@ -238,13 +238,13 @@ export default {
                                 <span>{{ row.label }}</span>
                                 <small>{{ row.source }}</small>
                             </div>
-                            <v-switch
+                            <v-checkbox
                                 v-if="row.type !== 'variable'"
                                 :model-value="!!row.value"
                                 density="compact"
                                 hide-details
                                 @update:model-value="onReferenceChange(row, $event)">
-                            </v-switch>
+                            </v-checkbox>
                             <v-text-field
                                 v-else
                                 :model-value="row.value"
