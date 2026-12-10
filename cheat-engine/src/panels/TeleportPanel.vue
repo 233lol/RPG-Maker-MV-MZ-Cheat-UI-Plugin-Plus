@@ -110,7 +110,7 @@
           v-model:items-per-page="pagination.itemsPerPage"
           :total="totalCount"
           :page-count="pageCount"
-          :items-per-page-options="[5, 10, 15, 20]"
+          :items-per-page-options="itemsPerPageOptions"
           @jump="jumpToPage"
         >
         </pagination-footer>

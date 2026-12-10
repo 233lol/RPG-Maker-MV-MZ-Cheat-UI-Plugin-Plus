@@ -141,6 +141,20 @@ export function isInValueInRange(value, lowerBound, upperBound) {
 }
 
 // 快捷键定义：运行时由 ShortcutConfig 包装，本对象本身不会被修改。
+// nameKey / descKey 用 TranslationKey 约束，重命名 locale key 时由 tsc 报错；
+// param 里的 nameKey / descKey 由 tests/unit/i18n-usage.test.mjs 扫描校验。
+type ShortcutConfigDefinition = {
+  nameKey: TranslationKey;
+  descKey?: TranslationKey;
+  desc?: string;
+  necessary?: boolean;
+  combiningKeyAlone?: boolean;
+  param?: any;
+  enterAction?: (param?: any) => void;
+  repeatAction?: (param?: any) => void;
+  leaveAction?: (param?: any) => void;
+};
+
 const shortcutConfig = {
   toggleCheatModal: {
     nameKey: "shortcutAction.toggleCheatModal",
@@ -400,7 +414,7 @@ const shortcutConfig = {
       }
     },
   },
-};
+} satisfies Record<string, ShortcutConfigDefinition>;
 
 class ShortcutConfig {
   declare id: string;

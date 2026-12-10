@@ -77,7 +77,7 @@
               v-model:items-per-page="actor.pagination.itemsPerPage"
               :total="totalCountFor(actor)"
               :page-count="pageCountFor(actor)"
-              :items-per-page-options="[5, 10, 15, 20]"
+              :items-per-page-options="itemsPerPageOptions"
               @jump="(page) => jumpToPage(actor, page)"
             >
             </pagination-footer>
@@ -94,7 +94,10 @@ import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
 import { defineComponent, markRaw } from "../libs/vue.js";
-import { getPageCount } from "../js/PaginationHelper.js";
+import {
+  getItemsPerPageOptions,
+  getPageCount,
+} from "../js/PaginationHelper.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { panelStateMixin } from "../js/PanelState.js";
@@ -127,6 +130,11 @@ export default defineComponent({
   computed: {
     panelStateId() {
       return "skills";
+    },
+
+    // 「全部」选项按当前语言实时生成，和其它分页面板保持一致。
+    itemsPerPageOptions() {
+      return getItemsPerPageOptions();
     },
 
     skillHeaders(): any[] {

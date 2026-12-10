@@ -470,19 +470,72 @@ function getSharedSettingsStorage() {
   return settingsStorage;
 }
 
+// 设置文件可能被旧版本 / 手动编辑损坏，读取后统一收敛类型，
+// 避免非法 viewMode 让两个视图分支都不渲染、字符串 "false" 被当成 true。
+function loadMapEventSetting(
+  storage: any,
+  key: string,
+  defaultValue: any,
+): any {
+  try {
+    const saved = storage.getItem(key);
+
+    if (saved === null || saved === undefined) {
+      return defaultValue;
+    }
+
+    const parsed = JSON.parse(saved);
+    return parsed === undefined ? defaultValue : parsed;
+  } catch (error: any) {
+    console.warn("Failed to load setting:", key, error);
+    return defaultValue;
+  }
+}
+
+function saveMapEventSetting(storage: any, key: string, value: any): void {
+  try {
+    storage.setItem(key, JSON.stringify(value));
+  } catch (error: any) {
+    console.warn("Failed to save setting:", key, error);
+  }
+}
+
+function normalizeBooleanSetting(value: unknown, fallback: boolean): boolean {
+  return typeof value === "boolean" ? value : fallback;
+}
+
+function normalizeViewMode(value: unknown): "realistic" | "radar" {
+  return value === "radar" ? "radar" : "realistic";
+}
+
+function normalizeReadIntervalValue(value: unknown): number {
+  const parsed = Number.parseInt(String(value), 10);
+
+  if (!Number.isFinite(parsed)) {
+    return 500;
+  }
+
+  return Math.min(1000, Math.max(100, parsed));
+}
+
 export default defineComponent({
   name: "MapEventPanel",
 
   components: { PanelHeader, RefreshButton, SearchField },
 
-  data() {
+  data(this: any) {
     return {
-      limitedView: this.loadSetting("mapEventPanel_limitedView", true), // 25x25 view when true, full map when false
-      clickToTeleportEnabled: this.loadSetting(
-        "mapEventPanel_clickToTeleport",
+      limitedView: normalizeBooleanSetting(
+        this.loadSetting("mapEventPanel_limitedView", true),
+        true,
+      ), // 25x25 view when true, full map when false
+      clickToTeleportEnabled: normalizeBooleanSetting(
+        this.loadSetting("mapEventPanel_clickToTeleport", true),
         true,
       ), // Toggle for click-to-teleport functionality
-      viewMode: this.loadSetting("mapEventPanel_viewMode", "realistic"),
+      viewMode: normalizeViewMode(
+        this.loadSetting("mapEventPanel_viewMode", "realistic"),
+      ),
       mapLayers: readMapLayers(),
       mapSearch: "",
       selectedMarker: null as any,
@@ -774,22 +827,18 @@ export default defineComponent({
     t,
 
     // 设置读写统一走 KeyValueStorage（<游戏目录>/cheat-settings/map-event.json）。
-    // NW.js 下所有游戏共用一个用户目录，localStorage 会跨游戏串设置，
-    // 因此这里不使用 localStorage，也不保留旧 localStorage 的读取/迁移。
+    // NW.js 下所有游戏共用一个用户目录，localStorage 会跨游戏串设置。
     getSettingsStorage() {
       return getSharedSettingsStorage();
     },
 
     loadSetting(key, defaultValue) {
       try {
-        const saved = this.getSettingsStorage().getItem(key);
-
-        if (saved === null || saved === undefined) {
-          return defaultValue;
-        }
-
-        const parsed = JSON.parse(saved);
-        return parsed === undefined ? defaultValue : parsed;
+        return loadMapEventSetting(
+          this.getSettingsStorage(),
+          key,
+          defaultValue,
+        );
       } catch (error: any) {
         console.warn("Failed to load setting:", key, error);
         return defaultValue;
@@ -798,7 +847,7 @@ export default defineComponent({
 
     saveSetting(key, value) {
       try {
-        this.getSettingsStorage().setItem(key, JSON.stringify(value));
+        saveMapEventSetting(this.getSettingsStorage(), key, value);
       } catch (error: any) {
         console.warn("Failed to save setting:", key, error);
       }
@@ -1131,13 +1180,7 @@ export default defineComponent({
     // 设置文件里的值可能是旧版本 / 手改 / 空串，直接进 setInterval
     // 会变成 0ms 忙循环，必须先按界面允许的范围收敛。
     normalizeReadInterval(value) {
-      const parsed = parseInt(value, 10);
-
-      if (!Number.isFinite(parsed)) {
-        return 500;
-      }
-
-      return Math.min(1000, Math.max(100, parsed));
+      return normalizeReadIntervalValue(value);
     },
 
     onReadIntervalChange() {

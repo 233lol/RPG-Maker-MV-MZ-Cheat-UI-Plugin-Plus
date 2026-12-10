@@ -13,18 +13,16 @@ import { t } from "./strings.js";
 
 function readGlobal(name: string): any {
   try {
-    if (typeof globalThis !== "undefined" && globalThis[name] !== undefined) {
-      return globalThis[name];
+    // NW.js >= 0.44（Chromium 91）一定提供 globalThis；RPG Maker 的全局对象
+    // 都是 var / function 声明，会挂在全局对象上，不再需要 eval 兜底。
+    if (typeof globalThis !== "undefined") {
+      return (globalThis as any)[name];
     }
   } catch (error: any) {
     // 某些沙箱环境访问 globalThis 会抛错
   }
 
-  try {
-    return eval(name);
-  } catch (error: any) {
-    return undefined;
-  }
+  return undefined;
 }
 
 export function getGamePlayer(): any {

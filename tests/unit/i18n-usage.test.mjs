@@ -92,6 +92,40 @@ test('源码里用到的 t("...") key 都存在于三种语言文案里', () => 
   }
 });
 
+// 配置对象里的 nameKey / labelKey 等由运行时 t(key) 间接调用，不会出现在
+// t("...") 的字面量扫描里；单独校验一遍，避免重命名 locale key 后 UI 直接
+// 显示原始 key。
+test("配置对象里的 *Key 文案 key 都存在于三种语言文案里", () => {
+  const zhKeys = collectKeys(zhCN);
+  const enKeys = collectKeys(en);
+  const jaKeys = collectKeys(ja);
+  const used = new Map();
+  const regex =
+    /\b(?:nameKey|descKey|labelKey|titleKey|descTitleKey)\s*:\s*["']([\w.]+)["']/g;
+
+  for (const file of collectFiles(sourceRoot)) {
+    const source = readFileSync(file, "utf8");
+    let match;
+
+    while ((match = regex.exec(source)) !== null) {
+      const key = match[1];
+      const list = used.get(key) || [];
+      list.push(path.relative(repoRoot, file));
+      used.set(key, list);
+    }
+  }
+
+  assert.ok(used.size > 40, `扫描到的配置 key 太少: ${used.size}`);
+
+  for (const [key, files] of used) {
+    const where = `${key}（${[...new Set(files)].join(", ")}）`;
+
+    assert.equal(readKey(zhKeys, key), true, `中文缺少 ${where}`);
+    assert.equal(readKey(enKeys, key), true, `英文缺少 ${where}`);
+    assert.equal(readKey(jaKeys, key), true, `日文缺少 ${where}`);
+  }
+});
+
 const CJK = /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/;
 
 test("面板模板里不再写死中日韩文案", () => {

@@ -15,7 +15,6 @@ mz-*.tar.gz
 mv-*.tar.xz
 mz-*.tar.xz
 *-latest.tar.gz
-cheat-version-description.json
 
 # Dependencies
 node_modules/
