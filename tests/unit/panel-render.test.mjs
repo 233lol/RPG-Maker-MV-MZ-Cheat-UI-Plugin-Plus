@@ -2,7 +2,7 @@ import test, { after } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 // 模板在构建期编译成 render 函数，单测通常只调用 methods / data，不会真正
 // 执行模板。这里用自定义 host renderer 挂载全部面板（Vuetify 标签用轻量
@@ -221,7 +221,7 @@ function createHostRenderer(createRenderer) {
 }
 
 test("全部面板都能真正执行一次模板 render（Vuetify 用 stub）", async () => {
-  const { createRenderer } = await import(vueLib);
+  const { createRenderer } = await import(pathToFileURL(vueLib).href);
   const renderer = createHostRenderer(createRenderer);
   const tags = collectVuetifyTags([srcPanels, srcComponents]);
   const Stub = {
@@ -251,7 +251,7 @@ test("全部面板都能真正执行一次模板 render（Vuetify 用 stub）", 
 
   for (const file of panelFiles) {
     const name = file.replace(/\.js$/, "");
-    const mod = await import(path.join(builtPanels, file));
+    const mod = await import(pathToFileURL(path.join(builtPanels, file)).href);
 
     // ItemDatabasePanel 是工厂函数，不是可直接挂载的面板组件。
     if (!mod.default) {
