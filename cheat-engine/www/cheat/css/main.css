@@ -194,7 +194,8 @@ body::-webkit-scrollbar {
 }
 
 .cheat-panel-scroll {
-  padding: 10px 12px;
+  /* 顶部留白只给面板标题一条细缝，把高度留给内容。 */
+  padding: 6px 12px 10px;
 }
 
 .cheat-nav {
@@ -296,9 +297,9 @@ body::-webkit-scrollbar {
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 30px;
-  margin-bottom: 8px;
-  padding-bottom: 6px;
+  min-height: 24px;
+  margin-bottom: 6px;
+  padding-bottom: 4px;
   border-bottom: 1px solid var(--cheat-divider);
 }
 

@@ -41,7 +41,7 @@ export default defineComponent({
     },
     size: {
       type: String,
-      default: "small",
+      default: "x-small",
     },
     icon: {
       type: String,
