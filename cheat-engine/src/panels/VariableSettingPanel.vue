@@ -307,7 +307,7 @@ export default defineComponent({
         }
 
         return text.length > 80 ? `${text.slice(0, 77)}...` : text;
-      } catch (error) {
+      } catch (error: any) {
         return String(value);
       }
     },
@@ -317,7 +317,7 @@ export default defineComponent({
         return String(
           this.isComplexValue(value) ? JSON.stringify(value) : value,
         ).toLowerCase();
-      } catch (error) {
+      } catch (error: any) {
         return String(value).toLowerCase();
       }
     },
@@ -331,7 +331,7 @@ export default defineComponent({
 
       try {
         text = JSON.stringify(item.value, null, 2);
-      } catch (error) {
+      } catch (error: any) {
         text = String(item.value);
       }
 
@@ -357,7 +357,7 @@ export default defineComponent({
 
       try {
         parsed = JSON.parse(dialog.text);
-      } catch (error) {
+      } catch (error: any) {
         dialog.error = t("variable.jsonError", {
           message: String(error.message || error),
         });

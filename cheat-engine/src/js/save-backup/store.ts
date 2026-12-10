@@ -11,7 +11,7 @@ export class SaveBackupStore {
 
   static readIndex(this: SaveBackupApi) {
     const fs = this.requireFs();
-    let data = [];
+    let data: any[] = [];
     let indexBroken = false;
 
     try {
@@ -27,7 +27,7 @@ export class SaveBackupStore {
         // 索引被误删时也从元数据恢复；目录不存在时重建会直接返回空数组。
         indexBroken = true;
       }
-    } catch (error) {
+    } catch (error: any) {
       // 索引损坏不能连累存档本身：先尝试从每个快照的 <id>.json 重建，
       // 否则下一次写入会用空索引把磁盘上所有快照「甩出」列表。
       console.warn("[cheat plugin] 读取快照索引失败，尝试重建", error);
@@ -44,7 +44,7 @@ export class SaveBackupStore {
 
         try {
           this.writeIndex(rebuilt);
-        } catch (error) {
+        } catch (error: any) {
           console.warn("[cheat plugin] 写回重建后的索引失败", error);
         }
       }
@@ -92,13 +92,13 @@ export class SaveBackupStore {
 
     try {
       names = fs.readdirSync(dir);
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 扫描快照目录失败", error);
       return [];
     }
 
     const indexName = path.basename(getIndexFile());
-    const entries = [];
+    const entries: any[] = [];
     const seen = new Set();
 
     for (const name of names) {
@@ -116,7 +116,7 @@ export class SaveBackupStore {
 
       try {
         meta = JSON.parse(fs.readFileSync(path.join(dir, name), "utf-8"));
-      } catch (error) {
+      } catch (error: any) {
         continue;
       }
 
@@ -177,7 +177,7 @@ export class SaveBackupStore {
       const target = path.resolve(file);
 
       return target === base || target.startsWith(base + path.sep);
-    } catch (error) {
+    } catch (error: any) {
       return false;
     }
   }
@@ -202,12 +202,12 @@ export class SaveBackupStore {
     return this.getLZString() ? "lzstring" : "base64";
   }
 
-  static getPayloadExtension(this: SaveBackupApi, codec = null) {
+  static getPayloadExtension(this: SaveBackupApi, codec: string | null = null) {
     const resolvedCodec = codec ?? this.getSnapshotCodec();
     return resolvedCodec === "pako" ? ".rmmzsave" : ".rpgsave";
   }
 
-  static getPayloadPath(this: SaveBackupApi, id, meta = null) {
+  static getPayloadPath(this: SaveBackupApi, id, meta: any = null) {
     const safeId = this.assertSnapshotId(id);
     const codec =
       (meta && meta.codec) ||
@@ -242,7 +242,7 @@ export class SaveBackupStore {
       }
     }
 
-    const candidates = [];
+    const candidates: any[] = [];
     const add = (file) => {
       if (file && !candidates.includes(file)) candidates.push(file);
     };
@@ -281,14 +281,14 @@ export class SaveBackupStore {
   static readMeta(this: SaveBackupApi, id) {
     const fs = this.requireFs();
     let file;
-    let meta = null;
+    let meta: any = null;
 
     try {
       file = this.getMetaPath(id);
       if (fs.existsSync(file)) {
         meta = JSON.parse(fs.readFileSync(file, "utf-8"));
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 读取快照元数据失败", error);
     }
 

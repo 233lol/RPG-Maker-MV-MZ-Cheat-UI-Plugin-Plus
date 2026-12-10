@@ -19,6 +19,32 @@ import ja from "./locales/ja.js";
 import { loadSavedLocale } from "./LocaleService.js";
 import { ref } from "../libs/vue.js";
 
+type PluralForm = "zero" | "one" | "two" | "few" | "many" | "other";
+
+type IsPluralEntry<T> =
+  Exclude<keyof T & string, PluralForm> extends never
+    ? [keyof T & string] extends [never]
+      ? false
+      : true
+    : false;
+
+/**
+ * 把嵌套文案对象展开成 "a.b.c" 形式的 key 联合类型。
+ * 复数条目（{ one, other, ... }）只暴露组 key 本身，不暴露 .one/.other。
+ */
+type TranslationKeys<T, Prefix extends string = ""> = {
+  [K in keyof T & string]: T[K] extends string
+    ? `${Prefix}${K}`
+    : T[K] extends Record<string, any>
+      ? IsPluralEntry<T[K]> extends true
+        ? `${Prefix}${K}`
+        : TranslationKeys<T[K], `${Prefix}${K}.`>
+      : never;
+}[keyof T & string];
+
+// 以简体中文（默认语言）为基准；三种语言的 key 一致性由单测保证。
+export type TranslationKey = TranslationKeys<typeof zhCN>;
+
 const DICTIONARIES: Record<string, any> = {
   "zh-CN": zhCN,
   en,
@@ -64,7 +90,7 @@ function applyDocumentLanguage(locale: string): void {
     ) {
       document.documentElement.lang = locale;
     }
-  } catch (error) {
+  } catch (error: any) {
     // 沙箱环境不允许改 documentElement 时忽略
   }
 }
@@ -98,7 +124,7 @@ export function setLocale(locale: string): boolean {
   for (const listener of localeChangeListeners) {
     try {
       listener(locale);
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 语言变更监听器执行失败", error);
     }
   }
@@ -171,7 +197,7 @@ function pickPlural(entry: any, count: any): any {
         return entry[form];
       }
     }
-  } catch (error) {
+  } catch (error: any) {
     // Intl 不可用时退回英语式的单复数判断
   }
 
@@ -182,7 +208,7 @@ function pickPlural(entry: any, count: any): any {
   return entry.other;
 }
 
-function resolveText(key: string, params: any): string | null {
+function resolveText(key: TranslationKey, params: any): string | null {
   let text = lookup(DICTIONARIES[currentLocale], key);
 
   if (isPluralEntry(text)) {
@@ -201,12 +227,12 @@ function resolveText(key: string, params: any): string | null {
   return typeof text === "string" ? text : null;
 }
 
-export function hasTranslation(key: string): boolean {
+export function hasTranslation(key: TranslationKey): boolean {
   trackLocale();
   return resolveText(key, {}) !== null;
 }
 
-export function t(key: string, params: any = {}): string {
+export function t(key: TranslationKey, params: any = {}): string {
   trackLocale();
   const text = resolveText(key, params);
 
@@ -235,7 +261,7 @@ export function formatNumber(value: any, options: any = undefined): string {
     ) {
       return new Intl.NumberFormat(getIntlLocale(), options).format(num);
     }
-  } catch (error) {
+  } catch (error: any) {
     // Intl 不可用时退回 String()
   }
 
@@ -267,7 +293,7 @@ export function formatDateTime(value: any, options: any = undefined): string {
     ) {
       return new Intl.DateTimeFormat(getIntlLocale(), resolved).format(date);
     }
-  } catch (error) {
+  } catch (error: any) {
     // Intl 不可用时退回 ISO 片段
   }
 

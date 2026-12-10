@@ -61,7 +61,7 @@ export function readSelfSwitchValue(
 
   try {
     return !!selfSwitches.value(target);
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }
@@ -82,7 +82,7 @@ export function writeSelfSwitchValue(
   try {
     selfSwitches.setValue(target, normalizeSelfSwitchValue(value));
     return true;
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }

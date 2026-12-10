@@ -61,7 +61,7 @@ export function readMapLayers(
     }
 
     return normalizeMapLayers(JSON.parse(raw));
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 读取地图图层设置失败，使用默认值", error);
     return normalizeMapLayers(null);
   }
@@ -78,14 +78,14 @@ export function writeMapLayers(
 
   try {
     store.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 保存地图图层设置失败", error);
   }
 
   for (const listener of listeners) {
     try {
       listener(next);
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 地图图层监听器执行失败", error);
     }
   }

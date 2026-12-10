@@ -13,7 +13,7 @@ export function getEquipTypeId(actor: any, slotId: number): number {
     if (actor && typeof actor.equipSlots === "function") {
       return Number(actor.equipSlots()[slotId]) || 0;
     }
-  } catch (error) {
+  } catch (error: any) {
     // 装备槽数据损坏时按未知槽处理
   }
 
@@ -68,7 +68,7 @@ export function getEquipOptions(
 
       try {
         return canEquip(item);
-      } catch (error) {
+      } catch (error: any) {
         return true;
       }
     })
@@ -113,12 +113,12 @@ export function getEquipmentRows(
   equipId: number;
   options: Array<{ title: string; value: number }>;
 }> {
-  let equips = [];
+  let equips: any[] = [];
   try {
     if (actor && typeof actor.equips === "function") {
       equips = actor.equips() || [];
     }
-  } catch (error) {
+  } catch (error: any) {
     equips = [];
   }
 

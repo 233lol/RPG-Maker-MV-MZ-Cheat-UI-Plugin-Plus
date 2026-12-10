@@ -28,7 +28,7 @@ export class CommandParser {
   }
 
   _parseBlock(parentIndent: number): any[] {
-    const nodes = [];
+    const nodes: any[] = [];
 
     while (this.i < this.commands.length) {
       const before = this.i;
@@ -122,7 +122,7 @@ export class CommandParser {
     const battleIndent = cmd.indent;
     this.i++;
 
-    const sections = [];
+    const sections: any[] = [];
     const sectionLabels: Record<number, string> = {
       601: "Win",
       602: "Escape",
@@ -179,7 +179,7 @@ export class CommandParser {
     const headerParams = cmd.parameters || [];
     this.i++;
 
-    const textLines = [];
+    const textLines: any[] = [];
 
     while (
       this.i < this.commands.length &&
@@ -213,7 +213,7 @@ export class CommandParser {
     this.i++;
 
     const trueNodes = this._parseBlock(branchIndent);
-    let falseNodes = [];
+    let falseNodes: any[] = [];
 
     if (
       this.i < this.commands.length &&
@@ -269,7 +269,7 @@ export class CommandParser {
     const cancelType = cmd.parameters[1];
     this.i++;
 
-    const branches = [];
+    const branches: any[] = [];
 
     while (this.i < this.commands.length) {
       const c = this.commands[this.i];

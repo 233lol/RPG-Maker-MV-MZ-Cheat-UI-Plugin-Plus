@@ -265,7 +265,7 @@ export default defineComponent({
       this.maps = $dataMapInfos
         .filter((mapInfo) => !!mapInfo)
         .map((mapInfo) => {
-          let fullPath = [];
+          let fullPath: any[] = [];
 
           this.getMapAncestors(mapInfo.id, fullPath);
           fullPath = fullPath.map((id) => mapNames[id]);

@@ -23,7 +23,10 @@ export const MINIMAP_DEFAULTS: MinimapSettings = Object.freeze({
   mode: "follow",
 });
 
-export const MINIMAP_CORNERS = Object.freeze([
+export type MinimapCorner =
+  "top-left" | "top-right" | "bottom-left" | "bottom-right";
+
+export const MINIMAP_CORNERS: readonly MinimapCorner[] = Object.freeze([
   "top-left",
   "top-right",
   "bottom-left",
@@ -66,7 +69,7 @@ export function normalizeMinimapSettings(value: unknown): MinimapSettings {
 
   return {
     enabled: source.enabled === true,
-    corner: MINIMAP_CORNERS.includes(String(source.corner))
+    corner: MINIMAP_CORNERS.some((corner) => corner === String(source.corner))
       ? String(source.corner)
       : MINIMAP_DEFAULTS.corner,
     width: integer(source.width, 160, 480, MINIMAP_DEFAULTS.width),
@@ -94,7 +97,7 @@ export function readMinimapSettings(
     }
 
     return normalizeMinimapSettings(JSON.parse(raw));
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 读取小地图设置失败，使用默认值", error);
     return normalizeMinimapSettings(null);
   }
@@ -114,14 +117,14 @@ export function writeMinimapSettings(
 
   try {
     store.setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 保存小地图设置失败", error);
   }
 
   for (const listener of listeners) {
     try {
       listener(next);
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 小地图监听器执行失败", error);
     }
   }
@@ -158,7 +161,7 @@ export function toggleMinimap(
     ) {
       return window.opener.__CHEAT_TOGGLE_MINIMAP__();
     }
-  } catch (error) {
+  } catch (error: any) {
     // 独立窗口桥接失败时退回本窗口设置
   }
 

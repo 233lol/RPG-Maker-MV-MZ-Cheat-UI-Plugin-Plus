@@ -125,7 +125,7 @@ export function readMapMarkers(game: any): any[] {
               : event._opacity,
         ),
       });
-    } catch (error) {
+    } catch (error: any) {
       // 异常事件不能影响其余标记
     }
 
@@ -141,7 +141,7 @@ export function readPartyMarkers(game: any): any[] {
     return [];
   }
 
-  const rows = [];
+  const rows: any[] = [];
 
   const add = (character: any, actor: any) => {
     if (!character || !actor || typeof actor.actorId !== "function") {
@@ -222,14 +222,14 @@ export function parseSavedPoints(raw: unknown, mapId: number): any[] {
         kind: "saved",
         color: MAP_MARKER_COLORS.saved,
       }));
-  } catch (error) {
+  } catch (error: any) {
     return [];
   }
 }
 
 export function readSavedPoints(
   game: any,
-  raw: string = KEY_VALUE_STORAGE.getItem("cheat.locations"),
+  raw: string | null = KEY_VALUE_STORAGE.getItem("cheat.locations"),
 ): any[] {
   const mapId =
     game && game.$gameMap && typeof game.$gameMap.mapId === "function"

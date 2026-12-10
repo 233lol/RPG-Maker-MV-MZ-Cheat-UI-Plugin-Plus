@@ -43,7 +43,7 @@ export function notifyGameDataChanged(reason = "manual"): void {
   for (const listener of listeners) {
     try {
       listener(reason, version);
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 游戏数据监听器执行失败", error);
     }
   }
@@ -62,7 +62,7 @@ export function notifyGameDataChanged(reason = "manual"): void {
         }),
       );
     }
-  } catch (error) {
+  } catch (error: any) {
     // 非浏览器环境 / 旧内核没有 CustomEvent 时忽略
   }
 }

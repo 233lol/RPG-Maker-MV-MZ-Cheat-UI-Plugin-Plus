@@ -138,10 +138,12 @@ import { tablePanelMixin } from "../js/TablePanelMixin.js";
 function readDataSystem() {
   try {
     return typeof $dataSystem === "undefined" ? null : $dataSystem;
-  } catch (error) {
+  } catch (error: any) {
     return null;
   }
 }
+
+type ItemKind = "item" | "weapon" | "armor";
 
 type ItemTableData = {
   excludeNameless: boolean;
@@ -173,7 +175,7 @@ export default defineComponent({
       onlyOwnedItems: false,
       lockFilter: LOCK_FILTER_ALL,
       typeFilter: ITEM_TYPE_ALL,
-      tableItems: [],
+      tableItems: [] as any[],
       panelStateExtraKeys: [
         "excludeNameless",
         "onlyOwnedItems",
@@ -256,10 +258,10 @@ export default defineComponent({
       return `item-table-${this.stateKey}`;
     },
 
-    itemKind() {
-      return ["item", "weapon", "armor"].includes(this.stateKey)
-        ? this.stateKey
-        : "item";
+    itemKind(): ItemKind {
+      const kind = this.stateKey as ItemKind;
+
+      return ["item", "weapon", "armor"].includes(kind) ? kind : "item";
     },
 
     allFilteredLocked() {
@@ -397,7 +399,7 @@ export default defineComponent({
     readItemAmountOf(rawItem: any) {
       try {
         return normalizeItemAmount($gameParty.numItems(rawItem), 0);
-      } catch (error) {
+      } catch (error: any) {
         return 0;
       }
     },
@@ -411,7 +413,7 @@ export default defineComponent({
     },
 
     toggleItemLock(item: any) {
-      const kind = this.itemKind;
+      const kind: ItemKind = this.itemKind;
 
       if (
         !requirePartyReady(t("features.lockItem", { kind: t(`nav.${kind}`) }))
@@ -433,7 +435,7 @@ export default defineComponent({
     },
 
     toggleAllFilteredLocks() {
-      const kind = this.itemKind;
+      const kind: ItemKind = this.itemKind;
 
       if (
         !requirePartyReady(

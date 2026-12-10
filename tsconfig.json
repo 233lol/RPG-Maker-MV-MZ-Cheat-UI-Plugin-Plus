@@ -7,7 +7,12 @@
     "noEmit": true,
     "strict": false,
     "skipLibCheck": true,
-    "types": []
+    "types": [],
+    "strictNullChecks": true,
+    "strictFunctionTypes": true,
+    "strictPropertyInitialization": true,
+    "useUnknownInCatchVariables": true,
+    "strictBindCallApply": true
   },
   "include": ["cheat-engine/src/**/*.ts", "types/**/*.d.ts"],
   "exclude": [

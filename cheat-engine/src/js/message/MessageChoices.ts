@@ -43,7 +43,7 @@ export function createMessageChoices(
               })),
             );
           }
-        } catch (error) {
+        } catch (error: any) {
           // Optional history must not prevent a choice prompt.
         }
 
@@ -76,14 +76,14 @@ export function createMessageChoices(
               ),
             });
           }
-        } catch (error) {
+        } catch (error: any) {
           // Preserve the normal callback even if metadata fails.
         }
 
         if (selected) {
           try {
             commit = capture(this, selected);
-          } catch (error) {
+          } catch (error: any) {
             // History cannot block the callback.
           }
         }
@@ -93,7 +93,7 @@ export function createMessageChoices(
         if (commit) {
           try {
             commit();
-          } catch (error) {
+          } catch (error: any) {
             // Never interrupt event execution.
           }
         }

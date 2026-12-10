@@ -16,7 +16,7 @@ function isNwjs(): boolean {
     ) {
       return true;
     }
-  } catch (error) {
+  } catch (error: any) {
     // 继续用进程信息探测
   }
 
@@ -30,7 +30,7 @@ function isNwjs(): boolean {
       !!process.versions &&
       !!process.versions["node-webkit"]
     );
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }

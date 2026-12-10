@@ -10,13 +10,13 @@ function syncDirectory(fs: any, dir: string): void {
   try {
     fd = fs.openSync(dir, "r");
     fs.fsyncSync(fd);
-  } catch (error) {
+  } catch (error: any) {
     // 部分文件系统 / 平台不支持目录 fsync
   } finally {
     if (fd !== null) {
       try {
         fs.closeSync(fd);
-      } catch (error) {
+      } catch (error: any) {
         // ignore
       }
     }
@@ -46,7 +46,7 @@ function cleanupStaleTempFiles(fs: any, path: any, filePath: string): void {
 
   try {
     names = fs.readdirSync(dir);
-  } catch (error) {
+  } catch (error: any) {
     return;
   }
 
@@ -61,7 +61,7 @@ function cleanupStaleTempFiles(fs: any, path: any, filePath: string): void {
       if (fs.statSync(fullPath).mtimeMs < cutoff) {
         fs.unlinkSync(fullPath);
       }
-    } catch (error) {
+    } catch (error: any) {
       // 文件已被别人清掉 / 没有权限，忽略
     }
   }
@@ -95,7 +95,7 @@ export function writeTextAtomic(
 
     try {
       fs.fsyncSync(fd);
-    } catch (error) {
+    } catch (error: any) {
       // 某些文件系统不支持 fsync，继续完成 rename
     }
 
@@ -103,7 +103,7 @@ export function writeTextAtomic(
     fd = null;
     fs.renameSync(tmpFile, filePath);
     syncDirectory(fs, dir);
-  } catch (error) {
+  } catch (error: any) {
     if (fd !== null) {
       try {
         fs.closeSync(fd);

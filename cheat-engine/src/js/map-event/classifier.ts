@@ -99,7 +99,7 @@ export const MapEventClassifier = {
       }
 
       return false;
-    } catch (error) {
+    } catch (error: any) {
       return false;
     }
   },
@@ -161,7 +161,7 @@ export const MapEventClassifier = {
       }
 
       return false;
-    } catch (error) {
+    } catch (error: any) {
       return false;
     }
   },

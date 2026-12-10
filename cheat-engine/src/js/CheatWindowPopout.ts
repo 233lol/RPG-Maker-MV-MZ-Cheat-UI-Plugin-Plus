@@ -33,7 +33,7 @@ function restoreEmbeddedCheat(): void {
 
   try {
     GeneralCheat.openCheatModal();
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 恢复嵌入窗口失败", error);
   } finally {
     restoring = false;
@@ -43,7 +43,7 @@ function restoreEmbeddedCheat(): void {
 function isWindowAlive(win: any): boolean {
   try {
     return !!win && !win.closed;
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }
@@ -56,7 +56,7 @@ export function isPopoutSupported(): boolean {
       !!nw.Window &&
       typeof nw.Window.open === "function"
     );
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }
@@ -76,7 +76,7 @@ export function open(): boolean {
   if (isPopoutOpen()) {
     try {
       popoutWindow.focus();
-    } catch (error) {
+    } catch (error: any) {
       // 窗口已经不可聚焦时忽略
     }
 
@@ -104,7 +104,7 @@ export function open(): boolean {
 
     watchClosedWindow();
     return true;
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 打开独立窗口失败", error);
 
     try {
@@ -172,7 +172,7 @@ function destroyChildWindow(): boolean {
   try {
     win.close();
     return true;
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 关闭独立窗口失败", error);
     return false;
   }
@@ -194,7 +194,7 @@ function bindGameShutdown(): void {
     for (const type of ["beforeunload", "pagehide", "unload"]) {
       window.addEventListener(type, closeForGameShutdown);
     }
-  } catch (error) {
+  } catch (error: any) {
     // 测试 / 非浏览器环境
   }
 }

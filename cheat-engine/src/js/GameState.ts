@@ -16,13 +16,13 @@ function readGlobal(name: string): any {
     if (typeof globalThis !== "undefined" && globalThis[name] !== undefined) {
       return globalThis[name];
     }
-  } catch (error) {
+  } catch (error: any) {
     // 某些沙箱环境访问 globalThis 会抛错
   }
 
   try {
     return eval(name);
-  } catch (error) {
+  } catch (error: any) {
     return undefined;
   }
 }
@@ -65,7 +65,7 @@ function isTitleOrBootScene(): boolean {
     if (typeof Scene_Boot !== "undefined" && scene instanceof Scene_Boot) {
       return true;
     }
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 

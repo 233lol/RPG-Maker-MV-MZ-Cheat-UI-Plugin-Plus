@@ -259,7 +259,7 @@ export default defineComponent({
   data(): MessageLogData & Partial<MessageLogPrivate> {
     return {
       search: "",
-      rows: [],
+      rows: [] as any[],
       error: "",
       confirmClear: false,
       preferences: readMessageLogPreferences(),

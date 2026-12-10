@@ -22,13 +22,13 @@ export function getActiveStates(
   actor: any,
   dataStates: any,
 ): Array<{ id: number; name: string; iconIndex: number }> {
-  let states = [];
+  let states: any[] = [];
 
   try {
     if (actor && typeof actor.states === "function") {
       states = actor.states() || [];
     }
-  } catch (error) {
+  } catch (error: any) {
     states = [];
   }
 
@@ -36,7 +36,7 @@ export function getActiveStates(
     return [];
   }
 
-  const rows = [];
+  const rows: any[] = [];
   for (const state of states) {
     const id = Number(state?.id) || 0;
     if (id > 0) {
@@ -60,7 +60,7 @@ export function getAvailableStates(
       ? (id) => {
           try {
             return actor.isStateAffected(id);
-          } catch (error) {
+          } catch (error: any) {
             return false;
           }
         }

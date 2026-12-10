@@ -42,8 +42,8 @@ export function createMessageHistory(
   let nextId = 1;
   let installed = false;
   let rendererInstalled = false;
-  let lastQueue = null;
-  let lastId = null;
+  let lastQueue: any = null;
+  let lastId: any = null;
   let session = 0;
   const speakers = new WeakMap();
   const batches = new WeakMap();
@@ -54,9 +54,9 @@ export function createMessageHistory(
   let preferences = normalizeMessageLogPreferences(
     options.preferences || MESSAGE_LOG_DEFAULTS,
   );
-  let writeTimer = null;
+  let writeTimer: any = null;
   let loadedPersisted = false;
-  let unsubscribeGameData = null;
+  let unsubscribeGameData: any = null;
 
   const choiceCapture = createMessageChoices(game, (queue, selected) => {
     const capturedSession = session;
@@ -170,7 +170,7 @@ export function createMessageHistory(
 
       entries.unshift(...valid);
       enforceMemoryLimit();
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 恢复消息记录失败", error);
     }
   }
@@ -208,7 +208,7 @@ export function createMessageHistory(
       if (!selected) {
         speakers.set(queue, metadata);
       }
-    } catch (error) {
+    } catch (error: any) {
       // Metadata must never interrupt message delivery.
     }
 
@@ -362,7 +362,7 @@ export function createMessageHistory(
       if (game && typeof game.addEventListener === "function") {
         game.addEventListener("beforeunload", persistNow);
       }
-    } catch (error) {
+    } catch (error: any) {
       // 非浏览器环境忽略
     }
 
@@ -453,7 +453,7 @@ export function createMessageHistory(
       lastQueue = queue;
       lastId = first.id;
       schedulePersist();
-    } catch (error) {
+    } catch (error: any) {
       // Observe the normal rendering pipeline; never rerun plugin evaluators.
     }
   }

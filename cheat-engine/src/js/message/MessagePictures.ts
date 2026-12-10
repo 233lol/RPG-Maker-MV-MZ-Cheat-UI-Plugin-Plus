@@ -17,7 +17,7 @@ export function speakerPicture(game: any, speaker: string): string {
     return "";
   }
 
-  const matches = [];
+  const matches: any[] = [];
   const limit = Math.min(200, screen.maxPictures ? screen.maxPictures() : 100);
 
   for (let id = 1; id <= limit; id++) {

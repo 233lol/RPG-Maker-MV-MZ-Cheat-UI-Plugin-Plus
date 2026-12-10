@@ -95,7 +95,7 @@ export const gameDataWatcherMixin = {
 
     __refreshFromGameData(this: GameDataWatcherContext) {
       try {
-        let result = null;
+        let result: any = null;
 
         if (typeof this.initializeVariables === "function") {
           result = this.initializeVariables();
@@ -110,7 +110,7 @@ export const gameDataWatcherMixin = {
             console.warn("[cheat plugin] 游戏数据变化后刷新面板失败", error);
           });
         }
-      } catch (error) {
+      } catch (error: any) {
         console.warn("[cheat plugin] 游戏数据变化后刷新面板失败", error);
       }
     },

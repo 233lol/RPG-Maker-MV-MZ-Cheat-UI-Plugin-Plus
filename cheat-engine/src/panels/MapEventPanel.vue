@@ -429,6 +429,7 @@ import {
 } from "../js/map-event/tools.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
+import type { TranslationKey } from "../js/strings.js";
 import { KeyValueStorage } from "../js/KeyValueStorage.js";
 import { getCheatSettingsPath } from "../js/SettingsPath.js";
 import { getMapArtwork } from "../js/map/MapArtwork.js";
@@ -459,7 +460,7 @@ import { ConfirmDialog } from "../js/DialogHelper.js";
 
 const SETTINGS_FILE = "map-event.json";
 
-let settingsStorage = null;
+let settingsStorage: any = null;
 
 function getSharedSettingsStorage() {
   if (!settingsStorage) {
@@ -484,7 +485,7 @@ export default defineComponent({
       viewMode: this.loadSetting("mapEventPanel_viewMode", "realistic"),
       mapLayers: readMapLayers(),
       mapSearch: "",
-      selectedMarker: null,
+      selectedMarker: null as any,
       followPlayer: true,
       realisticUnit: 24,
       realisticCamera: { x: 0, y: 0 },
@@ -495,13 +496,13 @@ export default defineComponent({
       cellSize: 14, // Size of each grid cell in pixels (dynamic for full view)
       baseCellSize: 14, // Original cellSize for limited view mode
 
-      mapData: null,
-      renderedView: null, // 最近一次绘制使用的视口（点击传送按它换算坐标）
-      mapEvents: [],
-      regularEvents: [], // Filtered events list excluding enemies and treasure boxes
+      mapData: null as any,
+      renderedView: null as any, // 最近一次绘制使用的视口（点击传送按它换算坐标）
+      mapEvents: [] as any[],
+      regularEvents: [] as any[], // Filtered events list excluding enemies and treasure boxes
       playerPosition: { x: 0, y: 0 },
-      enemies: [], // Track enemy positions and movement
-      treasureBoxes: [], // Track treasure box positions
+      enemies: [] as any[], // Track enemy positions and movement
+      treasureBoxes: [] as any[], // Track treasure box positions
 
       // Map rendering properties
       maxViewSize: 25, // For 25x25 limited view
@@ -511,9 +512,9 @@ export default defineComponent({
 
       // Visibility and runtime control
       isCanvasVisible: false, // whether the canvas is currently visible in viewport
-      visibilityObserver: null, // IntersectionObserver instance (if any)
+      visibilityObserver: null as any, // IntersectionObserver instance (if any)
       needsRedraw: true, // dirty flag: only redraw canvas when game state changed
-      renderIntervalId: null, // id returned from setInterval for periodic updates
+      renderIntervalId: null as any, // id returned from setInterval for periodic updates
       // Interval in ms for reading game data
       readInterval: this.normalizeReadInterval(
         this.loadSetting("mapEventPanel_readInterval", 500),
@@ -525,7 +526,7 @@ export default defineComponent({
         show: false,
         selectedEventId: 0,
         selfSwitches: { A: false, B: false, C: false, D: false },
-        commonEventId: null,
+        commonEventId: null as any,
       },
     };
   },
@@ -684,7 +685,7 @@ export default defineComponent({
         title:
           marker.name +
           " · " +
-          t(`mapEvent.markerKind.${marker.kind}`) +
+          t(`mapEvent.markerKind.${marker.kind}` as TranslationKey) +
           " (" +
           (marker.eventId || marker.actorId || marker.x + "," + marker.y) +
           ")",
@@ -692,8 +693,8 @@ export default defineComponent({
       }));
     },
 
-    layerItems() {
-      return [
+    layerItems(): Array<{ key: string; labelKey: TranslationKey }> {
+      const layers = [
         ["background", "background"],
         ["grid", "grid"],
         ["shadows", "shadows"],
@@ -704,9 +705,11 @@ export default defineComponent({
         ["events", "events"],
         ["player", "player"],
         ["labels", "labels"],
-      ].map(([key, label]) => ({
+      ] as const;
+
+      return layers.map(([key, label]) => ({
         key,
-        labelKey: "mapEvent.layer." + label,
+        labelKey: `mapEvent.layer.${label}`,
       }));
     },
 
@@ -787,7 +790,7 @@ export default defineComponent({
 
         const parsed = JSON.parse(saved);
         return parsed === undefined ? defaultValue : parsed;
-      } catch (error) {
+      } catch (error: any) {
         console.warn("Failed to load setting:", key, error);
         return defaultValue;
       }
@@ -796,7 +799,7 @@ export default defineComponent({
     saveSetting(key, value) {
       try {
         this.getSettingsStorage().setItem(key, JSON.stringify(value));
-      } catch (error) {
+      } catch (error: any) {
         console.warn("Failed to save setting:", key, error);
       }
     },
@@ -839,7 +842,7 @@ export default defineComponent({
             }
           }
         }
-      } catch (error) {
+      } catch (error: any) {
         // 解释器不可用时继续尝试面向的事件
       }
 
@@ -877,7 +880,7 @@ export default defineComponent({
         const id = Number($gameMap.eventIdXy(x, y));
 
         return Number.isInteger(id) && id > 0 ? id : 0;
-      } catch (error) {
+      } catch (error: any) {
         return 0;
       }
     },
@@ -960,7 +963,7 @@ export default defineComponent({
         }
 
         return ($gameMap._events && $gameMap._events[id]) || null;
-      } catch (error) {
+      } catch (error: any) {
         return null;
       }
     },
@@ -1000,7 +1003,7 @@ export default defineComponent({
         interpreter.setup(list, eventId);
         Alert.success(t("mapEvent.eventTriggered", { id: eventId }));
         return true;
-      } catch (error) {
+      } catch (error: any) {
         Alert.error(
           t("mapEvent.eventTriggerFailed", { message: String(error) }),
         );
@@ -1068,7 +1071,7 @@ export default defineComponent({
         $gameTemp.reserveCommonEvent(commonEvent.id);
         Alert.success(t("mapEvent.commonEventQueued", { id: commonEvent.id }));
         return true;
-      } catch (error) {
+      } catch (error: any) {
         Alert.error(
           t("mapEvent.commonEventFailed", { message: String(error) }),
         );
@@ -1157,7 +1160,7 @@ export default defineComponent({
 
         const mapId = Number($gameMap.mapId());
         return Number.isFinite(mapId) && mapId > 0 ? mapId : 0;
-      } catch (error) {
+      } catch (error: any) {
         return 0;
       }
     },
@@ -1197,7 +1200,7 @@ export default defineComponent({
             this.realisticCamera = player
               ? { x: Number(player.x) + 0.5, y: Number(player.y) + 0.5 }
               : { x: dataMap.width / 2, y: dataMap.height / 2 };
-          } catch (error) {
+          } catch (error: any) {
             this.realisticCamera = {
               x: dataMap.width / 2,
               y: dataMap.height / 2,
@@ -1206,7 +1209,7 @@ export default defineComponent({
         }
         this.updateCanvasSize();
         return true;
-      } catch (error) {
+      } catch (error: any) {
         console.warn("Could not get current map data:", error);
         this.clearMapData();
         return false;
@@ -1232,7 +1235,7 @@ export default defineComponent({
       try {
         const ctx = canvas.getContext("2d");
         if (ctx) ctx.clearRect(0, 0, canvas.width, canvas.height);
-      } catch (error) {
+      } catch (error: any) {
         // ignore
       }
     },
@@ -1336,7 +1339,7 @@ export default defineComponent({
       };
 
       // Throttle fallback checks
-      let timeout = null;
+      let timeout: any = null;
       const throttledCheck = () => {
         if (timeout) return;
         timeout = setTimeout(() => {
@@ -1390,17 +1393,17 @@ export default defineComponent({
             this.needsRedraw = true;
           }
         }
-      } catch (error) {
+      } catch (error: any) {
         console.warn("Could not get player position:", error);
       }
     },
 
     updateMapEvents() {
       try {
-        const mapEvents = [];
-        const enemies = [];
-        const treasureBoxes = [];
-        const regularEvents = [];
+        const mapEvents: any[] = [];
+        const enemies: any[] = [];
+        const treasureBoxes: any[] = [];
+        const regularEvents: any[] = [];
 
         if (!this.mapData || !this.mapData.events) {
           this.mapEvents = markRaw(mapEvents);
@@ -1458,7 +1461,7 @@ export default defineComponent({
         this.enemies = enemies;
         this.treasureBoxes = treasureBoxes;
         this.regularEvents = markRaw(regularEvents);
-      } catch (error) {
+      } catch (error: any) {
         console.warn("Could not get map events:", error);
       }
     },
@@ -1496,7 +1499,7 @@ export default defineComponent({
           }
         });
         if (changed) this.needsRedraw = true;
-      } catch (error) {
+      } catch (error: any) {
         console.warn("Could not update enemy positions:", error);
       }
     },
@@ -1538,7 +1541,7 @@ export default defineComponent({
             if (this.isCanvasVisible) this.renderMap();
           });
         }
-      } catch (error) {
+      } catch (error: any) {
         console.warn("Could not check for map change:", error);
       }
     },
@@ -1597,7 +1600,7 @@ export default defineComponent({
         view,
         layers: this.mapLayers,
         markers: this.collectMarkerRows(),
-        savedPoints: [],
+        savedPoints: [] as any[],
         player,
         selection: this.selectedMarker
           ? {
@@ -1923,7 +1926,7 @@ export default defineComponent({
         }
 
         return true; // Default to passable if can't determine
-      } catch (error) {
+      } catch (error: any) {
         console.warn("Error checking passability:", error);
         return true;
       }
@@ -2006,7 +2009,7 @@ export default defineComponent({
         }
 
         return false;
-      } catch (error) {
+      } catch (error: any) {
         console.warn("Could not check map bounds:", error);
         return false;
       }
@@ -2264,7 +2267,7 @@ export default defineComponent({
           $gamePlayer.center(targetX, targetY);
           $gamePlayer.makeEncounterCount();
         }
-      } catch (error) {
+      } catch (error: any) {
         console.warn("Could not teleport player:", error);
       }
     },

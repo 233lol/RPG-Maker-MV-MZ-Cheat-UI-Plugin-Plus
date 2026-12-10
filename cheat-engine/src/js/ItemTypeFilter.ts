@@ -10,16 +10,18 @@
 
 export const ITEM_TYPE_ALL = "all";
 
+import type { TranslationKey } from "./strings.js";
+
 interface ItemTypeOption {
   /** 下拉框的值，始终是字符串，便于写进 panel-state.json */
   value: string;
   /** item 使用固定文案 key，其它类型为空 */
-  titleKey: string;
+  titleKey: TranslationKey | "";
   /** 武器 / 防具的原生类型名，item 为空 */
   name: string;
 }
 
-const ITEM_TYPE_KEYS: Record<string, string> = {
+const ITEM_TYPE_KEYS: Record<string, TranslationKey> = {
   1: "items.typeRegular",
   2: "items.typeKey",
   3: "items.typeHiddenA",

@@ -13,6 +13,7 @@ import {
 import { ShortcutMap } from "./ShortcutHelper.js";
 import * as MouseTeleport from "./MouseTeleport.js";
 import { t } from "./strings.js";
+import type { TranslationKey } from "./strings.js";
 import { toggleMinimap } from "./map/MinimapSettings.js";
 
 // default shortcut settings
@@ -395,7 +396,7 @@ const shortcutConfig = {
       // `require("nw.gui")` 是 nwjs 0.12 时代的 API，0.13 起已被 `nw.Window` 取代；
       // 本项目 init/import.js 要求 nwjs >= 0.44.0，走新 API（与 mz/main.js 一致）。
       if (typeof nw === "object" && nw.Window) {
-        nw.Window.get().showDevTools();
+        nw.Window.get?.().showDevTools();
       }
     },
   },
@@ -403,8 +404,8 @@ const shortcutConfig = {
 
 class ShortcutConfig {
   declare id: string;
-  declare nameKey: string;
-  declare descKey: string;
+  declare nameKey: TranslationKey | "";
+  declare descKey: TranslationKey | "";
   declare necessary: boolean;
   declare combiningKeyAlone: boolean;
   declare param: any;
@@ -530,7 +531,7 @@ class GlobalShortcut {
   }
 
   migrateShortcutSettings() {
-    let defaultSettings = null;
+    let defaultSettings: any = null;
     let migrated = false;
 
     const getDefaultSettings = () => {

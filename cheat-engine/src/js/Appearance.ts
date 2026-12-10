@@ -79,7 +79,7 @@ function readStoredAppearance(): Appearance {
     }
 
     return normalizeAppearance(JSON.parse(raw));
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 读取外观设置失败，使用默认值", error);
     return { ...DEFAULT_APPEARANCE };
   }
@@ -170,7 +170,7 @@ function applyAccentToDom(accent: string): void {
       styled.style.setProperty("--v-theme-on-primary", onPrimary);
       styled.style.setProperty("--v-theme-on-secondary", onPrimary);
     }
-  } catch (error) {
+  } catch (error: any) {
     // 非浏览器环境忽略
   }
 }
@@ -189,7 +189,7 @@ export function applyAppearanceToDom(): void {
       "--cheat-window-opacity",
       String(getAppearance().opacity),
     );
-  } catch (error) {
+  } catch (error: any) {
     // 非浏览器环境忽略
   }
 }
@@ -205,7 +205,7 @@ export function applyAppearanceTheme(theme: any): void {
     if (theme.global && theme.global.name) {
       theme.global.name.value = appearance.theme;
     }
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 切换界面主题失败", error);
   }
 
@@ -222,7 +222,7 @@ export function applyAppearanceTheme(theme: any): void {
         palette.colors.secondary = appearance.accent;
       }
     }
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 应用强调色失败", error);
   }
 
@@ -236,7 +236,7 @@ export function setAppearance(patch: Partial<Appearance> = {}): Appearance {
 
   try {
     getStorage().setItem(STORAGE_KEY, JSON.stringify(next));
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 保存外观设置失败", error);
   }
 
@@ -245,7 +245,7 @@ export function setAppearance(patch: Partial<Appearance> = {}): Appearance {
   for (const listener of listeners) {
     try {
       listener(next);
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 外观设置监听器执行失败", error);
     }
   }

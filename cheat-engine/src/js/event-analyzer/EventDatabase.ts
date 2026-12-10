@@ -126,7 +126,7 @@ export class EventDatabase {
   }
 
   getMapEvents(mapId: number): any[] {
-    const events = [];
+    const events: any[] = [];
 
     for (const [key, event] of this._mapEvents) {
       if (key.startsWith(`${mapId}:`)) {
@@ -201,7 +201,7 @@ export class EventDatabase {
     if (this.readMapFile) {
       try {
         return Promise.resolve(this.readMapFile(mapId));
-      } catch (error) {
+      } catch (error: any) {
         return Promise.resolve(null);
       }
     }
@@ -230,7 +230,7 @@ export class EventDatabase {
 
         return Promise.resolve(JSON.parse(fs.readFileSync(filePath, "utf-8")));
       }
-    } catch (error) {
+    } catch (error: any) {
       return Promise.resolve(null);
     }
 
@@ -259,7 +259,7 @@ export class EventDatabase {
           if (xhr.status < 400) {
             try {
               resolve(JSON.parse(xhr.responseText));
-            } catch (error) {
+            } catch (error: any) {
               resolve(null);
             }
           } else {
@@ -268,7 +268,7 @@ export class EventDatabase {
         };
         xhr.onerror = () => resolve(null);
         xhr.send();
-      } catch (error) {
+      } catch (error: any) {
         resolve(null);
       }
     });

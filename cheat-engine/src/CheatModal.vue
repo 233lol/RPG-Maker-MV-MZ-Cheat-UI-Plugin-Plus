@@ -160,7 +160,7 @@ function previewTopOffset() {
         }
       }
     }
-  } catch (error) {
+  } catch (error: any) {
     // 拿不到工具栏尺寸时使用固定偏移
   }
 
@@ -634,7 +634,7 @@ export default defineComponent({
         ) {
           event.currentTarget.setPointerCapture(event.pointerId);
         }
-      } catch (error) {
+      } catch (error: any) {
         // ignore
       }
 

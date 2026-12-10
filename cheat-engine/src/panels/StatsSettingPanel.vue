@@ -284,11 +284,11 @@ export default defineComponent({
 
   data(): StatsSettingData {
     return {
-      selectedTab: null,
+      selectedTab: null as any,
       selectedSubTab: "attributes",
-      paramNames: [], // name of stats (Max HP, ATK, ...)
-      classOptions: [],
-      actors: [],
+      paramNames: [] as any[], // name of stats (Max HP, ATK, ...)
+      classOptions: [] as any[],
+      actors: [] as any[],
     };
   },
 
@@ -358,7 +358,7 @@ export default defineComponent({
           actor,
           typeof $dataStates !== "undefined" ? $dataStates : [],
         ),
-        stateToAdd: null,
+        stateToAdd: null as any,
       };
     },
 

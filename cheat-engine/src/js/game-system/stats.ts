@@ -90,7 +90,7 @@ function callNumber(target: any, method: string, fallback = 0): number {
       const value = Number(target[method]());
       return Number.isFinite(value) ? value : fallback;
     }
-  } catch (error) {
+  } catch (error: any) {
     // ignore
   }
 
@@ -101,7 +101,7 @@ function readNumber(target: any, key: string, fallback = 0): number {
   try {
     const value = Number(target && target[key]);
     return Number.isFinite(value) ? value : fallback;
-  } catch (error) {
+  } catch (error: any) {
     return fallback;
   }
 }
@@ -115,7 +115,7 @@ export function readPlaytimeSeconds(gameSystem: any, graphics: any): number {
         return Math.floor(value);
       }
     }
-  } catch (error) {
+  } catch (error: any) {
     // 回退到 Graphics.frameCount
   }
 
@@ -140,7 +140,7 @@ export function readGameStats(env: GameStatsEnv = {}) {
     if (gameMap && typeof gameMap.displayName === "function") {
       mapName = String(gameMap.displayName() || "");
     }
-  } catch (error) {
+  } catch (error: any) {
     mapName = "";
   }
 
@@ -156,7 +156,7 @@ export function readGameStats(env: GameStatsEnv = {}) {
     } else if (gameParty && Array.isArray(gameParty._actors)) {
       partySize = gameParty._actors.length;
     }
-  } catch (error) {
+  } catch (error: any) {
     partySize = 0;
   }
 
@@ -216,7 +216,7 @@ export function writePlaytime(
       graphics.frameCount = frames;
       return { ok: true };
     }
-  } catch (error) {
+  } catch (error: any) {
     // 回退到 _framesOnSave
   }
 
@@ -227,7 +227,7 @@ export function writePlaytime(
   try {
     gameSystem._framesOnSave = frames;
     return { ok: true };
-  } catch (error) {
+  } catch (error: any) {
     return {
       ok: false,
       message: String((error && error.message) || error),
@@ -252,7 +252,7 @@ export function writeSteps(
   try {
     gameParty._steps = value;
     return { ok: true };
-  } catch (error) {
+  } catch (error: any) {
     return {
       ok: false,
       message: String((error && error.message) || error),
@@ -271,7 +271,7 @@ export function writeCounters(
   }
 
   const next = {};
-  const changed = [];
+  const changed: any[] = [];
 
   for (const key of COUNTER_KEYS) {
     if (!Object.prototype.hasOwnProperty.call(patch || {}, key)) {
@@ -291,7 +291,7 @@ export function writeCounters(
   try {
     Object.assign(gameSystem, next);
     return { ok: true, changed };
-  } catch (error) {
+  } catch (error: any) {
     return {
       ok: false,
       message: String((error && error.message) || error),
@@ -330,7 +330,7 @@ export function writeGold(
     }
 
     return { ok: true };
-  } catch (error) {
+  } catch (error: any) {
     return {
       ok: false,
       message: String((error && error.message) || error),

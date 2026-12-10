@@ -54,7 +54,7 @@ export class SaveBackupCheat {
       // 快照功能依赖文件系统：真正决定能否用的是 require("fs") 能不能拿到，
       // 而不是 Utils.isNwjs()（后者只说明跑在 nw.js 里）
       return typeof require === "function" && !!this.requireFs();
-    } catch (error) {
+    } catch (error: any) {
       return false;
     }
   }
@@ -79,7 +79,7 @@ export class SaveBackupCheat {
           return DataManager.makeSaveName(slot);
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       // 退回引擎默认命名
     }
 
@@ -98,7 +98,7 @@ export class SaveBackupCheat {
           : DataManager._maxSavefiles;
 
       return Number.isFinite(max) && max > 0 ? max : 0;
-    } catch (error) {
+    } catch (error: any) {
       return 0;
     }
   }
@@ -115,7 +115,7 @@ export class SaveBackupCheat {
       if (isUsableSlot(fromSystem)) {
         return fromSystem;
       }
-    } catch (error) {
+    } catch (error: any) {
       // $gameSystem 还没初始化，继续往下试
     }
 
@@ -126,7 +126,7 @@ export class SaveBackupCheat {
       if (isUsableSlot(lastAccessed)) {
         return lastAccessed;
       }
-    } catch (error) {
+    } catch (error: any) {
       // 忽略，走匿名分支
     }
 
@@ -144,7 +144,7 @@ export class SaveBackupCheat {
     try {
       // MV: loadSavefileInfo(savefileId)；MZ: savefileInfo(savefileId)
       // 两者都直接读 global 存档头，不需要解压整份存档。
-      let info = null;
+      let info: any = null;
 
       if (typeof DataManager.loadSavefileInfo === "function") {
         info = DataManager.loadSavefileInfo(Number(slot));
@@ -174,7 +174,7 @@ export class SaveBackupCheat {
           ? this.formatDateTime(timestamp)
           : "",
       };
-    } catch (error) {
+    } catch (error: any) {
       console.warn(
         "[cheat plugin] DataManager.loadSavefileInfo 读取失败",
         error,
@@ -190,7 +190,7 @@ export class SaveBackupCheat {
       }
 
       return $gameSystem.playtimeText();
-    } catch (error) {
+    } catch (error: any) {
       return "";
     }
   }
@@ -224,7 +224,7 @@ export class SaveBackupCheat {
       if (typeof getStorageManager().webStorageExists === "function") {
         return !!getStorageManager().webStorageExists(slot);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 检查存档是否存在失败", error);
     }
 
@@ -263,7 +263,7 @@ export class SaveBackupCheat {
       }
 
       return getStorageManager().loadFromWebStorage(slot);
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 读取存档数据失败", error);
       return null;
     }
@@ -325,7 +325,7 @@ export class SaveBackupCheat {
           // 与 Snapshot 载荷保持一致：pako 的 binary string 按 utf-8 写入
           fs.writeFileSync(tmpFile, zip, "utf-8");
           fs.renameSync(tmpFile, filePath);
-        } catch (error) {
+        } catch (error: any) {
           try {
             if (fs.existsSync(tmpFile)) {
               fs.unlinkSync(tmpFile);
@@ -361,7 +361,7 @@ export class SaveBackupCheat {
       const fs = this.requireFs();
       const payloadFile = this.findPayloadPath(entry);
       return !!(payloadFile && fs.existsSync(payloadFile));
-    } catch (error) {
+    } catch (error: any) {
       return false;
     }
   }
@@ -379,7 +379,7 @@ export class SaveBackupCheat {
           return filePath;
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn(
         "[cheat plugin] StorageManager.localFilePath 调用失败",
         error,
@@ -394,7 +394,7 @@ export class SaveBackupCheat {
           return filePath;
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] StorageManager.filePath 调用失败", error);
     }
 
@@ -412,7 +412,7 @@ export class SaveBackupCheat {
       }
 
       return path.join(base, "www", "save", `${saveName}.rpgsave`);
-    } catch (error) {
+    } catch (error: any) {
       return null;
     }
   }
@@ -458,7 +458,7 @@ export class SaveBackupCheat {
           const diff = Number(b.createdAt) - Number(a.createdAt);
           return diff !== 0 ? diff : String(b.id).localeCompare(String(a.id));
         });
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 列出快照失败", error);
       return [];
     }
@@ -504,7 +504,7 @@ export class SaveBackupCheat {
         if (savePath && fs.existsSync(savePath) && entryTime > 0) {
           same = Math.abs(fs.statSync(savePath).mtimeMs - entryTime) <= 5000;
         }
-      } catch (error) {
+      } catch (error: any) {
         same = false;
       }
 
@@ -566,7 +566,7 @@ export class SaveBackupCheat {
           meta.savefileTimeText = entry.savefileTimeText;
           this.writeMeta(meta);
         }
-      } catch (error) {
+      } catch (error: any) {
         // 只读设置目录 / 磁盘满时不要让整个面板初始化失败
         console.warn("[cheat plugin] 回填快照元数据失败", entry.id, error);
       }
@@ -583,7 +583,7 @@ export class SaveBackupCheat {
     if (patched > 0) {
       try {
         this.writeIndex(entries);
-      } catch (error) {
+      } catch (error: any) {
         console.warn("[cheat plugin] 写回快照索引失败", error);
       }
     }
@@ -690,7 +690,7 @@ export class SaveBackupCheat {
           meta.payloadBackfillChecked = true;
           this.writeMeta(meta);
         }
-      } catch (error) {
+      } catch (error: any) {
         console.warn(
           "[cheat plugin] 从快照数据回填元数据失败",
           entry.id,
@@ -820,7 +820,7 @@ export class SaveBackupCheat {
       return typeof version === "string" || typeof version === "number"
         ? String(version)
         : "";
-    } catch (error) {
+    } catch (error: any) {
       return "";
     }
   }
@@ -865,7 +865,7 @@ export class SaveBackupCheat {
         if (fs.existsSync(file)) {
           fs.unlinkSync(file);
         }
-      } catch (error) {
+      } catch (error: any) {
         console.warn("[cheat plugin] 删除快照文件失败", file, error);
       }
     }
@@ -960,7 +960,7 @@ export class SaveBackupCheat {
       });
 
       return { status: "created", snapshot: snapshot };
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 还原前自动快照失败", error);
       return { status: "failed", error: error };
     }
@@ -1049,7 +1049,7 @@ export class SaveBackupCheat {
       next.timestamp = now;
       all[slot] = next;
       DataManager.saveGlobalInfo(all);
-    } catch (error) {
+    } catch (error: any) {
       // 更新索引失败不能影响已经写好的存档
       console.warn("[cheat plugin] 更新 global 存档索引失败", error);
     }
@@ -1172,7 +1172,7 @@ export class SaveBackupCheat {
         meta.restoreCount = entry.restoreCount;
         this.writeMeta(meta);
       }
-    } catch (error) {
+    } catch (error: any) {
       // 统计信息写不进去不影响还原结果
       console.warn("[cheat plugin] 更新快照统计失败", error);
     }

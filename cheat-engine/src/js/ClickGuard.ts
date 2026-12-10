@@ -20,7 +20,7 @@ export function isCheatUiTarget(target: any): boolean {
 
   try {
     return CHEAT_UI_SELECTORS.some((selector) => !!target.closest(selector));
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }

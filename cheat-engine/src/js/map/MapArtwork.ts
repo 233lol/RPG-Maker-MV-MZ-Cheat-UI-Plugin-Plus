@@ -9,7 +9,7 @@ function bitmapImage(bitmap: any): any {
     }
 
     return bitmap.canvas || bitmap._canvas || bitmap._image || null;
-  } catch (error) {
+  } catch (error: any) {
     return null;
   }
 }
@@ -165,7 +165,7 @@ function tilePainter(
       };
 
       const ids = [read(0, y), read(1, y), read(2, y), read(3, y)];
-      const upper = [];
+      const upper: any[] = [];
       const dx = x * tw;
       const dy = y * th;
 
@@ -216,8 +216,8 @@ export function createMapArtwork(
     1,
     Math.min(48, Math.floor(Number(options.maxTileSize) || 16)),
   );
-  let assets = null;
-  let cache = null;
+  let assets: any = null;
+  let cache: any = null;
   let lastStatus = { stage: "idle", detail: "" };
 
   function load(tilesetId: number) {
@@ -226,16 +226,16 @@ export function createMapArtwork(
     const key = tilesetId + ":" + names.join("|");
 
     if (!assets || assets.key !== key || assets.row !== row) {
-      const bitmaps = [];
+      const bitmaps: any[] = [];
 
       for (let i = 0; i < 9; i++) {
-        let bitmap = null;
+        let bitmap: any = null;
 
         try {
           if (names[i]) {
             bitmap = game.ImageManager.loadTileset(names[i]);
           }
-        } catch (error) {
+        } catch (error: any) {
           // 缺失素材在下面统一报告
         }
 
@@ -362,7 +362,7 @@ export function createMapArtwork(
           throw new Error("Game Tilemap drawing methods unavailable");
         }
 
-        const animated = [];
+        const animated: any[] = [];
 
         for (let y = 0; y < h; y++) {
           for (let x = 0; x < w; x++) {
@@ -397,7 +397,7 @@ export function createMapArtwork(
       };
 
       return cache.canvas;
-    } catch (error) {
+    } catch (error: any) {
       cache = null;
       lastStatus = {
         stage: "render-unavailable",

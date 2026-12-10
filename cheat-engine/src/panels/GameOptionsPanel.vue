@@ -87,6 +87,7 @@ import {
   writeGameOption,
 } from "../js/GameOptions.js";
 import { t } from "../js/strings.js";
+import type { TranslationKey } from "../js/strings.js";
 import { defineComponent } from "../libs/vue.js";
 
 type VolumeKey = "bgmVolume" | "bgsVolume" | "meVolume" | "seVolume";
@@ -172,7 +173,7 @@ export default defineComponent({
   },
 
   computed: {
-    volumeRows(): Array<{ key: VolumeKey; labelKey: string }> {
+    volumeRows(): Array<{ key: VolumeKey; labelKey: TranslationKey }> {
       return [
         { key: "bgmVolume", labelKey: "gameOptions.bgmVolume" },
         { key: "bgsVolume", labelKey: "gameOptions.bgsVolume" },

@@ -10,9 +10,9 @@ export class GeneralCheat {
   declare static godModeInterval: ReturnType<typeof setInterval> | undefined;
 
   // will be replaced from main component
-  static toggleCheatModal(componentName = null) {}
+  static toggleCheatModal(componentName: string | null = null) {}
 
-  static openCheatModal(componentName = null) {}
+  static openCheatModal(componentName: string | null = null) {}
 
   static closeCheatModal() {}
 
@@ -78,7 +78,7 @@ export class GeneralCheat {
   // 读档 / 新游戏会重建 Game_Actor，旧实例上的猴补丁已经无效；
   // 这里顺手清掉过期条目（无敌本来就不跨存档）。
   static getGodModeActors() {
-    const ret = [];
+    const ret: any[] = [];
     const map = this.getGodModeMap();
 
     for (const [actorId, data] of map) {
@@ -86,13 +86,13 @@ export class GeneralCheat {
         continue;
       }
 
-      let liveActor = null;
+      let liveActor: any = null;
 
       try {
         if (typeof $gameActors !== "undefined" && $gameActors) {
           liveActor = $gameActors.actor(actorId);
         }
-      } catch (error) {
+      } catch (error: any) {
         liveActor = null;
       }
 
@@ -546,7 +546,7 @@ export class SceneCheat {
 
       Alert.success(t("alerts.quickSaved", { slot }));
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 快速保存失败", error);
       Alert.error(t("alerts.quickSaveFailed", { slot }), error);
       return false;
@@ -569,7 +569,7 @@ export class SceneCheat {
       if (scene && typeof scene.fadeOutAll === "function") {
         scene.fadeOutAll();
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 读档淡出失败", error);
     }
 
@@ -589,7 +589,7 @@ export class SceneCheat {
 
         Scene_Load.prototype.reloadMapIfUpdated.call(loadScene);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 读档后重载地图失败", error);
     }
 
@@ -603,7 +603,7 @@ export class SceneCheat {
       ) {
         $gameSystem.onAfterLoad();
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 读档后 onAfterLoad 失败", error);
     }
   }
@@ -619,7 +619,7 @@ export class SceneCheat {
       this.finishLoadIntoMap();
       Alert.success(t("alerts.quickLoaded", { slot }));
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 快速加载失败", error);
       Alert.error(t("alerts.quickLoadFailed", { slot }), error);
       return false;
@@ -642,7 +642,7 @@ export class SaveCheat {
       }
 
       return $gameSystem._saveEnabled !== false;
-    } catch (error) {
+    } catch (error: any) {
       return false;
     }
   }
@@ -665,7 +665,7 @@ export class SaveCheat {
 
       Alert.success(t("alerts.forceSaveEnabled"));
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 强制存档失败", error);
       Alert.error(t("alerts.forceSaveFailed"), error);
       return false;
@@ -893,7 +893,7 @@ export class BattleCheat {
       if (this.isDisableRandomEncounter()) {
         this.applyRandomEncounterPatch();
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 同步游戏状态失败", error);
     }
   }

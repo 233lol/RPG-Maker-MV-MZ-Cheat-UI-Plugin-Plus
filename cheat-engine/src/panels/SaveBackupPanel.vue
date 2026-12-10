@@ -387,7 +387,7 @@ export default defineComponent({
       keepText: "5",
 
       loadedSlot: -1,
-      currentSavefileInfo: null,
+      currentSavefileInfo: null as any,
       // 表格里每行都可能要问一次该槽位的存档头，按槽位缓存避免重复读盘。
       // markRaw：纯缓存，不需要响应式（reload 时会整体重建）
       savefileInfoCache: markRaw(new Map<any, any>()),
@@ -568,7 +568,7 @@ export default defineComponent({
       // 回填只是锦上添花，写盘失败（只读目录 / 磁盘满）不能让面板打不开。
       try {
         BackupCheat.backfillFromSavefileInfo();
-      } catch (error) {
+      } catch (error: any) {
         console.warn("[cheat plugin] 回填快照元数据失败", error);
       }
 
@@ -669,7 +669,7 @@ export default defineComponent({
           autoSaveInterval: this.settings.autoSaveInterval,
           autoKeep: this.settings.autoKeep,
         });
-      } catch (error) {
+      } catch (error: any) {
         Alert.error(
           t("saveBackup.settingsSaveFailed", { message: error.message }),
           error,
@@ -687,7 +687,7 @@ export default defineComponent({
             : null;
         const name = info ? info.name : "";
         return name ? `${name} (${mapId})` : `#${mapId}`;
-      } catch (error) {
+      } catch (error: any) {
         return "";
       }
     },
@@ -718,7 +718,7 @@ export default defineComponent({
     },
 
     progressSecondary(item: any) {
-      const parts = [];
+      const parts: any[] = [];
 
       if (item.mapName || item.mapId) {
         parts.push(
@@ -906,7 +906,7 @@ export default defineComponent({
       try {
         BackupCheat.restoreBackup(item.id, targetSlot);
         this.reload();
-      } catch (error) {
+      } catch (error: any) {
         Alert.error(
           t("saveBackup.restoreFailed", { message: error.message }),
           error,
@@ -938,7 +938,7 @@ export default defineComponent({
               try {
                 BackupCheat.deleteBackup(item.id);
                 this.reload();
-              } catch (error) {
+              } catch (error: any) {
                 Alert.error(
                   t("saveBackup.deleteFailed", { message: error.message }),
                   error,
@@ -976,7 +976,7 @@ export default defineComponent({
                 const count = BackupCheat.clearBackups(kind);
                 Alert.success(t("saveBackup.clearedCount", { count }));
                 this.reload();
-              } catch (error) {
+              } catch (error: any) {
                 Alert.error(
                   t("saveBackup.clearFailed", { message: error.message }),
                   error,
@@ -997,7 +997,7 @@ export default defineComponent({
       try {
         const file = BackupCheat.exportAll();
         Alert.success(t("saveBackup.exportedTo", { file }));
-      } catch (error) {
+      } catch (error: any) {
         Alert.error(
           t("saveBackup.exportFailed", { message: error.message }),
           error,
@@ -1014,7 +1014,7 @@ export default defineComponent({
       try {
         const file = BackupCheat.exportSelected(this.selectedBackupIds);
         Alert.success(t("saveBackup.exportedTo", { file }));
-      } catch (error) {
+      } catch (error: any) {
         Alert.error(
           t("saveBackup.exportFailed", { message: error.message }),
           error,
@@ -1062,7 +1062,7 @@ export default defineComponent({
             }),
           );
           this.reload();
-        } catch (error) {
+        } catch (error: any) {
           Alert.error(
             t("saveBackup.importFailed", { message: error.message }),
             error,

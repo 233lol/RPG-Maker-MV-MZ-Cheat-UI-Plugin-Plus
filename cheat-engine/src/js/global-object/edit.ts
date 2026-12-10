@@ -60,7 +60,7 @@ export function getContainerKeys(
     Number.isFinite(limit) && limit > 0
       ? Math.floor(limit)
       : MAX_ENUMERATED_KEYS;
-  const keys = [];
+  const keys: any[] = [];
 
   try {
     // 对超大数组直接按下标生成键，避免 Object.keys 为每个元素分配字符串而
@@ -89,7 +89,7 @@ export function getContainerKeys(
         break;
       }
     }
-  } catch (error) {
+  } catch (error: any) {
     return keys;
   }
 
@@ -111,12 +111,12 @@ export function isTraversableContainer(value: any): boolean {
       let isNative = protoNativeCache.get(proto);
 
       if (isNative === undefined) {
-        let ctor = null;
+        let ctor: any = null;
         try {
           ctor = Object.prototype.hasOwnProperty.call(proto, "constructor")
             ? proto.constructor
             : null;
-        } catch (error) {
+        } catch (error: any) {
           ctor = null;
         }
 
@@ -133,7 +133,7 @@ export function isTraversableContainer(value: any): boolean {
 
       proto = Object.getPrototypeOf(proto);
     }
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 
@@ -143,7 +143,7 @@ export function isTraversableContainer(value: any): boolean {
 export function getChildValue(container: any, key: any): ChildValueResult {
   try {
     return { ok: true, value: container[key] };
-  } catch (error) {
+  } catch (error: any) {
     return { ok: false, message: String((error && error.message) || error) };
   }
 }
@@ -175,7 +175,7 @@ export function setChildValue(
   try {
     container[key] = value;
     return { ok: true };
-  } catch (error) {
+  } catch (error: any) {
     return { ok: false, message: String((error && error.message) || error) };
   }
 }
@@ -199,7 +199,7 @@ export function deleteChildValue(container: any, key: any): EditResult {
 
     delete container[key];
     return { ok: true };
-  } catch (error) {
+  } catch (error: any) {
     return { ok: false, message: String((error && error.message) || error) };
   }
 }
@@ -219,7 +219,7 @@ export function createEntry(
       kind: "error",
       typeText: getKindText("error"),
       icon: getKindIcon("error"),
-      preview: child.message,
+      preview: child.message || "",
       valueText: "",
       boolValue: false,
       isContainer: false,
@@ -271,7 +271,7 @@ export function toJsonText(value: any): JsonTextResult {
     }
 
     return { ok: true, text };
-  } catch (error) {
+  } catch (error: any) {
     return {
       ok: false,
       message: t("objectKind.notJsonCircular", {

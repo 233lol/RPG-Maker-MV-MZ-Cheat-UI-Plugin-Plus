@@ -33,14 +33,14 @@ function cloneValue(value) {
   if (typeof structuredClone === "function") {
     try {
       return structuredClone(value);
-    } catch (error) {
+    } catch (error: any) {
       // 含函数 / DOM / 原生对象时无法克隆，退回 JSON
     }
   }
 
   try {
     return JSON.parse(JSON.stringify(value));
-  } catch (error) {
+  } catch (error: any) {
     return value;
   }
 }
@@ -179,7 +179,7 @@ function getPartyItemCount(item) {
   try {
     const count = Number($gameParty.numItems(item));
     return Number.isInteger(count) && count >= 0 ? count : null;
-  } catch (error) {
+  } catch (error: any) {
     return null;
   }
 }
@@ -195,7 +195,7 @@ function getPartyItemMax(item) {
       if (Number.isInteger(max) && max >= 0) {
         return max;
       }
-    } catch (error) {
+    } catch (error: any) {
       // 落到默认值
     }
   }
@@ -245,7 +245,7 @@ export class LockService {
 
       const data = JSON.parse(raw);
       return data && typeof data === "object" ? data : {};
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 读取锁定设置失败，按空设置处理", error);
       return {};
     }
@@ -254,7 +254,7 @@ export class LockService {
   static writeStorage(storage: KeyValueStorage, locks: any): void {
     try {
       storage.setItem("data", JSON.stringify(locks));
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 写入锁定设置失败", error);
     }
   }
@@ -475,7 +475,7 @@ export class LockService {
       try {
         $gameParty.gainItem(item, target - current);
         changed = true;
-      } catch (error) {
+      } catch (error: any) {
         console.warn("[cheat plugin] 应用物品锁定失败", error);
       }
     }

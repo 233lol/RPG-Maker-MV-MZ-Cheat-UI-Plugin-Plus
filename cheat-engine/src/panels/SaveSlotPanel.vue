@@ -117,7 +117,7 @@ export default defineComponent({
       ready: false,
       available: false,
       currentSlot: -1,
-      slots: [],
+      slots: [] as any[],
     };
   },
 
@@ -174,22 +174,22 @@ export default defineComponent({
       );
       this.currentSlot = Number(BackupCheat.getLoadedSlot()) || -1;
 
-      const rows = [];
+      const rows: any[] = [];
 
       for (let slot = 1; slot <= maxSlots; slot++) {
         let exists = false;
-        let meta = null;
+        let meta: any = null;
 
         try {
           exists = !!BackupCheat.hasSave(slot);
-        } catch (error) {
+        } catch (error: any) {
           console.warn("[cheat plugin] 检查存档槽失败", error);
         }
 
         if (exists) {
           try {
             meta = BackupCheat.parseSaveMeta(slot) || null;
-          } catch (error) {
+          } catch (error: any) {
             console.warn("[cheat plugin] 读取存档槽元数据失败", error);
           }
         }

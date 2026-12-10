@@ -71,7 +71,7 @@ export class SaveBackupSettings {
             ? Number(parsed.autoKeep)
             : defaults.autoKeep,
       };
-    } catch (error) {
+    } catch (error: any) {
       // 设置读不出来不能连累存档本身
       console.warn("[cheat plugin] 读取快照设置失败，已用默认值", error);
       return defaults;
@@ -100,7 +100,7 @@ export class SaveBackupSettings {
     try {
       const value = Number($gameSystem && $gameSystem._saveCount);
       return Number.isFinite(value) ? value : 0;
-    } catch (error) {
+    } catch (error: any) {
       return 0;
     }
   }
@@ -175,7 +175,7 @@ export class SaveBackupSettings {
       this.markAutoSnapshot(slot, saveCount);
 
       return meta;
-    } catch (error) {
+    } catch (error: any) {
       // 自动快照失败绝不能影响游戏本身的存档流程
       console.warn(
         "[cheat plugin] 存档后自动快照失败（不影响游戏存档）",
@@ -242,7 +242,7 @@ export class SaveBackupSettings {
       const afterSave = () => {
         try {
           host.onGameSave(savefileId);
-        } catch (error) {
+        } catch (error: any) {
           console.warn(
             "[cheat plugin] 存档后自动快照异常（不影响游戏存档）",
             error,
@@ -260,7 +260,7 @@ export class SaveBackupSettings {
           // MV：同步返回 true / false
           afterSave();
         }
-      } catch (error) {
+      } catch (error: any) {
         console.warn(
           "[cheat plugin] 存档后自动快照异常（不影响游戏存档）",
           error,

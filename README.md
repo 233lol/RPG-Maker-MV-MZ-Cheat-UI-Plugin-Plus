@@ -118,7 +118,7 @@ make clean
 pnpm run lint          # ESLint
 pnpm run format        # Prettier 自动格式化
 pnpm run format:check  # 只检查格式（CI 使用）
-pnpm run typecheck     # TypeScript 类型检查：tsc（.ts）+ vue-tsc（.vue 脚本/模板）
+pnpm run typecheck     # 类型检查：tsc（.ts）+ vue-tsc（.vue）+ src/js 严格空值检查
 pnpm run build:cheat   # 把 src 源码逐文件转译到 www/cheat（构建产物）
 pnpm run test:unit     # node --test 单测（纯函数 / 设置迁移 / 启动入口），不需要游戏 / nwjs-sdk
 pnpm run test:coverage # 查看覆盖率报告（Node.js >= 22.8）
@@ -127,7 +127,7 @@ pnpm run test:packaging # 压缩包结构测试，需要先 make 生成 vendor �
 make check             # lint + format:check + test:unit + typecheck
 ```
 
-Vue 组件使用单文件组件（`.vue`，Options API）：`<template>` 在构建时由 `@vue/compiler-sfc` 编译成 render 函数，样式仍集中在 `css/main.css`；`.vue` 的脚本与模板由 `vue-tsc` 检查（隔离的 TypeScript 6 API，见 `tools/vue-typecheck/`）。
+Vue 组件使用单文件组件（`.vue`，Options API）：`<template>` 在构建时由 `@vue/compiler-sfc` 编译成 render 函数，样式仍集中在 `css/main.css`；`.vue` 的脚本与模板由 `vue-tsc` 检查（隔离的 TypeScript 6 API，见 `tools/vue-typecheck/`）。已开启 `strictNullChecks` / `strictFunctionTypes` / `strictPropertyInitialization` / `strictBindCallApply` / `useUnknownInCatchVariables`；`noImplicitAny` / `noImplicitThis` 仍按目录分阶段推进。
 
 代码风格配置见 `.editorconfig`、`.prettierrc.json`、`eslint.config.mjs`。RPG Maker 在运行时注入大量全局变量（`$gamePlayer`、`DataManager` 等），因此作弊源码关闭了 `no-undef`，其余推荐规则仍然启用。
 
@@ -406,7 +406,7 @@ GitHub Actions 在推送到 `main`、`vue-3`（以及相关 `pull_request`）时
 1. `pnpm run lint`、`pnpm run format:check`
 2. `pnpm run test:unit`（纯函数单测）
 3. `pnpm run test:coverage:check`（覆盖率报告与最低门槛）
-4. `pnpm run typecheck`（`tsc` + `vue-tsc` 类型检查）
+4. `pnpm run typecheck`（`tsc` + `vue-tsc` + `src/js` 严格空值检查）
 5. `make` 构建 MV / MZ 压缩包
 6. `pnpm run test:packaging` 校验压缩包目录结构与入口路径
 

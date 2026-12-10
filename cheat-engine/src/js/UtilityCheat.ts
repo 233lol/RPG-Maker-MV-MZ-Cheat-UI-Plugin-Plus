@@ -24,7 +24,7 @@ function readPicture(screen: any, id: number): any {
     if (typeof screen.picture === "function") {
       return screen.picture(id);
     }
-  } catch (error) {
+  } catch (error: any) {
     return null;
   }
 
@@ -46,7 +46,7 @@ export class UtilityCheat {
       return [];
     }
 
-    const rows = [];
+    const rows: any[] = [];
 
     for (let id = 1; id <= 100; id++) {
       const picture = readPicture(screen, id);
@@ -81,7 +81,7 @@ export class UtilityCheat {
     try {
       screen.erasePicture(pictureId);
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 删除图片失败", error);
       return false;
     }
@@ -104,7 +104,7 @@ export class UtilityCheat {
       }
 
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 删除全部图片失败", error);
       return false;
     }
@@ -164,7 +164,7 @@ export class UtilityCheat {
     try {
       screen[method]();
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.warn(`[cheat plugin] 清除屏幕效果 ${kind} 失败`, error);
       return false;
     }
@@ -215,7 +215,7 @@ export class UtilityCheat {
     try {
       audio[method]();
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.warn(`[cheat plugin] 停止 ${kind} 失败`, error);
       return false;
     }
@@ -241,7 +241,7 @@ export class UtilityCheat {
       }
 
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 停止全部音频失败", error);
       return false;
     }
@@ -296,7 +296,7 @@ export class UtilityCheat {
       }
 
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 设置计时器失败", error);
       return false;
     }
@@ -317,7 +317,7 @@ export class UtilityCheat {
       }
 
       return true;
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 停止计时器失败", error);
       return false;
     }

@@ -49,6 +49,10 @@
   runtime-only Vue 构建；`tsc` + `vue-tsc` 分别检查 TS 与 `.vue` 脚本/模板，
   打包结构、运行时入口路径与既有单测保持不变。
   严格模式（`noImplicitAny` / `strictNullChecks`）分阶段开启。
+- `t()` 的 key 收窄为 `TranslationKey` 联合类型（由 locale 结构推导），动态 key 调用已类型化；
+  开启 `strictNullChecks` / `strictFunctionTypes` / `strictPropertyInitialization` /
+  `strictBindCallApply` / `useUnknownInCatchVariables`，`noImplicitAny` / `noImplicitThis`
+  继续按目录分阶段推进。
 - 统一界面风格：所有输入框 / 下拉框 / 多选框 / 文本域改为紧凑填充框（和搜索框一致），
   统一为 32px 高（10px 标签 + 12px 值）；布尔项默认使用复选框，开关表格行与游戏选项保留开关；
   按钮默认小号；分页栏的每页条数与跳转输入框统一压到 28px；标签页使用紧凑高度；

@@ -39,14 +39,14 @@ export function facingEventId(game: any): number {
     const event = rows && rows[0];
 
     return event ? Number(event._eventId || event.eventId()) : 0;
-  } catch (error) {
+  } catch (error: any) {
     return 0;
   }
 }
 
 export function battleConditionLines(conditions: any, system: any): string[] {
   const c = conditions || {};
-  const rows = [];
+  const rows: any[] = [];
 
   if (c.turnEnding) {
     rows.push("At the end of a turn");
@@ -107,7 +107,7 @@ export function readReferenceValue(
     if (row.type === "selfSwitch") {
       return !!game.$gameSelfSwitches.value([row.mapId, row.eventId, row.ch]);
     }
-  } catch (error) {
+  } catch (error: any) {
     return row.type === "variable" ? 0 : false;
   }
 
@@ -133,7 +133,7 @@ export function writeReferenceValue(row: any, value: any, game: any): boolean {
       );
       return true;
     }
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 

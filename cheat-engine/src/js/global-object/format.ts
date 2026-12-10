@@ -12,8 +12,19 @@ interface ParseResult {
   message?: string;
 }
 
+type ObjectKindText =
+  | "number"
+  | "string"
+  | "boolean"
+  | "function"
+  | "array"
+  | "object"
+  | "date"
+  | "regexp"
+  | "error";
+
 // 需要翻译的类型名；null / undefined / bigint / symbol / dom 保持原样
-const KIND_TEXT_KEYS: Record<string, string> = {
+const KIND_TEXT_KEYS: Record<string, ObjectKindText> = {
   number: "number",
   string: "string",
   boolean: "boolean",
@@ -110,7 +121,7 @@ export function getValueKind(value: any): string {
     if (value instanceof Set) {
       return "set";
     }
-  } catch (error) {
+  } catch (error: any) {
     return "object";
   }
 
@@ -147,7 +158,7 @@ function isDomNode(value: any): boolean {
 
   try {
     return value instanceof Node;
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }
@@ -180,7 +191,7 @@ function countChildren(value: any): number {
     // 全部遍历一遍再逐个丢弃，对 $gameXxx / Manager 这类深原型链对象很慢。
     // 超大数组走上面的 length 快路径，不会为百万级元素分配键数组。
     return Object.keys(value).length;
-  } catch (error) {
+  } catch (error: any) {
     return 0;
   }
 }
@@ -225,7 +236,7 @@ export function formatValuePreview(value: any, kind: string): string {
       default:
         return truncate(String(value));
     }
-  } catch (error) {
+  } catch (error: any) {
     return t("objectKind.unreadable");
   }
 }
@@ -300,7 +311,7 @@ export function parseValueByKind(text: any, kind: string): ParseResult {
     case "bigint":
       try {
         return { ok: true, value: BigInt(String(text).trim()) };
-      } catch (error) {
+      } catch (error: any) {
         return { ok: false, message: t("objectKind.invalidBigInt", { text }) };
       }
     default:

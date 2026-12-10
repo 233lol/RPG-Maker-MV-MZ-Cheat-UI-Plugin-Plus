@@ -19,7 +19,7 @@ export function getGameWindow(viewWindow?: any): any {
     if (view.__CHEAT_STANDALONE__ && view.opener) {
       return view.opener;
     }
-  } catch (error) {
+  } catch (error: any) {
     // 跨窗口访问失败时退回当前窗口
   }
 

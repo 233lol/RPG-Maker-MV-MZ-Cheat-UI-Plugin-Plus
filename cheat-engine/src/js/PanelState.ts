@@ -38,12 +38,12 @@ function readAll(): Record<string, any> {
       parsed && typeof parsed === "object" && !Array.isArray(parsed)
         ? parsed
         : {};
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 读取面板状态失败，按空状态处理", error);
     cache = {};
   }
 
-  return cache;
+  return cache || {};
 }
 
 function sanitizeValue(value: any, fallback: any): any {
@@ -93,7 +93,7 @@ function sanitizeValue(value: any, fallback: any): any {
 function cloneJson(value: any): any {
   try {
     return JSON.parse(JSON.stringify(value));
-  } catch (error) {
+  } catch (error: any) {
     return value;
   }
 }
@@ -110,7 +110,7 @@ export function flushPanelState(): void {
 
   try {
     getStorage().setItem(STORAGE_KEY, JSON.stringify(cache));
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 写入面板状态失败", error);
   }
 }

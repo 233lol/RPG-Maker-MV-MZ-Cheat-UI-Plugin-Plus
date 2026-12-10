@@ -31,7 +31,7 @@ export function downloadText(
     setTimeout(() => URL.revokeObjectURL(url), 1000);
 
     return true;
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 导出文本失败", error);
     return false;
   }

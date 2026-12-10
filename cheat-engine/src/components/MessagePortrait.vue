@@ -187,7 +187,7 @@ export default defineComponent({
           }
 
           return true;
-        } catch (error) {
+        } catch (error: any) {
           return false;
         }
       };
@@ -222,7 +222,7 @@ export default defineComponent({
             });
           }
         }
-      } catch (error) {
+      } catch (error: any) {
         this.ready = false;
       }
     },

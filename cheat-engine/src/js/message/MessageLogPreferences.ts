@@ -82,7 +82,7 @@ export function readMessageLogPreferences(
     }
 
     return normalizeMessageLogPreferences(JSON.parse(raw));
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 读取消息记录设置失败，使用默认值", error);
     return normalizeMessageLogPreferences(null);
   }
@@ -99,7 +99,7 @@ export function writeMessageLogPreferences(
 
   try {
     store.setItem(MESSAGE_LOG_STORAGE_KEY, JSON.stringify(next));
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 保存消息记录设置失败", error);
   }
 

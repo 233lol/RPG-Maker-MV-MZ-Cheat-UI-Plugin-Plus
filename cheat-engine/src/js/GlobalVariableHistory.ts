@@ -162,7 +162,7 @@ export function revertHistoryEntry(
       try {
         container.splice(entry.index, 0, entry.oldValue);
         return { ok: true };
-      } catch (error) {
+      } catch (error: any) {
         return {
           ok: false,
           message: String((error && error.message) || error),

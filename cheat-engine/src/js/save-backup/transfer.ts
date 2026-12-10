@@ -43,11 +43,11 @@ export class SaveBackupTransfer {
       exportedAt: Date.now(),
       gameVersion: this.getGameVersion(),
       backups: entries.map((entry) => {
-        let data = null;
+        let data: any = null;
 
         try {
           data = this.readPayload(entry);
-        } catch (error) {
+        } catch (error: any) {
           console.warn("[cheat plugin] 导出时读取快照失败", entry.id, error);
         }
 
@@ -96,7 +96,7 @@ export class SaveBackupTransfer {
 
     try {
       parsed = JSON.parse(textValue);
-    } catch (error) {
+    } catch (error: any) {
       throw new Error(t("saveBackup.invalidJsonFile"), { cause: error });
     }
 
@@ -151,7 +151,7 @@ export class SaveBackupTransfer {
             item.data,
             t("saveBackup.importedSnapshotData"),
           );
-        } catch (error) {
+        } catch (error: any) {
           console.warn("[cheat plugin] 跳过无效的导入快照", slot, error);
           skipped++;
           continue;
@@ -213,7 +213,7 @@ export class SaveBackupTransfer {
       // 否则会变成永远找不到的孤儿文件。
       try {
         this.writeIndex(entries);
-      } catch (error) {
+      } catch (error: any) {
         console.warn("[cheat plugin] 写入导入后的索引失败", error);
       }
     }

@@ -106,7 +106,7 @@ export default defineComponent({
             canvas.height,
           );
           return true;
-        } catch (error) {
+        } catch (error: any) {
           return false;
         }
       };
@@ -121,7 +121,7 @@ export default defineComponent({
         ) {
           bitmap.addLoadListener(() => paint(bitmap));
         }
-      } catch (error) {
+      } catch (error: any) {
         // 没有 IconSet 时静默跳过
       }
     },

@@ -237,7 +237,7 @@ export default defineComponent({
         return "NULL";
       }
 
-      let fullPath = [];
+      let fullPath: any[] = [];
       this.getMapAncestors(id, fullPath);
 
       return fullPath.map((id) => $dataMapInfos[id].name).join(" / ");
@@ -297,7 +297,7 @@ export default defineComponent({
           );
           this.locations = [];
         }
-      } catch (error) {
+      } catch (error: any) {
         this.backupCorruptLocations(data);
         console.warn(
           "[cheat plugin] Can't parse cheat.locations, reset to empty",
@@ -315,7 +315,7 @@ export default defineComponent({
           `cheat.locations.corrupt-${Date.now()}`,
           typeof raw === "string" ? raw : JSON.stringify(raw),
         );
-      } catch (error) {
+      } catch (error: any) {
         console.warn("[cheat plugin] 备份损坏的保存位置数据失败", error);
       }
     },

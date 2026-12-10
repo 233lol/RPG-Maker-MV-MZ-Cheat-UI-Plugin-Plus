@@ -77,7 +77,7 @@ function validateNwjsVersion(): boolean {
     const lang = (() => {
       try {
         return String(navigator.language || "").toLowerCase();
-      } catch (error) {
+      } catch (error: any) {
         return "";
       }
     })();

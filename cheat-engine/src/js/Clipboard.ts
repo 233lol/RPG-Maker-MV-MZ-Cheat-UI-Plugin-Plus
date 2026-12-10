@@ -17,7 +17,7 @@ function copyWithNw(text: string): boolean {
       return false;
     }
 
-    const clipboard = nw.Clipboard.get();
+    const clipboard = nw.Clipboard.get?.();
 
     if (!clipboard || typeof clipboard.set !== "function") {
       return false;
@@ -25,7 +25,7 @@ function copyWithNw(text: string): boolean {
 
     clipboard.set(text, "text");
     return true;
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }
@@ -43,7 +43,7 @@ async function copyWithNavigator(text: string): Promise<boolean> {
 
     await navigator.clipboard.writeText(text);
     return true;
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }
@@ -72,7 +72,7 @@ function copyWithTextarea(text: string): boolean {
     document.body.removeChild(textarea);
 
     return !!ok;
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }

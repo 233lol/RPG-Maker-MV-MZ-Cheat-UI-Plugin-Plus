@@ -12,7 +12,7 @@ export function isMZEngine(): boolean {
     if (typeof Utils !== "undefined" && Utils.RPGMAKER_NAME) {
       return Utils.RPGMAKER_NAME === "MZ";
     }
-  } catch (error) {
+  } catch (error: any) {
     // 继续按 API 探测
   }
 
@@ -21,7 +21,7 @@ export function isMZEngine(): boolean {
       typeof DataManager !== "undefined" &&
       typeof DataManager.makeSavename === "function"
     );
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }
@@ -40,7 +40,7 @@ export function getAppRoot(): string {
     ) {
       return nw.App.startPath.replace(/[\\/]+$/, "");
     }
-  } catch (error) {
+  } catch (error: any) {
     // 继续用 cwd 兜底
   }
 
@@ -52,7 +52,7 @@ export function getAppRoot(): string {
         return cwd;
       }
     }
-  } catch (error) {
+  } catch (error: any) {
     // 浏览器 / 沙箱环境
   }
 
@@ -149,7 +149,7 @@ export function migrateLegacySettings(): boolean {
     }
 
     return true;
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 迁移旧版 cheat-settings 失败", error);
     return false;
   }
@@ -158,6 +158,6 @@ export function migrateLegacySettings(): boolean {
 // 模块加载时立即执行，早于 GlobalShortcut / CheatHelper 的初始化。
 try {
   migrateLegacySettings();
-} catch (error) {
+} catch (error: any) {
   // 迁移失败不影响正常读写
 }

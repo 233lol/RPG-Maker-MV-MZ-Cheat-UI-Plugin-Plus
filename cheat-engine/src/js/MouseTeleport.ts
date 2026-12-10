@@ -20,7 +20,7 @@ function getTargetWindow(): any {
     if (isStandalone() && window.opener) {
       return window.opener as any;
     }
-  } catch (error) {
+  } catch (error: any) {
     // 跨窗口访问失败时退回当前窗口
   }
 
@@ -32,7 +32,7 @@ function getTargetDocument(): Document | null {
 
   try {
     return targetWindow && targetWindow.document ? targetWindow.document : null;
-  } catch (error) {
+  } catch (error: any) {
     return null;
   }
 }
@@ -133,7 +133,7 @@ function onPointerDown(event: any): void {
 
   try {
     handled = tryTeleport(event);
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 鼠标传送失败", error);
   }
 
@@ -169,7 +169,7 @@ function detach(): void {
 
   try {
     listeningDocument.removeEventListener("pointerdown", onPointerDown, true);
-  } catch (error) {
+  } catch (error: any) {
     // 窗口已经销毁
   }
 

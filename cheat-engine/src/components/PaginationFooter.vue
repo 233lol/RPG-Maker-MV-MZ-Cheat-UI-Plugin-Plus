@@ -80,7 +80,7 @@ export default defineComponent({
     // 某些面板（例如技能按角色分页）的页数不是从 total 直接算出来的。
     pageCount: {
       type: Number,
-      default: null,
+      default: null as any,
     },
     itemsPerPageOptions: {
       type: Array,

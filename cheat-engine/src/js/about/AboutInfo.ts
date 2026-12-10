@@ -69,7 +69,7 @@ function mapIdOf(value: unknown): number {
 function callSafe<T>(fn: () => T, fallback: T): T {
   try {
     return fn();
-  } catch (error) {
+  } catch (error: any) {
     return fallback;
   }
 }

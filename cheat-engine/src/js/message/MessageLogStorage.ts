@@ -98,7 +98,7 @@ export class MessageLogStorage {
     try {
       this.__dependencies();
       return true;
-    } catch (error) {
+    } catch (error: any) {
       return false;
     }
   }
@@ -124,7 +124,7 @@ export class MessageLogStorage {
         .filter((row) => !!row);
 
       return rows.slice(-Math.max(1, Math.trunc(limit) || 1));
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 读取消息记录文件失败，已忽略", error);
       this.__quarantine();
       return [];
@@ -143,7 +143,7 @@ export class MessageLogStorage {
       const tmpFile = `${this.filePath}.${process.pid}.${this.now()}.tmp`;
       fs.writeFileSync(tmpFile, payload, "utf-8");
       fs.renameSync(tmpFile, this.filePath);
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 写入消息记录文件失败", error);
     }
   }
@@ -155,7 +155,7 @@ export class MessageLogStorage {
       if (fs.existsSync(this.filePath)) {
         fs.unlinkSync(this.filePath);
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 清空消息记录文件失败", error);
     }
   }
@@ -169,7 +169,7 @@ export class MessageLogStorage {
       }
 
       fs.renameSync(this.filePath, `${this.filePath}.corrupt-${this.now()}`);
-    } catch (error) {
+    } catch (error: any) {
       // 备份失败不影响主流程
     }
   }

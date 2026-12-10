@@ -67,7 +67,7 @@ function gameWindow() {
     if (isStandaloneWindow() && window.opener) {
       return window.opener;
     }
-  } catch (error) {
+  } catch (error: any) {
     // 跨窗口访问失败时退回当前窗口
   }
 

@@ -329,7 +329,7 @@ export default defineComponent({
             key,
           );
         }
-      } catch (error) {
+      } catch (error: any) {
         console.warn("[cheat plugin] 释放快捷键失败", error);
       } finally {
         this.currentKey = Key.createEmpty();
@@ -370,7 +370,7 @@ export default defineComponent({
 
     previewNavItems() {
       const modal = this.$refs.cheatModal;
-      const items = [];
+      const items: any[] = [];
       const walk = (list) => {
         for (const item of Array.isArray(list) ? list : []) {
           if (Array.isArray(item.children)) {

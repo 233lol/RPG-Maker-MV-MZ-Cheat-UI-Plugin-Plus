@@ -179,9 +179,9 @@ export default defineComponent({
 
   data(): ShortcutData & Partial<ShortcutPrivate> {
     return {
-      shortcuts: [],
+      shortcuts: [] as any[],
 
-      tableExpanded: [],
+      tableExpanded: [] as any[],
 
       hideDesc: true,
       shortcutSearch: Key.createEmpty(),
@@ -298,7 +298,7 @@ export default defineComponent({
     onShortcutChange(key: any, item: any) {
       try {
         GLOBAL_SHORTCUT.setShortcut(item.id, key);
-      } catch (err) {
+      } catch (err: any) {
         Alert.error(err.message);
       }
 
@@ -308,7 +308,7 @@ export default defineComponent({
     onParameterChange(value: any, item: any, paramId: any) {
       try {
         GLOBAL_SHORTCUT.setParam(item.id, paramId, value);
-      } catch (err) {
+      } catch (err: any) {
         Alert.error(err.message);
       }
 

@@ -2,6 +2,7 @@ import ItemTableTab from "./ItemTableTab.vue";
 import { t } from "../js/strings.js";
 import { h, markRaw } from "../libs/vue.js";
 import { components } from "../libs/vuetify.js";
+import type { TranslationKey } from "../js/strings.js";
 
 /**
  * 物品 / 武器 / 防具三个面板结构完全一致，只有数据源和列名不同。
@@ -18,8 +19,8 @@ export function createItemDatabasePanel({
   name: string;
   stateKey: string;
   getItems: () => Array<unknown>;
-  descTitleKey: string;
-  titleKey: string;
+  descTitleKey: TranslationKey;
+  titleKey: TranslationKey;
   icon: string;
 }) {
   return {

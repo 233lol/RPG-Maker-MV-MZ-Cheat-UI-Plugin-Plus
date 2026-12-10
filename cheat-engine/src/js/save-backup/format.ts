@@ -71,7 +71,7 @@ export class SaveBackupFormat {
       if (typeof TextEncoder !== "undefined") {
         return new TextEncoder().encode(value).length;
       }
-    } catch (error) {
+    } catch (error: any) {
       // 回退到字符数
     }
 

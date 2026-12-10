@@ -41,7 +41,7 @@ export function detectLocale(): string {
 
   try {
     return normalizeLocale(navigator.language) || DEFAULT_LOCALE;
-  } catch (error) {
+  } catch (error: any) {
     return DEFAULT_LOCALE;
   }
 }
@@ -60,7 +60,7 @@ export function loadSavedLocale(): string {
     if (saved) {
       return normalizeLocale(saved) || detectLocale();
     }
-  } catch (error) {
+  } catch (error: any) {
     // 非 nw.js / 文件损坏时退回浏览器语言
   }
 
@@ -77,7 +77,7 @@ export function saveLocale(locale: any): void {
   try {
     const storage = new KeyValueStorage(getCheatSettingsPath("locale.json"));
     storage.setItem("locale", normalized);
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 保存语言设置失败", error);
   }
 }

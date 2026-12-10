@@ -95,7 +95,7 @@ export function getBuiltinGlobalNames(): Set<string> {
 
   // 空白 iframe 里只有浏览器 / NW.js 内置变量，
   // 用它做差集可以准确识别游戏与第三方插件自定义的全局变量
-  let iframe = null;
+  let iframe: any = null;
 
   try {
     iframe = document.createElement("iframe");
@@ -108,14 +108,14 @@ export function getBuiltinGlobalNames(): Set<string> {
         names.add(name);
       });
     }
-  } catch (error) {
+  } catch (error: any) {
     // 无法创建 iframe 时仅使用静态列表
   } finally {
     // 枚举 contentWindow 抛错时也要移除，避免留下一个隐藏 iframe。
     if (iframe) {
       try {
         iframe.remove();
-      } catch (error) {
+      } catch (error: any) {
         // 已被外部移除 / 环境不支持 remove 时忽略
       }
     }
@@ -143,8 +143,8 @@ function isPluginGlobalCandidate(
 // 扫描 window，分离出「RPG Maker 全局变量」与「第三方插件 / 自定义全局变量」
 export function scanRootGlobals(root: any = window): ScanResult {
   const builtinNames = getBuiltinGlobalNames();
-  const rpgNames = [];
-  const pluginNames = [];
+  const rpgNames: any[] = [];
+  const pluginNames: any[] = [];
   const seen = new Set();
 
   const push = (list: string[], name: string) => {
@@ -161,7 +161,7 @@ export function scanRootGlobals(root: any = window): ScanResult {
       if (name in root) {
         push(rpgNames, name);
       }
-    } catch (error) {
+    } catch (error: any) {
       // 忽略无法访问的属性
     }
   });
@@ -169,12 +169,12 @@ export function scanRootGlobals(root: any = window): ScanResult {
   let ownNames;
   try {
     ownNames = Object.getOwnPropertyNames(root);
-  } catch (error) {
+  } catch (error: any) {
     ownNames = [];
   }
 
-  const extraRpgNames = [];
-  const otherPluginNames = [];
+  const extraRpgNames: any[] = [];
+  const otherPluginNames: any[] = [];
 
   ownNames.forEach((name) => {
     // 先按名字过滤再读值：window 上的浏览器 / NW.js 内置属性大多是原生
@@ -196,7 +196,7 @@ export function scanRootGlobals(root: any = window): ScanResult {
     let value;
     try {
       value = root[name];
-    } catch (error) {
+    } catch (error: any) {
       return;
     }
 
@@ -246,7 +246,7 @@ export function prewarmGlobalObjectHelper(): void {
   const run = () => {
     try {
       getBuiltinGlobalNames();
-    } catch (error) {
+    } catch (error: any) {
       // 预热失败不影响后续扫描（真正扫描时会再走一次兜底逻辑）
     }
   };
@@ -335,14 +335,14 @@ export function searchGlobalTree(
 
   const settings = Object.assign({}, SEARCH_DEFAULT_OPTIONS, options);
   const basePath = Array.isArray(options.basePath) ? options.basePath : [];
-  const results = [];
+  const results: any[] = [];
   const visited = new WeakSet();
   const queue = [{ value: root, depth: 0, path: basePath }];
   const deadline =
     settings.maxTimeMs > 0 ? Date.now() + settings.maxTimeMs : Infinity;
   let queueIndex = 0;
   let nodeCount = 0;
-  let reason = null;
+  let reason: any = null;
 
   const reachLimit = () => {
     if (results.length >= settings.maxResults) {

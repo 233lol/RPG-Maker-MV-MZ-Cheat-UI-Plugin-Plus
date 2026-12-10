@@ -325,14 +325,14 @@ function gameWindow() {
     ) {
       return window.opener;
     }
-  } catch (error) {
+  } catch (error: any) {
     // 跨窗口访问失败时退回当前窗口
   }
 
   return typeof window !== "undefined" ? window : null;
 }
 
-const TRIGGER_KEYS = ["none", "autorun", "parallel"];
+const TRIGGER_KEYS = ["none", "autorun", "parallel"] as const;
 
 interface NearbyEventRow {
   id: number;
@@ -420,27 +420,27 @@ export default defineComponent({
       eventSearch: "",
       nearbySearch: "",
       referenceSearch: "",
-      availableMaps: [],
-      browseRows: [],
-      nearbyEvents: [],
-      facingEvent: null,
+      availableMaps: [] as any[],
+      browseRows: [] as any[],
+      nearbyEvents: [] as any[],
+      facingEvent: null as any,
       loadingMaps: false,
       hasSelection: false,
       selectedTitle: "",
       selectedSubtitle: "",
-      selectedRecord: null,
+      selectedRecord: null as any,
       selectedKind: "map",
-      pageOptions: [],
+      pageOptions: [] as any[],
       detailTab: "overview",
-      treeRows: [],
-      referenceRows: [],
-      conditionLines: [],
+      treeRows: [] as any[],
+      referenceRows: [] as any[],
+      conditionLines: [] as any[],
       commandCount: 0,
       triggerLabel: "",
       error: "",
-      db: null,
-      tracer: null,
-      timer: null,
+      db: null as any,
+      tracer: null as any,
+      timer: null as any,
     };
   },
 
@@ -633,7 +633,7 @@ export default defineComponent({
               name: event.name || "Event " + event.id,
             }));
         }
-      } catch (error) {
+      } catch (error: any) {
         this.error = String(error && error.message ? error.message : error);
       } finally {
         this.loadingMaps = false;
@@ -707,7 +707,7 @@ export default defineComponent({
         );
 
         this.applyTrace(trace, page, event.list);
-      } catch (error) {
+      } catch (error: any) {
         this.error = String(error && error.message ? error.message : error);
         this.hasSelection = false;
       }
@@ -850,7 +850,7 @@ export function flattenNodes(
   depth = 0,
   nextId = { value: 1 },
 ): TreeRow[] {
-  const rows = [];
+  const rows: any[] = [];
 
   for (const node of nodes || []) {
     if (!node) {

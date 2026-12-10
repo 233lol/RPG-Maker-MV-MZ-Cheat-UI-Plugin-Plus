@@ -491,16 +491,16 @@ export default defineComponent({
       applyBattleForGameSpeed: false,
 
       showEventInspectDialog: false,
-      inspectedEventId: null,
+      inspectedEventId: null as any,
       inspectedEventCurrentIndex: -1,
-      inspectedEventRows: [],
+      inspectedEventRows: [] as any[],
       inspectedEventMessage: "",
 
       showDebugReplDialog: false,
       replInput: "$gameMap.mapId()",
-      replOutputEntries: [],
-      replGlobalKeyGuard: null,
-      popupEscapeKeyGuard: null,
+      replOutputEntries: [] as any[],
+      replGlobalKeyGuard: null as any,
+      popupEscapeKeyGuard: null as any,
     };
   },
 
@@ -706,7 +706,7 @@ export default defineComponent({
           this.inspectedEventRows.length === 0
             ? t("general.inspector.empty")
             : "";
-      } catch (error) {
+      } catch (error: any) {
         if (token !== this.__eventInspectToken) {
           return;
         }
@@ -824,7 +824,7 @@ export default defineComponent({
           lang: "json",
           theme: "dark-plus",
         });
-      } catch (error) {
+      } catch (error: any) {
         // 异常消息可能回显输入片段，直接拼进 v-html 等于开注入口，
         // NW.js 下 XSS 即 RCE，必须先做 HTML 实体转义
         return plainParamHtml((error && error.message) || error);
@@ -852,7 +852,7 @@ export default defineComponent({
       try {
         SceneManager.push(Scene_Debug);
         return true;
-      } catch (error) {
+      } catch (error: any) {
         console.warn("[cheat plugin] 打开调试菜单失败", error);
         Alert.error(t("alerts.debugMenuFailed"), error);
         return false;
@@ -862,12 +862,12 @@ export default defineComponent({
     openDevTools(): boolean {
       try {
         if (typeof nw === "object" && nw && nw.Window) {
-          nw.Window.get().showDevTools();
+          nw.Window.get?.().showDevTools();
           return true;
         }
 
         Alert.warn(t("alerts.devToolsUnavailable"));
-      } catch (error) {
+      } catch (error: any) {
         console.warn("[cheat plugin] 打开开发者工具失败", error);
         Alert.error(t("alerts.devToolsFailed"), error);
       }
@@ -1001,7 +1001,7 @@ export default defineComponent({
       try {
         const result = eval(code);
         this.appendReplOutput("result", this.formatReplValue(result));
-      } catch (error) {
+      } catch (error: any) {
         const message = error && error.stack ? error.stack : String(error);
         this.appendReplOutput("error", message);
       }
@@ -1043,7 +1043,7 @@ export default defineComponent({
 
       try {
         return JSON.stringify(value, null, 2);
-      } catch (error) {
+      } catch (error: any) {
         try {
           return String(value);
         } catch (stringError) {
@@ -1053,7 +1053,7 @@ export default defineComponent({
     },
 
     onGameSpeedChange() {
-      let sceneOption = null;
+      let sceneOption: any = null;
       if (this.applyAllForGameSpeed) {
         sceneOption = GameSpeedCheat.sceneOptions().all;
       } else if (this.applyBattleForGameSpeed) {
@@ -1101,7 +1101,7 @@ export default defineComponent({
     openVersionLink(e: Event) {
       e.preventDefault();
       if (typeof nw === "object") {
-        nw.Shell.openExternal(this.versionUrl);
+        nw.Shell?.openExternal?.(this.versionUrl);
       } else {
         window.open(this.versionUrl, "_blank");
       }

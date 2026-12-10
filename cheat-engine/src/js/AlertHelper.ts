@@ -33,7 +33,7 @@ export class Alert {
     for (const item of pending) {
       try {
         this.handler(item.level, item.msg, item.err, item.timeout);
-      } catch (error) {
+      } catch (error: any) {
         console.error("[cheat plugin] 显示提示失败", error);
       }
     }

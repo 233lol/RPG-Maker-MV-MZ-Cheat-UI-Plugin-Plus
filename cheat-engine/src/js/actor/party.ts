@@ -9,7 +9,7 @@ export function getActorId(actor: any): number {
     if (typeof actor.actorId === "function") {
       return Number(actor.actorId()) || 0;
     }
-  } catch (error) {
+  } catch (error: any) {
     // 继续用内部字段
   }
 
@@ -24,7 +24,7 @@ function getMembers(party: any): any[] {
   try {
     const members = party.members();
     return Array.isArray(members) ? members : [];
-  } catch (error) {
+  } catch (error: any) {
     return [];
   }
 }
@@ -42,7 +42,7 @@ export function getMaxBattleMembers(party: any): number {
 
   try {
     return Number(party.maxBattleMembers()) || 0;
-  } catch (error) {
+  } catch (error: any) {
     return 0;
   }
 }
@@ -80,7 +80,7 @@ export function getPartyRows(
       if (currentClass && currentClass.name) {
         className = String(currentClass.name);
       }
-    } catch (error) {
+    } catch (error: any) {
       className = "";
     }
 

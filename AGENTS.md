@@ -13,7 +13,7 @@ pnpm run build:cheat     # transpile cheat-engine/src -> cheat-engine/www/cheat
 pnpm preview             # browser UI preview with mock data (no game / NW.js required)
 ```
 
-Source lives in `cheat-engine/src/`: TypeScript modules plus Vue 3 single-file components (`.vue`, Options API). `tools/build-cheat.mjs` transpiles `.ts` with esbuild and compiles `.vue` templates with `@vue/compiler-sfc` (`bundle: false`, ESM) into `cheat-engine/www/cheat/`, which is what ships. Templates are precompiled to render functions, so the runtime-only Vue build is used. Generated `.js` under `cheat-engine/www/cheat/` is git-ignored — edit `src/`, never the build output. `pnpm run typecheck` runs `tsc` (TS 7) plus `vue-tsc` (isolated TypeScript 6 API under `tools/vue-typecheck/`) for `.vue` script/template checks; `strict` is staged for a later pass.
+Source lives in `cheat-engine/src/`: TypeScript modules plus Vue 3 single-file components (`.vue`, Options API). `tools/build-cheat.mjs` transpiles `.ts` with esbuild and compiles `.vue` templates with `@vue/compiler-sfc` (`bundle: false`, ESM) into `cheat-engine/www/cheat/`, which is what ships. Templates are precompiled to render functions, so the runtime-only Vue build is used. Generated `.js` under `cheat-engine/www/cheat/` is git-ignored — edit `src/`, never the build output. `pnpm run typecheck` runs `tsc` (TS 7) plus `vue-tsc` (isolated TypeScript 6 API under `tools/vue-typecheck/`) for `.vue` script/template checks, and the project enables `strictNullChecks`, `strictFunctionTypes`, `strictPropertyInitialization`, `strictBindCallApply` and `useUnknownInCatchVariables`; `noImplicitAny` / `noImplicitThis` remain staged for later passes.
 
 Output: `mv-<hash>.zip` and/or `mz-<hash>.zip`. Packing is done by `node tools/pack.mjs <mv|mz> <output.zip>` (fflate); MV archives are prefixed with `www/` (MV game root), MZ archives are not.
 
@@ -45,7 +45,7 @@ pnpm test:unit      # node --test pure-logic unit tests (no game / nwjs required
 pnpm test:coverage  # coverage report (Node.js >= 22.8)
 pnpm test:coverage:check # coverage thresholds used by CI
 pnpm test:packaging # archive structure test (run `make` first for vendor files)
-pnpm run typecheck  # tsc (TS 7) + vue-tsc (TS 6 API via tools/vue-typecheck)
+pnpm run typecheck  # tsc + vue-tsc (strictNullChecks and most strict flags enabled)
 ```
 
 The e2e suite expects test games at `mv/` (with `www/index.html`) and `mz/` (with `index.html`) in the repo root, and `nwjs-sdk` installed (`NWJS_PATH` overrides discovery). It runs nw.js with `show: false` and SwiftShader WebGL by default, drives the game through CDP, and restores the settings directory (`www/cheat-settings/` for MV, `cheat-settings/` for MZ) plus `save/global.*` afterwards. Node.js >= 22 is required for the built-in `WebSocket`.

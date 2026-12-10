@@ -43,7 +43,7 @@ export class SaveBackupCodec {
       if (typeof globalThis !== "undefined" && globalThis.pako) {
         return globalThis.pako;
       }
-    } catch (error) {
+    } catch (error: any) {
       // 继续
     }
 
@@ -51,7 +51,7 @@ export class SaveBackupCodec {
       if (typeof pako !== "undefined" && pako) {
         return pako;
       }
-    } catch (error) {
+    } catch (error: any) {
       // 继续
     }
 
@@ -77,7 +77,7 @@ export class SaveBackupCodec {
           return loaded;
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       // 路径因游戏而异，失败就返回 null
     }
 
@@ -89,7 +89,7 @@ export class SaveBackupCodec {
       if (typeof globalThis !== "undefined" && globalThis.LZString) {
         return globalThis.LZString;
       }
-    } catch (error) {
+    } catch (error: any) {
       // 忽略，继续试其它来源
     }
 
@@ -97,7 +97,7 @@ export class SaveBackupCodec {
       if (typeof LZString !== "undefined" && LZString) {
         return LZString;
       }
-    } catch (error) {
+    } catch (error: any) {
       // 未声明，继续
     }
 
@@ -126,7 +126,7 @@ export class SaveBackupCodec {
           }
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       // 继续尝试相对路径
     }
 
@@ -140,7 +140,7 @@ export class SaveBackupCodec {
         if (loaded && typeof loaded.decompressFromBase64 === "function") {
           return loaded;
         }
-      } catch (error) {
+      } catch (error: any) {
         // 路径因游戏而异，失败就试下一个
       }
     }
@@ -182,7 +182,7 @@ export class SaveBackupCodec {
       }
 
       return btoa(binary);
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 压缩快照数据失败", error);
       return null;
     }
@@ -196,8 +196,8 @@ export class SaveBackupCodec {
   static decodePayloadText(
     this: SaveBackupApi,
     raw,
-    codec = null,
-    label = null,
+    codec: string | null = null,
+    label: string | null = null,
   ) {
     label = label || t("saveBackup.snapshotData");
     if (raw === null || raw === undefined || raw === "") {
@@ -226,7 +226,7 @@ export class SaveBackupCodec {
             return decoded;
           }
         }
-      } catch (error) {
+      } catch (error: any) {
         // 不是 pako，继续尝试其它格式
       }
     }
@@ -240,7 +240,7 @@ export class SaveBackupCodec {
             return decoded;
           }
         }
-      } catch (error) {
+      } catch (error: any) {
         // 不是 LZString，继续
       }
     }
@@ -253,7 +253,7 @@ export class SaveBackupCodec {
       if (looksLikeJson(decoded)) {
         return decoded;
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn(`[cheat plugin] ${label} 解码失败`, error);
     }
 
@@ -261,7 +261,11 @@ export class SaveBackupCodec {
   }
 
   // 兼容旧调用：自动探测编码
-  static decodeSaveText(this: SaveBackupApi, text, label = null) {
+  static decodeSaveText(
+    this: SaveBackupApi,
+    text,
+    label: string | null = null,
+  ) {
     label = label || t("saveBackup.saveData");
     return this.decodePayloadText(text, null, label);
   }

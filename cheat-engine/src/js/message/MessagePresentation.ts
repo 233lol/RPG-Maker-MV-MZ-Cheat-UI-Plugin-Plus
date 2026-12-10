@@ -106,7 +106,7 @@ export function messageTextStyle(serialized: string): Record<string, string> {
     }
 
     return style;
-  } catch (error) {
+  } catch (error: any) {
     return {};
   }
 }

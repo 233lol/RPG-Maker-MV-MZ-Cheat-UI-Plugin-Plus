@@ -101,7 +101,7 @@ function installOpenerProxies(openerWindow: any) {
           openerWindow[name] = value;
         },
       });
-    } catch (error) {
+    } catch (error: any) {
       console.warn(`[cheat plugin] 无法代理全局 ${name}`, error);
     }
   }
@@ -127,21 +127,21 @@ async function main() {
     openerWindow.addEventListener("cheat:game-data-changed", () => {
       gameData.notifyGameDataChanged("embedded");
     });
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 独立窗口无法订阅游戏数据变化", error);
   }
 
   window.addEventListener("beforeunload", () => {
     try {
       openerWindow.__CHEAT_POPOUT_CLOSED__?.();
-    } catch (error) {
+    } catch (error: any) {
       // 游戏窗口也在关闭时忽略
     }
   });
 
   try {
     await import("./setup.js");
-  } catch (error) {
+  } catch (error: any) {
     window.__CHEAT_STANDALONE_ERROR__ = String(
       (error && error.stack) || error || "unknown error",
     );

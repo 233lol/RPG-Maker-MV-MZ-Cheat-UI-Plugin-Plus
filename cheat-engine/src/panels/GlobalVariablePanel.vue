@@ -633,7 +633,7 @@ import {
 
 // 搜索上限的模块级缓存：设置文件只在第一次真正需要时同步读一次，
 // 之后重复打开面板都复用内存里的值，不再走 fs.readFileSync。
-let cachedSearchLimits = null;
+let cachedSearchLimits: any = null;
 
 function nowMs() {
   return typeof performance !== "undefined" &&
@@ -655,7 +655,7 @@ function measureFrom(name, startMs) {
 
   try {
     performance.measure(name, startMs);
-  } catch (error) {
+  } catch (error: any) {
     // 忽略异常，统计不影响功能
   }
 }
@@ -671,8 +671,8 @@ export default defineComponent({
     return {
       // 搜索
       deepSearch: false,
-      searchTimer: null,
-      deepSearchResults: [],
+      searchTimer: null as any,
+      deepSearchResults: [] as any[],
       deepSearchTruncated: false,
       deepSearchLimitReason: "",
       deepSearching: false,
@@ -680,7 +680,7 @@ export default defineComponent({
       // 深度搜索上限（可在对话框里修改并持久化）
       searchLimits: { ...SEARCH_LIMITS },
       limitsDialog: { show: false, ...SEARCH_LIMITS },
-      limitStorage: null,
+      limitStorage: null as any,
 
       // 顶层筛选（取值与 ROOT_FILTERS 相同：all / rpg / plugin）
       rootFilter: ROOT_FILTERS.all,
@@ -688,33 +688,33 @@ export default defineComponent({
       pluginNameMap: {},
 
       // 当前所在层
-      path: [],
-      container: null,
+      path: [] as any[],
+      container: null as any,
       containerError: "",
-      entries: [],
-      highlightKey: null,
+      entries: [] as any[],
+      highlightKey: null as any,
 
       // 收藏（完整路径）与「只看收藏」视图
-      favoritePaths: [],
+      favoritePaths: [] as any[],
       showFavoritesOnly: false,
       // 收藏视图里的值直接读 window，不在 entries 里；自动刷新时靠它触发重算
       favoritesTick: 0,
 
       // 编辑历史（仅内存，不落盘）
-      undoStack: [],
+      undoStack: [] as any[],
 
       // 初始加载（设置文件读取 / window 扫描 / 构建列表）推迟到首帧之后，
       // 点击「全局变量」时只做状态初始化与骨架渲染
       entriesLoading: true,
       initialLoadPending: false,
       initialLoaded: false,
-      initialIdleHandle: null,
-      initialLoadTimer: null,
+      initialIdleHandle: null as any,
+      initialLoadTimer: null as any,
 
       // 自动刷新
       autoRefresh: true,
       refreshIntervalMs: 2000,
-      refreshTimer: null,
+      refreshTimer: null as any,
 
       // 分页
       pagination: { page: 1, itemsPerPage: 50 },
@@ -735,7 +735,7 @@ export default defineComponent({
         requireKey: false,
         text: "",
         error: "",
-        targetKey: null,
+        targetKey: null as any,
       },
     };
   },
@@ -979,7 +979,7 @@ export default defineComponent({
         if (this.searchActive) {
           this.scheduleSearch();
         }
-      } catch (error) {
+      } catch (error: any) {
         this.containerError = t("globalVariable.initFailed", {
           message: String((error && error.message) || error),
         });
@@ -1437,7 +1437,7 @@ export default defineComponent({
 
       try {
         parsed = JSON.parse(dialog.text);
-      } catch (error) {
+      } catch (error: any) {
         dialog.error = t("globalVariable.jsonParseFailed", {
           message: String((error && error.message) || error),
         });
@@ -1643,9 +1643,12 @@ export default defineComponent({
         this.deepSearchResults = results;
         this.deepSearchTruncated = truncated;
         this.deepSearchLimitReason = truncated
-          ? t(SEARCH_LIMIT_REASONS[reason] || "globalVariable.limitDefault")
+          ? t(
+              (reason && SEARCH_LIMIT_REASONS[reason]) ||
+                "globalVariable.limitDefault",
+            )
           : "";
-      } catch (error) {
+      } catch (error: any) {
         this.deepSearchResults = [];
         this.deepSearchTruncated = false;
         this.deepSearchLimitReason = "";
@@ -1688,7 +1691,7 @@ export default defineComponent({
 
         cachedSearchLimits = merged;
         this.searchLimits = { ...merged };
-      } catch (error) {
+      } catch (error: any) {
         cachedSearchLimits = { ...SEARCH_LIMITS };
         this.searchLimits = { ...cachedSearchLimits };
       }
@@ -1718,7 +1721,7 @@ export default defineComponent({
 
       try {
         this.limitStorage.setItem("limits", JSON.stringify(next));
-      } catch (error) {
+      } catch (error: any) {
         Alert.warn(t("globalVariable.saveLimitsFailed"));
       }
 

@@ -12,7 +12,7 @@ function isEditableTarget(target: any): boolean {
 
   try {
     return !!target.closest(EDITABLE_SELECTOR);
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }
@@ -24,7 +24,7 @@ function hasEditableFocus(): boolean {
     return isEditableTarget(
       typeof document !== "undefined" ? document.activeElement : null,
     );
-  } catch (error) {
+  } catch (error: any) {
     return false;
   }
 }
@@ -117,7 +117,7 @@ export function clearGameInput(): void {
     ) {
       Input.clear();
     }
-  } catch (error) {
+  } catch (error: any) {
     // ignore
   }
 
@@ -129,7 +129,7 @@ export function clearGameInput(): void {
     ) {
       TouchInput.clear();
     }
-  } catch (error) {
+  } catch (error: any) {
     // ignore
   }
 }

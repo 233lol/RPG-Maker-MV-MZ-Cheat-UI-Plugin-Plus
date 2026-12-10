@@ -67,7 +67,7 @@ export function writeGameOption(key: string, value: any): boolean {
     }
 
     return true;
-  } catch (error) {
+  } catch (error: any) {
     console.warn(`[cheat plugin] 修改游戏选项 ${key} 失败`, error);
     return false;
   }
@@ -90,7 +90,7 @@ export function saveGameOptions(): boolean {
     }
 
     return true;
-  } catch (error) {
+  } catch (error: any) {
     console.warn("[cheat plugin] 保存游戏选项失败", error);
     return false;
   }

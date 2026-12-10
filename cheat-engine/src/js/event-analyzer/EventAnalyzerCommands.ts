@@ -248,7 +248,7 @@ export function formatPageConditions(
     return [];
   }
 
-  const lines = [];
+  const lines: any[] = [];
   const sw = (id: number) =>
     (dataSystem && dataSystem.switches && dataSystem.switches[id]) ||
     `Switch ${id}`;

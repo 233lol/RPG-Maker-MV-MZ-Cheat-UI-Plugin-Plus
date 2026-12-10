@@ -122,7 +122,7 @@ export default defineComponent({
           "--cheat-window-opacity",
           String(percent / 100),
         );
-      } catch (error) {
+      } catch (error: any) {
         // 非浏览器环境忽略
       }
     },

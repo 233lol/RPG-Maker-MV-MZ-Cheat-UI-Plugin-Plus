@@ -239,7 +239,7 @@ export default defineComponent({
             typeof member.name === "function"
               ? String(member.name())
               : `#${actorId || index + 1}`,
-          stateToAdd: null,
+          stateToAdd: null as any,
           activeStates: getActiveStates(member, dataStates),
           availableStateOptions: getAvailableStates(member, dataStates),
         };

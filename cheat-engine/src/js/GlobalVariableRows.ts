@@ -15,7 +15,9 @@ export function buildBreadcrumbItems(
   path: any[],
   rootLabel = t("globalVariable.title"),
 ): Array<{ label: string; path: any[] }> {
-  const items = [{ label: rootLabel, path: [] }];
+  const items: Array<{ label: string; path: any[] }> = [
+    { label: rootLabel, path: [] },
+  ];
 
   (path || []).forEach((key, index) => {
     items.push({
@@ -188,7 +190,7 @@ export function buildFavoriteRows(
   favorites: unknown,
   root: unknown,
 ): Array<Record<string, any>> {
-  const rows = [];
+  const rows: any[] = [];
 
   for (const path of normalizeFavoritePaths(favorites)) {
     const parent = resolvePathValue(root, path.slice(0, -1));

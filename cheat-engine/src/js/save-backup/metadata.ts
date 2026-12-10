@@ -35,7 +35,7 @@ export class SaveBackupMetadata {
       meta.playtime = info.playtimeText;
     }
 
-    let saveObject = null;
+    let saveObject: any = null;
 
     if (this.isLocalMode()) {
       try {
@@ -46,7 +46,7 @@ export class SaveBackupMetadata {
           meta.dataSize = fs.statSync(filePath).size;
           saveObject = this.parseAnySaveData(this.readSaveText(slot));
         }
-      } catch (error) {
+      } catch (error: any) {
         // 存档损坏 / 压缩方式不认识（如 pako）都只影响展示，不影响快照本身
         console.warn(
           "[cheat plugin] 解析存档元数据失败，仅保留存档头信息",
@@ -60,7 +60,7 @@ export class SaveBackupMetadata {
           meta.dataSize = text.length;
           saveObject = this.parseAnySaveData(text);
         }
-      } catch (error) {
+      } catch (error: any) {
         console.warn(
           "[cheat plugin] 解析存档元数据失败，仅保留存档头信息",
           error,
@@ -106,7 +106,7 @@ export class SaveBackupMetadata {
           meta.playtime = this.formatFrames(frames);
         }
       }
-    } catch (error) {
+    } catch (error: any) {
       console.warn("[cheat plugin] 读取存档字段失败", error);
     }
 
@@ -128,7 +128,7 @@ export class SaveBackupMetadata {
       } else if (typeof saveObject.saveTime === "string") {
         meta.saveTime = saveObject.saveTime;
       }
-    } catch (error) {
+    } catch (error: any) {
       // 时间只用于展示，解析失败就算了
     }
 
@@ -146,7 +146,7 @@ export class SaveBackupMetadata {
 
     try {
       return JSON.parse(raw);
-    } catch (error) {
+    } catch (error: any) {
       // 有些游戏存档最外层还包了一层，交给 JsonEx 再试一次
       try {
         if (typeof JsonEx !== "undefined" && JsonEx.parse) {
@@ -163,7 +163,11 @@ export class SaveBackupMetadata {
   // 写回存档 / 导入快照前的最后一道校验：宁可报错，也不要把损坏数据
   // 覆盖到玩家的存档上。RPG Maker 的存档一定包含 system / party / actors
   // 等对象，这里只要求至少命中一个，避免误伤改过结构的游戏。
-  static validateSaveText(this: SaveBackupApi, jsonText, label = null) {
+  static validateSaveText(
+    this: SaveBackupApi,
+    jsonText,
+    label: string | null = null,
+  ) {
     label = label || t("saveBackup.saveData");
     if (typeof jsonText !== "string" || jsonText.trim() === "") {
       throw new Error(t("saveBackup.labelEmpty", { label }));
@@ -211,7 +215,7 @@ export class SaveBackupMetadata {
       ) {
         return $dataMapInfos[mapId];
       }
-    } catch (error) {
+    } catch (error: any) {
       return null;
     }
 
