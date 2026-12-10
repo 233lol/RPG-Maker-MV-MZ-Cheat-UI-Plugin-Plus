@@ -3,12 +3,14 @@
     :class="['d-flex', 'align-center', 'justify-space-between', wrapperClass]"
   >
     <div v-if="showPageSize" class="d-flex align-center">
-      <span class="text-body-small mr-2">{{ perPageLabel }}</span>
+      <span class="text-body-small text-no-wrap flex-shrink-0 mr-2">{{
+        perPageLabel
+      }}</span>
       <v-select
         :model-value="itemsPerPage"
         :items="resolvedItemsPerPageOptions"
         hide-details
-        class="page-size-select"
+        class="page-size-select flex-shrink-0"
         :style="{ width: selectWidth }"
         @update:model-value="$emit('update:itemsPerPage', $event)"
       >
