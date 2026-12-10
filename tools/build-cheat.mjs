@@ -11,8 +11,9 @@
 // 与迁移前完全一致。打包（tools/pack.mjs）仍然只读取 www/cheat。
 //
 // 用法：
-//   node tools/build-cheat.mjs          # 生产构建（无 sourcemap）
-//   node tools/build-cheat.mjs dev      # 开发构建（内联 sourcemap）
+//   node tools/build-cheat.mjs          # 生产构建（压缩、无 sourcemap）
+//   node tools/build-cheat.mjs dev      # 开发构建（不压缩、内联 sourcemap）
+//   node tools/build-cheat.mjs test     # 测试构建（不压缩、无 sourcemap，保留覆盖率注释）
 //   node tools/build-cheat.mjs clean    # 只清理生成物（保留 libs/）
 import * as esbuild from "esbuild";
 import {
@@ -39,6 +40,9 @@ const outDir = path.join(root, "cheat-engine", "www", "cheat");
 
 const mode = process.argv[2] || "prod";
 const dev = mode === "dev";
+// 单测 / 覆盖率需要未压缩的代码和 node:coverage 注释；产物行为与生产构建一致。
+const test = mode === "test";
+const minify = !dev && !test;
 
 /** @param {string} dir */
 function walk(dir) {
@@ -244,6 +248,10 @@ if (tsFiles.length > 0) {
     format: "esm",
     // 与 vendor 构建保持一致；NW.js 0.44（Chromium 91）可运行 ES2020。
     target: "es2020",
+    // 生产构建压缩 JS，减少启动时的磁盘读取与解析开销；dev / test 保留可读
+    // 代码。charset=utf8 避免把中 / 日文案转成 \uXXXX 后体积翻倍。
+    minify,
+    charset: "utf8",
     sourcemap: dev ? "inline" : false,
     // NW.js 暴露全局 require；这些警告只是 esbuild 提醒无法把 CJS 转成 ESM，
     // 输出里 require() 会原样保留，运行时由 NW.js 解析。
@@ -258,36 +266,68 @@ for (const file of vueFiles) {
   const outPath = path.join(outDir, relativeOut);
 
   const parts = compileVue(file, rel, outPath);
-  const transformOptions = {
-    loader: "js",
-    format: "esm",
-    target: "es2020",
-    // .vue 由 script / template 两段代码拼装，无法安全合并两份 sourcemap；
-    // dev 下的 TS 源码仍有内联 map，组件至少保留正确的生成代码与行号。
-    sourcemap: false,
-    logLevel: "warning",
-  };
+  let code;
 
-  const script = await esbuild.transform(parts.script, {
-    ...transformOptions,
-    loader: "ts",
-    sourcefile: rel,
-  });
-  let code = script.code;
+  if (minify) {
+    // 压缩会重命名顶层标识符；script / template 必须合并后一次性 transform，
+    // 否则分开压缩再拼起来可能出现同名冲突。压缩产物不需要覆盖率注释。
+    let source = parts.script + "\n";
 
-  if (parts.template) {
-    const template = await esbuild.transform(parts.template, {
-      ...transformOptions,
-      sourcefile: `${rel}?template`,
+    if (parts.template) {
+      source += parts.template + "\n_sfc_main.render = render;\n";
+    }
+
+    source += "export default _sfc_main;\n";
+
+    const transformed = await esbuild.transform(source, {
+      loader: "ts",
+      format: "esm",
+      target: "es2020",
+      minify: true,
+      charset: "utf8",
+      sourcemap: false,
+      sourcefile: rel,
+      logLevel: "warning",
     });
 
-    code +=
-      "\n/* node:coverage disable */\n" +
-      template.code +
-      "\n_sfc_main.render = render;\n/* node:coverage enable */\n";
-  }
+    code = transformed.code;
+  } else {
+    // dev / test 不压缩，分开 transform 不会改标识符；模板代码单独包在
+    // node:coverage 注释里，避免覆盖率把编译生成的 render 函数算进去。
+    const script = await esbuild.transform(parts.script, {
+      loader: "ts",
+      format: "esm",
+      target: "es2020",
+      charset: "utf8",
+      sourcemap: false,
+      sourcefile: rel,
+      logLevel: "warning",
+    });
 
-  code += "\nexport default _sfc_main;\n";
+    code = script.code;
+
+    if (parts.template) {
+      const template = await esbuild.transform(
+        parts.template + "\n_sfc_main.render = render;",
+        {
+          loader: "js",
+          format: "esm",
+          target: "es2020",
+          charset: "utf8",
+          sourcemap: false,
+          sourcefile: `${rel}?template`,
+          logLevel: "warning",
+        },
+      );
+
+      code +=
+        "\n/* node:coverage disable */\n" +
+        template.code +
+        "\n/* node:coverage enable */\n";
+    }
+
+    code += "\nexport default _sfc_main;\n";
+  }
 
   mkdirSync(path.dirname(outPath), { recursive: true });
   writeFileSync(outPath, code);
@@ -296,5 +336,5 @@ for (const file of vueFiles) {
 rewriteVueImports(outDir);
 
 console.log(
-  `[build-cheat] ${tsFiles.length} 个 TS + ${vueFiles.length} 个 Vue -> cheat-engine/www/cheat (${dev ? "dev" : "prod"})`,
+  `[build-cheat] ${tsFiles.length} 个 TS + ${vueFiles.length} 个 Vue -> cheat-engine/www/cheat (${mode})`,
 );

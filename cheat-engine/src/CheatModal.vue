@@ -92,7 +92,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent } from "./libs/vue.js";
+import { defineAsyncComponent, defineComponent } from "./libs/vue.js";
 import { t } from "./js/strings.js";
 import {
   clampGeometry as clampWindowGeometry,
@@ -100,30 +100,10 @@ import {
 } from "./js/CheatWindowGeometry.js";
 import { panelStateMixin } from "./js/PanelState.js";
 import PanelErrorBoundary from "./components/PanelErrorBoundary.vue";
-import GeneralPanel from "./panels/GeneralPanel.vue";
-import GameSystemPanel from "./panels/GameSystemPanel.vue";
-import HealthSettingPanel from "./panels/HealthSettingPanel.vue";
-import StatsSettingPanel from "./panels/StatsSettingPanel.vue";
-import PartyPanel from "./panels/PartyPanel.vue";
-import ItemSettingPanel from "./panels/ItemSettingPanel.js";
-import WeaponSettingPanel from "./panels/WeaponSettingPanel.js";
-import ArmorSettingPanel from "./panels/ArmorSettingPanel.js";
-import SkillSettingPanel from "./panels/SkillSettingPanel.vue";
-import VariableSettingPanel from "./panels/VariableSettingPanel.vue";
-import GlobalVariablePanel from "./panels/GlobalVariablePanel.vue";
-import SwitchSettingPanel from "./panels/SwitchSettingPanel.vue";
-import SaveRecallPanel from "./panels/SaveRecallPanel.vue";
-import SaveSlotPanel from "./panels/SaveSlotPanel.vue";
-import SaveBackupPanel from "./panels/SaveBackupPanel.vue";
-import TeleportPanel from "./panels/TeleportPanel.vue";
-import MapEventPanel from "./panels/MapEventPanel.vue";
-import MessageLogPanel from "./panels/MessageLogPanel.vue";
-import EventAnalyzerPanel from "./panels/EventAnalyzerPanel.vue";
-import UtilityPanel from "./panels/UtilityPanel.vue";
-import GameOptionsPanel from "./panels/GameOptionsPanel.vue";
-import AppearancePanel from "./panels/AppearancePanel.vue";
-import ShortcutPanel from "./panels/ShortcutPanel.vue";
-import AboutPanel from "./panels/AboutPanel.vue";
+
+// 面板按需加载：启动时只解析窗口骨架、导航和当前面板，避免把全部面板
+// （以及它们依赖的地图 / 存档 / 事件分析模块）都塞进首屏模块图。
+const asyncPanel = (loader: () => Promise<any>) => defineAsyncComponent(loader);
 
 function isStandaloneWindow() {
   return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
@@ -172,30 +152,48 @@ export default defineComponent({
 
   components: {
     PanelErrorBoundary,
-    GeneralPanel,
-    GameSystemPanel,
-    HealthSettingPanel,
-    StatsSettingPanel,
-    PartyPanel,
-    ItemSettingPanel,
-    WeaponSettingPanel,
-    ArmorSettingPanel,
-    SkillSettingPanel,
-    VariableSettingPanel,
-    GlobalVariablePanel,
-    SwitchSettingPanel,
-    SaveRecallPanel,
-    SaveSlotPanel,
-    SaveBackupPanel,
-    TeleportPanel,
-    MapEventPanel,
-    MessageLogPanel,
-    EventAnalyzerPanel,
-    UtilityPanel,
-    GameOptionsPanel,
-    AppearancePanel,
-    ShortcutPanel,
-    AboutPanel,
+    GeneralPanel: asyncPanel(() => import("./panels/GeneralPanel.vue")),
+    GameSystemPanel: asyncPanel(() => import("./panels/GameSystemPanel.vue")),
+    HealthSettingPanel: asyncPanel(
+      () => import("./panels/HealthSettingPanel.vue"),
+    ),
+    StatsSettingPanel: asyncPanel(
+      () => import("./panels/StatsSettingPanel.vue"),
+    ),
+    PartyPanel: asyncPanel(() => import("./panels/PartyPanel.vue")),
+    ItemSettingPanel: asyncPanel(() => import("./panels/ItemSettingPanel.js")),
+    WeaponSettingPanel: asyncPanel(
+      () => import("./panels/WeaponSettingPanel.js"),
+    ),
+    ArmorSettingPanel: asyncPanel(
+      () => import("./panels/ArmorSettingPanel.js"),
+    ),
+    SkillSettingPanel: asyncPanel(
+      () => import("./panels/SkillSettingPanel.vue"),
+    ),
+    VariableSettingPanel: asyncPanel(
+      () => import("./panels/VariableSettingPanel.vue"),
+    ),
+    GlobalVariablePanel: asyncPanel(
+      () => import("./panels/GlobalVariablePanel.vue"),
+    ),
+    SwitchSettingPanel: asyncPanel(
+      () => import("./panels/SwitchSettingPanel.vue"),
+    ),
+    SaveRecallPanel: asyncPanel(() => import("./panels/SaveRecallPanel.vue")),
+    SaveSlotPanel: asyncPanel(() => import("./panels/SaveSlotPanel.vue")),
+    SaveBackupPanel: asyncPanel(() => import("./panels/SaveBackupPanel.vue")),
+    TeleportPanel: asyncPanel(() => import("./panels/TeleportPanel.vue")),
+    MapEventPanel: asyncPanel(() => import("./panels/MapEventPanel.vue")),
+    MessageLogPanel: asyncPanel(() => import("./panels/MessageLogPanel.vue")),
+    EventAnalyzerPanel: asyncPanel(
+      () => import("./panels/EventAnalyzerPanel.vue"),
+    ),
+    UtilityPanel: asyncPanel(() => import("./panels/UtilityPanel.vue")),
+    GameOptionsPanel: asyncPanel(() => import("./panels/GameOptionsPanel.vue")),
+    AppearancePanel: asyncPanel(() => import("./panels/AppearancePanel.vue")),
+    ShortcutPanel: asyncPanel(() => import("./panels/ShortcutPanel.vue")),
+    AboutPanel: asyncPanel(() => import("./panels/AboutPanel.vue")),
   },
 
   emits: ["update:modelValue", "close"],
