@@ -144,6 +144,7 @@ test("AboutPanel.reportCopy：成功 / 失败分别提示", () => {
 
 test("AboutPanel：组件声明包含刷新按钮与模板入口", () => {
   assert.ok(AboutPanel.components.RefreshButton);
-  assert.match(AboutPanel.template, /{{ t\("about.title"\) }}/);
+  assert.ok(AboutPanel.components.PanelHeader);
+  assert.match(AboutPanel.template, /:title="t\('about\.title'\)"/);
   assert.match(AboutPanel.template, /@click="copyDiagnostics"/);
 });

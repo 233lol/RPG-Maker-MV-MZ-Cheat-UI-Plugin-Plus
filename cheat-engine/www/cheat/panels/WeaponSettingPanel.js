@@ -6,4 +6,6 @@ export default createItemDatabasePanel({
   stateKey: "weapon",
   getItems: () => $dataWeapons,
   descTitleKey: "items.weaponDesc",
+  titleKey: "nav.weapon",
+  icon: "mdi-sword",
 });

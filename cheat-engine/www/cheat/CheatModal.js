@@ -114,8 +114,8 @@ export default {
     :aria-label="t('common.cheatWindow')"
     :style="cardStyle">
     <div class="cheat-window-drag" @pointerdown="startDrag">
-        <v-icon size="small" class="mr-1" aria-hidden="true">mdi-drag</v-icon>
-        <span class="text-body-small text-grey-lighten-1">{{ t("common.cheatWindow") }}</span>
+        <v-icon size="small" aria-hidden="true">mdi-drag</v-icon>
+        <span class="cheat-window-title">{{ t("common.cheatWindow") }}</span>
         <v-spacer></v-spacer>
         <v-btn
             icon
@@ -131,7 +131,7 @@ export default {
         class="d-flex flex-grow-1 ma-0 pa-0 cheat-window-content">
         <div
             :style="'width: ' + navWidth + 'px;'"
-            class="fill-height d-inline pa-1 overflow-y-auto hide-scrollbar">
+            class="cheat-nav-shell fill-height d-inline overflow-y-auto hide-scrollbar">
             <v-list density="compact" nav class="text-body-small cheat-nav" v-model:opened="openedGroups">
                 <template v-for="item in navTreeItems" :key="item.id || item.component">
                     <v-list-group v-if="item.children" :value="item.id">
@@ -141,6 +141,7 @@ export default {
                                 :prepend-icon="item.icon"
                                 :title="item.name"
                                 density="compact"
+                                class="cheat-nav-group"
                             ></v-list-item>
                         </template>
                         <v-list-item
@@ -167,10 +168,9 @@ export default {
                 </template>
             </v-list>
         </div>
-        <v-divider vertical></v-divider>
         <div
-            :style="'width: calc(100% - ' + navWidth + 'px - 1px);'"
-            class="fill-height d-inline pa-2 overflow-y-auto hide-scrollbar">
+            :style="'width: calc(100% - ' + navWidth + 'px);'"
+            class="cheat-panel-scroll fill-height d-inline overflow-y-auto hide-scrollbar">
             <!-- 缓存全部面板：切走再切回保留搜索词、分页、滚动位置与画布状态。
                  各面板必须在 deactivated 里暂停定时器 / 监听器，见 js/GameDataWatcher.js
                  与各面板的 activated/deactivated 实现。 -->

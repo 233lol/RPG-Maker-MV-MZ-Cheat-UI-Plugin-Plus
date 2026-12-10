@@ -283,7 +283,8 @@ test("MapEventPanel：显示尺寸、画布样式与视口内边界判断", () =
   assert.equal(MapEventPanel.computed.displayMapWidth.call(panel), 40);
 
   assert.deepEqual(MapEventPanel.computed.canvasStyle.call(panel), {
-    border: "1px solid #ccc",
+    border: "1px solid rgba(var(--v-theme-on-surface), 0.25)",
+    borderRadius: "8px",
     backgroundColor: "#000",
     cursor: "pointer",
     maxWidth: "100%",

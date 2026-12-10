@@ -8,6 +8,9 @@ import RefreshButton from "../../cheat-engine/www/cheat/components/RefreshButton
 import KeyInputField from "../../cheat-engine/www/cheat/components/KeyInputField.js";
 import LockFilterButton from "../../cheat-engine/www/cheat/components/LockFilterButton.js";
 import PanelErrorBoundary from "../../cheat-engine/www/cheat/components/PanelErrorBoundary.js";
+import PanelHeader from "../../cheat-engine/www/cheat/components/PanelHeader.js";
+import SectionCard from "../../cheat-engine/www/cheat/components/SectionCard.js";
+import EmptyHint from "../../cheat-engine/www/cheat/components/EmptyHint.js";
 import AlertSnackbar from "../../cheat-engine/www/cheat/components/AlertSnackbar.js";
 import ConfirmDialog from "../../cheat-engine/www/cheat/components/ConfirmDialog.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
@@ -130,7 +133,7 @@ test("PaginationFooter / SearchField / RefreshButton：props 默认值保持可�
   });
   assert.equal(typeof resolvedTooltip, "string");
   assert.notEqual(resolvedTooltip, "");
-  assert.equal(RefreshButton.props.color.default, "pink");
+  assert.equal(RefreshButton.props.color.default, "primary");
   assert.equal(RefreshButton.props.icon.default, "mdi-refresh");
 
   assert.deepEqual(SearchField.emits, ["update:modelValue"]);
@@ -592,4 +595,22 @@ test("ConfirmDialog：挂载时接管静态服务，卸载时只清理自己的�
   assert.equal(typeof ConfirmDialogService.close, "function");
   assert.notEqual(ConfirmDialogService.show, panel.show);
   assert.notEqual(ConfirmDialogService.close, panel.close);
+});
+
+test("PanelHeader / SectionCard / EmptyHint：统一面板骨架的默认值", () => {
+  assert.equal(PanelHeader.name, "PanelHeader");
+  assert.equal(PanelHeader.props.title.default, "");
+  assert.equal(PanelHeader.props.icon.default, "");
+  assert.equal(PanelHeader.props.subtitle.default, "");
+  assert.match(PanelHeader.template, /class="panel-header"/);
+  assert.match(PanelHeader.template, /<slot name="actions">/);
+
+  assert.equal(SectionCard.name, "SectionCard");
+  assert.equal(SectionCard.props.flush.default, false);
+  assert.match(SectionCard.template, /class="panel-section"/);
+  assert.match(SectionCard.template, /panel-section__body--flush/);
+
+  assert.equal(EmptyHint.name, "EmptyHint");
+  assert.equal(EmptyHint.props.icon.default, "mdi-information-outline");
+  assert.match(EmptyHint.template, /class="empty-hint"/);
 });

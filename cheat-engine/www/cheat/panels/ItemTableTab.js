@@ -3,6 +3,7 @@ import LockFilterButton from "../components/LockFilterButton.js";
 import PaginationFooter from "../components/PaginationFooter.js";
 import { t } from "../js/strings.js";
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
 import SearchField from "../components/SearchField.js";
 import { markRaw, toRaw } from "../libs/vue.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
@@ -38,88 +39,80 @@ export default {
   components: {
     LockFilterButton,
     PaginationFooter,
+    PanelHeader,
     RefreshButton,
     SearchField,
   },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-  <v-data-table
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="panelTitle"
+        :icon="panelIcon">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
+        </template>
+    </panel-header>
+
+    <div class="cheat-toolbar">
+        <search-field v-model="search" class="flex-grow-1"></search-field>
+        <v-tooltip location="bottom">
+            <template #activator="{ props }">
+                <v-btn
+                    v-bind="props"
+                    :color="allFilteredLocked ? 'warning' : 'grey'"
+                    icon
+                    size="small"
+                    variant="text"
+                    @click="toggleAllFilteredLocks">
+                    <v-icon>{{ allFilteredLocked ? 'mdi-lock-open-variant' : 'mdi-lock' }}</v-icon>
+                </v-btn>
+            </template>
+            <span>{{ allFilteredLocked ? t("items.unlockAll") : t("items.lockAll") }}</span>
+        </v-tooltip>
+        <lock-filter-button
+            v-model="lockFilter"
+            size="small">
+        </lock-filter-button>
+    </div>
+
+    <div class="cheat-filter-row">
+        <v-checkbox
+            v-model="excludeNameless"
+            density="compact"
+            hide-details
+            :label="t('items.hideNameless')">
+        </v-checkbox>
+        <v-checkbox
+            v-model="onlyOwnedItems"
+            density="compact"
+            hide-details
+            :label="t('items.onlyOwned')">
+        </v-checkbox>
+        <v-select
+            v-model="typeFilter"
+            :items="typeOptions"
+            item-title="title"
+            item-value="value"
+            :label="t('items.filterType')"
+            hide-details
+            @keydown.stop>
+        </v-select>
+    </div>
+
+    <v-data-table
         v-if="tableHeaders"
         density="compact"
+        :no-data-text="t('common.noData')"
         :headers="tableHeaders"
-         :items="filteredTableItems"
-         v-model:page="pagination.page"
-         v-model:items-per-page="pagination.itemsPerPage"
-         :items-per-page-options="itemsPerPageOptions">
-        <template #top>
-            <div class="d-flex align-center">
-                <search-field v-model="search"></search-field>
-                <refresh-button
-                    btn-class="ml-2"
-                    @click="initializeVariables">
-                </refresh-button>
-                <v-tooltip location="bottom">
-                    <template #activator="{ props }">
-                        <v-btn
-                            v-bind="props"
-                            class="ml-2"
-                            :color="allFilteredLocked ? 'amber' : 'grey-lighten-1'"
-                            icon
-                            size="small"
-                            @click="toggleAllFilteredLocks">
-                            <v-icon>{{ allFilteredLocked ? 'mdi-lock-open-variant' : 'mdi-lock' }}</v-icon>
-                        </v-btn>
-                    </template>
-                    <span>{{ allFilteredLocked ? t("items.unlockAll") : t("items.lockAll") }}</span>
-                </v-tooltip>
-                <lock-filter-button
-                    v-model="lockFilter"
-                    size="small"
-                    class="ml-2">
-                </lock-filter-button>
-            </div>
-            <v-row
-                    class="ma-0 pa-0">
-                    <v-col
-                        cols="12"
-                        md="4">
-                        <v-checkbox
-                            v-model="excludeNameless"
-                            density="compact"
-                            hide-details
-                            :label="t('items.hideNameless')">
-                        
-                        </v-checkbox>
-                    </v-col>
-                    <v-col
-                        cols="12"
-                        md="4">
-                        <v-checkbox
-                            v-model="onlyOwnedItems"
-                            density="compact"
-                            hide-details
-                            :label="t('items.onlyOwned')">
-                        
-                        </v-checkbox>
-                    </v-col>
-                    <v-col
-                        cols="12"
-                        md="4">
-                        <v-select
-                            v-model="typeFilter"
-                            :items="typeOptions"
-                            item-title="title"
-                            item-value="value"
-                            :label="t('items.filterType')"
-                            hide-details
-                            @keydown.stop>
-                        </v-select>
-                    </v-col>
-                </v-row>
-        </template>
-        <template
-            #item.amount="{ item }">
+        :items="filteredTableItems"
+        v-model:page="pagination.page"
+        v-model:items-per-page="pagination.itemsPerPage"
+        :items-per-page-options="itemsPerPageOptions">
+        <template #item.amount="{ item }">
             <v-text-field
                 style="width: 60px;"
                 class="inline-field"
@@ -134,22 +127,23 @@ export default {
             <v-btn
                 icon
                 size="x-small"
+                variant="text"
                 :title="item.lockEnabled ? t('items.unlock') : t('items.lock')"
-                :color="item.lockEnabled ? 'amber' : 'grey-lighten-1'"
+                :color="item.lockEnabled ? 'warning' : 'grey'"
                 @click.stop="toggleItemLock(item)">
                 <v-icon size="small">{{ item.lockEnabled ? 'mdi-lock' : 'mdi-lock-open-variant' }}</v-icon>
             </v-btn>
         </template>
-         <template #bottom>
-             <pagination-footer
-                 v-model:page="pagination.page"
-                 v-model:items-per-page="pagination.itemsPerPage"
-                 :total="totalCount"
-                 :page-count="pageCount"
-                 :items-per-page-options="[5, 10, 15, 20]"
-                 @jump="jumpToPage">
-             </pagination-footer>
-         </template>
+        <template #bottom>
+            <pagination-footer
+                v-model:page="pagination.page"
+                v-model:items-per-page="pagination.itemsPerPage"
+                :total="totalCount"
+                :page-count="pageCount"
+                :items-per-page-options="[5, 10, 15, 20]"
+                @jump="jumpToPage">
+            </pagination-footer>
+        </template>
     </v-data-table>
 </v-card>
     `,
@@ -174,6 +168,14 @@ export default {
     stateKey: {
       type: String,
       default: "item",
+    },
+    panelTitle: {
+      type: String,
+      default: "",
+    },
+    panelIcon: {
+      type: String,
+      default: "mdi-bag-personal-outline",
     },
     items: {
       type: Array,

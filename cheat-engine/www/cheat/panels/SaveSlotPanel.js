@@ -1,5 +1,6 @@
 // @ts-check
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
 import { SceneCheat } from "../js/CheatHelper.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
 import { isGameReady } from "../js/GameState.js";
@@ -18,16 +19,20 @@ export default {
 
   mixins: [gameDataWatcherMixin],
 
-  components: { RefreshButton },
+  components: { PanelHeader, RefreshButton },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-    <div class="d-flex align-center mb-2">
-        <v-icon class="mr-2">mdi-content-save-all</v-icon>
-        <span class="text-title-medium">{{ t("saveSlots.title") }}</span>
-        <v-spacer></v-spacer>
-        <refresh-button @click="initializeVariables"></refresh-button>
-    </div>
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('saveSlots.title')"
+        icon="mdi-content-save-all">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
+        </template>
+    </panel-header>
 
     <v-alert
         v-if="!ready"
@@ -47,6 +52,7 @@ export default {
 
     <v-data-table
         v-else
+        :no-data-text="t('common.noData')"
         :headers="tableHeaders"
         :items="slots"
         item-value="slot"
@@ -58,7 +64,7 @@ export default {
                 <v-chip
                     v-if="item.isCurrent"
                     size="x-small"
-                    color="green"
+                    color="success"
                     class="ml-1">
                     {{ t("saveSlots.current") }}
                 </v-chip>
@@ -79,16 +85,17 @@ export default {
         <template #item.actions="{ item }">
             <v-btn
                 size="x-small"
-                variant="text"
-                color="green"
+                variant="tonal"
+                color="success"
                 :disabled="!item.exists"
                 @click="loadSlot(item)">
                 {{ t("saveSlots.load") }}
             </v-btn>
             <v-btn
                 size="x-small"
-                variant="text"
-                color="orange"
+                variant="tonal"
+                color="warning"
+                class="ml-1"
                 @click="saveSlot(item)">
                 {{ t("saveSlots.save") }}
             </v-btn>

@@ -1,5 +1,7 @@
 // @ts-check
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
+import EmptyHint from "../components/EmptyHint.js";
 import { Alert } from "../js/AlertHelper.js";
 import { requireGameReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -25,18 +27,22 @@ export default {
 
   mixins: [gameDataWatcherMixin],
 
-  components: { RefreshButton },
+  components: { EmptyHint, PanelHeader, RefreshButton },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-    <div class="d-flex align-center mb-3">
-        <v-icon color="primary" class="mr-2" size="small">mdi-toolbox-outline</v-icon>
-        <span class="text-title-medium">{{ t("utility.title") }}</span>
-        <v-spacer></v-spacer>
-        <refresh-button @click="initializeVariables"></refresh-button>
-    </div>
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('utility.title')"
+        icon="mdi-toolbox-outline">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
+        </template>
+    </panel-header>
 
-    <v-card variant="tonal" class="mb-2">
+    <v-card variant="tonal" class="panel-section mb-2">
         <v-card-item class="py-1">
             <template #prepend>
                 <v-icon size="small" class="mr-2">mdi-image-multiple-outline</v-icon>
@@ -62,7 +68,7 @@ export default {
                 :key="picture.id"
                 class="py-1">
                 <template #prepend>
-                    <v-icon size="small" class="mr-3 text-grey">mdi-image-outline</v-icon>
+                    <v-icon size="small" class="mr-3 text-medium-emphasis">mdi-image-outline</v-icon>
                 </template>
                 <v-list-item-title class="text-body-small text-truncate">
                     {{ picture.name }}
@@ -82,12 +88,14 @@ export default {
                 </template>
             </v-list-item>
         </v-list>
-        <div v-else class="text-body-small text-grey pa-3">
-            {{ t("utility.noPictures") }}
-        </div>
+        <empty-hint
+            v-else
+            :text="t('utility.noPictures')"
+            icon="mdi-image-off-outline">
+        </empty-hint>
     </v-card>
 
-    <v-card variant="tonal" class="mb-2">
+    <v-card variant="tonal" class="panel-section mb-2">
         <v-card-item class="py-1">
             <template #prepend>
                 <v-icon size="small" class="mr-2">mdi-auto-fix</v-icon>
@@ -140,7 +148,7 @@ export default {
         </v-list>
     </v-card>
 
-    <v-card variant="tonal" class="mb-2">
+    <v-card variant="tonal" class="panel-section mb-2">
         <v-card-item class="py-1">
             <template #prepend>
                 <v-icon size="small" class="mr-2">mdi-volume-high</v-icon>
@@ -161,7 +169,7 @@ export default {
                 :key="channel.kind"
                 class="py-1">
                 <template #prepend>
-                    <v-chip size="x-small" variant="flat" color="grey-darken-2" class="mr-3">
+                    <v-chip size="x-small" variant="flat" color="grey" class="mr-3">
                         {{ t(channel.labelKey) }}
                     </v-chip>
                 </template>
@@ -183,7 +191,7 @@ export default {
         </v-list>
     </v-card>
 
-    <v-card variant="tonal">
+    <v-card variant="tonal" class="panel-section">
         <v-card-item class="py-1">
             <template #prepend>
                 <v-icon size="small" class="mr-2">mdi-timer-outline</v-icon>
@@ -192,7 +200,7 @@ export default {
                 <span class="text-body-medium">{{ t("utility.timer") }}</span>
             </template>
             <template #append>
-                <span class="text-caption text-grey">
+                <span class="text-caption text-medium-emphasis">
                     {{ t("utility.timerState", { time: timer.seconds, running: timer.working ? t("utility.running") : t("utility.stopped") }) }}
                 </span>
             </template>

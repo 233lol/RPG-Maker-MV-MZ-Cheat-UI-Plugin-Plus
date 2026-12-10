@@ -1,5 +1,8 @@
 // @ts-check
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
+import SectionCard from "../components/SectionCard.js";
+import EmptyHint from "../components/EmptyHint.js";
 import { Alert } from "../js/AlertHelper.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -18,99 +21,114 @@ export default {
 
   mixins: [gameDataWatcherMixin, panelStateMixin],
 
-  components: { RefreshButton },
+  components: { RefreshButton, PanelHeader, SectionCard, EmptyHint },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-    <v-card-actions class="pa-0">
-        <span class="text-body-small text-grey-lighten-1">
-            {{ t("party.battleMembers", { count: battleMemberCount }) }}
-        </span>
-        <v-spacer></v-spacer>
-        <refresh-button
-            variant="elevated"
-            @click="initializeVariables">
-        </refresh-button>
-    </v-card-actions>
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('nav.party')"
+        icon="mdi-account-group">
+        <template #actions>
+            <span class="text-body-small text-medium-emphasis">
+                {{ t("party.battleMembers", { count: battleMemberCount }) }}
+            </span>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
+        </template>
+    </panel-header>
 
-    <v-card-subtitle class="pa-0 mt-2">{{ t("party.current") }}</v-card-subtitle>
-    <div v-if="partyRows.length === 0" class="text-body-small text-grey-lighten-1 mt-2">
-        {{ t("party.empty") }}
-    </div>
-    <v-table v-else density="compact" class="mt-2">
-        <thead>
-            <tr>
-                <th>{{ t("party.name") }}</th>
-                <th>{{ t("party.className") }}</th>
-                <th>{{ t("party.level") }}</th>
-                <th>{{ t("party.battleMember") }}</th>
-                <th>{{ t("common.actions") }}</th>
-            </tr>
-        </thead>
-        <tbody>
-            <tr v-for="row in partyRows" :key="row.id">
-                <td>{{ row.name }}</td>
-                <td>{{ row.className }}</td>
-                <td>{{ row.level }}</td>
-                <td>
-                    <v-icon v-if="row.battleMember" color="teal" size="small">mdi-sword-cross</v-icon>
-                </td>
-                <td class="text-no-wrap">
-                    <v-btn
-                        icon
-                        size="x-small"
-                        variant="text"
-                        :disabled="!row.canMoveUp"
-                        :title="t('party.moveUp')"
-                        :aria-label="t('party.moveUp')"
-                        @click="moveMember(row, -1)">
-                        <v-icon size="small">mdi-arrow-up</v-icon>
-                    </v-btn>
-                    <v-btn
-                        icon
-                        size="x-small"
-                        variant="text"
-                        :disabled="!row.canMoveDown"
-                        :title="t('party.moveDown')"
-                        :aria-label="t('party.moveDown')"
-                        @click="moveMember(row, 1)">
-                        <v-icon size="small">mdi-arrow-down</v-icon>
-                    </v-btn>
-                    <v-btn
-                        icon
-                        size="x-small"
-                        variant="text"
-                        color="red"
-                        :disabled="!canRemoveMember"
-                        :title="t('party.remove')"
-                        :aria-label="t('party.remove')"
-                        @click="removeMember(row)">
-                        <v-icon size="small">mdi-account-minus</v-icon>
-                    </v-btn>
-                </td>
-            </tr>
-        </tbody>
-    </v-table>
+    <section-card
+        :title="t('party.current')"
+        icon="mdi-account-multiple-outline"
+        flush>
+        <empty-hint
+            v-if="partyRows.length === 0"
+            :text="t('party.empty')"
+            icon="mdi-account-off-outline">
+        </empty-hint>
+        <v-table v-else density="compact">
+            <thead>
+                <tr>
+                    <th>{{ t("party.name") }}</th>
+                    <th>{{ t("party.className") }}</th>
+                    <th>{{ t("party.level") }}</th>
+                    <th>{{ t("party.battleMember") }}</th>
+                    <th class="text-right">{{ t("common.actions") }}</th>
+                </tr>
+            </thead>
+            <tbody>
+                <tr v-for="row in partyRows" :key="row.id">
+                    <td>{{ row.name }}</td>
+                    <td>{{ row.className }}</td>
+                    <td>{{ row.level }}</td>
+                    <td>
+                        <v-icon v-if="row.battleMember" color="primary" size="small">mdi-sword-cross</v-icon>
+                    </td>
+                    <td class="text-no-wrap text-right">
+                        <v-btn
+                            icon
+                            size="x-small"
+                            variant="text"
+                            :disabled="!row.canMoveUp"
+                            :title="t('party.moveUp')"
+                            :aria-label="t('party.moveUp')"
+                            @click="moveMember(row, -1)">
+                            <v-icon size="small">mdi-arrow-up</v-icon>
+                        </v-btn>
+                        <v-btn
+                            icon
+                            size="x-small"
+                            variant="text"
+                            :disabled="!row.canMoveDown"
+                            :title="t('party.moveDown')"
+                            :aria-label="t('party.moveDown')"
+                            @click="moveMember(row, 1)">
+                            <v-icon size="small">mdi-arrow-down</v-icon>
+                        </v-btn>
+                        <v-btn
+                            icon
+                            size="x-small"
+                            variant="text"
+                            color="error"
+                            :disabled="!canRemoveMember"
+                            :title="t('party.remove')"
+                            :aria-label="t('party.remove')"
+                            @click="removeMember(row)">
+                            <v-icon size="small">mdi-account-minus</v-icon>
+                        </v-btn>
+                    </td>
+                </tr>
+            </tbody>
+        </v-table>
+    </section-card>
 
-    <v-card-subtitle class="pa-0 mt-4">{{ t("party.add") }}</v-card-subtitle>
-    <div v-if="availableOptions.length === 0" class="text-body-small text-grey-lighten-1 mt-2">
-        {{ t("party.noAvailable") }}
-    </div>
-    <div v-else class="d-flex align-center mt-2">
-        <v-select
-            v-model="selectedAddId"
-            :items="availableOptions"
-            :label="t('party.addPlaceholder')"
-            hide-details></v-select>
-        <v-btn
-            class="ml-2"
-            color="teal"
-            size="small"
-            :disabled="selectedAddId == null"
-            @click="addMember">
-            {{ t("common.add") }}
-        </v-btn>
-    </div>
+    <section-card
+        :title="t('party.add')"
+        icon="mdi-account-plus-outline">
+        <empty-hint
+            v-if="availableOptions.length === 0"
+            :text="t('party.noAvailable')"
+            icon="mdi-account-search-outline">
+        </empty-hint>
+        <div v-else class="d-flex align-center" style="gap: 8px;">
+            <v-select
+                v-model="selectedAddId"
+                :items="availableOptions"
+                :label="t('party.addPlaceholder')"
+                hide-details
+                class="flex-grow-1"></v-select>
+            <v-btn
+                color="primary"
+                variant="tonal"
+                size="small"
+                :disabled="selectedAddId == null"
+                @click="addMember">
+                {{ t("common.add") }}
+            </v-btn>
+        </div>
+    </section-card>
 </v-card>
     `,
 

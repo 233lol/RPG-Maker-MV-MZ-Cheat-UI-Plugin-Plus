@@ -1,5 +1,6 @@
 // @ts-check
 import SearchField from "../components/SearchField.js";
+import PanelHeader from "../components/PanelHeader.js";
 import { Alert } from "../js/AlertHelper.js";
 import { isGameReady } from "../js/GameState.js";
 import { t } from "../js/strings.js";
@@ -40,24 +41,25 @@ const TRIGGER_KEYS = ["none", "autorun", "parallel"];
 export default {
   name: "EventAnalyzerPanel",
 
-  components: { SearchField },
+  components: { PanelHeader, SearchField },
 
   template: `
-<v-card flat class="ma-0 pa-0 event-analyzer">
-    <div class="d-flex align-center mb-2">
-        <v-icon size="small" color="primary" class="mr-2">mdi-transit-connection-variant</v-icon>
-        <span class="text-title-medium">{{ t("eventAnalyzer.title") }}</span>
-        <v-spacer></v-spacer>
-        <v-btn
-            icon
-            size="x-small"
-            variant="text"
-            :title="t('eventAnalyzer.reload')"
-            :aria-label="t('eventAnalyzer.reload')"
-            @click="reload">
-            <v-icon size="small">mdi-refresh</v-icon>
-        </v-btn>
-    </div>
+<v-card class="panel-root ma-0 pa-0 event-analyzer" flat>
+    <panel-header
+        :title="t('eventAnalyzer.title')"
+        icon="mdi-transit-connection-variant">
+        <template #actions>
+            <v-btn
+                icon
+                size="x-small"
+                variant="text"
+                :title="t('eventAnalyzer.reload')"
+                :aria-label="t('eventAnalyzer.reload')"
+                @click="reload">
+                <v-icon size="small">mdi-refresh</v-icon>
+            </v-btn>
+        </template>
+    </panel-header>
 
     <v-alert v-if="error" type="error" density="compact" class="mb-2">{{ error }}</v-alert>
 
@@ -76,10 +78,10 @@ export default {
             </div>
 
             <template v-if="entryMode === 'facing'">
-                <v-card v-if="facingEvent" variant="tonal" class="mb-2">
+                <v-card v-if="facingEvent" variant="tonal" class="panel-section mb-2">
                     <div class="pa-2">
                         <div class="text-body-medium">{{ facingEvent.name }}</div>
-                        <div class="text-caption text-grey">
+                        <div class="text-caption text-medium-emphasis">
                             {{ t("eventAnalyzer.eventNumber", { id: facingEvent.id }) }}
                         </div>
                     </div>
@@ -89,7 +91,7 @@ export default {
                         </v-btn>
                     </v-card-actions>
                 </v-card>
-                <div v-else class="text-body-small text-grey pa-2">
+                <div v-else class="text-body-small text-medium-emphasis pa-2">
                     {{ t("eventAnalyzer.nothingInFront") }}
                 </div>
                 <v-btn size="x-small" variant="text" @click="setEntryMode('nearby')">
@@ -116,7 +118,7 @@ export default {
                             {{ t("eventAnalyzer.eventDistance", { id: event.id, distance: event.distance }) }}
                         </small>
                     </button>
-                    <p v-if="filteredNearbyEvents.length === 0" class="text-body-small text-grey pa-2">
+                    <p v-if="filteredNearbyEvents.length === 0" class="text-body-small text-medium-emphasis pa-2">
                         {{ t("eventAnalyzer.noEvents") }}
                     </p>
                 </div>
@@ -149,7 +151,7 @@ export default {
                     :label="t('eventAnalyzer.searchEvent')"
                     clearable>
                 </search-field>
-                <div v-if="loadingMaps" class="text-body-small text-grey pa-2">
+                <div v-if="loadingMaps" class="text-body-small text-medium-emphasis pa-2">
                     {{ t("eventAnalyzer.loadingEvents") }}
                 </div>
                 <div class="event-analyzer__list">
@@ -163,7 +165,7 @@ export default {
                         <span>{{ row.name }}</span>
                         <small>{{ t("eventAnalyzer.eventNumber", { id: row.id }) }}</small>
                     </button>
-                    <p v-if="!loadingMaps && filteredBrowseRows.length === 0" class="text-body-small text-grey pa-2">
+                    <p v-if="!loadingMaps && filteredBrowseRows.length === 0" class="text-body-small text-medium-emphasis pa-2">
                         {{ t("eventAnalyzer.noEvents") }}
                     </p>
                 </div>
@@ -175,7 +177,7 @@ export default {
                 <div class="d-flex align-center flex-wrap ga-2 mb-2">
                     <div>
                         <div class="text-body-medium">{{ selectedTitle }}</div>
-                        <div class="text-caption text-grey">{{ selectedSubtitle }}</div>
+                        <div class="text-caption text-medium-emphasis">{{ selectedSubtitle }}</div>
                     </div>
                     <v-spacer></v-spacer>
                     <v-select
@@ -220,7 +222,7 @@ export default {
                     <ul v-if="conditionLines.length" class="event-analyzer__conditions">
                         <li v-for="(line, index) in conditionLines" :key="index">{{ line }}</li>
                     </ul>
-                    <p v-else class="text-body-small text-grey">{{ t("eventAnalyzer.noConditions") }}</p>
+                    <p v-else class="text-body-small text-medium-emphasis">{{ t("eventAnalyzer.noConditions") }}</p>
                 </template>
 
                 <template v-else-if="detailTab === 'references'">
@@ -254,7 +256,7 @@ export default {
                                 @change="onReferenceChange(row, $event)">
                             </v-text-field>
                         </div>
-                        <p v-if="filteredReferenceRows.length === 0" class="text-body-small text-grey pa-2">
+                        <p v-if="filteredReferenceRows.length === 0" class="text-body-small text-medium-emphasis pa-2">
                             {{ t("eventAnalyzer.noReferences") }}
                         </p>
                     </div>
@@ -270,13 +272,13 @@ export default {
                             <v-icon size="x-small" class="mr-1">{{ row.icon }}</v-icon>
                             <span>{{ row.label }}</span>
                         </div>
-                        <p v-if="treeRows.length === 0" class="text-body-small text-grey pa-2">
+                        <p v-if="treeRows.length === 0" class="text-body-small text-medium-emphasis pa-2">
                             {{ t("eventAnalyzer.noCommands") }}
                         </p>
                     </div>
                 </template>
             </template>
-            <div v-else class="text-body-small text-grey pa-4">
+            <div v-else class="text-body-small text-medium-emphasis pa-4">
                 {{ t("eventAnalyzer.selectHint") }}
             </div>
         </div>

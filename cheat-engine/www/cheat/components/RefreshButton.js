@@ -12,7 +12,7 @@ export default {
     },
     color: {
       type: String,
-      default: "pink",
+      default: "primary",
     },
     size: {
       type: String,

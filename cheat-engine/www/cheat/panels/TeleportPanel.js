@@ -1,6 +1,9 @@
 // @ts-check
 import PaginationFooter from "../components/PaginationFooter.js";
+import RefreshButton from "../components/RefreshButton.js";
 import SearchField from "../components/SearchField.js";
+import PanelHeader from "../components/PanelHeader.js";
+import SectionCard from "../components/SectionCard.js";
 import { Alert } from "../js/AlertHelper.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
@@ -12,100 +15,103 @@ export default {
 
   mixins: [tablePanelMixin, gameDataWatcherMixin],
 
-  components: { PaginationFooter, SearchField },
+  components: {
+    PaginationFooter,
+    PanelHeader,
+    RefreshButton,
+    SearchField,
+    SectionCard,
+  },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-    <v-row>
-        <v-col cols="12">
-            <v-card variant="tonal" color="primary" class="pa-2">
-                <v-row density="compact">
-                    <v-col cols="4" class="text-center">
-                        <div class="text-body-small text-grey">{{ t("teleport.currentMap") }}</div>
-                        <div class="text-body-medium font-weight-bold">{{ currentMapName }}</div>
-                    </v-col>
-                    <v-col cols="4" class="text-center">
-                        <div class="text-body-small text-grey">X</div>
-                        <div class="text-body-medium font-weight-bold">{{ currentX }}</div>
-                    </v-col>
-                    <v-col cols="4" class="text-center">
-                        <div class="text-body-small text-grey">Y</div>
-                        <div class="text-body-medium font-weight-bold">{{ currentY }}</div>
-                    </v-col>
-                </v-row>
-            </v-card>
-        </v-col>
-    </v-row>
-    <v-row class="mt-2">
-        <v-col
-            cols="4"
-            md="4">
-            <v-text-field
-                v-model="inputX"
-                label="X"
-                style="max-width: 100px; margin-top: 8px;"
-                hide-details
-                @focus="$event.target.select()"
-                @keydown.stop>
-            </v-text-field>
-        </v-col>
-        <v-col
-            cols="4"
-            md="4">
-            <v-text-field
-                v-model="inputY"
-                label="Y"
-                style="max-width: 100px; margin-top: 8px;"
-                hide-details
-                @focus="$event.target.select()"
-                @keydown.stop>
-            </v-text-field>
-        </v-col>
-        <v-col
-            cols="4"
-            md="4"
-            class="d-flex align-center">
-            <v-btn
-                color="orange"
-                size="small"
-                variant="tonal"
-                @click="sameMapTeleport">
-                <v-icon start>mdi-map-marker-path</v-icon>
-                {{ t("teleport.currentTeleport") }}
-            </v-btn>
-        </v-col>
-    </v-row>
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('nav.teleport')"
+        icon="mdi-run-fast">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
+        </template>
+    </panel-header>
+
+    <section-card
+        :title="t('teleport.currentMap')"
+        icon="mdi-map-marker-outline">
+        <div class="d-flex align-center">
+            <div class="flex-grow-1 text-center">
+                <div class="text-body-small text-medium-emphasis">{{ t("teleport.currentMap") }}</div>
+                <div class="text-body-medium font-weight-bold">{{ currentMapName }}</div>
+            </div>
+            <v-divider vertical class="mx-2"></v-divider>
+            <div class="text-center px-2">
+                <div class="text-body-small text-medium-emphasis">X</div>
+                <div class="text-body-medium font-weight-bold">{{ currentX }}</div>
+            </div>
+            <v-divider vertical class="mx-2"></v-divider>
+            <div class="text-center px-2">
+                <div class="text-body-small text-medium-emphasis">Y</div>
+                <div class="text-body-medium font-weight-bold">{{ currentY }}</div>
+            </div>
+        </div>
+    </section-card>
+
+    <div class="cheat-toolbar">
+        <v-text-field
+            v-model="inputX"
+            label="X"
+            style="max-width: 100px;"
+            hide-details
+            @focus="$event.target.select()"
+            @keydown.stop>
+        </v-text-field>
+        <v-text-field
+            v-model="inputY"
+            label="Y"
+            style="max-width: 100px;"
+            hide-details
+            @focus="$event.target.select()"
+            @keydown.stop>
+        </v-text-field>
+        <v-btn
+            color="primary"
+            variant="tonal"
+            size="small"
+            @click="sameMapTeleport">
+            <v-icon start size="small">mdi-map-marker-path</v-icon>
+            {{ t("teleport.currentTeleport") }}
+        </v-btn>
+    </div>
+
+    <div class="cheat-toolbar">
+        <search-field v-model="search" class="flex-grow-1"></search-field>
+        <v-checkbox
+            v-model="excludeFullPath"
+            density="compact"
+            hide-details
+            :label="t('teleport.hideFullPath')">
+        </v-checkbox>
+    </div>
 
     <v-data-table
         v-if="tableHeaders"
-        class="mt-2"
         density="compact"
+        :no-data-text="t('common.noData')"
         :headers="filteredTableHeaders"
         :items="filteredMaps"
-         v-model:page="pagination.page"
-         v-model:items-per-page="pagination.itemsPerPage"
-         :items-per-page-options="itemsPerPageOptions">
-        <template #top>
-            <search-field v-model="search" field-class=""></search-field>
-            <v-checkbox
-                v-model="excludeFullPath"
-                density="compact"
-                hide-details
-                :label="t('teleport.hideFullPath')">
-            </v-checkbox>
+        v-model:page="pagination.page"
+        v-model:items-per-page="pagination.itemsPerPage"
+        :items-per-page-options="itemsPerPageOptions">
+        <template #item.fullPath="{ item }">
+            {{ item.fullPathJoin }}
         </template>
-        <template
-            #item.fullPath="{ item }">
-            {{item.fullPathJoin}}
-        </template>
-        <template
-            #item.actions="{ item, index }">
-            <v-tooltip
-                location="bottom">
+        <template #item.actions="{ item }">
+            <v-tooltip location="bottom">
                 <template #activator="{ props }">
-                
                     <v-btn
-                        color="green"
+                        color="success"
+                        variant="text"
                         size="x-small"
                         icon
                         v-bind="props"
@@ -116,16 +122,16 @@ export default {
                 <span>{{ t("teleport.teleport") }}</span>
             </v-tooltip>
         </template>
-         <template #bottom>
-             <pagination-footer
-                 v-model:page="pagination.page"
-                 v-model:items-per-page="pagination.itemsPerPage"
-                 :total="totalCount"
-                 :page-count="pageCount"
-                 :items-per-page-options="[5, 10, 15, 20]"
-                 @jump="jumpToPage">
-             </pagination-footer>
-         </template>
+        <template #bottom>
+            <pagination-footer
+                v-model:page="pagination.page"
+                v-model:items-per-page="pagination.itemsPerPage"
+                :total="totalCount"
+                :page-count="pageCount"
+                :items-per-page-options="[5, 10, 15, 20]"
+                @jump="jumpToPage">
+            </pagination-footer>
+        </template>
     </v-data-table>
 </v-card>
     `,

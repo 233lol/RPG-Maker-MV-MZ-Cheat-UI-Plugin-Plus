@@ -13,7 +13,7 @@ export default {
     hide-details
     @keydown.stop.prevent="onShortcutInput"
     @focus="$event.target.select()">
-    <template #append>
+    <template #append-inner>
         <v-btn
             :style="{ visibility: canDelete ? 'visible' : 'hidden' }"
             :disabled="!canDelete"
@@ -63,11 +63,11 @@ export default {
   computed: {
     // 清除按钮是否可用。
     //
-    // 注意：按钮不用 v-if 隐藏，而是 visibility: hidden —— 因为它在字段的
-    // #append 槽里，一旦真的不渲染，Vuetify 就不会给字段加 v-field--appended
-    // 类，该行灰色区域会比其它行宽一截（"框突起"）。常驻渲染 + 隐藏可以保证
-    // 每一行的字段宽度完全一致。visibility 相比原先的 opacity: 0 还能顺带
-    // 去掉不可见但仍可点击的问题。
+    // 注意：按钮不用 v-if 隐藏，而是 visibility: hidden —— 它在字段内部的
+    // #append-inner 槽里，一旦真的不渲染，输入区域会突然变宽，该行看起来会
+    // 比其它行宽一截（"框突起"）。常驻渲染 + 隐藏可以保证每一行的字段宽度
+    // 完全一致。visibility 相比原先的 opacity: 0 还能顺带去掉不可见但仍可
+    // 点击的问题。
     canDelete() {
       return this.deletable && !this.modelValue.isEmpty();
     },

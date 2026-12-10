@@ -2,6 +2,7 @@
 import LockFilterButton from "../components/LockFilterButton.js";
 import PaginationFooter from "../components/PaginationFooter.js";
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
 import SearchField from "../components/SearchField.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
 import { lockTableMixin } from "../js/LockTableMixin.js";
@@ -19,70 +20,76 @@ export default {
   components: {
     LockFilterButton,
     PaginationFooter,
+    PanelHeader,
     RefreshButton,
     SearchField,
   },
 
   template: `
-<v-card flat class="ma-0 pa-0">
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('nav.switch')"
+        icon="mdi-toggle-switch">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
+        </template>
+    </panel-header>
+
+    <div class="cheat-toolbar">
+        <search-field v-model="search" class="flex-grow-1"></search-field>
+        <v-tooltip location="bottom">
+            <template #activator="{ props }">
+                <v-btn
+                    color="primary"
+                    variant="text"
+                    v-bind="props"
+                    icon
+                    size="small"
+                    @click="toggleAllSwitches">
+                    <v-icon>{{ allSwitchIcon }}</v-icon>
+                </v-btn>
+            </template>
+            <span>{{ allSwitchOn ? t("switch.turnOffAll") : t("switch.turnOnAll") }}</span>
+        </v-tooltip>
+        <v-tooltip location="bottom">
+            <template #activator="{ props }">
+                <v-btn
+                    :color="allFilteredLocked ? 'warning' : 'grey'"
+                    variant="text"
+                    v-bind="props"
+                    icon
+                    size="small"
+                    @click="toggleAllFilteredLocks">
+                    <v-icon>{{ allFilteredLocked ? 'mdi-lock-open-variant' : 'mdi-lock' }}</v-icon>
+                </v-btn>
+            </template>
+            <span>{{ allFilteredLocked ? t("switch.unlockAll") : t("switch.lockAll") }}</span>
+        </v-tooltip>
+        <lock-filter-button v-model="lockFilter"></lock-filter-button>
+    </div>
+
+    <div class="cheat-filter-row">
+        <v-checkbox
+            v-model="excludeNameless"
+            density="compact"
+            hide-details
+            :label="t('switch.hideNameless')">
+        </v-checkbox>
+    </div>
+
     <v-data-table
         v-if="tableHeaders"
         density="compact"
+        :no-data-text="t('common.noData')"
         :headers="tableHeaders"
         :items="filteredTableItems"
-         v-model:page="pagination.page"
-         v-model:items-per-page="pagination.itemsPerPage"
-         :items-per-page-options="itemsPerPageOptions">
-        <template #top>
-            <div class="d-flex align-center">
-                <search-field v-model="search"></search-field>
-                <refresh-button
-                    btn-class="ml-2"
-                    @click="initializeVariables">
-                </refresh-button>
-            </div>
-            <div class="d-flex align-center px-3 pt-3 pb-3">
-                <v-checkbox
-                    v-model="excludeNameless"
-                    density="compact"
-                    hide-details
-                    :label="t('switch.hideNameless')">
-                </v-checkbox>
-                <v-spacer></v-spacer>
-                <lock-filter-button v-model="lockFilter"></lock-filter-button>
-                <v-tooltip
-                    location="bottom">
-                    <template #activator="{ props }">
-                        <v-btn
-                            color="teal"
-                            class="ml-2"
-                            v-bind="props"
-                            icon
-                            size="x-small"
-                            @click="toggleAllSwitches">
-                            <v-icon>{{ allSwitchIcon }}</v-icon>
-                        </v-btn>
-                    </template>
-                    <span>{{ allSwitchOn ? t("switch.turnOffAll") : t("switch.turnOnAll") }}</span>
-                </v-tooltip>
-                      <v-tooltip location="bottom">
-                        <template #activator="{ props }">
-                          <v-btn
-                            :color="allFilteredLocked ? 'amber' : 'grey-lighten-1'"
-                            class="ml-2"
-                            v-bind="props"
-                            icon
-                            size="x-small"
-                            @click="toggleAllFilteredLocks">
-                            <v-icon>{{ allFilteredLocked ? 'mdi-lock-open-variant' : 'mdi-lock' }}</v-icon>
-                          </v-btn>
-                        </template>
-                        <span>{{ allFilteredLocked ? t("switch.unlockAll") : t("switch.lockAll") }}</span>
-                      </v-tooltip>
-            </div>
-        </template>
-        <template
-            #item.value="{ item }">
+        v-model:page="pagination.page"
+        v-model:items-per-page="pagination.itemsPerPage"
+        :items-per-page-options="itemsPerPageOptions">
+        <template #item.value="{ item }">
             <v-switch
                 v-model="item.value"
                 density="compact"
@@ -91,26 +98,27 @@ export default {
                 @change="onItemChange(item)">
             </v-switch>
         </template>
-            <template #item.lock="{ item }">
-              <v-btn
+        <template #item.lock="{ item }">
+            <v-btn
                 icon
                 size="x-small"
-                :color="item.lockEnabled ? 'amber' : 'grey-lighten-1'"
+                variant="text"
+                :color="item.lockEnabled ? 'warning' : 'grey'"
                 @click.stop="toggleItemLock(item)">
                 <v-icon>{{ item.lockEnabled ? 'mdi-lock' : 'mdi-lock-open-variant' }}</v-icon>
-              </v-btn>
-            </template>
-         <template #bottom>
-             <pagination-footer
-                 v-model:page="pagination.page"
-                 v-model:items-per-page="pagination.itemsPerPage"
-                 :total="totalCount"
-                 :page-count="pageCount"
-                 :items-per-page-options="[5, 10, 15, 20]"
-                 select-width="70px"
-                 @jump="jumpToPage">
-             </pagination-footer>
-         </template>
+            </v-btn>
+        </template>
+        <template #bottom>
+            <pagination-footer
+                v-model:page="pagination.page"
+                v-model:items-per-page="pagination.itemsPerPage"
+                :total="totalCount"
+                :page-count="pageCount"
+                :items-per-page-options="[5, 10, 15, 20]"
+                select-width="70px"
+                @jump="jumpToPage">
+            </pagination-footer>
+        </template>
     </v-data-table>
 </v-card>
     `,

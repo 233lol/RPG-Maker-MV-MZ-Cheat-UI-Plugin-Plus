@@ -9,6 +9,8 @@ import {
 } from "../js/CheatHelper.js";
 
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
+import SectionCard from "../components/SectionCard.js";
 import { Alert } from "../js/AlertHelper.js";
 import { requireGameReady } from "../js/GameState.js";
 import * as CheatWindowPopout from "../js/CheatWindowPopout.js";
@@ -52,33 +54,47 @@ export default {
 
   mixins: [gameDataWatcherMixin],
 
-  components: { RefreshButton },
+  components: { RefreshButton, PanelHeader, SectionCard },
 
   template: `
-<v-card 
-    class="ma-0 pa-0"
-    flat>
-    <v-card-text 
-        class="py-0 d-flex flex-wrap align-center">
-        <v-checkbox
-            v-model="noClip"
-            class="mr-4 flex-grow-0"
-            density="compact"
-            hide-details
-            :label="t('general.noClip')"
-            @change="onNoClipChange">
-        </v-checkbox>
-        <v-checkbox
-            v-model="mouseTeleport"
-            class="flex-grow-0"
-            density="compact"
-            hide-details
-            :label="t('general.mouseTeleport')"
-            @change="onMouseTeleportChange">
-        </v-checkbox>
-    </v-card-text>
-    
-    <v-card-text class="py-0">
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('nav.general')"
+        icon="mdi-hammer-screwdriver">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
+        </template>
+    </panel-header>
+
+    <section-card
+        :title="t('common.sectionStatus')"
+        icon="mdi-toggle-switch-outline">
+        <div class="d-flex flex-wrap align-center" style="gap: 2px 18px;">
+            <v-checkbox
+                v-model="noClip"
+                class="flex-grow-0"
+                density="compact"
+                hide-details
+                :label="t('general.noClip')"
+                @change="onNoClipChange">
+            </v-checkbox>
+            <v-checkbox
+                v-model="mouseTeleport"
+                class="flex-grow-0"
+                density="compact"
+                hide-details
+                :label="t('general.mouseTeleport')"
+                @change="onMouseTeleportChange">
+            </v-checkbox>
+        </div>
+    </section-card>
+
+    <section-card
+        :title="t('common.sectionOptions')"
+        icon="mdi-tune">
         <v-text-field
             v-model="gold"
             :label="t('general.gold')"
@@ -87,107 +103,185 @@ export default {
             @focus="$event.target.select()"
             @keydown.stop>
         </v-text-field>
-    </v-card-text>
-    
-    <v-card-text class="pt-4 pb-0">
-        <v-slider
-            v-model="speed"
-            :min="minSpeed"
-            :max="maxSpeed"
-            :step="stepSpeed"
-            :thumb-label="true"
-            hide-details
-            @end="onSpeedChange">
-            <template #prepend>
-                <span class="text-grey-lighten-1 align-self-center mr-2 text-body-medium" style="white-space: nowrap;">{{ t("general.moveSpeed") }}</span>
-                <v-icon color="grey lighten-3" @click="addSpeed(-stepSpeed)">mdi-chevron-left</v-icon>
-            </template>
-            <template #append>
-                <v-icon color="grey lighten-3" @click="addSpeed(stepSpeed)">mdi-chevron-right</v-icon>
-                <span class="text-grey-lighten-1 align-self-center ml-2">{{speed.toFixed(1)}}</span>
-            </template>
-        </v-slider>
-        <v-checkbox
-            v-model="fixSpeed"
-            class="pt-0"
-            hide-details
-            density="compact"
-            :label="t('general.fixedSpeed')"
-            @change="onSpeedChange">
-        </v-checkbox>
-        
-        <v-slider
-            v-model="gameSpeed"
-            :min="minGameSpeed"
-            :max="maxGameSpeed"
-            :step="stepGameSpeed"
-            class="mt-3"
-            :thumb-label="true"
-            hide-details
-            @end="onGameSpeedChange">
-            <template #prepend>
-                <span class="text-grey-lighten-1 align-self-center mr-2 d-inline-block text-body-medium" style="white-space: nowrap;">{{ t("general.gameSpeed") }}</span>
-                <v-icon color="grey lighten-3" @click="addGameSpeed(-stepGameSpeed)">mdi-chevron-left</v-icon>
-            </template>
-            <template #append>
-                <v-icon color="grey lighten-3" @click="addGameSpeed(stepGameSpeed)">mdi-chevron-right</v-icon>
-                <span class="text-grey-lighten-1 align-self-center ml-2 mr-2">x{{gameSpeed.toFixed(1)}}</span>
-                <v-icon size="16" color="grey lighten-3 ml-2" @click="setGameSpeed(1)">mdi-restore</v-icon>
-            </template>
-        </v-slider>
-        
-        <v-checkbox
-            v-model="applyAllForGameSpeed"
-            class="d-inline-flex pt-0 mr-4"
-            hide-details
-            density="compact"
-            :label="t('general.allScenes')"
-            @change="onApplyAllForGameSpeedChange">
-        </v-checkbox>
-        <v-checkbox
-            v-model="applyBattleForGameSpeed"
-            class="d-inline-flex pt-0 mb-0"
-            hide-details
-            density="compact"
-            :label="t('general.inBattle')"
-            @change="onApplyBattleForGameSpeedChange">
-        </v-checkbox>
-    </v-card-text>
 
-    <v-card-subtitle class="mt-3 font-weight-bold">{{ t("general.quickActions") }}</v-card-subtitle>
-    
-    <v-card-text class="py-0">
-        <v-btn size="small" @click="gotoTitle">{{ t("general.backToTitle") }}</v-btn>
-        <v-btn size="small" class="mr-1" @click="toggleSaveScene">{{ t("general.saveScene") }}</v-btn>
-        <v-btn size="small" class="mr-1" @click="toggleLoadScene">{{ t("general.loadScene") }}</v-btn>
-        <v-btn size="small" @click="forceSave">{{ t("general.forceSave") }}</v-btn>
-    </v-card-text>
+        <div class="mt-3">
+            <v-slider
+                v-model="speed"
+                :min="minSpeed"
+                :max="maxSpeed"
+                :step="stepSpeed"
+                :thumb-label="true"
+                hide-details
+                @end="onSpeedChange">
+                <template #prepend>
+                    <span class="text-medium-emphasis align-self-center mr-2 text-body-medium" style="white-space: nowrap;">{{ t("general.moveSpeed") }}</span>
+                    <v-btn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        :aria-label="t('general.moveSpeed')"
+                        @click="addSpeed(-stepSpeed)">
+                        <v-icon size="small">mdi-chevron-left</v-icon>
+                    </v-btn>
+                </template>
+                <template #append>
+                    <v-btn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        :aria-label="t('general.moveSpeed')"
+                        @click="addSpeed(stepSpeed)">
+                        <v-icon size="small">mdi-chevron-right</v-icon>
+                    </v-btn>
+                    <span class="text-medium-emphasis align-self-center ml-1">{{ speed.toFixed(1) }}</span>
+                </template>
+            </v-slider>
+            <v-checkbox
+                v-model="fixSpeed"
+                class="pt-0"
+                hide-details
+                density="compact"
+                :label="t('general.fixedSpeed')"
+                @change="onSpeedChange">
+            </v-checkbox>
+        </div>
 
-    <v-card-text>
-        <v-btn size="small" @click="victory">{{ t("general.victory") }}</v-btn>
-        <v-btn size="small" @click="recoverAllParty">{{ t("general.recoverParty") }}</v-btn>
-        <v-btn size="small" @click="changeAllEnemyHealth(1)">{{ t("general.enemyHp1") }}</v-btn>
-    </v-card-text>
+        <div class="mt-3">
+            <v-slider
+                v-model="gameSpeed"
+                :min="minGameSpeed"
+                :max="maxGameSpeed"
+                :step="stepGameSpeed"
+                :thumb-label="true"
+                hide-details
+                @end="onGameSpeedChange">
+                <template #prepend>
+                    <span class="text-medium-emphasis align-self-center mr-2 text-body-medium" style="white-space: nowrap;">{{ t("general.gameSpeed") }}</span>
+                    <v-btn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        :aria-label="t('general.gameSpeed')"
+                        @click="addGameSpeed(-stepGameSpeed)">
+                        <v-icon size="small">mdi-chevron-left</v-icon>
+                    </v-btn>
+                </template>
+                <template #append>
+                    <v-btn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        :aria-label="t('general.gameSpeed')"
+                        @click="addGameSpeed(stepGameSpeed)">
+                        <v-icon size="small">mdi-chevron-right</v-icon>
+                    </v-btn>
+                    <span class="text-medium-emphasis align-self-center ml-1">x{{ gameSpeed.toFixed(1) }}</span>
+                    <v-btn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        :aria-label="t('common.restoreDefault')"
+                        @click="setGameSpeed(1)">
+                        <v-icon size="small">mdi-restore</v-icon>
+                    </v-btn>
+                </template>
+            </v-slider>
+            <div class="d-flex flex-wrap align-center" style="gap: 2px 18px;">
+                <v-checkbox
+                    v-model="applyAllForGameSpeed"
+                    hide-details
+                    density="compact"
+                    :label="t('general.allScenes')"
+                    @change="onApplyAllForGameSpeedChange">
+                </v-checkbox>
+                <v-checkbox
+                    v-model="applyBattleForGameSpeed"
+                    hide-details
+                    density="compact"
+                    :label="t('general.inBattle')"
+                    @change="onApplyBattleForGameSpeedChange">
+                </v-checkbox>
+            </div>
+        </div>
+    </section-card>
 
-    <v-card-text class="pt-0">
-        <v-btn size="small" color="indigo" @click="inspectCurrentEvent">{{ t("general.inspectEvent") }}</v-btn>
-        <v-btn size="small" color="deep-purple" class="ml-2" @click="openDebugRepl">{{ t("general.openRepl") }}</v-btn>
-    </v-card-text>
+    <section-card
+        :title="t('general.quickActions')"
+        icon="mdi-flash-outline">
+        <div class="cheat-action-grid">
+            <v-btn color="primary" variant="tonal" @click="gotoTitle">{{ t("general.backToTitle") }}</v-btn>
+            <v-btn color="primary" variant="tonal" @click="toggleSaveScene">{{ t("general.saveScene") }}</v-btn>
+            <v-btn color="primary" variant="tonal" @click="toggleLoadScene">{{ t("general.loadScene") }}</v-btn>
+            <v-btn color="primary" variant="tonal" @click="forceSave">{{ t("general.forceSave") }}</v-btn>
+            <v-btn color="primary" variant="tonal" @click="victory">{{ t("general.victory") }}</v-btn>
+            <v-btn color="primary" variant="tonal" @click="recoverAllParty">{{ t("general.recoverParty") }}</v-btn>
+            <v-btn color="primary" variant="tonal" @click="changeAllEnemyHealth(1)">{{ t("general.enemyHp1") }}</v-btn>
+        </div>
+    </section-card>
 
-    <v-card-text class="pt-0">
-        <v-btn size="small" @click="openDebugMenu">{{ t("general.debugMenu") }}</v-btn>
-        <v-btn size="small" class="ml-2" @click="openDevTools">{{ t("general.openDevTools") }}</v-btn>
-        <v-btn size="small" class="ml-2" @click="openPopoutWindow">{{ t("general.popout") }}</v-btn>
-    </v-card-text>
+    <section-card
+        :title="t('common.sectionTools')"
+        icon="mdi-toolbox-outline">
+        <div class="cheat-action-grid">
+            <v-btn variant="outlined" @click="inspectCurrentEvent">{{ t("general.inspectEvent") }}</v-btn>
+            <v-btn variant="outlined" @click="openDebugRepl">{{ t("general.openRepl") }}</v-btn>
+            <v-btn variant="outlined" @click="openDebugMenu">{{ t("general.debugMenu") }}</v-btn>
+            <v-btn variant="outlined" @click="openDevTools">{{ t("general.openDevTools") }}</v-btn>
+            <v-btn variant="outlined" @click="openPopoutWindow">{{ t("general.popout") }}</v-btn>
+        </div>
+    </section-card>
+
+    <section-card
+        :title="t('general.language')"
+        icon="mdi-translate">
+        <div class="d-flex align-center flex-wrap" style="gap: 8px;">
+            <v-menu location="top" :attach="'#app'" :min-width="0">
+                <template #activator="{ props }">
+                    <v-btn
+                        v-bind="props"
+                        size="x-small"
+                        variant="tonal"
+                        class="text-none"
+                        append-icon="mdi-menu-down">
+                        {{ localeTitle }}
+                    </v-btn>
+                </template>
+                <v-list
+                    density="compact"
+                    :selected="[locale]"
+                    class="cheat-locale-menu py-0">
+                    <v-list-item
+                        v-for="option in localeOptions"
+                        :key="option.value"
+                        :value="option.value"
+                        density="compact"
+                        class="cheat-locale-menu-item"
+                        @click="onLocaleChange(option.value)">
+                        <v-list-item-title>{{ option.title }}</v-list-item-title>
+                    </v-list-item>
+                </v-list>
+            </v-menu>
+            <v-spacer></v-spacer>
+            <a
+                :href="versionUrl"
+                target="_blank"
+                rel="noopener noreferrer"
+                class="text-caption text-medium-emphasis"
+                style="text-decoration: none;"
+                @click="openVersionLink">
+                {{ versionLabel }}
+            </a>
+        </div>
+    </section-card>
 
     <v-dialog v-model="showEventInspectDialog" max-width="1200" persistent>
       <v-card>
             <v-card-title class="d-flex align-center">
-                <v-btn icon size="small" @click="closeEventInspectDialog">
+                <span class="text-title-medium">{{ t("general.inspector.title", { id: inspectedEventId === null ? '-' : inspectedEventId }) }}</span>
+                <v-spacer></v-spacer>
+                <v-btn icon size="small" variant="text" @click="closeEventInspectDialog">
                     <v-icon>mdi-close</v-icon>
                 </v-btn>
-                <v-spacer></v-spacer>
-                <span class="text-title-large">{{ t("general.inspector.title", { id: inspectedEventId === null ? '-' : inspectedEventId }) }}</span>
             </v-card-title>
             <v-card-text>
               <v-sheet
@@ -196,13 +290,13 @@ export default {
                 style="max-height: 620px; overflow-y: auto; font-size: 12px;">
                 <div
                   v-if="inspectedEventRows.length === 0"
-                  class="pa-4 text-grey-lighten-1">
+                  class="pa-4 text-medium-emphasis">
                   {{ inspectedEventMessage || t("general.inspector.empty") }}
                 </div>
                 <div v-else>
                   <div
                     class="d-flex px-3 py-1 font-weight-bold"
-                    style="border-bottom: 1px solid rgba(255,255,255,0.18); position: sticky; top: 0; z-index: 1;">
+                    style="border-bottom: 1px solid var(--cheat-divider-strong); position: sticky; top: 0; z-index: 1;">
                     <div style="width: 60px;">{{ t("general.inspector.index") }}</div>
                     <div style="width: 70px;">{{ t("general.inspector.code") }}</div>
                     <div class="flex-grow-1">{{ t("general.inspector.command") }}</div>
@@ -213,11 +307,11 @@ export default {
                     :ref="'eventRow-' + row.index"
                     class="d-flex px-3 py-1"
                     :style="{
-                      borderBottom: '1px solid rgba(255,255,255,0.08)',
-                      backgroundColor: row.index === inspectedEventCurrentIndex ? 'rgba(33, 150, 243, 0.16)' : 'transparent'
+                      borderBottom: '1px solid var(--cheat-divider)',
+                      backgroundColor: row.index === inspectedEventCurrentIndex ? 'var(--cheat-accent-soft)' : 'transparent'
                     }">
-                    <div style="width: 60px;" class="text-grey-lighten-1">{{ row.index }}</div>
-                    <div style="width: 70px;" class="text-blue-lighten-2">{{ row.codeText }}</div>
+                    <div style="width: 60px;" class="text-medium-emphasis">{{ row.index }}</div>
+                    <div style="width: 70px;" class="text-primary">{{ row.codeText }}</div>
                     <div class="flex-grow-1" :style="{ paddingLeft: row.indentPx + 'px' }">
                       <div class="font-weight-bold text-uppercase">{{ row.commandName }}</div>
                       <div style="margin-top: 2px; white-space: pre-wrap; word-break: break-word;" v-html="row.paramHtml"></div>
@@ -236,15 +330,13 @@ export default {
         @keyup.stop
         @keypress.stop>
             <v-card-title class="d-flex align-center">
-                <v-btn icon size="small" @click="closeDebugRepl">
+                <span class="text-title-medium">{{ t("general.repl.title") }}</span>
+                <v-spacer></v-spacer>
+                <v-btn size="x-small" color="primary" variant="tonal" @click="runRepl">{{ t("general.repl.run") }}</v-btn>
+                <v-btn size="x-small" variant="text" @click="clearReplOutput">{{ t("general.repl.clearOutput") }}</v-btn>
+                <v-btn icon size="small" variant="text" @click="closeDebugRepl">
                     <v-icon>mdi-close</v-icon>
                 </v-btn>
-                <v-card-actions>
-                    <v-btn size="small" color="primary" @click="runRepl">{{ t("general.repl.run") }}</v-btn>
-                    <v-btn size="small" variant="text" @click="clearReplOutput">{{ t("general.repl.clearOutput") }}</v-btn>
-                </v-card-actions>
-                <v-spacer></v-spacer>
-                <span class="text-title-large">{{ t("general.repl.title") }}</span>
             </v-card-title>
             <v-card-text>
                 <v-textarea
@@ -277,51 +369,6 @@ export default {
         </v-card>
     </v-dialog>
 
-    <v-card-text class="py-0 d-flex align-center">
-        <span class="text-body-small text-grey-lighten-1 mr-2">{{ t("general.language") }}</span>
-        <v-menu location="top" :attach="'#app'" :min-width="0">
-            <template #activator="{ props }">
-                <v-btn
-                    v-bind="props"
-                    size="x-small"
-                    variant="tonal"
-                    class="text-none"
-                    append-icon="mdi-menu-down">
-                    {{ localeTitle }}
-                </v-btn>
-            </template>
-            <v-list
-                density="compact"
-                :selected="[locale]"
-                class="cheat-locale-menu py-0">
-                <v-list-item
-                    v-for="option in localeOptions"
-                    :key="option.value"
-                    :value="option.value"
-                    density="compact"
-                    class="cheat-locale-menu-item"
-                    @click="onLocaleChange(option.value)">
-                    <v-list-item-title>{{ option.title }}</v-list-item-title>
-                </v-list-item>
-            </v-list>
-        </v-menu>
-    </v-card-text>
-
-    <v-card-text class="pt-2 pb-2 text-body-small text-grey-lighten-1 text-center">
-        <a
-            :href="versionUrl"
-            target="_blank"
-            rel="noopener noreferrer"
-            class="text-grey-lighten-1"
-            style="text-decoration: none;"
-            @click="openVersionLink">
-            {{ versionLabel }}
-        </a>
-    </v-card-text>
-    <refresh-button
-        btn-style="position: absolute; top: 0px; right: 0px;"
-        @click="initializeVariables">
-    </refresh-button>
 </v-card>
     `,
 

@@ -1,6 +1,7 @@
 // @ts-check
 import KeyInputField from "../components/KeyInputField.js";
 import PaginationFooter from "../components/PaginationFooter.js";
+import PanelHeader from "../components/PanelHeader.js";
 import SearchField from "../components/SearchField.js";
 import { GLOBAL_SHORTCUT } from "../js/GlobalShortcut.js";
 import { Key } from "../js/KeyCodes.js";
@@ -17,35 +18,50 @@ export default {
   components: {
     KeyInputField,
     PaginationFooter,
+    PanelHeader,
     SearchField,
   },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-    <v-row>
-        <v-col
-            cols="12"
-            md="8">
-            <search-field
-                v-model="search"
-                field-class=""
-                @update:model-value="onSearchChange">
-            </search-field>
-        </v-col>
-        <v-col
-            cols="12"
-            md="4">
-            <key-input-field
-                v-model="shortcutSearch"
-                :label="t('shortcut.label')"
-                hide-details
-                combining-key-alone
-                @change="onShortcutSearchChange">
-            </key-input-field>
-        </v-col>
-    </v-row>
-    <v-card-text
-        class="pa-0 d-flex justify-space-between align-center">
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('nav.shortcut')"
+        icon="mdi-keyboard-outline">
+        <template #actions>
+            <v-tooltip location="bottom">
+                <template #activator="{ props }">
+                    <v-btn
+                        color="primary"
+                        variant="text"
+                        v-bind="props"
+                        size="x-small"
+                        icon
+                        @click="restoreToDefault">
+                        <v-icon size="small">mdi-restore</v-icon>
+                    </v-btn>
+                </template>
+                <span>{{ t("shortcut.restoreTooltip") }}</span>
+            </v-tooltip>
+        </template>
+    </panel-header>
+
+    <div class="cheat-toolbar">
+        <search-field
+            v-model="search"
+            class="flex-grow-1"
+            @update:model-value="onSearchChange">
+        </search-field>
+        <key-input-field
+            style="width: 220px;"
+            v-model="shortcutSearch"
+            :label="t('shortcut.label')"
+            hide-details
+            combining-key-alone
+            @change="onShortcutSearchChange">
+        </key-input-field>
+    </div>
+
+    <div class="cheat-filter-row">
         <v-checkbox
             class="d-inline-flex"
             v-model="hideDesc"
@@ -53,49 +69,40 @@ export default {
             hide-details
             :label="t('shortcut.hideDesc')">
         </v-checkbox>
-        <v-tooltip
-            location="bottom">
-            <template #activator="{ props }">
-                <v-btn
-                    color="green"
-                    v-bind="props"
-                    size="x-small"
-                    icon
-                    @click="restoreToDefault">
-                    <v-icon size="small">mdi-restore</v-icon>
-                </v-btn>
-            </template>
-            <span>{{ t("shortcut.restoreTooltip") }}</span>
-        </v-tooltip>
-    </v-card-text>
+    </div>
+
     <v-data-table
-        class="mt-2"
+        class="shortcut-table"
         density="compact"
+        :no-data-text="t('common.noData')"
         expand-strategy="single"
         :headers="filteredHeaders"
         v-model:expanded="tableExpanded"
         :items="filteredShortcuts"
-         v-model:page="pagination.page"
-         v-model:items-per-page="pagination.itemsPerPage"
-         :items-per-page-options="itemsPerPageOptions">
-        <template
-            #item.shortcut="{ item }">
-            <key-input-field
-                style="width: 220px;"
-                v-model="item.shortcut"
-                :deletable="!item.necessary"
-                :label="item.shortcut.isEmpty() ? t('shortcut.unassigned') : t('shortcut.label')"
-                :combining-key-alone="item.combiningKeyAlone"
-                hide-details
-                @change="onShortcutChange($event, item)">
-            </key-input-field>
+        v-model:page="pagination.page"
+        v-model:items-per-page="pagination.itemsPerPage"
+        :items-per-page-options="itemsPerPageOptions">
+        <template #item.shortcut="{ item }">
+            <div class="shortcut-key-cell">
+                <key-input-field
+                    style="width: 220px;"
+                    class="inline-key-field"
+                    v-model="item.shortcut"
+                    :deletable="!item.necessary"
+                    label=""
+                    :placeholder="item.shortcut.isEmpty() ? t('shortcut.unassigned') : ''"
+                    :combining-key-alone="item.combiningKeyAlone"
+                    hide-details
+                    @change="onShortcutChange($event, item)">
+                </key-input-field>
+            </div>
         </template>
-        <template
-            #item.param="{ item, index }">
+        <template #item.param="{ item }">
             <v-btn
                 v-if="Object.keys(item.paramDesc).length > 0"
-                color="blue-grey"
+                color="grey"
                 size="x-small"
+                variant="text"
                 icon
                 @click="changeExpanded(item)">
                 <v-icon size="small">mdi-cog</v-icon>
@@ -103,55 +110,43 @@ export default {
         </template>
         <template #expanded-row="{ columns, item }">
             <td :colspan="columns.length" class="ma-0 pa-0 pl-0">
-                <v-card 
-                    flat
-                    class="ma-0 py-2 px-0"
-                    v-if="Object.keys(item.paramDesc).length > 0">
-                    <v-card-subtitle
-                        class="py-0 mb-1">
-                        {{ t("shortcut.params") }}
-                    </v-card-subtitle>
-                    <v-card-text
-                        class="py-0 my-0 mb-1"
+                <div
+                    v-if="Object.keys(item.paramDesc).length > 0"
+                    class="pa-2"
+                    style="border-top: 1px solid var(--cheat-divider);">
+                    <div class="panel-section__title mb-1">{{ t("shortcut.params") }}</div>
+                    <div
                         v-for="paramKey in Object.keys(item.paramDesc)"
-                        :key="paramKey">
-                        <v-row
-                            class="ma-0 pa-0">
-                            <v-col
-                                class="pa-0"
-                                cols="12"
-                                md="3">
-                                <v-text-field
-                                    v-model="item.param[paramKey].value"
-                                    hide-details
-                    @change="onParameterChange($event, item, paramKey)"
-                    :label="item.paramDesc[paramKey].name"
-                    @focus="$event.target.select()"
-                    @keydown.stop>
-                                </v-text-field>
-                            </v-col>
-                            <v-col
-                                class="pa-0 d-inline-flex align-center"
-                                cols="12"
-                                md="9">
-                                <span class="ml-3">: {{item.paramDesc[paramKey].desc}}</span>
-                            </v-col>
-                        </v-row>
-                    </v-card-text>
-                </v-card>
+                        :key="paramKey"
+                        class="d-flex align-center mb-1"
+                        style="gap: 8px;">
+                        <v-text-field
+                            v-model="item.param[paramKey].value"
+                            hide-details
+                            style="max-width: 220px;"
+                            @change="onParameterChange($event, item, paramKey)"
+                            :label="item.paramDesc[paramKey].name"
+                            @focus="$event.target.select()"
+                            @keydown.stop>
+                        </v-text-field>
+                        <span class="text-body-small text-medium-emphasis">
+                            : {{ item.paramDesc[paramKey].desc }}
+                        </span>
+                    </div>
+                </div>
             </td>
         </template>
-         <template #bottom>
-             <pagination-footer
-                 v-model:page="pagination.page"
-                 v-model:items-per-page="pagination.itemsPerPage"
-                 :total="totalCount"
-                 :page-count="pageCount"
-                 :items-per-page-options="[5, 10, 15, 20]"
-                 select-width="70px"
-                 @jump="jumpToPage">
-             </pagination-footer>
-         </template>
+        <template #bottom>
+            <pagination-footer
+                v-model:page="pagination.page"
+                v-model:items-per-page="pagination.itemsPerPage"
+                :total="totalCount"
+                :page-count="pageCount"
+                :items-per-page-options="[5, 10, 15, 20]"
+                select-width="70px"
+                @jump="jumpToPage">
+            </pagination-footer>
+        </template>
     </v-data-table>
 </v-card>
     `,
@@ -202,10 +197,15 @@ export default {
         {
           title: t("shortcut.shortcutHeader"),
           key: "shortcut",
+          align: "center",
+          headerProps: { class: "text-center" },
         },
         {
           title: t("shortcut.paramHeader"),
           key: "param",
+          align: "center",
+          headerProps: { class: "text-center" },
+          cellProps: { class: "text-center" },
         },
       ];
     },

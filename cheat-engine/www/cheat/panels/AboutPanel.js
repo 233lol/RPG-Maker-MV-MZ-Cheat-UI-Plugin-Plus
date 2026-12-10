@@ -1,5 +1,7 @@
 // @ts-check
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
+import SectionCard from "../components/SectionCard.js";
 import { Alert } from "../js/AlertHelper.js";
 import {
   ABOUT_UNKNOWN,
@@ -37,41 +39,47 @@ export default {
 
   mixins: [gameDataWatcherMixin],
 
-  components: { RefreshButton },
+  components: { PanelHeader, RefreshButton, SectionCard },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-    <v-card-text class="py-0">
-        <div class="d-flex align-center mb-2">
-            <span class="text-title-medium">{{ t("about.title") }}</span>
-            <v-spacer></v-spacer>
-            <refresh-button @click="initializeVariables"></refresh-button>
-        </div>
-        <p class="text-body-small text-grey mb-3">{{ t("about.hint") }}</p>
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('about.title')"
+        icon="mdi-information-outline">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
+        </template>
+    </panel-header>
+
+    <section-card
+        :title="t('common.sectionInfo')"
+        icon="mdi-clipboard-text-outline">
+        <p class="text-body-small text-medium-emphasis mb-3">{{ t("about.hint") }}</p>
         <div
             v-for="row in rows"
             :key="row.label"
             class="d-flex align-start mb-1">
             <span
-                class="text-body-small text-grey"
-                style="width: 140px; flex: none;">{{ row.label }}</span>
+                class="text-body-small text-medium-emphasis"
+                style="width: 120px; flex: none;">{{ row.label }}</span>
             <span
                 class="text-body-small"
                 style="word-break: break-all;">{{ row.value }}</span>
         </div>
-        <div class="d-flex flex-wrap mt-4">
-            <v-btn
-                size="small"
-                color="primary"
-                class="mr-2 mb-2"
-                @click="copySummary">{{ t("about.copySummary") }}</v-btn>
-            <v-btn
-                size="small"
-                variant="tonal"
-                class="mb-2"
-                @click="copyDiagnostics">{{ t("about.copyDiagnostics") }}</v-btn>
-        </div>
-    </v-card-text>
+    </section-card>
+
+    <div class="cheat-action-grid">
+        <v-btn
+            color="primary"
+            variant="tonal"
+            @click="copySummary">{{ t("about.copySummary") }}</v-btn>
+        <v-btn
+            variant="outlined"
+            @click="copyDiagnostics">{{ t("about.copyDiagnostics") }}</v-btn>
+    </div>
 </v-card>
     `,
 

@@ -12,6 +12,8 @@ import { markRaw } from "../libs/vue.js";
  *   stateKey: string,
  *   getItems: () => Array<unknown>,
  *   descTitleKey: string,
+ *   titleKey: string,
+ *   icon: string,
  * }} options
  */
 export function createItemDatabasePanel({
@@ -19,6 +21,8 @@ export function createItemDatabasePanel({
   stateKey,
   getItems,
   descTitleKey,
+  titleKey,
+  icon,
 }) {
   return {
     name,
@@ -26,10 +30,12 @@ export function createItemDatabasePanel({
     components: { ItemTableTab },
 
     template: `
-<v-card flat class="ma-0 pa-0">
+<v-card class="panel-root ma-0 pa-0" flat>
     <item-table-tab
         ref="itemTable"
         :state-key="stateKey"
+        :panel-title="panelTitle"
+        :panel-icon="panelIcon"
         :items="items"
         :headers="headers"
         :as-table-data="convertToTableData"
@@ -41,11 +47,16 @@ export function createItemDatabasePanel({
     data() {
       return {
         stateKey,
+        panelIcon: icon,
         items: [],
       };
     },
 
     computed: {
+      panelTitle() {
+        return t(titleKey);
+      },
+
       headers() {
         return [
           {

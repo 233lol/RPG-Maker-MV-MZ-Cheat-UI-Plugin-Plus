@@ -87,7 +87,7 @@ export default {
             v-bind="props"
             icon
             :size="size"
-            :color="active ? 'amber' : 'grey-lighten-1'"
+            :color="active ? 'warning' : 'grey'"
             :title="tooltipText"
             :aria-label="tooltipText">
             <v-icon>mdi-filter-variant</v-icon>
@@ -100,7 +100,7 @@ export default {
             :prepend-icon="iconOf(option.value)"
             :title="option.title"
             :active="option.value === modelValue"
-            active-color="amber"
+            active-color="warning"
             @click="select(option.value)">
         </v-list-item>
     </v-list>

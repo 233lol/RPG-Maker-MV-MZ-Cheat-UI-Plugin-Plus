@@ -1,5 +1,7 @@
 // @ts-check
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
+import SectionCard from "../components/SectionCard.js";
 import { Alert } from "../js/AlertHelper.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
 import { isGameReady } from "../js/GameState.js";
@@ -20,16 +22,20 @@ export default {
 
   mixins: [gameDataWatcherMixin],
 
-  components: { RefreshButton },
+  components: { RefreshButton, PanelHeader, SectionCard },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-    <div class="d-flex align-center mb-2">
-        <v-icon class="mr-2">mdi-chart-box-outline</v-icon>
-        <span class="text-title-medium">{{ t("gameSystem.title") }}</span>
-        <v-spacer></v-spacer>
-        <refresh-button @click="initializeVariables"></refresh-button>
-    </div>
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('gameSystem.title')"
+        icon="mdi-chart-box-outline">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
+        </template>
+    </panel-header>
 
     <v-alert
         v-if="!ready"
@@ -40,148 +46,155 @@ export default {
     </v-alert>
 
     <template v-else>
-        <v-row dense>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    v-model="playtimeSeconds"
-                    type="number"
-                    :min="0"
-                    :max="maxPlaytimeSeconds"
-                    :label="t('gameSystem.playtime')"
-                    :hint="t('gameSystem.playtimeHint', { time: playtimeText })"
-                    persistent-hint
-                    @change="onPlaytimeChange"
-                    @focus="$event.target.select()"
-                    @keydown.stop>
-                </v-text-field>
-            </v-col>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    v-model="steps"
-                    type="number"
-                    :min="0"
-                    :label="t('gameSystem.steps')"
-                    hide-details
-                    @change="onStepsChange"
-                    @focus="$event.target.select()"
-                    @keydown.stop>
-                </v-text-field>
-            </v-col>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    v-model="gold"
-                    type="number"
-                    :min="0"
-                    :label="t('gameSystem.gold')"
-                    hide-details
-                    class="mt-3"
-                    @change="onGoldChange"
-                    @focus="$event.target.select()"
-                    @keydown.stop>
-                </v-text-field>
-            </v-col>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    v-model="saveCount"
-                    type="number"
-                    :min="0"
-                    :label="t('gameSystem.saveCount')"
-                    hide-details
-                    class="mt-3"
-                    @change="onCounterChange('saveCount')"
-                    @focus="$event.target.select()"
-                    @keydown.stop>
-                </v-text-field>
-            </v-col>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    v-model="battleCount"
-                    type="number"
-                    :min="0"
-                    :label="t('gameSystem.battleCount')"
-                    hide-details
-                    class="mt-3"
-                    @change="onCounterChange('battleCount')"
-                    @focus="$event.target.select()"
-                    @keydown.stop>
-                </v-text-field>
-            </v-col>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    v-model="winCount"
-                    type="number"
-                    :min="0"
-                    :label="t('gameSystem.winCount')"
-                    hide-details
-                    class="mt-3"
-                    @change="onCounterChange('winCount')"
-                    @focus="$event.target.select()"
-                    @keydown.stop>
-                </v-text-field>
-            </v-col>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    v-model="escapeCount"
-                    type="number"
-                    :min="0"
-                    :label="t('gameSystem.escapeCount')"
-                    hide-details
-                    class="mt-3"
-                    @change="onCounterChange('escapeCount')"
-                    @focus="$event.target.select()"
-                    @keydown.stop>
-                </v-text-field>
-            </v-col>
-        </v-row>
+        <section-card
+            :title="t('common.sectionOptions')"
+            icon="mdi-pencil-outline">
+            <v-row dense>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        v-model="playtimeSeconds"
+                        type="number"
+                        :min="0"
+                        :max="maxPlaytimeSeconds"
+                        :label="t('gameSystem.playtime')"
+                        :hint="t('gameSystem.playtimeHint', { time: playtimeText })"
+                        persistent-hint
+                        @change="onPlaytimeChange"
+                        @focus="$event.target.select()"
+                        @keydown.stop>
+                    </v-text-field>
+                </v-col>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        v-model="steps"
+                        type="number"
+                        :min="0"
+                        :label="t('gameSystem.steps')"
+                        hide-details
+                        @change="onStepsChange"
+                        @focus="$event.target.select()"
+                        @keydown.stop>
+                    </v-text-field>
+                </v-col>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        v-model="gold"
+                        type="number"
+                        :min="0"
+                        :label="t('gameSystem.gold')"
+                        hide-details
+                        class="mt-2"
+                        @change="onGoldChange"
+                        @focus="$event.target.select()"
+                        @keydown.stop>
+                    </v-text-field>
+                </v-col>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        v-model="saveCount"
+                        type="number"
+                        :min="0"
+                        :label="t('gameSystem.saveCount')"
+                        hide-details
+                        class="mt-2"
+                        @change="onCounterChange('saveCount')"
+                        @focus="$event.target.select()"
+                        @keydown.stop>
+                    </v-text-field>
+                </v-col>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        v-model="battleCount"
+                        type="number"
+                        :min="0"
+                        :label="t('gameSystem.battleCount')"
+                        hide-details
+                        class="mt-2"
+                        @change="onCounterChange('battleCount')"
+                        @focus="$event.target.select()"
+                        @keydown.stop>
+                    </v-text-field>
+                </v-col>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        v-model="winCount"
+                        type="number"
+                        :min="0"
+                        :label="t('gameSystem.winCount')"
+                        hide-details
+                        class="mt-2"
+                        @change="onCounterChange('winCount')"
+                        @focus="$event.target.select()"
+                        @keydown.stop>
+                    </v-text-field>
+                </v-col>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        v-model="escapeCount"
+                        type="number"
+                        :min="0"
+                        :label="t('gameSystem.escapeCount')"
+                        hide-details
+                        class="mt-2"
+                        @change="onCounterChange('escapeCount')"
+                        @focus="$event.target.select()"
+                        @keydown.stop>
+                    </v-text-field>
+                </v-col>
+            </v-row>
+        </section-card>
 
-        <v-divider class="my-4"></v-divider>
+        <section-card
+            :title="t('common.sectionInfo')"
+            icon="mdi-information-outline">
+            <v-row dense>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        :model-value="mapText"
+                        :label="t('gameSystem.currentMap')"
+                        readonly
+                        hide-details>
+                    </v-text-field>
+                </v-col>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        :model-value="positionText"
+                        :label="t('gameSystem.position')"
+                        readonly
+                        hide-details>
+                    </v-text-field>
+                </v-col>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        :model-value="partySize"
+                        :label="t('gameSystem.partySize')"
+                        readonly
+                        hide-details
+                        class="mt-2">
+                    </v-text-field>
+                </v-col>
+                <v-col cols="12" sm="6">
+                    <v-text-field
+                        :model-value="engineText"
+                        :label="t('gameSystem.engine')"
+                        readonly
+                        hide-details
+                        class="mt-2">
+                    </v-text-field>
+                </v-col>
+            </v-row>
 
-        <v-row dense>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    :model-value="mapText"
-                    :label="t('gameSystem.currentMap')"
-                    readonly
-                    hide-details>
-                </v-text-field>
-            </v-col>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    :model-value="positionText"
-                    :label="t('gameSystem.position')"
-                    readonly
-                    hide-details>
-                </v-text-field>
-            </v-col>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    :model-value="partySize"
-                    :label="t('gameSystem.partySize')"
-                    readonly
-                    hide-details
-                    class="mt-3">
-                </v-text-field>
-            </v-col>
-            <v-col cols="12" md="6">
-                <v-text-field
-                    :model-value="engineText"
-                    :label="t('gameSystem.engine')"
-                    readonly
-                    hide-details
-                    class="mt-3">
-                </v-text-field>
-            </v-col>
-        </v-row>
-
-        <div class="d-flex mt-4">
-            <v-btn
-                color="red"
-                variant="text"
-                prepend-icon="mdi-counter"
-                @click="confirmResetCounters">
-                {{ t("gameSystem.resetCounters") }}
-            </v-btn>
-        </div>
+            <div class="d-flex mt-2">
+                <v-btn
+                    color="error"
+                    variant="text"
+                    size="small"
+                    prepend-icon="mdi-counter"
+                    @click="confirmResetCounters">
+                    {{ t("gameSystem.resetCounters") }}
+                </v-btn>
+            </div>
+        </section-card>
     </template>
 </v-card>
     `,

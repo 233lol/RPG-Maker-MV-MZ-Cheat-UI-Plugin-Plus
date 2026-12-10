@@ -18,6 +18,45 @@ import {
 } from "../js/Appearance.js";
 import { t } from "../js/strings.js";
 
+// 深色 / 浅色两套主题共用同一组语义色名。强调色（primary / secondary）
+// 会在运行时由 Appearance.applyAppearanceTheme() 覆盖，这里只提供默认值。
+const cheatThemes = {
+  dark: {
+    dark: true,
+    colors: {
+      background: "#0b1016",
+      surface: "#131a23",
+      "surface-bright": "#19222d",
+      "surface-variant": "#1e2835",
+      "on-surface": "#e6edf5",
+      "on-surface-variant": "#94a3b8",
+      primary: "#2196f3",
+      secondary: "#2196f3",
+      success: "#3fb950",
+      warning: "#d6a12f",
+      error: "#f0616d",
+      info: "#58a6ff",
+    },
+  },
+  light: {
+    dark: false,
+    colors: {
+      background: "#eef2f7",
+      surface: "#ffffff",
+      "surface-bright": "#f7f9fc",
+      "surface-variant": "#e8eef5",
+      "on-surface": "#1c2633",
+      "on-surface-variant": "#5a6675",
+      primary: "#2196f3",
+      secondary: "#2196f3",
+      success: "#1a7f37",
+      warning: "#9a6700",
+      error: "#cf222e",
+      info: "#0969da",
+    },
+  },
+};
+
 // Vuetify 的 useTheme() 必须在组件 setup 里调用，所以用一层根组件
 // 持有主题并订阅外观设置变化，MainComponent 仍然是实际界面。
 const CheatRoot = {
@@ -57,6 +96,7 @@ app.use(
     directives,
     theme: {
       defaultTheme: "dark",
+      themes: cheatThemes,
     },
     icons: {
       defaultSet: "mdi",
@@ -81,22 +121,22 @@ app.use(
       // 统一表单控件：紧凑填充框，背景与搜索框一致。
       VTextField: {
         variant: "solo",
-        bgColor: "grey-darken-3",
+        bgColor: "surface-variant",
         density: "compact",
       },
       VSelect: {
         variant: "solo",
-        bgColor: "grey-darken-3",
+        bgColor: "surface-variant",
         density: "compact",
       },
       VAutocomplete: {
         variant: "solo",
-        bgColor: "grey-darken-3",
+        bgColor: "surface-variant",
         density: "compact",
       },
       VTextarea: {
         variant: "solo",
-        bgColor: "grey-darken-3",
+        bgColor: "surface-variant",
         density: "compact",
       },
       // 布尔设置统一用复选框：比开关更紧凑，标签也不会把工具栏挤成两行。

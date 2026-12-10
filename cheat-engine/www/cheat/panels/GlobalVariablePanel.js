@@ -1,6 +1,7 @@
 // @ts-check
 import PaginationFooter from "../components/PaginationFooter.js";
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
 import SearchField from "../components/SearchField.js";
 import { Alert } from "../js/AlertHelper.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
@@ -80,11 +81,16 @@ export default {
 
   mixins: [tablePanelMixin],
 
-  components: { PaginationFooter, RefreshButton, SearchField },
+  components: { PaginationFooter, PanelHeader, RefreshButton, SearchField },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-    <div class="d-flex align-center">
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('nav.globalVariable')"
+        icon="mdi-file-tree">
+    </panel-header>
+
+    <div class="cheat-toolbar">
         <search-field
             ref="searchField"
             v-model="search"
@@ -98,7 +104,7 @@ export default {
                             v-bind="props"
                             icon
                             size="x-small"
-                            :color="deepSearch ? 'amber' : 'grey-lighten-1'"
+                            :color="deepSearch ? 'warning' : 'grey'"
                             @click="toggleDeepSearch">
                             <v-icon size="small">mdi-file-search-outline</v-icon>
                         </v-btn>
@@ -116,10 +122,10 @@ export default {
                 <v-badge
                     :content="favoritePaths.length"
                     :model-value="favoritePaths.length > 0"
-                    color="amber">
+                    color="warning">
                     <v-btn
                         v-bind="props"
-                        :color="showFavoritesOnly ? 'amber' : 'grey-lighten-1'"
+                        :color="showFavoritesOnly ? 'warning' : 'grey'"
                         size="small"
                         icon
                         class="ml-2"
@@ -148,7 +154,7 @@ export default {
             <template #activator="{ props }">
                 <v-btn
                     v-bind="props"
-                    color="teal"
+                    color="primary"
                     size="small"
                     icon
                     class="ml-2"
@@ -160,7 +166,7 @@ export default {
         </v-tooltip>
     </div>
 
-    <div class="d-flex align-center flex-wrap ga-1 mt-1">
+    <div class="cheat-toolbar cheat-toolbar--flush">
         <v-btn
             icon
             size="x-small"
@@ -173,20 +179,21 @@ export default {
             <v-icon v-if="idx > 0" size="x-small" color="grey">mdi-chevron-right</v-icon>
             <a
                 class="text-body-small global-var-link"
-                :class="idx === breadcrumbItems.length - 1 ? 'font-weight-bold text-amber-lighten-2' : 'text-grey-lighten-1'"
+                :class="idx === breadcrumbItems.length - 1 ? 'font-weight-bold text-primary' : 'text-medium-emphasis'"
                 @click="onBreadcrumbClick(item)">
                 {{ item.label }}
             </a>
         </template>
     </div>
 
-    <div class="d-flex align-center flex-wrap ga-2 mt-1 mb-1">
+    <div class="cheat-toolbar cheat-toolbar--flush">
         <v-btn-toggle
             v-if="isRoot"
             v-model="rootFilter"
             density="compact"
             variant="tonal"
-            divided
+            color="primary"
+            class="global-var-filter"
             mandatory>
             <v-btn size="x-small" value="all">{{ t("globalVariable.filterAll") }}</v-btn>
             <v-btn size="x-small" value="rpg">{{ t("globalVariable.filterRpg") }}</v-btn>
@@ -203,7 +210,7 @@ export default {
             v-model="refreshIntervalMs"
             :items="refreshIntervalOptions"
             hide-details
-            style="width: 100px;"
+            class="global-var-refresh-select"
             :disabled="!autoRefresh">
         </v-select>
         <v-tooltip location="bottom">
@@ -211,7 +218,7 @@ export default {
                 <v-btn
                     v-bind="props"
                     size="x-small"
-                    color="teal"
+                    color="primary"
                     variant="text"
                     @click="openJsonAdd(null)">
                     <v-icon size="small" class="mr-1">mdi-plus</v-icon>
@@ -222,7 +229,7 @@ export default {
         </v-tooltip>
     </div>
     <div
-        class="d-flex px-1 py-1 text-body-small text-grey-lighten-1 font-weight-bold"
+        class="d-flex px-1 py-1 text-body-small text-medium-emphasis font-weight-bold"
         v-if="!searchActive">
         <div style="width: 40%;">{{ favoritesActive ? t("globalVariable.pathHeader") : t("globalVariable.nameHeader") }}</div>
         <div style="width: 14%;">{{ t("globalVariable.typeHeader") }}</div>
@@ -241,7 +248,7 @@ export default {
                 <v-icon
                     size="small"
                     class="mr-1"
-                    :color="item.isContainer ? 'amber' : 'grey-lighten-1'">
+                    :color="item.isContainer ? 'warning' : 'grey'">
                     {{ item.icon }}
                 </v-icon>
                 <span
@@ -254,14 +261,14 @@ export default {
                 <v-chip
                     v-if="item.isPlugin"
                     size="x-small"
-                    color="indigo"
+                    color="primary"
                     label
                     class="ml-1">
                     {{ t("common.plugin") }}
                 </v-chip>
             </div>
             <div style="width: 14%;">
-                <span class="text-body-small text-grey-lighten-1">{{ item.typeText }}</span>
+                <span class="text-body-small text-medium-emphasis">{{ item.typeText }}</span>
             </div>
             <div class="flex-grow-1 d-flex align-center" style="min-width: 0;">
                 <template v-if="item.kind === 'boolean' && !item.fullPath">
@@ -272,7 +279,7 @@ export default {
                         @update:model-value="(value) => onBoolInput(item, value)"
                         @keydown.stop>
                     </v-checkbox>
-                    <span class="text-body-small text-grey-lighten-1">{{ item.preview }}</span>
+                    <span class="text-body-small text-medium-emphasis">{{ item.preview }}</span>
                 </template>
                 <template v-else-if="item.isEditable && !item.fullPath">
                     <v-text-field
@@ -286,7 +293,7 @@ export default {
                     </v-text-field>
                 </template>
                 <template v-else>
-                    <span class="text-body-small text-grey-lighten-1 text-truncate">{{ item.preview }}</span>
+                    <span class="text-body-small text-medium-emphasis text-truncate">{{ item.preview }}</span>
                 </template>
             </div>
             <div class="d-flex align-center justify-end" style="width: 122px;">
@@ -295,7 +302,7 @@ export default {
                     :title="t('globalVariable.jumpToEntry')"
                     icon
                     size="x-small"
-                    color="amber"
+                    color="warning"
                     @click.stop="jumpToFavorite(item)">
                     <v-icon size="small">mdi-target</v-icon>
                 </v-btn>
@@ -304,7 +311,7 @@ export default {
                     :title="t('globalVariable.enter', { name: item.name })"
                     icon
                     size="x-small"
-                    color="amber"
+                    color="warning"
                     @click.stop="enterEntry(item)">
                     <v-icon size="small">mdi-arrow-right-bold</v-icon>
                 </v-btn>
@@ -313,7 +320,7 @@ export default {
                     :title="t('globalVariable.editJson')"
                     icon
                     size="x-small"
-                    color="light-blue"
+                    color="info"
                     @click.stop="openJsonEditor(item)">
                     <v-icon size="small">mdi-code-json</v-icon>
                 </v-btn>
@@ -322,7 +329,7 @@ export default {
                     :title="t('globalVariable.addChild', { name: item.name })"
                     icon
                     size="x-small"
-                    color="teal"
+                    color="primary"
                     @click.stop="openJsonAdd(item)">
                     <v-icon size="small">mdi-plus</v-icon>
                 </v-btn>
@@ -331,7 +338,7 @@ export default {
                     :title="t('globalVariable.delete')"
                     icon
                     size="x-small"
-                    color="red"
+                    color="error"
                     @click.stop="confirmDeleteEntry(item)">
                     <v-icon size="small">mdi-delete</v-icon>
                 </v-btn>
@@ -339,14 +346,14 @@ export default {
                     :title="isEntryFavorite(item) ? t('globalVariable.favoriteRemove') : t('globalVariable.favoriteAdd')"
                     icon
                     size="x-small"
-                    :color="isEntryFavorite(item) ? 'amber' : 'grey-lighten-1'"
+                    :color="isEntryFavorite(item) ? 'warning' : 'grey'"
                     @click.stop="toggleEntryFavorite(item)">
                     <v-icon size="small">{{ isEntryFavorite(item) ? 'mdi-star' : 'mdi-star-outline' }}</v-icon>
                 </v-btn>
             </div>
         </div>
 
-        <div v-if="pagedEntries.length === 0" class="pa-3 text-body-small text-grey-lighten-1">
+        <div v-if="pagedEntries.length === 0" class="pa-3 text-body-small text-medium-emphasis">
             <div v-if="favoritesActive">
                 <template v-if="search">
                     {{ t("globalVariable.noMatchHere", { search: search }) }}
@@ -357,13 +364,13 @@ export default {
             <div v-else-if="containerError">{{ containerError }}</div>
             <div v-else-if="search">
                 {{ t("globalVariable.noMatchHere", { search: search }) }}
-                <v-btn size="x-small" color="amber" variant="text" @click="toggleDeepSearch">{{ t("globalVariable.deepSearchButton") }}</v-btn>
+                <v-btn size="x-small" color="warning" variant="text" @click="toggleDeepSearch">{{ t("globalVariable.deepSearchButton") }}</v-btn>
             </div>
             <div v-else>{{ t("globalVariable.emptyContainer") }}</div>
         </div>
     </div>
     <div v-if="searchActive" class="mt-2">
-        <div class="text-body-small text-grey-lighten-1 mb-1">
+        <div class="text-body-small text-medium-emphasis mb-1">
             {{ t("globalVariable.deepSearchResults", { count: deepSearchResults.length }) }}
             <span v-if="deepSearchTruncated">{{ t("globalVariable.truncated", { reason: deepSearchLimitReason || t("globalVariable.limitDefault") }) }}</span>
         </div>
@@ -375,27 +382,27 @@ export default {
                 <v-icon
                     size="small"
                     class="mr-1"
-                    :color="result.isContainer ? 'amber' : 'grey-lighten-1'">
+                    :color="result.isContainer ? 'warning' : 'grey'">
                     {{ result.icon }}
                 </v-icon>
                 <div class="flex-grow-1" style="min-width: 0;">
                     <div class="text-body-small text-truncate" :title="result.pathText">
                         {{ result.pathText }}
                     </div>
-                    <div class="text-body-small text-grey-lighten-1 text-truncate">
+                    <div class="text-body-small text-medium-emphasis text-truncate">
                         {{ result.typeText }} · {{ result.preview }}
                     </div>
                 </div>
                 <v-btn
                     icon
                     size="x-small"
-                    color="amber"
+                    color="warning"
                     :title="t('globalVariable.jumpToEntry')"
                     @click.stop="jumpToSearchResult(result)">
                     <v-icon size="small">mdi-target</v-icon>
                 </v-btn>
             </div>
-            <div v-if="deepSearchResults.length === 0" class="pa-3 text-body-small text-grey-lighten-1">
+            <div v-if="deepSearchResults.length === 0" class="pa-3 text-body-small text-medium-emphasis">
                 {{ deepSearching ? t("globalVariable.searching") : t("globalVariable.noDeepMatch", { depth: searchLimits.maxDepth }) }}
             </div>
         </div>
@@ -419,11 +426,11 @@ export default {
             @keyup.stop
             @keypress.stop>
             <v-card-title class="d-flex align-center">
-                <v-btn icon size="small" @click="closeJsonDialog">
+                <span class="text-title-medium">{{ jsonDialog.title }}</span>
+                <v-spacer></v-spacer>
+                <v-btn icon size="small" variant="text" @click="closeJsonDialog">
                     <v-icon>mdi-close</v-icon>
                 </v-btn>
-                <span class="text-title-large ml-2">{{ jsonDialog.title }}</span>
-                <v-spacer></v-spacer>
             </v-card-title>
             <v-card-text>
                 <v-text-field
@@ -444,10 +451,10 @@ export default {
                     @keyup.stop
                     @keypress.stop>
                 </v-textarea>
-                <div v-if="jsonDialog.error" class="text-red-lighten-1 text-body-small mt-2">
+                <div v-if="jsonDialog.error" class="text-error text-body-small mt-2">
                     {{ jsonDialog.error }}
                 </div>
-                <div class="text-body-small text-grey-lighten-1 mt-2">
+                <div class="text-body-small text-medium-emphasis mt-2">
                     {{ t("globalVariable.jsonFormatHint") }}
                 </div>
             </v-card-text>
@@ -464,11 +471,11 @@ export default {
             @keyup.stop
             @keypress.stop>
             <v-card-title class="d-flex align-center">
-                <v-btn icon size="small" @click="limitsDialog.show = false">
+                <span class="text-title-medium">{{ t("globalVariable.limitsTitle") }}</span>
+                <v-spacer></v-spacer>
+                <v-btn icon size="small" variant="text" @click="limitsDialog.show = false">
                     <v-icon>mdi-close</v-icon>
                 </v-btn>
-                <span class="text-title-large ml-2">{{ t("globalVariable.limitsTitle") }}</span>
-                <v-spacer></v-spacer>
             </v-card-title>
             <v-card-text>
                 <v-row dense>
@@ -523,7 +530,7 @@ export default {
                         </v-text-field>
                     </v-col>
                 </v-row>
-                <div class="text-body-small text-grey-lighten-1 mt-3">
+                <div class="text-body-small text-medium-emphasis mt-3">
                     {{ t("globalVariable.limitsHint") }}
                 </div>
             </v-card-text>

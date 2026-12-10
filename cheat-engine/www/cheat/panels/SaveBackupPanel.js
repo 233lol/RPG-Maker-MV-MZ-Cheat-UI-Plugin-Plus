@@ -1,6 +1,8 @@
 // @ts-check
 import PaginationFooter from "../components/PaginationFooter.js";
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
+import SectionCard from "../components/SectionCard.js";
 import SearchField from "../components/SearchField.js";
 import { Alert } from "../js/AlertHelper.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
@@ -22,19 +24,31 @@ export default {
 
   mixins: [tablePanelMixin, gameDataWatcherMixin],
 
-  components: { PaginationFooter, RefreshButton, SearchField },
+  components: {
+    PaginationFooter,
+    PanelHeader,
+    RefreshButton,
+    SearchField,
+    SectionCard,
+  },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-    <v-sheet border rounded class="px-2 py-1 mb-1">
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('nav.saveBackup')"
+        icon="mdi-backup-restore">
+    </panel-header>
+
+    <section-card
+        :title="t('saveBackup.current')"
+        icon="mdi-content-save-clock-outline">
         <!-- 第 1 行：当前存档 + 计数 + 刷新 -->
         <div class="d-flex align-center">
             <div class="flex-grow-1 cheat-save-backup-status text-body-small">
                 <div>
-                    <span class="text-grey-lighten-1">{{ t("saveBackup.current") }}</span>
-                    <b class="text-green-darken-1">{{ currentSummary }}</b>
+                    <b class="text-success">{{ currentSummary }}</b>
                 </div>
-                <div class="text-grey-lighten-1">{{ currentSaveLine }}</div>
+                <div class="text-medium-emphasis">{{ currentSaveLine }}</div>
             </div>
             <refresh-button
                 size="x-small"
@@ -66,7 +80,7 @@ export default {
                 </template>
             </v-checkbox>
             <div class="d-flex align-center ga-1">
-                <span class="text-body-small text-grey-lighten-1">{{ t("saveBackup.every") }}</span>
+                <span class="text-body-small text-medium-emphasis">{{ t("saveBackup.every") }}</span>
                 <v-text-field
                     v-model="intervalText"
                     hide-details
@@ -81,10 +95,10 @@ export default {
                     @focus="$event.target.select()"
                     @keydown.stop>
                 </v-text-field>
-                <span class="text-body-small text-grey-lighten-1">{{ t("saveBackup.saveTimesKeep") }}</span>
+                <span class="text-body-small text-medium-emphasis">{{ t("saveBackup.saveTimesKeep") }}</span>
             </div>
             <div class="d-flex align-center ga-1">
-                <span class="text-body-small text-grey-lighten-1">{{ t("saveBackup.keepPerSlot") }}</span>
+                <span class="text-body-small text-medium-emphasis">{{ t("saveBackup.keepPerSlot") }}</span>
                 <v-text-field
                     v-model="keepText"
                     hide-details
@@ -99,19 +113,19 @@ export default {
                     @focus="$event.target.select()"
                     @keydown.stop>
                 </v-text-field>
-                <span class="text-body-small text-grey-lighten-1">{{ t("saveBackup.unit") }}</span>
+                <span class="text-body-small text-medium-emphasis">{{ t("saveBackup.unit") }}</span>
             </div>
         </div>
 
         <!-- 第 3 行：把当前生效的设置用纯文字复述一遍。
              输入框万一渲染异常（字体 / 主题问题），这里也一定看得见值。 -->
         <div class="d-flex align-center flex-wrap ga-1 mt-1">
-            <span class="text-body-small text-grey-lighten-1 mr-2">{{ autoSettingHint }}</span>
+            <span class="text-body-small text-medium-emphasis mr-2">{{ autoSettingHint }}</span>
             <v-spacer></v-spacer>
             <v-btn
                 size="small"
                 variant="text"
-                color="indigo-lighten-2"
+                color="primary"
                 :disabled="!available || stats.count === 0"
                 @click="exportBackups">
                 <v-icon start size="small">mdi-export</v-icon>
@@ -120,7 +134,7 @@ export default {
             <v-btn
                 size="small"
                 variant="text"
-                color="indigo-lighten-1"
+                color="primary"
                 :disabled="!available || selectedBackupIds.length === 0"
                 @click="exportSelectedBackups">
                 <v-icon start size="small">mdi-export-variant</v-icon>
@@ -129,7 +143,6 @@ export default {
             <v-btn
                 size="small"
                 variant="text"
-                color="deep-purple-lighten-2"
                 :disabled="!available"
                 @click="importBackups">
                 <v-icon start size="small">mdi-import</v-icon>
@@ -145,7 +158,7 @@ export default {
                 {{ t("saveBackup.clearAll") }}
             </v-btn>
         </div>
-    </v-sheet>
+    </section-card>
 
     <v-alert
         v-if="!available"
@@ -197,7 +210,7 @@ export default {
             <div class="d-flex align-center">
                 <v-chip
                     size="x-small"
-                    :color="item.slot === loadedSlot ? 'teal' : 'blue-grey-darken-2'"
+                    :color="item.slot === loadedSlot ? 'success' : 'grey'"
                     variant="flat"
                     class="flex-shrink-0">
                     #{{ item.slot }}
@@ -205,22 +218,22 @@ export default {
                 <v-icon
                     v-if="item.slot === loadedSlot"
                     size="x-small"
-                    color="teal-lighten-1"
+                    color="success"
                     class="ml-1 flex-shrink-0">mdi-download</v-icon>
             </div>
-            <div class="text-body-small text-grey-lighten-1">{{ saveCountText(item) }}</div>
+            <div class="text-body-small text-medium-emphasis">{{ saveCountText(item) }}</div>
         </template>
 
         <template #item.progress="{ item }">
             <div class="cheat-save-backup-ellipsis">{{ progressPrimary(item) }}</div>
-            <div class="text-body-small text-grey-lighten-1 cheat-save-backup-ellipsis">{{ progressSecondary(item) }}</div>
-            <div class="text-body-small text-grey cheat-save-backup-ellipsis">{{ progressTertiary(item) }}</div>
+            <div class="text-body-small text-medium-emphasis cheat-save-backup-ellipsis">{{ progressSecondary(item) }}</div>
+            <div class="text-body-small text-medium-emphasis cheat-save-backup-ellipsis">{{ progressTertiary(item) }}</div>
         </template>
 
         <template #item.createdText="{ item }">
             <div class="text-body-small cheat-save-backup-ellipsis">{{ item.createdText.slice(5) }}</div>
-            <div class="text-body-small text-grey-lighten-1 cheat-save-backup-ellipsis">{{ item.relativeText }}</div>
-            <div v-if="item.restoredAt" class="text-body-small text-amber-lighten-2 cheat-save-backup-ellipsis">
+            <div class="text-body-small text-medium-emphasis cheat-save-backup-ellipsis">{{ item.relativeText }}</div>
+            <div v-if="item.restoredAt" class="text-body-small text-warning cheat-save-backup-ellipsis">
                 {{ t("saveBackup.restoredTimes", { count: item.restoreCount }) }}
             </div>
         </template>
@@ -233,7 +246,7 @@ export default {
                         icon
                         size="x-small"
                         variant="text"
-                        color="grey-lighten-2">
+                        color="grey">
                         <v-icon size="small">mdi-dots-vertical</v-icon>
                     </v-btn>
                 </template>
@@ -242,7 +255,7 @@ export default {
                         :disabled="!available || !item.exists"
                         @click="restoreBackupSameSlot(item)">
                         <template #prepend>
-                            <v-icon size="small" color="green">mdi-restore</v-icon>
+                            <v-icon size="small" color="success">mdi-restore</v-icon>
                         </template>
                         <v-list-item-title>{{ t("saveBackup.restoreSameSlot", { slot: item.slot }) }}</v-list-item-title>
                         <v-list-item-subtitle>{{ t("saveBackup.restoreSameHint") }}</v-list-item-subtitle>
@@ -251,7 +264,7 @@ export default {
                         :disabled="!available || !item.exists"
                         @click="restoreBackupOtherSlot(item)">
                         <template #prepend>
-                            <v-icon size="small" color="teal">mdi-content-copy</v-icon>
+                            <v-icon size="small" color="primary">mdi-content-copy</v-icon>
                         </template>
                         <v-list-item-title>{{ t("saveBackup.restoreOtherSlot") }}</v-list-item-title>
                         <v-list-item-subtitle>{{ t("saveBackup.restoreOtherHint") }}</v-list-item-subtitle>
@@ -260,7 +273,7 @@ export default {
                         :disabled="!available"
                         @click="deleteBackup(item)">
                         <template #prepend>
-                            <v-icon size="small" color="red">mdi-delete</v-icon>
+                            <v-icon size="small" color="error">mdi-delete</v-icon>
                         </template>
                         <v-list-item-title>{{ t("saveBackup.deleteSnapshot") }}</v-list-item-title>
                     </v-list-item>
@@ -283,7 +296,7 @@ export default {
         </template>
     </v-data-table>
 
-    <v-card-text class="pt-1 pb-0 text-body-small text-grey-lighten-1">
+    <v-card-text class="pt-1 pb-0 text-body-small text-medium-emphasis">
         {{ t("saveBackup.footerPrefix") }}<b>{{ t("saveBackup.footerAfterSave") }}</b>{{ t("saveBackup.footerMiddle") }}<b>{{ t("saveBackup.footerBeforeRestore") }}</b>{{ t("saveBackup.footerSuffix", { count: settings.autoKeep }) }}
     </v-card-text>
 </v-card>

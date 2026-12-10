@@ -6,4 +6,6 @@ export default createItemDatabasePanel({
   stateKey: "armor",
   getItems: () => $dataArmors,
   descTitleKey: "items.armorDesc",
+  titleKey: "nav.armor",
+  icon: "mdi-shield-plus",
 });

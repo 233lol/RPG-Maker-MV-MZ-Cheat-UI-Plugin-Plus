@@ -2,6 +2,9 @@
 import SearchField from "../components/SearchField.js";
 import MessagePortrait from "../components/MessagePortrait.js";
 import MessageTextContent from "../components/MessageTextContent.js";
+import PanelHeader from "../components/PanelHeader.js";
+import SectionCard from "../components/SectionCard.js";
+import EmptyHint from "../components/EmptyHint.js";
 import { downloadText } from "../js/FileTransfer.js";
 import { formatDateTime, t } from "../js/strings.js";
 import {
@@ -24,7 +27,14 @@ import { getMessageHistory } from "../js/message/MessageLogRuntime.js";
 export default {
   name: "MessageLogPanel",
 
-  components: { SearchField, MessagePortrait, MessageTextContent },
+  components: {
+    EmptyHint,
+    MessagePortrait,
+    MessageTextContent,
+    PanelHeader,
+    SearchField,
+    SectionCard,
+  },
 
   data() {
     return {
@@ -84,43 +94,44 @@ export default {
   },
 
   template: `
-<v-card flat class="ma-0 pa-0 message-log">
-    <div class="d-flex align-center mb-2">
-        <v-icon size="small" color="primary" class="mr-2">mdi-message-text-outline</v-icon>
-        <span class="text-title-medium">{{ t("messageLog.title") }}</span>
-        <span class="text-caption text-grey ml-2">{{ t("messageLog.meta", { count: rows.length }) }}</span>
-        <v-spacer></v-spacer>
-        <v-btn
-            icon
-            size="x-small"
-            variant="text"
-            :title="t('messageLog.refresh')"
-            :aria-label="t('messageLog.refresh')"
-            @click="refresh">
-            <v-icon size="small">mdi-refresh</v-icon>
-        </v-btn>
-        <v-btn
-            icon
-            size="x-small"
-            variant="text"
-            :title="t('messageLog.export')"
-            :aria-label="t('messageLog.export')"
-            @click="exportLog">
-            <v-icon size="small">mdi-download</v-icon>
-        </v-btn>
-        <v-btn
-            icon
-            size="x-small"
-            variant="text"
-            color="error"
-            :title="t('messageLog.clear')"
-            :aria-label="t('messageLog.clear')"
-            @click="confirmClear = true">
-            <v-icon size="small">mdi-delete-outline</v-icon>
-        </v-btn>
-    </div>
+<v-card class="panel-root ma-0 pa-0 message-log" flat>
+    <panel-header
+        :title="t('messageLog.title')"
+        icon="mdi-message-text-outline"
+        :subtitle="t('messageLog.meta', { count: rows.length })">
+        <template #actions>
+            <v-btn
+                icon
+                size="x-small"
+                variant="text"
+                :title="t('messageLog.refresh')"
+                :aria-label="t('messageLog.refresh')"
+                @click="refresh">
+                <v-icon size="small">mdi-refresh</v-icon>
+            </v-btn>
+            <v-btn
+                icon
+                size="x-small"
+                variant="text"
+                :title="t('messageLog.export')"
+                :aria-label="t('messageLog.export')"
+                @click="exportLog">
+                <v-icon size="small">mdi-download</v-icon>
+            </v-btn>
+            <v-btn
+                icon
+                size="x-small"
+                variant="text"
+                color="error"
+                :title="t('messageLog.clear')"
+                :aria-label="t('messageLog.clear')"
+                @click="confirmClear = true">
+                <v-icon size="small">mdi-delete-outline</v-icon>
+            </v-btn>
+        </template>
+    </panel-header>
 
-    <div class="d-flex align-center flex-wrap ga-2 mb-2">
+    <div class="cheat-toolbar">
         <search-field
             v-model="search"
             class="flex-grow-1"
@@ -161,8 +172,10 @@ export default {
         </v-btn>
     </div>
 
-    <v-card variant="tonal" class="mb-2 message-log__storage">
-        <div class="d-flex align-center flex-wrap ga-3 pa-2">
+    <section-card
+        :title="t('common.sectionOptions')"
+        icon="mdi-content-save-cog-outline">
+        <div class="d-flex align-center flex-wrap ga-3">
             <v-checkbox
                 v-model="preferences.persist"
                 :label="t('messageLog.persist')"
@@ -190,9 +203,9 @@ export default {
                 class="message-log__switch"
                 @update:model-value="onClearOnLoadChange">
             </v-checkbox>
-            <span class="text-caption text-grey">{{ t("messageLog.persistHint") }}</span>
+            <span class="text-caption text-medium-emphasis">{{ t("messageLog.persistHint") }}</span>
         </div>
-    </v-card>
+    </section-card>
 
     <v-alert v-if="error" type="error" density="compact" class="mb-2">{{ error }}</v-alert>
 
@@ -209,8 +222,8 @@ export default {
                 :picture-name="row.pictureName">
             </message-portrait>
             <div class="message-log__body">
-                <div class="text-caption text-grey">{{ formatLine(row) }}</div>
-                <div v-if="row.type === 'choice'" class="text-caption text-grey">
+                <div class="text-caption text-medium-emphasis">{{ formatLine(row) }}</div>
+                <div v-if="row.type === 'choice'" class="text-caption text-medium-emphasis">
                     {{ t("messageLog.choice") }}
                 </div>
                 <div class="message-log__copy" :style="textStyle(row.textStyle)">
@@ -220,16 +233,18 @@ export default {
                         :title="row.speaker">
                         <message-text-content :text="row.speakerDisplay || row.speaker"></message-text-content>
                     </div>
-                    <div v-else class="text-caption text-grey">
+                    <div v-else class="text-caption text-medium-emphasis">
                         {{ row.type === "message" ? t("messageLog.narration") : row.type }}
                     </div>
                     <message-text-content :text="row.text"></message-text-content>
                 </div>
             </div>
         </div>
-        <p v-if="rows.length === 0" class="pa-2 text-body-small text-grey">
-            {{ t("messageLog.empty") }}
-        </p>
+        <empty-hint
+            v-if="rows.length === 0"
+            :text="t('messageLog.empty')"
+            icon="mdi-message-off-outline">
+        </empty-hint>
     </div>
 
     <v-dialog v-model="confirmClear" max-width="380">

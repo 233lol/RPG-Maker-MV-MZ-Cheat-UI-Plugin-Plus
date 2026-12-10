@@ -10,6 +10,7 @@ export default {
     <v-data-table
         v-if="tableHeaders"
         density="compact"
+        :no-data-text="t('common.noData')"
         :headers="tableHeaders"
         :items="editingItems"
         hide-default-footer>
@@ -130,6 +131,8 @@ export default {
   },
 
   methods: {
+    t,
+
     onDataChange() {
       if (!Array.isArray(this.editingItems)) return;
       this.$emit("change", this.editingItems);

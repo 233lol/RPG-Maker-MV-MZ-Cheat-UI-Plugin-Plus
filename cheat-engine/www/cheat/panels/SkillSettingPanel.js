@@ -1,6 +1,7 @@
 // @ts-check
 import PaginationFooter from "../components/PaginationFooter.js";
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
 import SearchField from "../components/SearchField.js";
 import { markRaw } from "../libs/vue.js";
 import { getPageCount } from "../js/PaginationHelper.js";
@@ -19,104 +20,102 @@ export default {
 
   mixins: [gameDataWatcherMixin, panelStateMixin],
 
-  components: { PaginationFooter, RefreshButton, SearchField },
+  components: { PaginationFooter, PanelHeader, RefreshButton, SearchField },
 
   template: `
-<v-card flat class="ma-0 pa-0">
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('nav.skill')"
+        icon="mdi-lightning-bolt">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
+        </template>
+    </panel-header>
+
     <v-tabs
         v-model="selectedTab"
-        bg-color="grey-darken-3"
+        color="primary"
         show-arrows>
         <v-tab
             v-for="actor in actors"
             :key="actor.id"
             :value="actor.id">
-            {{actor.name}}
+            {{ actor.name }}
         </v-tab>
     </v-tabs>
-    <v-window
-        v-model="selectedTab">
+    <v-window v-model="selectedTab" class="mt-2">
         <v-window-item
             v-for="actor in actors"
             :key="actor.id"
             :value="actor.id">
-            <v-card
-                flat
-                class="ma-0">
-                <v-card-actions
-                    class="pa-0">
-                    <v-checkbox
-                        v-model="actor.onlyLearned"
-                        density="compact"
-                        hide-details
-                        :label="t('skill.onlyLearned')"
-                        @update:model-value="clampActorPage(actor)">
-                    </v-checkbox>
-                    <v-spacer></v-spacer>
-                    <refresh-button
-                        variant="elevated"
-                        @click="initializeVariables">
-                    </refresh-button>
-                </v-card-actions>
-
+            <div class="cheat-toolbar">
                 <search-field
                     v-model="actor.skillSearch"
                     :label="t('skill.searchPlaceholder')"
-                    field-class=""
+                    field-class="flex-grow-1"
                     @update:model-value="clampActorPage(actor)">
                 </search-field>
-
-                <v-data-table
+                <v-checkbox
+                    v-model="actor.onlyLearned"
                     density="compact"
-                    :headers="skillHeaders"
-                    :items="getFilteredSkills(actor)"
-                    v-model:page="actor.pagination.page"
-                    v-model:items-per-page="actor.pagination.itemsPerPage"
-                    :items-per-page-options="itemsPerPageOptions"
-                    :no-data-text="t('skill.noMatch')"
-                    class="mt-2">
-                    <template #header.isLearned="{ column }">
-                        <span class="text-no-wrap">{{ column.title }}</span>
-                    </template>
-                    <template #item.isLearned="{ item }">
-                        <v-icon
-                            size="small"
-                            :color="item.isLearned ? 'green' : 'grey darken-2'">
-                            {{item.isLearned ? 'mdi-check-circle' : 'mdi-circle-outline'}}
-                        </v-icon>
-                    </template>
-                    <template #item.actions="{ item }">
-                        <v-btn
-                            v-if="item.isLearned"
-                            size="small"
-                            color="error"
-                            @click="removeSkill(actor, item)"
-                            class="ma-0">
-                            <v-icon size="small">mdi-close</v-icon>
-                            <span class="ml-1">{{ t("skill.remove") }}</span>
-                        </v-btn>
-                        <v-btn
-                            v-else
-                            size="small"
-                            color="success"
-                            @click="addSkill(actor, item)"
-                            class="ma-0">
-                            <v-icon size="small">mdi-plus</v-icon>
-                            <span class="ml-1">{{ t("skill.add") }}</span>
-                        </v-btn>
-                    </template>
-                    <template #bottom>
-                        <pagination-footer
-                            v-model:page="actor.pagination.page"
-                            v-model:items-per-page="actor.pagination.itemsPerPage"
-                            :total="totalCountFor(actor)"
-                            :page-count="pageCountFor(actor)"
-                            :items-per-page-options="[5, 10, 15, 20]"
-                            @jump="(page) => jumpToPage(actor, page)">
-                        </pagination-footer>
-                    </template>
-                </v-data-table>
-            </v-card>
+                    hide-details
+                    :label="t('skill.onlyLearned')"
+                    @update:model-value="clampActorPage(actor)">
+                </v-checkbox>
+            </div>
+
+            <v-data-table
+                density="compact"
+                :headers="skillHeaders"
+                :items="getFilteredSkills(actor)"
+                v-model:page="actor.pagination.page"
+                v-model:items-per-page="actor.pagination.itemsPerPage"
+                :items-per-page-options="itemsPerPageOptions"
+                :no-data-text="t('skill.noMatch')">
+                <template #header.isLearned="{ column }">
+                    <span class="text-no-wrap">{{ column.title }}</span>
+                </template>
+                <template #item.isLearned="{ item }">
+                    <v-icon
+                        size="small"
+                        :color="item.isLearned ? 'success' : 'grey'">
+                        {{ item.isLearned ? 'mdi-check-circle' : 'mdi-circle-outline' }}
+                    </v-icon>
+                </template>
+                <template #item.actions="{ item }">
+                    <v-btn
+                        v-if="item.isLearned"
+                        size="x-small"
+                        variant="tonal"
+                        color="error"
+                        @click="removeSkill(actor, item)">
+                        <v-icon size="small">mdi-close</v-icon>
+                        <span class="ml-1">{{ t("skill.remove") }}</span>
+                    </v-btn>
+                    <v-btn
+                        v-else
+                        size="x-small"
+                        variant="tonal"
+                        color="success"
+                        @click="addSkill(actor, item)">
+                        <v-icon size="small">mdi-plus</v-icon>
+                        <span class="ml-1">{{ t("skill.add") }}</span>
+                    </v-btn>
+                </template>
+                <template #bottom>
+                    <pagination-footer
+                        v-model:page="actor.pagination.page"
+                        v-model:items-per-page="actor.pagination.itemsPerPage"
+                        :total="totalCountFor(actor)"
+                        :page-count="pageCountFor(actor)"
+                        :items-per-page-options="[5, 10, 15, 20]"
+                        @jump="(page) => jumpToPage(actor, page)">
+                    </pagination-footer>
+                </template>
+            </v-data-table>
         </v-window-item>
     </v-window>
 </v-card>

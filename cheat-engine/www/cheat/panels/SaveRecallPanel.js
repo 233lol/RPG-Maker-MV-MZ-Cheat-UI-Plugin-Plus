@@ -1,6 +1,8 @@
 // @ts-check
 import PaginationFooter from "../components/PaginationFooter.js";
 import RefreshButton from "../components/RefreshButton.js";
+import PanelHeader from "../components/PanelHeader.js";
+import SectionCard from "../components/SectionCard.js";
 import SearchField from "../components/SearchField.js";
 import { KEY_VALUE_STORAGE } from "../js/KeyValueStorage.js";
 import { isGameReady, requireGameReady } from "../js/GameState.js";
@@ -14,108 +16,122 @@ export default {
 
   mixins: [tablePanelMixin, gameDataWatcherMixin],
 
-  components: { PaginationFooter, RefreshButton, SearchField },
+  components: {
+    PaginationFooter,
+    PanelHeader,
+    RefreshButton,
+    SearchField,
+    SectionCard,
+  },
 
   template: `
-<v-card flat class="ma-0 pa-0">
-    <v-card-subtitle class="ma-0 pa-0">{{ t("saveRecall.saveCurrent") }}</v-card-subtitle>
-    <span class="text-body-medium text-green-darken-1">{{ t("saveRecall.mapLabel") }} : {{ currentMapName }}</span>
-    <v-text-field
-        ref="locationAliasField"
-        :label="t('saveRecall.alias')"
-        v-model="locationAliasInput"
-        hide-details
-        @keydown="onLocationAliasKeyDown"
-        @focus="$event.target.select()"
-        @keydown.stop>
-        <template #append>
-            <v-tooltip
-                location="bottom">
-                <template #activator="{ props }">
-                    <v-btn
-                        class="mt-n1"
-                        color="teal"
-                        size="x-small"
-                        icon
-                        v-bind="props"
-                        @click="onAddLocation">
-                        <v-icon>mdi-plus</v-icon>
-                    </v-btn>
-                </template>
-                <span>{{ t("saveRecall.saveCurrent") }}</span>
-            </v-tooltip>
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('nav.saveLocation')"
+        icon="mdi-map-marker-plus">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeVariables">
+            </refresh-button>
         </template>
-    </v-text-field>
+    </panel-header>
 
-    <v-card-subtitle class="ma-0 pa-0 mt-5">{{ t("saveRecall.searchSaved") }}</v-card-subtitle>
-    <v-data-table
-        v-if="tableHeaders"
-        class="mt-2"
-        density="compact"
-        :headers="tableHeaders"
-        :items="filteredTableItems"
-         v-model:page="pagination.page"
-         v-model:items-per-page="pagination.itemsPerPage"
-         :items-per-page-options="itemsPerPageOptions">
-        <template #top>
-            <div class="d-flex align-center">
-                <search-field v-model="search"></search-field>
-                <refresh-button
-                    btn-class="ml-2"
-                    @click="initializeVariables">
-                </refresh-button>
-            </div>
-        </template>
-        <template
-            #item.coord="{ item }">
-            {{ item.coord.x }}, {{ item.coord.y }}
-        </template>
-        <template
-            #item.actions="{ item }">
-             
-            <v-tooltip
-                location="bottom">
-                <template #activator="{ props }">
-                    <v-btn
-                        color="green"
-                        size="x-small"
-                        icon
-                        v-bind="props"
-                        @click="teleportLocation(item.mapId, item.coord.x, item.coord.y)">
-                        <v-icon size="small">mdi-map-marker</v-icon>
-                    </v-btn>
-                </template>
-                <span>{{ t("saveRecall.teleport") }}</span>
-            </v-tooltip>
-            
-            
-            <v-tooltip
-                location="bottom">
-                <template #activator="{ props }">
-                    <v-btn
-                        color="red"
-                        class="ml-2"
-                        size="x-small"
-                        icon
-                        v-bind="props"
-                        @click="removeLocation(item.locationIndex)">
-                        <v-icon size="small">mdi-delete</v-icon>
-                    </v-btn>
-                </template>
-                <span>{{ t("saveRecall.delete") }}</span>
-            </v-tooltip>
-        </template>
-         <template #bottom>
-             <pagination-footer
-                 v-model:page="pagination.page"
-                 v-model:items-per-page="pagination.itemsPerPage"
-                 :total="totalCount"
-                 :page-count="pageCount"
-                 :items-per-page-options="[5, 10, 15, 20]"
-                 @jump="jumpToPage">
-             </pagination-footer>
-         </template>
-    </v-data-table>
+    <section-card
+        :title="t('saveRecall.saveCurrent')"
+        icon="mdi-map-marker-radius-outline">
+        <div class="d-flex align-center mb-2">
+            <v-icon color="success" size="small" class="mr-2">mdi-map-marker</v-icon>
+            <span class="text-body-medium">{{ t("saveRecall.mapLabel") }} : {{ currentMapName }}</span>
+        </div>
+        <v-text-field
+            ref="locationAliasField"
+            :label="t('saveRecall.alias')"
+            v-model="locationAliasInput"
+            hide-details
+            @keydown="onLocationAliasKeyDown"
+            @focus="$event.target.select()"
+            @keydown.stop>
+            <template #append>
+                <v-tooltip location="bottom">
+                    <template #activator="{ props }">
+                        <v-btn
+                            color="primary"
+                            variant="tonal"
+                            size="x-small"
+                            icon
+                            v-bind="props"
+                            @click="onAddLocation">
+                            <v-icon>mdi-plus</v-icon>
+                        </v-btn>
+                    </template>
+                    <span>{{ t("saveRecall.saveCurrent") }}</span>
+                </v-tooltip>
+            </template>
+        </v-text-field>
+    </section-card>
+
+    <section-card
+        :title="t('saveRecall.searchSaved')"
+        icon="mdi-map-search-outline"
+        flush>
+        <div class="cheat-toolbar" style="padding: 6px 10px 0;">
+            <search-field v-model="search" class="flex-grow-1"></search-field>
+        </div>
+        <v-data-table
+            v-if="tableHeaders"
+            density="compact"
+            :no-data-text="t('common.noData')"
+            :headers="tableHeaders"
+            :items="filteredTableItems"
+            v-model:page="pagination.page"
+            v-model:items-per-page="pagination.itemsPerPage"
+            :items-per-page-options="itemsPerPageOptions">
+            <template #item.coord="{ item }">
+                {{ item.coord.x }}, {{ item.coord.y }}
+            </template>
+            <template #item.actions="{ item }">
+                <v-tooltip location="bottom">
+                    <template #activator="{ props }">
+                        <v-btn
+                            color="success"
+                            variant="text"
+                            size="x-small"
+                            icon
+                            v-bind="props"
+                            @click="teleportLocation(item.mapId, item.coord.x, item.coord.y)">
+                            <v-icon size="small">mdi-map-marker</v-icon>
+                        </v-btn>
+                    </template>
+                    <span>{{ t("saveRecall.teleport") }}</span>
+                </v-tooltip>
+                <v-tooltip location="bottom">
+                    <template #activator="{ props }">
+                        <v-btn
+                            color="error"
+                            variant="text"
+                            size="x-small"
+                            icon
+                            v-bind="props"
+                            @click="removeLocation(item.locationIndex)">
+                            <v-icon size="small">mdi-delete</v-icon>
+                        </v-btn>
+                    </template>
+                    <span>{{ t("saveRecall.delete") }}</span>
+                </v-tooltip>
+            </template>
+            <template #bottom>
+                <pagination-footer
+                    v-model:page="pagination.page"
+                    v-model:items-per-page="pagination.itemsPerPage"
+                    :total="totalCount"
+                    :page-count="pageCount"
+                    :items-per-page-options="[5, 10, 15, 20]"
+                    @jump="jumpToPage">
+                </pagination-footer>
+            </template>
+        </v-data-table>
+    </section-card>
 </v-card>
     `,
 

@@ -1,5 +1,7 @@
 // @ts-check
 import SearchField from "../components/SearchField.js";
+import PanelHeader from "../components/PanelHeader.js";
+import RefreshButton from "../components/RefreshButton.js";
 import { MapEventClassifier } from "../js/map-event/classifier.js";
 import {
   SELF_SWITCH_KEYS,
@@ -54,13 +56,24 @@ function getSharedSettingsStorage() {
 export default {
   name: "MapEventPanel",
 
-  components: { SearchField },
+  components: { PanelHeader, RefreshButton, SearchField },
 
   template: `
-<v-card flat class="ma-0 pa-0">
+<v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header
+        :title="t('nav.mapEvent')"
+        icon="mdi-map-search">
+        <template #actions>
+            <refresh-button
+                variant="text"
+                @click="initializeMapDisplay">
+            </refresh-button>
+        </template>
+    </panel-header>
+
     <v-row class="mb-2 pa-0">
         <v-col cols="12">
-            <div class="d-flex align-center flex-wrap ga-2">
+            <div class="cheat-toolbar cheat-toolbar--flush">
                 <v-select
                     v-model="viewMode"
                     :items="viewModeItems"
@@ -170,11 +183,11 @@ export default {
     <v-card
         v-if="viewMode === 'realistic' && selectedMarker"
         variant="tonal"
-        class="mt-2 mb-2">
+        class="panel-section mt-2 mb-2">
         <div class="d-flex align-center flex-wrap ga-2 pa-2">
             <v-icon size="small" color="primary">mdi-map-marker</v-icon>
             <span class="text-body-medium">{{ selectedMarkerTitle }}</span>
-            <span class="text-caption text-grey">
+            <span class="text-caption text-medium-emphasis">
                 {{ t("mapEvent.selectedHint") }}
             </span>
             <v-spacer></v-spacer>
@@ -184,7 +197,7 @@ export default {
         </div>
     </v-card>
 
-    <v-card variant="tonal" class="mb-2">
+    <v-card variant="tonal" class="panel-section mb-2">
         <div class="d-flex align-center flex-wrap ga-3 pa-2">
             <v-checkbox
                 v-model="minimap.enabled"
@@ -272,49 +285,42 @@ export default {
         </v-col>
     </v-row>
 
-    <v-row class="mb-0 pa-0">
-        <v-col cols="12" md="4">
-            <v-checkbox
-                v-if="viewMode === 'radar'"
-                v-model="limitedView"
-                :label="t('mapEvent.limitedView')"
-                color="primary"
-                hide-details>
-            </v-checkbox>
-        </v-col>
-        <v-col cols="12" md="4">
-            <v-text-field
-                v-model="currentMapId"
-                :label="t('mapEvent.currentMapId')"
-                readonly
-                hide-details>
-            </v-text-field>
-        </v-col>
-        <v-col cols="12" md="4">
-            <v-text-field
-                v-model="readInterval"
-                :label="t('mapEvent.readInterval')"
-                hide-details
-                @change="onReadIntervalChange"
-                @keydown.stop>
-            </v-text-field>
-        </v-col>
-    </v-row>
-
-    <v-row class="mb-0 pa-0">
-        <v-col cols="12">
-            <v-btn
-                size="small"
-                color="indigo"
-                prepend-icon="mdi-wrench"
-                @click="openEventTools">
-                {{ t("mapEvent.eventTools") }}
-            </v-btn>
-            <span class="text-body-small text-grey-lighten-1 ml-3">
-                {{ t("mapEvent.eventToolsHint") }}
-            </span>
-        </v-col>
-    </v-row>
+    <div class="cheat-toolbar cheat-toolbar--flush mb-1">
+        <v-checkbox
+            v-if="viewMode === 'radar'"
+            v-model="limitedView"
+            :label="t('mapEvent.limitedView')"
+            color="primary"
+            hide-details>
+        </v-checkbox>
+        <v-text-field
+            v-model="currentMapId"
+            :label="t('mapEvent.currentMapId')"
+            readonly
+            hide-details
+            style="max-width: 168px;">
+        </v-text-field>
+        <v-text-field
+            v-model="readInterval"
+            :label="t('mapEvent.readInterval')"
+            hide-details
+            style="max-width: 168px;"
+            @change="onReadIntervalChange"
+            @keydown.stop>
+        </v-text-field>
+        <v-spacer></v-spacer>
+        <v-btn
+            size="small"
+            color="primary"
+            variant="tonal"
+            prepend-icon="mdi-wrench"
+            @click="openEventTools">
+            {{ t("mapEvent.eventTools") }}
+        </v-btn>
+    </div>
+    <div class="text-body-small text-medium-emphasis mb-2">
+        {{ t("mapEvent.eventToolsHint") }}
+    </div>
 
     <v-dialog v-model="eventTools.show" max-width="640">
         <v-card
@@ -322,10 +328,10 @@ export default {
             @keyup.stop
             @keypress.stop>
             <v-card-title class="d-flex align-center">
-                <v-icon class="mr-2">mdi-wrench</v-icon>
-                <span class="text-title-large">{{ t("mapEvent.eventToolsTitle") }}</span>
+                <v-icon class="mr-2" size="small">mdi-wrench</v-icon>
+                <span class="text-title-medium">{{ t("mapEvent.eventToolsTitle") }}</span>
                 <v-spacer></v-spacer>
-                <v-btn icon size="small" @click="eventTools.show = false">
+                <v-btn icon size="small" variant="text" @click="eventTools.show = false">
                     <v-icon>mdi-close</v-icon>
                 </v-btn>
             </v-card-title>
@@ -343,12 +349,12 @@ export default {
 
                 <div
                     v-if="selectedEventOption"
-                    class="text-body-small text-grey-lighten-1 mt-1">
+                    class="text-body-small text-medium-emphasis mt-1">
                     {{ t("mapEvent.eventInfo", { id: selectedEventOption.id, name: selectedEventOption.name, x: selectedEventOption.x, y: selectedEventOption.y }) }}
                 </div>
                 <div
                     v-else
-                    class="text-body-small text-grey-lighten-1 mt-1">
+                    class="text-body-small text-medium-emphasis mt-1">
                     {{ t("mapEvent.eventListEmpty") }}
                 </div>
 
@@ -384,13 +390,13 @@ export default {
                 <div class="d-flex align-center mt-2">
                     <v-btn
                         size="small"
-                        color="teal"
+                        color="primary"
                         prepend-icon="mdi-play"
                         :disabled="!eventTools.commonEventId"
                         @click="runCommonEvent">
                         {{ t("mapEvent.runCommonEvent") }}
                     </v-btn>
-                    <span class="text-body-small text-grey-lighten-1 ml-3">
+                    <span class="text-body-small text-medium-emphasis ml-3">
                         {{ t("mapEvent.commonEventHint") }}
                     </span>
                 </div>
@@ -404,7 +410,7 @@ export default {
                     {{ t("common.close") }}
                 </v-btn>
                 <v-btn
-                    color="deep-purple"
+                    color="warning"
                     :disabled="!eventTools.selectedEventId"
                     @click="confirmTriggerSelectedEvent">
                     {{ t("mapEvent.triggerEvent") }}
@@ -561,7 +567,8 @@ export default {
 
     canvasStyle() {
       return {
-        border: "1px solid #ccc",
+        border: "1px solid rgba(var(--v-theme-on-surface), 0.25)",
+        borderRadius: "8px",
         backgroundColor: "#000",
         cursor:
           this.viewMode === "realistic"

@@ -6,4 +6,6 @@ export default createItemDatabasePanel({
   stateKey: "item",
   getItems: () => $dataItems,
   descTitleKey: "items.itemDesc",
+  titleKey: "nav.item",
+  icon: "mdi-flask-empty-plus",
 });
