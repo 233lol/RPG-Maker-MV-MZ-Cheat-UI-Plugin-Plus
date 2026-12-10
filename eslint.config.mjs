@@ -1,9 +1,14 @@
 // ESLint flat config.
 //
+// TypeScript sources under cheat-engine/src are type-checked by
+// `tsc -p tsconfig.json`. typescript-eslint currently refuses to load with
+// TypeScript 7, so ESLint covers the JS tooling/tests/preview and the MV/MZ
+// main.js bootstrap for now.
+//
 // RPG Maker injects a large number of globals at runtime ($gamePlayer,
 // DataManager, Game_Actor, ...). Enumerating them all would be brittle and
 // would fail on every new engine/plugin symbol, so `no-undef` is disabled for
-// the cheat sources. Real mistakes (unused variables, duplicate keys,
+// those classic scripts. Real mistakes (unused variables, duplicate keys,
 // unreachable code, ...) are still reported.
 import js from "@eslint/js";
 import globals from "globals";
@@ -29,10 +34,9 @@ export default [
       "mv/**",
       "mz/**",
       "*.zip",
-      "cheat-engine/www/cheat/libs/**",
-      "cheat-engine/www/cheat/css/**",
-      "cheat-engine/www/cheat/fonts/**",
-      "cheat-engine/www/cheat/version.js",
+      "cheat-engine/www/cheat/**",
+      "cheat-engine/src/libs/**",
+      "cheat-engine/src/version.ts",
       "assets/**",
     ],
   },
@@ -49,19 +53,6 @@ export default [
     languageOptions: {
       globals: {
         ...globals.browser,
-      },
-    },
-    rules: {
-      "no-undef": "off",
-    },
-  },
-  {
-    files: ["cheat-engine/www/cheat/**/*.js"],
-    languageOptions: {
-      globals: {
-        ...globals.browser,
-        // RPG Maker runtime globals are intentionally not listed: see the
-        // header comment.
       },
     },
     rules: {

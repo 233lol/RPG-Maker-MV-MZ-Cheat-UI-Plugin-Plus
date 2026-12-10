@@ -1,11 +1,17 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import AboutPanel from "../../cheat-engine/www/cheat/panels/AboutPanel.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 import { collectAboutInfo } from "../../cheat-engine/www/cheat/js/about/AboutInfo.js";
 import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 import * as BuildVersion from "../../cheat-engine/www/cheat/version.js";
+
+const ABOUT_TEMPLATE = readFileSync(
+  new URL("../../cheat-engine/src/panels/AboutPanel.vue", import.meta.url),
+  "utf8",
+);
 
 const originalAlertHandler = Alert.handler;
 const alerts = [];
@@ -145,6 +151,6 @@ test("AboutPanel.reportCopy：成功 / 失败分别提示", () => {
 test("AboutPanel：组件声明包含刷新按钮与模板入口", () => {
   assert.ok(AboutPanel.components.RefreshButton);
   assert.ok(AboutPanel.components.PanelHeader);
-  assert.match(AboutPanel.template, /:title="t\('about\.title'\)"/);
-  assert.match(AboutPanel.template, /@click="copyDiagnostics"/);
+  assert.match(ABOUT_TEMPLATE, /:title="t\('about\.title'\)"/);
+  assert.match(ABOUT_TEMPLATE, /@click="copyDiagnostics"/);
 });

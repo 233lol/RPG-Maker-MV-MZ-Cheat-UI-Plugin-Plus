@@ -1,10 +1,9 @@
 // Minimal ambient declarations for the RPG Maker MV/MZ runtime.
 //
-// The cheat sources are plain JavaScript checked with `// @ts-check`.
-// RPG Maker injects most of these symbols at runtime, so they are not real
-// imports. Keep the declarations intentionally loose: the goal is to let
-// TypeScript validate the logic inside the helper modules, not to model the
-// whole engine.
+// The cheat sources are TypeScript and never import these symbols: RPG Maker
+// injects them at runtime. Keep the declarations intentionally loose: the goal
+// is to let TypeScript validate the logic inside the helper modules, not to
+// model the whole engine.
 
 declare var Utils: any;
 declare var DataManager: any;

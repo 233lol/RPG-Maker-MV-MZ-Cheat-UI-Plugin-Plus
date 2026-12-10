@@ -1,6 +1,6 @@
 hash  := $(shell git rev-parse --short HEAD)
 type  := mv mz
-verfn := cheat-engine/www/cheat/version.js
+verfn := cheat-engine/src/version.ts
 shiki := cheat-engine/www/cheat/libs/shiki.bundle.mjs
 vue   := cheat-engine/www/cheat/libs/vue.js
 vuetify := cheat-engine/www/cheat/libs/vuetify.js
@@ -16,7 +16,7 @@ mdifonts := cheat-engine/www/cheat/fonts/materialdesignicons-webfont.woff2
 # 打包侧（tools/pack.mjs）只排除 .gitkeep、Thumbs.db 等明确的垃圾文件，
 # 其余点文件照常打进 zip。
 rwildcard = $(foreach e,$(wildcard $(1)*),$(call rwildcard,$(e)/,$2) $(filter $(subst *,%,$2),$e))
-src := $(call rwildcard,cheat-engine/www/cheat/,*) $(call rwildcard,cheat-engine/www/_cheat_initialize/,*)
+src := $(call rwildcard,cheat-engine/src/,*) $(call rwildcard,cheat-engine/www/cheat/,*) $(call rwildcard,cheat-engine/www/_cheat_initialize/,*)
 
 # 默认生产构建；`make dev` 会以 VUE=dev 覆盖，仅在打包期间使用开发构建
 VUE ?= prod
@@ -57,10 +57,12 @@ $(vuetifycss) $(mdicss) $(mdifonts):
 # 使 Makefile 在 cmd.exe 与 POSIX shell 下都能工作
 clean:
 	node tools/clean.mjs "*.zip" "*-latest.zip" "$(verfn)" "$(shiki)" "$(vuetify)" "$(vue)" "$(vuetifycss)" "$(mdicss)" "cheat-engine/www/cheat/fonts/materialdesignicons-webfont.*"
+	node tools/build-cheat.mjs clean
 
 # tools/pack.mjs prefixes MV archives with www/ and leaves MZ archives at the
 # root, so both can be extracted directly into the game root directory.
 %-$(hash).zip: $(src) $(verfn) ui-vendor $(vuetifycss) $(mdicss) $(mdifonts)
+	node tools/build-cheat.mjs $(if $(filter dev,$(VUE)),dev)
 	node tools/pack.mjs $* $@
 	node tools/link-latest.mjs $@ $*-latest.zip
 

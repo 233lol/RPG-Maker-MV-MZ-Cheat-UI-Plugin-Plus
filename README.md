@@ -118,7 +118,8 @@ make clean
 pnpm run lint          # ESLint
 pnpm run format        # Prettier 自动格式化
 pnpm run format:check  # 只检查格式（CI 使用）
-pnpm run typecheck     # TypeScript 检查带 // @ts-check 的 JS 文件
+pnpm run typecheck     # TypeScript 类型检查：tsc（.ts）+ vue-tsc（.vue 脚本/模板）
+pnpm run build:cheat   # 把 src 源码逐文件转译到 www/cheat（构建产物）
 pnpm run test:unit     # node --test 单测（纯函数 / 设置迁移 / 启动入口），不需要游戏 / nwjs-sdk
 pnpm run test:coverage # 查看覆盖率报告（Node.js >= 22.8）
 pnpm run test:coverage:check # 覆盖率门槛（CI 使用）
@@ -126,11 +127,13 @@ pnpm run test:packaging # 压缩包结构测试，需要先 make 生成 vendor �
 make check             # lint + format:check + test:unit + typecheck
 ```
 
+Vue 组件使用单文件组件（`.vue`，Options API）：`<template>` 在构建时由 `@vue/compiler-sfc` 编译成 render 函数，样式仍集中在 `css/main.css`；`.vue` 的脚本与模板由 `vue-tsc` 检查（隔离的 TypeScript 6 API，见 `tools/vue-typecheck/`）。
+
 代码风格配置见 `.editorconfig`、`.prettierrc.json`、`eslint.config.mjs`。RPG Maker 在运行时注入大量全局变量（`$gamePlayer`、`DataManager` 等），因此作弊源码关闭了 `no-undef`，其余推荐规则仍然启用。
 
 单元测试除纯函数外，还会用 `node:vm` 执行 classic script 形式的 `cheat/init/import.js`，覆盖低版本 NW.js 提示、ResizeObserver 循环错误过滤与重复加载保护；地图事件面板「只写设置文件、不碰 localStorage」也有独立回归用例。
 
-共享文案（搜索、分页、刷新、导航名称等）集中在 `cheat-engine/www/cheat/js/strings.js`，通过 `t("common.search")` 读取；面板内的一次性游戏名词仍保留在各自模板中，避免为改一个词引入额外间接层。
+共享文案（搜索、分页、刷新、导航名称等）集中在 `cheat-engine/src/js/strings.ts`，通过 `t("common.search")` 读取；面板内的一次性游戏名词仍保留在各自模板中，避免为改一个词引入额外间接层。
 
 构建产物位于项目根目录：
 - `mv-<commit-hash>.zip` / `mz-<commit-hash>.zip`
@@ -155,8 +158,8 @@ MV 游戏的可执行文件所在目录下是 `www/`，而 MZ 游戏直接以 `j
 | `pnpm run vendor:shiki:dev` | `cheat-engine/www/cheat/libs/shiki.bundle.mjs` | 同上但未压缩且内联 sourcemap（排查问题时用） |
 | `pnpm run vendor:vuetify` | `cheat-engine/www/cheat/libs/vuetify.js` | Vuetify 4 ESM（esbuild 打包，生产压缩） |
 | `pnpm run vendor:vuetify:dev` | `cheat-engine/www/cheat/libs/vuetify.js` | 同上但未压缩（Vuetify 堆栈可读，排查问题时用） |
-| `pnpm run vendor:vue` | `cheat-engine/www/cheat/libs/vue.js` | 复制生产构建 `vue.esm-browser.prod.js`（更快） |
-| `pnpm run vendor:vue:dev` | `cheat-engine/www/cheat/libs/vue.js` | 复制开发构建 `vue.esm-browser.js`（有告警 + Devtools，排查问题时用） |
+| `pnpm run vendor:vue` | `cheat-engine/www/cheat/libs/vue.js` | 复制 runtime-only 生产构建 `vue.runtime.esm-browser.prod.js`（SFC 模板已预编译） |
+| `pnpm run vendor:vue:dev` | `cheat-engine/www/cheat/libs/vue.js` | 复制 runtime-only 开发构建（有告警 + Devtools，排查问题时用） |
 | `pnpm run vendor:assets` | `css/vuetify.css`, `css/materialdesignicons.css`, `fonts/*` | 从 npm 包复制 CSS 和字体 |
 | `pnpm run vendor:libs` | - | 运行 `vendor:vuetify` + `vendor:vue` + `vendor:assets` |
 
@@ -202,35 +205,37 @@ pnpm test:mz        # 只测 MZ
 
 | 路径 | 说明 |
 |---|---|
-| `cheat-engine/www/cheat/` | Cheat UI 源码 (Vue 3 + Vuetify 4, ES Module) |
-| `cheat-engine/www/cheat/panels/` | 各功能面板组件 |
-| `cheat-engine/www/cheat/components/` | 通用 UI 组件（`SearchField`、`RefreshButton`、`PaginationFooter` 等） |
-| `cheat-engine/www/cheat/components/PaginationFooter.js` | 统一分页栏（每页条数 / 范围 / 页码 / 跳转） |
-| `cheat-engine/www/cheat/js/` | 工具函数 / Cheat API |
-| `cheat-engine/www/cheat/js/SettingsPath.js` | MV/MZ 设置目录与旧目录迁移 |
-| `cheat-engine/www/cheat/js/LockService.js` | 全局开关 / 变量锁定服务 |
-| `cheat-engine/www/cheat/js/AtomicFile.js` | 原子写入 JSON / 文本文件 |
-| `cheat-engine/www/cheat/js/GameState.js` | 游戏数据就绪检查 |
-| `cheat-engine/www/cheat/js/PaginationHelper.js` | 统一分页计算（含“全部”） |
-| `cheat-engine/www/cheat/js/strings.js` | 共享 UI 文案 + 多语言入口（`t()` / `formatNumber()` / `formatDateTime()`） |
-| `cheat-engine/www/cheat/js/locales/` | 简体中文 / English / 日本語 文案表（支持 `{count}` 复数） |
-| `cheat-engine/www/cheat/js/LocaleService.js` | 语言检测与持久化 |
-| `cheat-engine/www/cheat/js/PanelState.js` | 面板筛选 / 分页状态持久化与 mixin |
-| `cheat-engine/www/cheat/js/GameDataState.js` | 统一游戏数据变化事件 |
-| `cheat-engine/www/cheat/js/GameDataWatcher.js` | 面板自动刷新 mixin |
-| `cheat-engine/www/cheat/js/save-backup/` | 存档时间机器拆分模块（格式 / 编解码 / 索引 / 导入导出 / 设置） |
-| `cheat-engine/www/cheat/js/actor/` | 角色 / 队伍 / 装备编辑的纯逻辑模块 |
-| `cheat-engine/www/cheat/js/global-object/` | 全局变量拆分模块（名称 / 格式化 / 编辑 / 扫描） |
-| `cheat-engine/www/cheat/js/game-system/` | 游戏统计读取 / 写入（时长 / 步数 / 次数 / 金钱） |
-| `cheat-engine/www/cheat/js/map-event/` | 地图事件识别规则与事件工具（独立开关 / 公共事件） |
-| `cheat-engine/www/cheat/js/ClickGuard.js` | 作弊 UI / 弹层点击拦截 |
-| `cheat-engine/www/cheat/init/` | 插件入口 & 初始化 |
-| `cheat-engine/www/cheat/libs/` | 第三方库 (Vue, Vuetify, Shiki) |
+| `cheat-engine/src/` | Cheat UI 源码 (Vue 3 单文件组件 + Vuetify 4 + TypeScript) |
+| `cheat-engine/www/cheat/` | 构建产物（`tools/build-cheat.mjs` 从 `src/` 生成）+ 静态资源 |
+| `cheat-engine/src/panels/` | 各功能面板（`.vue` 单文件组件） |
+| `cheat-engine/src/components/` | 通用 UI 组件（`.vue`：`SearchField`、`RefreshButton`、`PaginationFooter` 等） |
+| `cheat-engine/src/components/PaginationFooter.vue` | 统一分页栏（每页条数 / 范围 / 页码 / 跳转） |
+| `cheat-engine/src/js/` | 工具函数 / Cheat API |
+| `cheat-engine/src/js/SettingsPath.ts` | MV/MZ 设置目录与旧目录迁移 |
+| `cheat-engine/src/js/LockService.ts` | 全局开关 / 变量锁定服务 |
+| `cheat-engine/src/js/AtomicFile.ts` | 原子写入 JSON / 文本文件 |
+| `cheat-engine/src/js/GameState.ts` | 游戏数据就绪检查 |
+| `cheat-engine/src/js/PaginationHelper.ts` | 统一分页计算（含“全部”） |
+| `cheat-engine/src/js/strings.ts` | 共享 UI 文案 + 多语言入口（`t()` / `formatNumber()` / `formatDateTime()`） |
+| `cheat-engine/src/js/locales/` | 简体中文 / English / 日本語 文案表（支持 `{count}` 复数） |
+| `cheat-engine/src/js/LocaleService.ts` | 语言检测与持久化 |
+| `cheat-engine/src/js/PanelState.ts` | 面板筛选 / 分页状态持久化与 mixin |
+| `cheat-engine/src/js/GameDataState.ts` | 统一游戏数据变化事件 |
+| `cheat-engine/src/js/GameDataWatcher.ts` | 面板自动刷新 mixin |
+| `cheat-engine/src/js/save-backup/` | 存档时间机器拆分模块（格式 / 编解码 / 索引 / 导入导出 / 设置） |
+| `cheat-engine/src/js/actor/` | 角色 / 队伍 / 装备编辑的纯逻辑模块 |
+| `cheat-engine/src/js/global-object/` | 全局变量拆分模块（名称 / 格式化 / 编辑 / 扫描） |
+| `cheat-engine/src/js/game-system/` | 游戏统计读取 / 写入（时长 / 步数 / 次数 / 金钱） |
+| `cheat-engine/src/js/map-event/` | 地图事件识别规则与事件工具（独立开关 / 公共事件） |
+| `cheat-engine/src/js/ClickGuard.ts` | 作弊 UI / 弹层点击拦截 |
+| `cheat-engine/src/init/` | 插件入口 & 初始化 |
+| `cheat-engine/www/cheat/libs/` | 第三方库 (Vue, Vuetify, Shiki，由 vendor 脚本生成) |
 | `cheat-engine/www/cheat/css/` | 样式文件 |
 | `cheat-engine/www/cheat/fonts/` | Material Design Icons 字体 |
 | `cheat-engine/www/_cheat_initialize/mv/` | MV 替换用 `main.js` |
 | `cheat-engine/www/_cheat_initialize/mz/` | MZ 替换用 `main.js` |
-| `tools/` | Vendor 构建脚本 |
+| `tools/` | Vendor 构建脚本、`build-cheat.mjs`（TS/Vue → 运行时 JS）、`pack.mjs`（打包）、`preview-server.mjs` |
+| `tools/vue-typecheck/` | 隔离的 `vue-tsc` + TypeScript 6 API 工作区（`.vue` 类型检查） |
 | `tools/preview-server.mjs` | 浏览器 UI 预览用的零依赖静态服务器（`pnpm preview`） |
 | `preview/` | 浏览器 UI 预览页与 mock 游戏数据（不打包进 MV/MZ 压缩包） |
 | `tests/` | nw.js 无头端到端测试（需要测试游戏与 nwjs-sdk） |
@@ -401,7 +406,7 @@ GitHub Actions 在推送到 `main`、`vue-3`（以及相关 `pull_request`）时
 1. `pnpm run lint`、`pnpm run format:check`
 2. `pnpm run test:unit`（纯函数单测）
 3. `pnpm run test:coverage:check`（覆盖率报告与最低门槛）
-4. `pnpm run typecheck`（`// @ts-check` 文件的 TypeScript 检查）
+4. `pnpm run typecheck`（`tsc` + `vue-tsc` 类型检查）
 5. `make` 构建 MV / MZ 压缩包
 6. `pnpm run test:packaging` 校验压缩包目录结构与入口路径
 

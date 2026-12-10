@@ -14,7 +14,9 @@ pnpm-workspace.yaml
 cheat-engine/www/cheat/libs/
 cheat-engine/www/cheat/css/
 cheat-engine/www/cheat/fonts/
-cheat-engine/www/cheat/version.js
+cheat-engine/www/cheat/**/*.js
+cheat-engine/src/version.ts
+cheat-engine/src/libs/
 
 # Vendored or generated assets are excluded from ESLint as well.
 assets/

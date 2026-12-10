@@ -43,6 +43,12 @@
 
 ### Changed
 
+- 源码整体迁移为 TypeScript：运行时源码从 `cheat-engine/www/cheat/` 移到 `cheat-engine/src/`，
+  新增 `tools/build-cheat.mjs` 把 `.ts` 与 `.vue` 逐文件编译到 `www/cheat/`（产物已 gitignore）；
+  Vue 组件改为单文件组件（`.vue`，Options API），模板在构建期编译为 render 函数，并切换到
+  runtime-only Vue 构建；`tsc` + `vue-tsc` 分别检查 TS 与 `.vue` 脚本/模板，
+  打包结构、运行时入口路径与既有单测保持不变。
+  严格模式（`noImplicitAny` / `strictNullChecks`）分阶段开启。
 - 统一界面风格：所有输入框 / 下拉框 / 多选框 / 文本域改为紧凑填充框（和搜索框一致），
   统一为 32px 高（10px 标签 + 12px 值）；布尔项默认使用复选框，开关表格行与游戏选项保留开关；
   按钮默认小号；分页栏的每页条数与跳转输入框统一压到 28px；标签页使用紧凑高度；

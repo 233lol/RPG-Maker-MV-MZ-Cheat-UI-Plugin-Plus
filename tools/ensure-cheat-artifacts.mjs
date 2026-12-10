@@ -33,7 +33,7 @@ function run(script, args = []) {
 
 const artifacts = [
   {
-    files: ["cheat-engine/www/cheat/version.js"],
+    files: ["cheat-engine/src/version.ts"],
     script: "gen-version.mjs",
     args: [getHash()],
   },

@@ -1,8 +1,11 @@
-// 按当前 commit hash + package.json 版本号生成 version.js（由 Makefile 调用，
+// 按当前 commit hash + package.json 版本号生成 version.ts（由 Makefile 调用，
 // 替代 POSIX `printf`）。内容未变化时不重写文件，避免无谓的 mtime 变化。
+// version.ts 是构建输入，`tools/build-cheat.mjs` 会把它转译成
+// cheat-engine/www/cheat/version.js 一起发布。
 import fs from "node:fs";
+import path from "node:path";
 
-const FILE = "cheat-engine/www/cheat/version.js";
+const FILE = "cheat-engine/src/version.ts";
 const PACKAGE_FILE = "package.json";
 const hash = process.argv[2];
 
@@ -35,8 +38,9 @@ try {
 }
 
 if (current === content) {
-  console.log(`version.js unchanged (${hash})`);
+  console.log(`version.ts unchanged (${hash})`);
 } else {
+  fs.mkdirSync(path.dirname(FILE), { recursive: true });
   fs.writeFileSync(FILE, content);
-  console.log(`version.js -> ${hash}`);
+  console.log(`version.ts -> ${hash}`);
 }

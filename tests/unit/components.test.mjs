@@ -1,5 +1,6 @@
 import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import PageJump from "../../cheat-engine/www/cheat/components/PageJump.js";
 import PaginationFooter from "../../cheat-engine/www/cheat/components/PaginationFooter.js";
@@ -11,6 +12,17 @@ import PanelErrorBoundary from "../../cheat-engine/www/cheat/components/PanelErr
 import PanelHeader from "../../cheat-engine/www/cheat/components/PanelHeader.js";
 import SectionCard from "../../cheat-engine/www/cheat/components/SectionCard.js";
 import EmptyHint from "../../cheat-engine/www/cheat/components/EmptyHint.js";
+
+function sourceTemplate(path) {
+  return readFileSync(
+    new URL(`../../cheat-engine/src/${path}`, import.meta.url),
+    "utf8",
+  );
+}
+
+const PANEL_HEADER_TEMPLATE = sourceTemplate("components/PanelHeader.vue");
+const SECTION_CARD_TEMPLATE = sourceTemplate("components/SectionCard.vue");
+const EMPTY_HINT_TEMPLATE = sourceTemplate("components/EmptyHint.vue");
 import AlertSnackbar from "../../cheat-engine/www/cheat/components/AlertSnackbar.js";
 import ConfirmDialog from "../../cheat-engine/www/cheat/components/ConfirmDialog.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
@@ -602,15 +614,15 @@ test("PanelHeader / SectionCard / EmptyHint：统一面板骨架的默认值", (
   assert.equal(PanelHeader.props.title.default, "");
   assert.equal(PanelHeader.props.icon.default, "");
   assert.equal(PanelHeader.props.subtitle.default, "");
-  assert.match(PanelHeader.template, /class="panel-header"/);
-  assert.match(PanelHeader.template, /<slot name="actions">/);
+  assert.match(PANEL_HEADER_TEMPLATE, /class="panel-header"/);
+  assert.match(PANEL_HEADER_TEMPLATE, /<slot name="actions">/);
 
   assert.equal(SectionCard.name, "SectionCard");
   assert.equal(SectionCard.props.flush.default, false);
-  assert.match(SectionCard.template, /class="panel-section"/);
-  assert.match(SectionCard.template, /panel-section__body--flush/);
+  assert.match(SECTION_CARD_TEMPLATE, /class="panel-section"/);
+  assert.match(SECTION_CARD_TEMPLATE, /panel-section__body--flush/);
 
   assert.equal(EmptyHint.name, "EmptyHint");
   assert.equal(EmptyHint.props.icon.default, "mdi-information-outline");
-  assert.match(EmptyHint.template, /class="empty-hint"/);
+  assert.match(EMPTY_HINT_TEMPLATE, /class="empty-hint"/);
 });

@@ -8,22 +8,21 @@ const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
-const cheatRoot = path.join(repoRoot, "cheat-engine", "www", "cheat");
+const srcRoot = path.join(repoRoot, "cheat-engine", "src");
 
-// Vendor bundles / generated version file are checked by their own build
-// tooling, not by the cheat source type-coverage guard.
+// Vendor 类型桩（libs/*.d.ts）与构建期生成的 version.ts 不算运行时源码。
 const IGNORED_PREFIXES = ["libs/"];
-const IGNORED_FILES = new Set(["version.js"]);
+const IGNORED_FILES = new Set(["version.ts"]);
 
-function collectJsFiles(dir) {
+function collectFiles(dir) {
   const files = [];
 
   for (const entry of readdirSync(dir)) {
     const full = path.join(dir, entry);
 
     if (statSync(full).isDirectory()) {
-      files.push(...collectJsFiles(full));
-    } else if (entry.endsWith(".js")) {
+      files.push(...collectFiles(full));
+    } else {
       files.push(full);
     }
   }
@@ -31,51 +30,73 @@ function collectJsFiles(dir) {
   return files;
 }
 
-function relativeToCheat(file) {
-  return path.relative(cheatRoot, file).split(path.sep).join("/");
+function relativeToSrc(file) {
+  return path.relative(srcRoot, file).split(path.sep).join("/");
 }
 
-test("源码类型覆盖：所有运行时 JS 都启用 @ts-check", () => {
-  const files = collectJsFiles(cheatRoot);
-  const missing = [];
+function isRuntimeSource(file) {
+  const rel = relativeToSrc(file);
 
-  for (const file of files) {
-    const rel = relativeToCheat(file);
+  return (
+    !IGNORED_FILES.has(rel) &&
+    !IGNORED_PREFIXES.some((prefix) => rel.startsWith(prefix)) &&
+    !rel.endsWith(".d.ts") &&
+    !rel.endsWith(".d.mts")
+  );
+}
 
-    if (IGNORED_FILES.has(rel)) {
-      continue;
-    }
-
-    if (IGNORED_PREFIXES.some((prefix) => rel.startsWith(prefix))) {
-      continue;
-    }
-
-    const source = readFileSync(file, "utf8");
-
-    if (!/^\s*\/\/\s*@ts-check\b/m.test(source)) {
-      missing.push(rel);
-    }
-  }
+test("源码类型覆盖：运行时源码全部是 .ts / .vue", () => {
+  const offenders = collectFiles(srcRoot)
+    .filter(isRuntimeSource)
+    .filter((file) => !file.endsWith(".ts") && !file.endsWith(".vue"))
+    .map(relativeToSrc);
 
   assert.deepEqual(
-    missing,
+    offenders,
     [],
-    `以下文件缺少 // @ts-check：\n${missing.join("\n")}`,
-  );
-});
-
-test("源码类型覆盖：jsconfig 包含 types/ 下的环境声明", () => {
-  const jsconfig = JSON.parse(
-    readFileSync(path.join(repoRoot, "jsconfig.json"), "utf8"),
+    `以下运行时源码不是 .ts / .vue：\n${offenders.join("\n")}`,
   );
 
   assert.ok(
-    jsconfig.include.includes("types/**/*.d.ts"),
-    "jsconfig.json 需要包含 types/**/*.d.ts",
+    collectFiles(srcRoot).filter(isRuntimeSource).length > 0,
+    "没有扫描到任何运行时源码",
+  );
+});
+
+test("源码类型覆盖：tsconfig 是纯 TS 配置且包含环境声明", () => {
+  const tsconfig = JSON.parse(
+    readFileSync(path.join(repoRoot, "tsconfig.json"), "utf8"),
+  );
+
+  assert.ok(
+    tsconfig.include.includes("types/**/*.d.ts"),
+    "tsconfig.json 需要包含 types/**/*.d.ts",
+  );
+  assert.ok(
+    tsconfig.include.includes("cheat-engine/src/**/*.ts"),
+    "tsconfig.json 需要包含 src 下的 TypeScript 源码",
+  );
+  assert.notEqual(
+    tsconfig.compilerOptions.allowJs,
+    true,
+    "源码已全部迁移为 TS，不应再通过 allowJs 混入 JS",
   );
   assert.equal(
-    jsconfig.compilerOptions.checkJs,
-    false,
-    "继续使用逐文件 @ts-check，避免未迁移的面板一次性报错",
+    tsconfig.compilerOptions.noEmit,
+    true,
+    "类型检查与产物构建分离：tsc 只做 noEmit 检查",
+  );
+
+  const vueTsconfig = JSON.parse(
+    readFileSync(path.join(repoRoot, "tsconfig.vue.json"), "utf8"),
+  );
+
+  assert.ok(
+    vueTsconfig.include.includes("cheat-engine/src/**/*.vue"),
+    "tsconfig.vue.json 需要包含 .vue，供 vue-tsc 检查脚本与模板",
+  );
+  assert.ok(
+    vueTsconfig.exclude.includes("types/vue-shims.d.ts"),
+    "vue-tsc 配置必须排除 *.vue 宽松声明，否则会绕过组件类型检查",
   );
 });

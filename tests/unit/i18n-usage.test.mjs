@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { parse } from "@vue/compiler-sfc";
 
 import zhCN from "../../cheat-engine/www/cheat/js/locales/zh-CN.js";
 import en from "../../cheat-engine/www/cheat/js/locales/en.js";
@@ -12,7 +13,9 @@ const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   "../..",
 );
-const cheatRoot = path.join(repoRoot, "cheat-engine", "www", "cheat");
+// 直接扫描源码：SFC 的模板在构建时会被编译成 render 函数，产物里已经没有
+// template 字面量；文案 / key 检查必须针对 .ts / .vue 源文件。
+const sourceRoot = path.join(repoRoot, "cheat-engine", "src");
 
 function collectFiles(dir) {
   const files = [];
@@ -23,7 +26,10 @@ function collectFiles(dir) {
     if (statSync(full).isDirectory()) {
       if (name === "libs" || name === "locales") continue;
       files.push(...collectFiles(full));
-    } else if (name.endsWith(".js")) {
+    } else if (
+      (name.endsWith(".ts") || name.endsWith(".vue")) &&
+      !name.endsWith(".d.ts")
+    ) {
       files.push(full);
     }
   }
@@ -62,7 +68,7 @@ test('源码里用到的 t("...") key 都存在于三种语言文案里', () => 
   const jaKeys = collectKeys(ja);
   const used = new Map();
 
-  for (const file of collectFiles(cheatRoot)) {
+  for (const file of collectFiles(sourceRoot)) {
     const source = readFileSync(file, "utf8");
     const regex = /\bt\(\s*["']([\w.]+)["']/g;
     let match;
@@ -90,36 +96,38 @@ const CJK = /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/;
 
 test("面板模板里不再写死中日韩文案", () => {
   const offenders = [];
+  let templateCount = 0;
 
-  for (const file of collectFiles(cheatRoot)) {
+  for (const file of collectFiles(sourceRoot)) {
+    if (!file.endsWith(".vue")) continue;
+
     const source = readFileSync(file, "utf8");
-    const regex = /template:\s*`([\s\S]*?)`,\s*\n/g;
-    let match;
+    const { descriptor } = parse(source, { filename: file });
+    const template = descriptor.template?.content;
 
-    while ((match = regex.exec(source)) !== null) {
-      // 去掉模板里的 HTML 注释，只检查真正会渲染的文本
-      const template = match[1].replace(/<!--[\s\S]*?-->/g, "");
-      const lines = template.split(/\r?\n/);
+    if (!template) continue;
+    templateCount++;
 
-      for (const line of lines) {
-        const text = line.trim();
+    // 去掉模板里的 HTML 注释，只检查真正会渲染的文本
+    const cleaned = template.replace(/<!--[\s\S]*?-->/g, "");
 
-        if (!CJK.test(text)) continue;
+    for (const line of cleaned.split(/\r?\n/)) {
+      const text = line.trim();
 
-        offenders.push(
-          `${path.relative(repoRoot, file)}: ${text.slice(0, 80)}`,
-        );
-      }
+      if (!CJK.test(text)) continue;
+
+      offenders.push(`${path.relative(repoRoot, file)}: ${text.slice(0, 80)}`);
     }
   }
 
+  assert.ok(templateCount > 30, `扫描到的 .vue 模板太少: ${templateCount}`);
   assert.deepEqual(offenders, []);
 });
 
 test("面向用户的提示（Alert / ConfirmDialog / prompt）不再写死中文", () => {
   const offenders = [];
 
-  for (const file of collectFiles(cheatRoot)) {
+  for (const file of collectFiles(sourceRoot)) {
     const source = readFileSync(file, "utf8");
 
     source.split(/\r?\n/).forEach((line, index) => {

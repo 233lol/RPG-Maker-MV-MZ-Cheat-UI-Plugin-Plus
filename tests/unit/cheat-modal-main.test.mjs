@@ -8,6 +8,11 @@ globalThis.Utils = {
 };
 
 const originalSetInterval = globalThis.setInterval;
+
+const MAIN_TEMPLATE = readFileSync(
+  new URL("../../cheat-engine/src/MainComponent.vue", import.meta.url),
+  "utf8",
+);
 const originalClearInterval = globalThis.clearInterval;
 
 // 模块加载阶段 CheatHelper 会注册 500ms 重试定时器，测试里不需要真的运行。
@@ -542,8 +547,8 @@ test("MainComponent：浏览器预览模式自动显示并注册预览桥接", (
 test("MainComponent：关闭窗口直接卸载，只保留打开时的 CSS 淡入", () => {
   // 旧实现用 <v-fade-transition>，show=false 后还要等 0.3 秒 leave 动画才移除，
   // 期间窗口仍覆盖页面，看起来像「关不掉」。这里用源码断言防止回退。
-  assert.doesNotMatch(MainComponent.template, /v-fade-transition/);
-  assert.match(MainComponent.template, /<cheat-modal[\s\S]*v-if="show"/);
+  assert.doesNotMatch(MAIN_TEMPLATE, /v-fade-transition/);
+  assert.match(MAIN_TEMPLATE, /<cheat-modal[\s\S]*v-if="show"/);
 
   const css = readFileSync(
     new URL("../../cheat-engine/www/cheat/css/main.css", import.meta.url),

@@ -47,31 +47,24 @@ let mdiCss = readFileSync(mdiSrc, "utf8");
 
 mdiCss = mdiCss.replace(/\/\*#\s*sourceMappingURL=[^*]*\*\/\s*$/, "");
 
-// 收集用到的图标名。
-//
-// 必须连 `libs/vuetify.js` 一起扫：Vuetify 自己的默认图标别名
-// （$close / $checkboxOn / $radioOn / $menu / $dropdown / $first / …）也是
-// `mdi-*` class 形式，关闭按钮、下拉箭头、单选框这些都由它渲染。
-// 只扫本项目的 panels/components 会漏掉这 55 个，图标直接变空白方块。
+// 只扫本项目源码 + 已构建的 vendor：
+// - cheat-engine/src 里的模板字符串决定实际用到的图标；
+// - libs/vuetify.js 里的默认图标别名（$close / $checkboxOn / …）也必须计入。
 // Makefile 的 ui-vendor 顺序是 shiki → vue → vuetify → assets，所以到这一步
 // vuetify.js 一定已经构建好了。
-const cheatDirForScan = resolve(root, "cheat-engine/www/cheat");
-// 本脚本的产物 css/ 里没有任何源码图标，且 materialdesignicons.css 里
-// 装的是上一次的子集结果 —— 扫它等于用自己的输出决定输出。这里直接排除。
-const SCAN_SKIP_DIR = resolve(cheatDirForScan, "css").toLowerCase();
+const cheatDirForScan = resolve(root, "cheat-engine/src");
+const libsDirForScan = resolve(root, "cheat-engine/www/cheat/libs");
 
 function collectUsedMdiIcons(dir, used = new Set(), stats = { files: 0 }) {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const full = resolve(dir, entry.name);
-
-    if (full.toLowerCase() === SCAN_SKIP_DIR) continue;
 
     if (entry.isDirectory()) {
       collectUsedMdiIcons(full, used, stats);
       continue;
     }
 
-    if (![".js", ".mjs"].includes(extname(entry.name))) continue;
+    if (![".js", ".mjs", ".ts", ".vue"].includes(extname(entry.name))) continue;
 
     const text = readFileSync(full, "utf8");
     stats.files++;
@@ -83,15 +76,17 @@ function collectUsedMdiIcons(dir, used = new Set(), stats = { files: 0 }) {
   return { used, files: stats.files };
 }
 
-const vuetifyBundle = resolve(cheatDirForScan, "libs/vuetify.js");
+const vuetifyBundle = resolve(libsDirForScan, "vuetify.js");
 if (!existsSync(vuetifyBundle)) {
   console.warn(
     "WARNING: libs/vuetify.js not found — Vuetify 的内置 mdi-* 图标不会被计入，" +
       "VCheckbox/VSelect/VDialog 等控件的图标可能变空白。先跑 vendor:vuetify。",
   );
 }
-const { used: usedMdi, files: mdiScannedFiles } =
-  collectUsedMdiIcons(cheatDirForScan);
+const sourceIcons = collectUsedMdiIcons(cheatDirForScan);
+const libIcons = collectUsedMdiIcons(libsDirForScan);
+const usedMdi = new Set([...sourceIcons.used, ...libIcons.used]);
+const mdiScannedFiles = sourceIcons.files + libIcons.files;
 
 // 只匹配「单选择器 + 只有 content 声明」的图标规则；.mdi-18px / .mdi-dark /
 // .mdi-rotate-90 / @keyframes 这类工具规则没有 content，全部保留。

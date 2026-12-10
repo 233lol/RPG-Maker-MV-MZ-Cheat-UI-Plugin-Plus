@@ -1,0 +1,167 @@
+import { KeyValueStorage } from "../KeyValueStorage.js";
+import { getCheatSettingsPath } from "../SettingsPath.js";
+
+const STORAGE_KEY = "data";
+
+interface MinimapSettings {
+  enabled: boolean;
+  corner: string;
+  width: number;
+  height: number;
+  opacity: number;
+  showMarkers: boolean;
+  mode: "follow" | "full";
+}
+
+export const MINIMAP_DEFAULTS: MinimapSettings = Object.freeze({
+  enabled: false,
+  corner: "bottom-right",
+  width: 240,
+  height: 160,
+  opacity: 0.85,
+  showMarkers: true,
+  mode: "follow",
+});
+
+export const MINIMAP_CORNERS = Object.freeze([
+  "top-left",
+  "top-right",
+  "bottom-left",
+  "bottom-right",
+]);
+
+let defaultStorage: KeyValueStorage | null = null;
+const listeners = new Set<(settings: MinimapSettings) => void>();
+
+function getDefaultStorage() {
+  if (!defaultStorage) {
+    defaultStorage = new KeyValueStorage(
+      getCheatSettingsPath("map-minimap.json"),
+    );
+  }
+
+  return defaultStorage;
+}
+
+function integer(
+  value: unknown,
+  min: number,
+  max: number,
+  fallback: number,
+): number {
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    return fallback;
+  }
+
+  return Math.round(Math.min(max, Math.max(min, number)));
+}
+
+export function normalizeMinimapSettings(value: unknown): MinimapSettings {
+  const source: Record<string, unknown> =
+    value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+
+  return {
+    enabled: source.enabled === true,
+    corner: MINIMAP_CORNERS.includes(String(source.corner))
+      ? String(source.corner)
+      : MINIMAP_DEFAULTS.corner,
+    width: integer(source.width, 160, 480, MINIMAP_DEFAULTS.width),
+    height: integer(source.height, 120, 360, MINIMAP_DEFAULTS.height),
+    opacity: Math.min(
+      1,
+      Math.max(0.2, Number(source.opacity) || MINIMAP_DEFAULTS.opacity),
+    ),
+    showMarkers: source.showMarkers !== false,
+    mode: source.mode === "full" ? "full" : "follow",
+  };
+}
+
+export function readMinimapSettings(
+  store: {
+    getItem: (key: string) => string | null;
+    setItem: (key: string, value: string) => void;
+  } = getDefaultStorage(),
+): MinimapSettings {
+  try {
+    const raw = store.getItem(STORAGE_KEY);
+
+    if (!raw) {
+      return normalizeMinimapSettings(null);
+    }
+
+    return normalizeMinimapSettings(JSON.parse(raw));
+  } catch (error) {
+    console.warn("[cheat plugin] 读取小地图设置失败，使用默认值", error);
+    return normalizeMinimapSettings(null);
+  }
+}
+
+export function writeMinimapSettings(
+  patch: Partial<MinimapSettings>,
+  store: {
+    getItem: (key: string) => string | null;
+    setItem: (key: string, value: string) => void;
+  } = getDefaultStorage(),
+): MinimapSettings {
+  const next = normalizeMinimapSettings({
+    ...readMinimapSettings(store),
+    ...patch,
+  });
+
+  try {
+    store.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch (error) {
+    console.warn("[cheat plugin] 保存小地图设置失败", error);
+  }
+
+  for (const listener of listeners) {
+    try {
+      listener(next);
+    } catch (error) {
+      console.warn("[cheat plugin] 小地图监听器执行失败", error);
+    }
+  }
+
+  return next;
+}
+
+export function subscribeMinimap(
+  listener: (settings: MinimapSettings) => void,
+): () => void {
+  if (typeof listener !== "function") {
+    return () => {};
+  }
+
+  listeners.add(listener);
+
+  return () => {
+    listeners.delete(listener);
+  };
+}
+
+export function toggleMinimap(
+  store: {
+    getItem: (key: string) => string | null;
+    setItem: (key: string, value: string) => void;
+  } = getDefaultStorage(),
+): MinimapSettings {
+  try {
+    if (
+      typeof window !== "undefined" &&
+      window.__CHEAT_STANDALONE__ &&
+      window.opener &&
+      typeof window.opener.__CHEAT_TOGGLE_MINIMAP__ === "function"
+    ) {
+      return window.opener.__CHEAT_TOGGLE_MINIMAP__();
+    }
+  } catch (error) {
+    // 独立窗口桥接失败时退回本窗口设置
+  }
+
+  const current = readMinimapSettings(store);
+  return writeMinimapSettings({ enabled: !current.enabled }, store);
+}

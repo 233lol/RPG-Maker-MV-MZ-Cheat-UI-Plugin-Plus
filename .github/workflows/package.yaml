@@ -18,7 +18,8 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
-      - "jsconfig.json"
+      - "tsconfig.json"
+      - "tsconfig.vue.json"
   pull_request:
     paths:
       - "cheat-engine/**"
@@ -33,7 +34,8 @@ on:
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"
-      - "jsconfig.json"
+      - "tsconfig.json"
+      - "tsconfig.vue.json"
   workflow_dispatch:
 
 # 最小权限：本 workflow 只需读代码并上传 artifact，无需写权限

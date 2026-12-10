@@ -9,8 +9,11 @@ make mz                  # build only MZ
 make dev                 # build both with the Vue dev build (warnings + Devtools)
 make prod                # switch back to the Vue production build and rebuild
 make check               # lint + format check + unit tests + typecheck (no game required)
+pnpm run build:cheat     # transpile cheat-engine/src -> cheat-engine/www/cheat
 pnpm preview             # browser UI preview with mock data (no game / NW.js required)
 ```
+
+Source lives in `cheat-engine/src/`: TypeScript modules plus Vue 3 single-file components (`.vue`, Options API). `tools/build-cheat.mjs` transpiles `.ts` with esbuild and compiles `.vue` templates with `@vue/compiler-sfc` (`bundle: false`, ESM) into `cheat-engine/www/cheat/`, which is what ships. Templates are precompiled to render functions, so the runtime-only Vue build is used. Generated `.js` under `cheat-engine/www/cheat/` is git-ignored — edit `src/`, never the build output. `pnpm run typecheck` runs `tsc` (TS 7) plus `vue-tsc` (isolated TypeScript 6 API under `tools/vue-typecheck/`) for `.vue` script/template checks; `strict` is staged for a later pass.
 
 Output: `mv-<hash>.zip` and/or `mz-<hash>.zip`. Packing is done by `node tools/pack.mjs <mv|mz> <output.zip>` (fflate); MV archives are prefixed with `www/` (MV game root), MZ archives are not.
 
@@ -24,8 +27,8 @@ Vendor scripts (all available via `pnpm run vendor:*`):
 | `vendor:shiki:dev` | same file but unminified with inline sourcemap (for debugging) |
 | `vendor:vuetify` | `cheat-engine/www/cheat/libs/vuetify.js` (minified production bundle) |
 | `vendor:vuetify:dev` | same file but unminified (readable Vuetify stack traces, for debugging) |
-| `vendor:vue` | `cheat-engine/www/cheat/libs/vue.js` (production build `vue.esm-browser.prod.js`) |
-| `vendor:vue:dev` | same file but development build `vue.esm-browser.js` (warnings + Vue Devtools, for debugging) |
+| `vendor:vue` | `cheat-engine/www/cheat/libs/vue.js` (runtime-only production build `vue.runtime.esm-browser.prod.js`) |
+| `vendor:vue:dev` | same file but runtime-only development build (warnings + Vue Devtools, for debugging) |
 | `vendor:assets` | `css/vuetify.css`, `css/materialdesignicons.css`, `fonts/*` (copied from npm packages; prod = minified `*.min.css` + no sourceMappingURL, `vendor:assets:dev` = unminified) |
 | `vendor:libs` | combo script: runs `vendor:vuetify` + `vendor:vue` + `vendor:assets` (does **not** include shiki) |
 
@@ -42,7 +45,7 @@ pnpm test:unit      # node --test pure-logic unit tests (no game / nwjs required
 pnpm test:coverage  # coverage report (Node.js >= 22.8)
 pnpm test:coverage:check # coverage thresholds used by CI
 pnpm test:packaging # archive structure test (run `make` first for vendor files)
-pnpm run typecheck  # tsc project check for files marked // @ts-check
+pnpm run typecheck  # tsc (TS 7) + vue-tsc (TS 6 API via tools/vue-typecheck)
 ```
 
 The e2e suite expects test games at `mv/` (with `www/index.html`) and `mz/` (with `index.html`) in the repo root, and `nwjs-sdk` installed (`NWJS_PATH` overrides discovery). It runs nw.js with `show: false` and SwiftShader WebGL by default, drives the game through CDP, and restores the settings directory (`www/cheat-settings/` for MV, `cheat-settings/` for MZ) plus `save/global.*` afterwards. Node.js >= 22 is required for the built-in `WebSocket`.
@@ -53,22 +56,25 @@ Code style: `pnpm run lint` (ESLint flat config), `pnpm run format` (Prettier), 
 
 | Path | Purpose |
 |---|---|
-| `cheat-engine/www/cheat/` | Cheat UI source. Vue 3 + Vuetify 4, ES module JS files. |
-| `cheat-engine/www/cheat/js/actor/` | Actor / party / equipment pure helpers |
-| `cheat-engine/www/cheat/js/SettingsPath.js` | MV/MZ settings directory + legacy migration |
-| `cheat-engine/www/cheat/js/LockService.js` | Global switch/variable lock service (independent of panel lifetime) |
-| `cheat-engine/www/cheat/js/AtomicFile.js` | Atomic JSON/text file writes (temp file + `fsync` + rename, stale `.tmp` cleanup) |
-| `cheat-engine/www/cheat/js/GameState.js` | Game-data readiness checks for panels and shortcuts |
-| `cheat-engine/www/cheat/js/PaginationHelper.js` | Shared pagination math (including the `All` option) |
-| `cheat-engine/www/cheat/js/TablePanelMixin.js` | Shared search / pagination / panel-state mixin for table panels (`panelStateExtraKeys`) |
-| `cheat-engine/www/cheat/js/LockTableMixin.js` | Shared switch/variable table logic: rows, locking, persisted lock map |
-| `cheat-engine/www/cheat/js/SearchFilter.js` | Shared keyword matching (`matchesKeyword`, `filterByKeyword`) |
-| `cheat-engine/www/cheat/js/strings.js` | Shared UI copy (`t("common.search")`, nav names, ...) |
-| `cheat-engine/www/cheat/js/ClickGuard.js` | Ignore game input when clicking cheat UI / overlays |
-| `cheat-engine/www/cheat/components/` | Shared UI (`SearchField`, `RefreshButton`, `PaginationFooter`, `PageJump`, ...) |
+| `cheat-engine/src/` | Cheat UI source: TypeScript + Vue 3 single-file components (Options API). |
+| `cheat-engine/src/components/` | Shared SFC components (`SearchField`, `RefreshButton`, `PaginationFooter`, `PageJump`, ...) |
+| `cheat-engine/src/panels/` | SFC panels; templates are compiled at build time, styles stay in `css/main.css`. |
+| `cheat-engine/www/cheat/` | Build output from `src/` (generated) plus committed static assets (html/css/fonts). |
+| `cheat-engine/src/js/actor/` | Actor / party / equipment pure helpers |
+| `cheat-engine/src/js/SettingsPath.ts` | MV/MZ settings directory + legacy migration |
+| `cheat-engine/src/js/LockService.ts` | Global switch/variable lock service (independent of panel lifetime) |
+| `cheat-engine/src/js/AtomicFile.ts` | Atomic JSON/text file writes (temp file + `fsync` + rename, stale `.tmp` cleanup) |
+| `cheat-engine/src/js/GameState.ts` | Game-data readiness checks for panels and shortcuts |
+| `cheat-engine/src/js/PaginationHelper.ts` | Shared pagination math (including the `All` option) |
+| `cheat-engine/src/js/TablePanelMixin.ts` | Shared search / pagination / panel-state mixin for table panels (`panelStateExtraKeys`) |
+| `cheat-engine/src/js/LockTableMixin.ts` | Shared switch/variable table logic: rows, locking, persisted lock map |
+| `cheat-engine/src/js/SearchFilter.ts` | Shared keyword matching (`matchesKeyword`, `filterByKeyword`) |
+| `cheat-engine/src/js/strings.ts` | Shared UI copy (`t("common.search")`, nav names, ...) |
+| `cheat-engine/src/js/ClickGuard.ts` | Ignore game input when clicking cheat UI / overlays |
 | `cheat-engine/www/_cheat_initialize/mv/` | MV-specific `main.js` replacement |
 | `cheat-engine/www/_cheat_initialize/mz/` | MZ-specific `main.js` replacement |
-| `tools/` | Vendor build scripts (`build-shiki.mjs`, `copy-vue.mjs`, ...), `pack.mjs` (zip packaging), `Makefile` helpers (`gen-version.mjs`, `link-latest.mjs`, `clean.mjs`)|
+| `tools/` | Vendor build scripts (`build-shiki.mjs`, `copy-vue.mjs`, ...), `build-cheat.mjs` (TS/Vue → runtime JS), `pack.mjs` (zip packaging), `Makefile` helpers (`gen-version.mjs`, `link-latest.mjs`, `clean.mjs`)|
+| `tools/vue-typecheck/` | Isolated `vue-tsc` + TypeScript 6 API workspace for `.vue` script/template type checking |
 | `tools/preview-server.mjs` | Zero-dependency static server for `pnpm preview` (127.0.0.1 only) |
 | `preview/` | Browser UI preview page + mock RPG Maker data; not included in MV/MZ zips |
 | `tests/` | Headless MV/MZ tests (`tests/run.mjs`, `tests/lib/nw.mjs`, `tests/specs/*`) |

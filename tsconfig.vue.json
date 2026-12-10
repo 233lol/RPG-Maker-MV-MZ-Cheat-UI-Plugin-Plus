@@ -1,0 +1,17 @@
+{
+  "extends": "./tsconfig.json",
+  "include": [
+    "cheat-engine/src/**/*.ts",
+    "cheat-engine/src/**/*.vue",
+    "types/nwjs.d.ts",
+    "types/rpgmaker.d.ts",
+    "types/save-backup.d.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "cheat-engine/www",
+    "cheat-engine/src/libs/**",
+    "cheat-engine/src/version.ts",
+    "types/vue-shims.d.ts"
+  ]
+}
