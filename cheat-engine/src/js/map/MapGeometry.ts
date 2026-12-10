@@ -84,15 +84,26 @@ export function pointerToTile(
   unit: number,
   mapWidth: number,
   mapHeight: number,
+  canvasSize?: { width: number; height: number },
 ): { x: number; y: number } | null {
   if (!rect || !(rect.width > 0) || !(rect.height > 0) || !(unit > 0)) {
     return null;
   }
 
-  const x = Number(clientX) - Number(rect.left);
-  const y = Number(clientY) - Number(rect.top);
+  // 画布可能被 CSS 的 max-width / max-height 缩放到容器内，绘制坐标仍是
+  // 内部像素。点击时必须先换算回画布内部坐标，否则地图放大后会出现偏移。
+  const scaleX =
+    canvasSize && Number(canvasSize.width) > 0
+      ? Number(canvasSize.width) / rect.width
+      : 1;
+  const scaleY =
+    canvasSize && Number(canvasSize.height) > 0
+      ? Number(canvasSize.height) / rect.height
+      : 1;
+  const x = (Number(clientX) - Number(rect.left)) * scaleX;
+  const y = (Number(clientY) - Number(rect.top)) * scaleY;
 
-  if (x < 0 || y < 0 || x >= rect.width || y >= rect.height) {
+  if (x < 0 || y < 0 || x >= rect.width * scaleX || y >= rect.height * scaleY) {
     return null;
   }
 

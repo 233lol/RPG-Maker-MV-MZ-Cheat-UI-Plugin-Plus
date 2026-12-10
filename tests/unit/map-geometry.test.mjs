@@ -54,6 +54,25 @@ test("pointerToTile：只接受画布内且在地图范围内的坐标", () => {
   assert.equal(pointerToTile(15, 25, null, origin, unit, 20, 10), null);
 });
 
+test("pointerToTile：CSS 缩放后的画布会先换算回内部像素", () => {
+  const rect = { left: 10, top: 20, width: 100, height: 50 };
+  const canvasSize = { width: 200, height: 100 };
+  const origin = { ox: 0, oy: 0 };
+  const unit = 10;
+
+  // 显示坐标 (60, 45) => 内部 (100, 50) => 格子 (10, 5)
+  assert.deepEqual(
+    pointerToTile(60, 45, rect, origin, unit, 20, 10, canvasSize),
+    { x: 10, y: 5 },
+  );
+
+  // 显示范围外仍然返回 null
+  assert.equal(
+    pointerToTile(5, 45, rect, origin, unit, 20, 10, canvasSize),
+    null,
+  );
+});
+
 test("fitMapView：整图视图居中", () => {
   assert.deepEqual(fitMapView(100, 50, 200, 200), {
     unit: 2,

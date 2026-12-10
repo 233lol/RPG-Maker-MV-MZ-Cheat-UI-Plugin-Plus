@@ -144,16 +144,19 @@ test("地图视图：搜索标记并选中 / 传送", () => {
     };
     panel.$refs = {
       mapCanvas: {
+        width: 200,
+        height: 100,
         getBoundingClientRect: () => ({
           left: 0,
           top: 0,
-          width: 200,
-          height: 100,
+          width: 100,
+          height: 50,
         }),
       },
     };
     panel.renderedRealistic = true;
-    panel.onCanvasClick({ clientX: 50, clientY: 70 });
+    // 画布被 CSS 缩小一半：显示坐标 (25, 35) 对应内部 (50, 70)。
+    panel.onCanvasClick({ clientX: 25, clientY: 35 });
 
     assert.equal(panel.selectedMarker.name, "Slime");
 

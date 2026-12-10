@@ -265,6 +265,7 @@ export const mapEventCanvasMethods = {
       view.unit,
       this.mapData.width,
       this.mapData.height,
+      { width: canvas.width, height: canvas.height },
     );
 
     if (!tile) {
@@ -659,8 +660,11 @@ export const mapEventCanvasMethods = {
     // Get canvas bounds and click position
     const canvas = this.$refs.mapCanvas;
     const rect = canvas.getBoundingClientRect();
-    const clickX = event.clientX - rect.left;
-    const clickY = event.clientY - rect.top;
+    // 画布可能被 CSS 缩放到容器内，先换算回内部像素再除以格子大小。
+    const scaleX = rect.width > 0 ? canvas.width / rect.width : 1;
+    const scaleY = rect.height > 0 ? canvas.height / rect.height : 1;
+    const clickX = (event.clientX - rect.left) * scaleX;
+    const clickY = (event.clientY - rect.top) * scaleY;
 
     // 优先使用画布最近一次绘制时的视口。角色移动后、下一次
     // readInterval 重绘之前，点击位置必须按旧视口换算才和眼睛看到的一致。

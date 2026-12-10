@@ -1230,6 +1230,38 @@ test("MapEventPanel.onCanvasClick：使用最近一次渲染视口，越界时�
   );
 });
 
+test("MapEventPanel.onCanvasClick：CSS 缩小画布时按内部像素换算雷达坐标", () => {
+  let teleported = null;
+  const panel = makePanel({
+    clickToTeleportEnabled: true,
+    mapData: { width: 30, height: 30 },
+    limitedView: true,
+    cellSize: 10,
+    playerPosition: { x: 20, y: 20 },
+    renderedView: { limitedView: true, startX: 5, startY: 5, cellSize: 10 },
+    $refs: {
+      mapCanvas: {
+        width: 300,
+        height: 200,
+        getBoundingClientRect: () => ({
+          left: 0,
+          top: 0,
+          width: 150,
+          height: 100,
+        }),
+      },
+    },
+    teleportPlayerTo(x, y) {
+      teleported = { x, y };
+    },
+  });
+
+  // 显示坐标 (12.5, 17.5) 对应内部 (25, 35) => 格子 (2, 3) => 地图 (7, 8)
+  panel.onCanvasClick({ clientX: 12.5, clientY: 17.5 });
+
+  assert.deepEqual(teleported, { x: 7, y: 8 });
+});
+
 test("MapEventPanel.onCanvasClick：功能关闭 / 无地图 / 无 canvas 时直接返回", () => {
   let teleported = 0;
   const panel = makePanel({
