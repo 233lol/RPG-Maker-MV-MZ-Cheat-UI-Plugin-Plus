@@ -5,10 +5,37 @@
 // 避免日常反复构建时重复生成 1MB 左右的 vendor 文件。
 import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+
+// 缺少 node_modules 时先给出可执行的提示，而不是让 esbuild / vueloader 的
+// ERR_MODULE_NOT_FOUND 直接冒到 make 输出里。
+const require = createRequire(import.meta.url);
+const REQUIRED_PACKAGES = [
+  "esbuild",
+  "vue",
+  "vuetify",
+  "@vue/compiler-sfc",
+  "@shikijs/core",
+  "subset-font",
+];
+const missingPackages = REQUIRED_PACKAGES.filter((name) => {
+  try {
+    require.resolve(name);
+    return false;
+  } catch (error) {
+    return true;
+  }
+});
+
+if (missingPackages.length > 0) {
+  console.error(`[vendor] 缺少依赖：${missingPackages.join(", ")}`);
+  console.error("请先运行 `pnpm install`，再重新执行 make。");
+  process.exit(1);
+}
 const mode = process.argv[2] === "dev" ? "dev" : "prod";
 const stampFile = path.join(root, "cheat-engine", ".vendor-mode");
 const libs = path.join(root, "cheat-engine", "www", "cheat", "libs");
