@@ -26,11 +26,13 @@ import { createHash } from "node:crypto";
 import {
   existsSync,
   mkdirSync,
+  mkdtempSync,
   readdirSync,
   readFileSync,
   rmSync,
   writeFileSync,
 } from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -336,29 +338,222 @@ for (const file of vueFiles) {
 rewriteVueImports(outDir);
 
 /**
- * 生产构建把全部运行时模块合并成 4 个入口文件：
- *   - init/import.js（classic script）
- *   - init/setup.js（窗口骨架 + 全部面板）
- *   - init/standalone.js（独立窗口入口，运行时再 import setup.js）
- *   - version.js
+ * 生产构建的外置依赖：NW.js 提供 require，vue / vuetify / shiki 保持独立文件。
+ * esbuild 不会按输出位置重写 external 的相对路径，统一按 libsBaseDir 计算。
  *
- * 这样 www/cheat 下不再保留 90+ 个 js/、panels/、components/ 文件。
+ * @param {string} libsBaseDir 最终会 import libs 的目录（init/ 或 chunks/）
+ */
+function bundleExternalPlugin(libsBaseDir) {
+  return {
+    name: "cheat-bundle-externals",
+    setup(build) {
+      build.onResolve({ filter: /^(fs|path|nw\.gui)$/ }, (args) => ({
+        path: args.path,
+        external: true,
+      }));
+      build.onResolve({ filter: /[\\/]libs[\\/][^\\/]+$/ }, (args) => ({
+        path: toPosix(
+          path.relative(libsBaseDir, path.resolve(args.resolveDir, args.path)),
+        ),
+        external: true,
+      }));
+      // version.js 必须保持独立：e2e / 外部脚本会直接 import 它，
+      // 不能因为合并共享 chunk 而连带执行整套 UI 运行时。
+      build.onResolve({ filter: /(^|[\\/])version\.js$/ }, (args) => ({
+        path: toPosix(
+          path.relative(libsBaseDir, path.resolve(args.resolveDir, args.path)),
+        ),
+        external: true,
+      }));
+      // 独立窗口入口在运行时再加载 setup，避免复制整份 UI。
+      build.onResolve({ filter: /(^|[\\/])setup\.js$/ }, (args) => {
+        if (path.basename(args.importer) === "standalone.js") {
+          return { path: args.path, external: true };
+        }
+        return undefined;
+      });
+    },
+  };
+}
+
+/**
+ * esbuild 的 code splitting 会为每个共享模块单独生成 chunks/chunk-*.js。
+ * 面板一多，零碎共享文件就会膨胀；这里把共享 chunk 合并成一个
+ * chunks/shared.js，同时保留每个面板自己的 chunk 按需加载。
+ *
+ * 合并方式：给共享 chunk 的导出名加唯一前缀，再用 esbuild 重新打包成一个
+ * 模块，最后把 setup / 面板 chunk 里的 import 改到 shared.js。
+ */
+async function mergeSharedChunks(buildResult) {
+  /** @param {{ path: string }} file */
+  const relative = (file) => toPosix(path.relative(outDir, file.path));
+  const isSharedChunk = (file) =>
+    /^chunks\/chunk-[^/]+\.js$/.test(relative(file));
+  const sharedChunks = buildResult.outputFiles.filter(isSharedChunk);
+  const otherFiles = buildResult.outputFiles.filter(
+    (file) => !isSharedChunk(file),
+  );
+
+  if (sharedChunks.length <= 1) {
+    return buildResult.outputFiles;
+  }
+
+  const tempDir = mkdtempSync(path.join(os.tmpdir(), "cheat-shared-"));
+
+  try {
+    /** @type {Map<string, string>} */
+    const prefixes = new Map();
+    const entryLines = [];
+
+    sharedChunks.forEach((file, index) => {
+      const name = path.basename(file.path);
+      writeFileSync(path.join(tempDir, name), file.contents);
+
+      const meta =
+        buildResult.metafile?.outputs[toPosix(path.relative(root, file.path))];
+      const exportNames = meta?.exports || [];
+      const prefix = `s${index}_`;
+      prefixes.set(path.resolve(file.path), prefix);
+
+      if (exportNames.length === 0) {
+        entryLines.push(`import "./${name}";`);
+      } else {
+        entryLines.push(
+          `export { ${exportNames
+            .map((exportName) => `${exportName} as ${prefix}${exportName}`)
+            .join(", ")} } from "./${name}";`,
+        );
+      }
+    });
+
+    const sharedEntry = path.join(tempDir, "_shared.js");
+    writeFileSync(sharedEntry, entryLines.join("\n"));
+
+    const merged = await esbuild.build({
+      absWorkingDir: root,
+      entryPoints: [sharedEntry],
+      outfile: path.join(tempDir, "shared.js"),
+      bundle: true,
+      splitting: false,
+      format: "esm",
+      target: "es2020",
+      minify: true,
+      charset: "utf8",
+      write: false,
+      platform: "neutral",
+      logOverride: {
+        "unsupported-require-call": "silent",
+        "direct-eval": "silent",
+      },
+      logLevel: "warning",
+      plugins: [bundleExternalPlugin(tempDir)],
+    });
+
+    const sharedText = merged.outputFiles[0].text;
+    const sharedChunkPaths = new Set(
+      sharedChunks.map((file) => path.resolve(file.path)),
+    );
+    const files = [];
+
+    for (const file of otherFiles) {
+      const relativePath = relative(file);
+      const sharedRelative = toPosix(
+        path.posix.relative(
+          path.posix.dirname(relativePath),
+          "chunks/shared.js",
+        ),
+      );
+      const sharedSpecifier = sharedRelative.startsWith(".")
+        ? sharedRelative
+        : `./${sharedRelative}`;
+
+      let text = Buffer.from(file.contents).toString("utf8");
+
+      // 只处理命名 import；当前 esbuild 产物对共享 chunk 都是这种形式。
+      text = text.replace(
+        /(\bimport\s*\{)([^}]*)(\}\s*from\s*["'])([^"']+)(["'])/g,
+        (match, head, clause, middle, target, tail) => {
+          const resolved = path.resolve(path.dirname(file.path), target);
+
+          if (!sharedChunkPaths.has(resolved)) {
+            return match;
+          }
+
+          const prefix = prefixes.get(resolved);
+          const names = clause
+            .split(",")
+            .map((part) => part.trim())
+            .filter(Boolean)
+            .map((part) => {
+              const imported = part.match(/^([^ ]+)(?:\s+as\s+(.+))?$/);
+
+              if (!imported) {
+                throw new Error(
+                  `[build-cheat] 无法解析 ${relativePath} 的共享 import: ${part}`,
+                );
+              }
+
+              return `${prefix}${imported[1]} as ${imported[2] || imported[1]}`;
+            });
+
+          return `${head}${names.join(",")}${middle}${sharedSpecifier}${tail}`;
+        },
+      );
+
+      // 无导出的共享 chunk 以副作用 import 形式出现，改指向合并后的 shared.js。
+      text = text.replace(
+        /(\bimport\s*["'])([^"']+)(["'])/g,
+        (match, head, target, tail) => {
+          const resolved = path.resolve(path.dirname(file.path), target);
+
+          return sharedChunkPaths.has(resolved)
+            ? `${head}${sharedSpecifier}${tail}`
+            : match;
+        },
+      );
+
+      if (
+        /(\bfrom\s*|\bimport\s*\()\s*["'][^"']*chunk-[^"']*["']/.test(text) ||
+        /\bimport\s*["'][^"']*chunk-[^"']*["']/.test(text)
+      ) {
+        throw new Error(
+          `[build-cheat] ${relativePath} 仍引用未合并的共享 chunk`,
+        );
+      }
+
+      files.push({ path: file.path, contents: Buffer.from(text) });
+    }
+
+    files.push({
+      path: path.join(outDir, "chunks", "shared.js"),
+      contents: Buffer.from(sharedText),
+    });
+
+    return files;
+  } finally {
+    rmSync(tempDir, { recursive: true, force: true });
+  }
+}
+
+/**
+ * 生产构建按面板拆分：
+ *   - init/import.js / init/setup.js / init/standalone.js / version.js 四个入口
+ *   - chunks/<Panel>-<hash>.js：每个面板一个 chunk，首次打开时加载
+ *   - chunks/shared.js：所有面板共用的 js / components 模块
+ *
  * dev / test 仍逐文件输出，方便调试、单测直接 import 和覆盖率统计。
  */
 async function bundleProduction() {
   const result = await esbuild.build({
     absWorkingDir: root,
-    entryPoints: [
-      "init/import.js",
-      "init/setup.js",
-      "init/standalone.js",
-      "version.js",
-    ].map((rel) => path.join(outDir, rel)),
+    entryPoints: ["init/import.js", "init/setup.js", "init/standalone.js"].map(
+      (rel) => path.join(outDir, rel),
+    ),
     outdir: outDir,
     outbase: "cheat-engine/www/cheat",
     bundle: true,
-    // 不拆 chunk：面板动态 import 在压缩后内联进 setup.js，文件数最少。
-    splitting: false,
+    splitting: true,
+    metafile: true,
     format: "esm",
     target: "es2020",
     minify: true,
@@ -367,60 +562,39 @@ async function bundleProduction() {
     write: false,
     platform: "neutral",
     entryNames: "[dir]/[name]",
+    chunkNames: "chunks/[name]-[hash]",
     logOverride: {
       "unsupported-require-call": "silent",
       // 界面里的 REPL 和 GameState 会直接 eval，属于有意为之。
       "direct-eval": "silent",
     },
     logLevel: "warning",
-    plugins: [
-      {
-        name: "cheat-bundle-externals",
-        setup(build) {
-          // NW.js 运行时提供 require；vendor 文件保持独立，避免把
-          // vue / vuetify / shiki 打进每个入口。
-          build.onResolve({ filter: /^(fs|path|nw\.gui)$/ }, (args) => ({
-            path: args.path,
-            external: true,
-          }));
-          build.onResolve({ filter: /[\\/]libs[\\/][^\\/]+$/ }, (args) => ({
-            // esbuild 不会按输出位置重写 external 的相对路径；统一按
-            // init/setup.js（所有 UI 代码最终所在的入口）计算到 libs/ 的距离。
-            path: toPosix(
-              path.relative(
-                path.join(outDir, "init"),
-                path.resolve(args.resolveDir, args.path),
-              ),
-            ),
-            external: true,
-          }));
-          // 独立窗口入口在运行时再加载合并后的 setup，避免复制整份 UI。
-          build.onResolve({ filter: /(^|[\\/])setup\.js$/ }, (args) => {
-            if (path.basename(args.importer) === "standalone.js") {
-              return { path: args.path, external: true };
-            }
-            return undefined;
-          });
-        },
-      },
-    ],
+    plugins: [bundleExternalPlugin(path.join(outDir, "init"))],
+  });
+
+  const files = await mergeSharedChunks(result);
+
+  // version.js 不参与 bundle，保留逐文件构建出的独立版本模块。
+  files.push({
+    path: path.join(outDir, "version.js"),
+    contents: readFileSync(path.join(outDir, "version.js")),
   });
 
   // 先清掉逐文件产物，再只写回 bundle 结果；libs/ 由 cleanOutput 保留。
   cleanOutput(outDir);
 
-  for (const file of result.outputFiles) {
+  for (const file of files) {
     mkdirSync(path.dirname(file.path), { recursive: true });
     writeFileSync(file.path, file.contents);
   }
 
-  return result.outputFiles.length;
+  return files.length;
 }
 
 const bundledFileCount = minify ? await bundleProduction() : 0;
 
 console.log(
   `[build-cheat] ${tsFiles.length} 个 TS + ${vueFiles.length} 个 Vue -> cheat-engine/www/cheat (${mode})${
-    bundledFileCount ? `，合并为 ${bundledFileCount} 个 JS 入口` : ""
+    bundledFileCount ? `，生成 ${bundledFileCount} 个 JS 文件` : ""
   }`,
 );

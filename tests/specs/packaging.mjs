@@ -58,6 +58,17 @@ export function registerPackaging({ test, repoRoot }) {
     assert.ok(names.includes("www/cheat/init/setup.js"));
     assert.ok(names.includes("www/cheat/init/standalone.js"));
     assert.ok(names.includes("www/cheat/version.js"));
+    assert.ok(names.includes("www/cheat/chunks/shared.js"));
+    assert.ok(
+      names.some((name) =>
+        /^www\/cheat\/chunks\/GeneralPanel-[^/]+\.js$/.test(name),
+      ),
+      "生产包应包含按面板拆分的 GeneralPanel chunk",
+    );
+    assert.ok(
+      !names.some((name) => /^www\/cheat\/chunks\/chunk-/.test(name)),
+      "共享 chunk 应合并为 chunks/shared.js，应先运行 make",
+    );
     assert.ok(
       !names.some((name) => /^www\/cheat\/(js|panels|components)\//.test(name)),
       "生产包不应再包含逐文件模块，应先运行 make 生成 bundle",
@@ -113,6 +124,17 @@ export function registerPackaging({ test, repoRoot }) {
     assert.ok(names.includes("cheat/init/setup.js"));
     assert.ok(names.includes("cheat/init/standalone.js"));
     assert.ok(names.includes("cheat/version.js"));
+    assert.ok(names.includes("cheat/chunks/shared.js"));
+    assert.ok(
+      names.some((name) =>
+        /^cheat\/chunks\/GeneralPanel-[^/]+\.js$/.test(name),
+      ),
+      "生产包应包含按面板拆分的 GeneralPanel chunk",
+    );
+    assert.ok(
+      !names.some((name) => /^cheat\/chunks\/chunk-/.test(name)),
+      "共享 chunk 应合并为 chunks/shared.js，应先运行 make",
+    );
     assert.ok(
       !names.some((name) => /^cheat\/(js|panels|components)\//.test(name)),
       "生产包不应再包含逐文件模块，应先运行 make 生成 bundle",
