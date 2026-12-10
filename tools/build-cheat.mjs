@@ -536,6 +536,93 @@ async function mergeSharedChunks(buildResult) {
 }
 
 /**
+ * 最终产物使用稳定文件名（chunks/GeneralPanel.js），避免升级后旧 hash
+ * 文件残留。esbuild 内部的 chunk 仍然带 hash，以便区分共享 chunk；
+ * 这里在写盘前统一去掉 -<hash> 并改写 dynamic import。
+ *
+ * @param {{ path: string, contents: Uint8Array | Buffer }[]} files
+ */
+function renameHashedChunks(files) {
+  /** @type {Map<string, string>} */
+  const renamed = new Map();
+
+  for (const file of files) {
+    const relativePath = toPosix(path.relative(outDir, file.path));
+
+    if (!relativePath.startsWith("chunks/")) {
+      continue;
+    }
+
+    const dir = path.posix.dirname(relativePath);
+    const base = path.posix.basename(relativePath);
+    const stable = base.replace(/-[A-Z0-9]{8}(\.js)$/, "$1");
+
+    if (stable === base) {
+      continue;
+    }
+
+    renamed.set(
+      path.resolve(file.path),
+      path.join(outDir, ...dir.split("/"), stable),
+    );
+  }
+
+  if (renamed.size === 0) {
+    return files;
+  }
+
+  const finalPaths = new Set(files.map((file) => path.resolve(file.path)));
+
+  for (const [oldPath, newPath] of renamed) {
+    finalPaths.delete(oldPath);
+
+    if (finalPaths.has(path.resolve(newPath))) {
+      throw new Error(
+        `[build-cheat] 面板 chunk 去除 hash 后重名: ${path.relative(
+          outDir,
+          newPath,
+        )}`,
+      );
+    }
+
+    finalPaths.add(path.resolve(newPath));
+  }
+
+  return files.map((file) => {
+    let text = Buffer.from(file.contents).toString("utf8");
+
+    text = text.replace(
+      /(\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)(["'])([^"']+)\2/g,
+      (match, head, quote, specifier) => {
+        if (!specifier.startsWith(".")) {
+          return match;
+        }
+
+        const target = path.resolve(path.dirname(file.path), specifier);
+        const newTarget = renamed.get(target);
+
+        if (!newTarget) {
+          return match;
+        }
+
+        let next = toPosix(path.relative(path.dirname(file.path), newTarget));
+
+        if (!next.startsWith(".")) {
+          next = `./${next}`;
+        }
+
+        return `${head}${quote}${next}${quote}`;
+      },
+    );
+
+    return {
+      path: renamed.get(path.resolve(file.path)) || file.path,
+      contents: Buffer.from(text),
+    };
+  });
+}
+
+/**
  * 生产构建按面板拆分：
  *   - init/import.js / init/setup.js / init/standalone.js / version.js 四个入口
  *   - chunks/<Panel>-<hash>.js：每个面板一个 chunk，首次打开时加载
@@ -572,7 +659,7 @@ async function bundleProduction() {
     plugins: [bundleExternalPlugin(path.join(outDir, "init"))],
   });
 
-  const files = await mergeSharedChunks(result);
+  const files = renameHashedChunks(await mergeSharedChunks(result));
 
   // version.js 不参与 bundle，保留逐文件构建出的独立版本模块。
   files.push({

@@ -60,10 +60,14 @@ export function registerPackaging({ test, repoRoot }) {
     assert.ok(names.includes("www/cheat/version.js"));
     assert.ok(names.includes("www/cheat/chunks/shared.js"));
     assert.ok(
-      names.some((name) =>
-        /^www\/cheat\/chunks\/GeneralPanel-[^/]+\.js$/.test(name),
-      ),
+      names.includes("www/cheat/chunks/GeneralPanel.js"),
       "生产包应包含按面板拆分的 GeneralPanel chunk",
+    );
+    assert.ok(
+      !names.some((name) =>
+        /^www\/cheat\/chunks\/.+-[A-Z0-9]{8}\.js$/.test(name),
+      ),
+      "面板 chunk 不应带内容 hash，升级时才能直接覆盖旧文件",
     );
     assert.ok(
       !names.some((name) => /^www\/cheat\/chunks\/chunk-/.test(name)),
@@ -126,10 +130,12 @@ export function registerPackaging({ test, repoRoot }) {
     assert.ok(names.includes("cheat/version.js"));
     assert.ok(names.includes("cheat/chunks/shared.js"));
     assert.ok(
-      names.some((name) =>
-        /^cheat\/chunks\/GeneralPanel-[^/]+\.js$/.test(name),
-      ),
+      names.includes("cheat/chunks/GeneralPanel.js"),
       "生产包应包含按面板拆分的 GeneralPanel chunk",
+    );
+    assert.ok(
+      !names.some((name) => /^cheat\/chunks\/.+-[A-Z0-9]{8}\.js$/.test(name)),
+      "面板 chunk 不应带内容 hash，升级时才能直接覆盖旧文件",
     );
     assert.ok(
       !names.some((name) => /^cheat\/chunks\/chunk-/.test(name)),
