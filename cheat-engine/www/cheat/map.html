@@ -10,14 +10,45 @@
     <link rel="stylesheet" href="css/main.css" />
     <style>
       html,
-      body {
-        min-height: 100%;
+      body,
+      #app {
+        height: 100%;
         margin: 0;
+      }
+
+      html,
+      body {
         background: #1e1e1e;
       }
 
       body {
+        overflow: hidden;
+      }
+
+      /* 地图窗口自己滚动：地图放大后，底部的工具栏 / 事件工具仍然可以访问。 */
+      #app {
+        overflow-x: hidden;
         overflow-y: auto;
+        scrollbar-gutter: stable;
+        scrollbar-width: thin;
+        scrollbar-color: rgba(230, 237, 245, 0.28) transparent;
+      }
+
+      #app::-webkit-scrollbar {
+        width: 10px;
+      }
+
+      #app::-webkit-scrollbar-thumb {
+        border-radius: 999px;
+        background: rgba(230, 237, 245, 0.28);
+      }
+
+      #app::-webkit-scrollbar-thumb:hover {
+        background: rgba(230, 237, 245, 0.42);
+      }
+
+      .map-window-root {
+        min-height: 100%;
       }
     </style>
   </head>
