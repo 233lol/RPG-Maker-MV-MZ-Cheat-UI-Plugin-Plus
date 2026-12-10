@@ -369,6 +369,11 @@ export function searchGlobalTree(
     }
 
     const node = queue[queueIndex++];
+
+    if (!node) {
+      continue;
+    }
+
     const container = node.value;
 
     if (!isContainerKind(getValueKind(container))) {

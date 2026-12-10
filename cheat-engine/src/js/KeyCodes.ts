@@ -106,13 +106,21 @@ export const CHAR_TO_CODE: Record<string, number> = {
 const CHAR_TO_CODE_LOWERCASE: Record<string, number> = {};
 
 for (const key of Object.keys(CHAR_TO_CODE)) {
-  CHAR_TO_CODE_LOWERCASE[key.toLowerCase()] = CHAR_TO_CODE[key];
+  const code = CHAR_TO_CODE[key];
+
+  if (code !== undefined) {
+    CHAR_TO_CODE_LOWERCASE[key.toLowerCase()] = code;
+  }
 }
 
 const CODE_TO_CHAR_LOWERCASE: Record<number, string> = {};
 
 for (const key of Object.keys(CHAR_TO_CODE_LOWERCASE)) {
-  CODE_TO_CHAR_LOWERCASE[CHAR_TO_CODE_LOWERCASE[key]] = key;
+  const code = CHAR_TO_CODE_LOWERCASE[key];
+
+  if (code !== undefined) {
+    CODE_TO_CHAR_LOWERCASE[code] = key;
+  }
 }
 
 // 92 是 Chromium 下右侧 Meta/Win；左右两个 Meta 都按组合键处理，
@@ -194,7 +202,7 @@ export class Key {
           if (!Object.hasOwnProperty.call(CHAR_TO_CODE_LOWERCASE, key)) {
             throw Error(t("shortcut.unknownKey", { key }));
           }
-          code = CHAR_TO_CODE_LOWERCASE[key];
+          code = CHAR_TO_CODE_LOWERCASE[key] ?? null;
       }
     }
 

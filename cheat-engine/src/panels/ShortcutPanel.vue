@@ -270,11 +270,11 @@ export default defineComponent({
       this.initializeVariables();
     },
 
-    onSearchChange(search: any) {
+    onSearchChange(_search: any) {
       this.shortcutSearch = Key.createEmpty();
     },
 
-    onShortcutSearchChange(key: any) {
+    onShortcutSearchChange(_key: any) {
       this.search = "";
     },
 

@@ -136,10 +136,10 @@ export function decodeMessage(
 
   if (heading) {
     isHeading = true;
-    speakerIcon = Number(heading[1]);
-    speaker = heading[2].trim();
+    speakerIcon = Number(heading[1] ?? 0);
+    speaker = (heading[2] ?? "").trim();
     speakerDisplay = "[icon " + speakerIcon + "]" + speaker;
-    text = text.slice(heading[0].length);
+    text = text.slice((heading[0] ?? "").length);
 
     const matches: any[] = [];
     (game.$dataActors || []).forEach((actor, id) => {
@@ -165,14 +165,14 @@ export function decodeMessage(
 
   text = text.replace(
     /\x1bN(?:[DT])?(?:[1-5CR])?<([^>]*)>/gi,
-    (match, name) => {
+    (_match, name) => {
       speaker = name;
       return "";
     },
   );
 
   let face: { faceName: string; faceIndex: number } | null = null;
-  text = text.replace(/\x1b([AP])F\[(\d+)\]/gi, (match, kind, id) => {
+  text = text.replace(/\x1b([AP])F\[(\d+)\]/gi, (_match, kind, id) => {
     face = faceOf(
       actorRecord(
         game,

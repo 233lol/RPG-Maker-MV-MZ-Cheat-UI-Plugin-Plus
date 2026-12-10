@@ -694,7 +694,7 @@ export default defineComponent({
           id: event.id,
           map: this.selectedMapId,
         });
-        this.pageOptions = (event.pages || []).map((page, index) => ({
+        this.pageOptions = (event.pages || []).map((_page, index) => ({
           title: t("eventAnalyzer.pageNumber", { page: index + 1 }),
           value: index,
         }));
@@ -750,7 +750,7 @@ export default defineComponent({
       this.selectedSubtitle = t("eventAnalyzer.battleEventSubtitle", {
         id: record.id,
       });
-      this.pageOptions = (record.pages || []).map((page, index) => ({
+      this.pageOptions = (record.pages || []).map((_page, index) => ({
         title: t("eventAnalyzer.pageNumber", { page: index + 1 }),
         value: index,
       }));

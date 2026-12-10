@@ -71,7 +71,7 @@ export default defineComponent({
     },
   },
 
-  errorCaptured(error, instance, info) {
+  errorCaptured(error, _instance, info) {
     const formatted = formatPanelError(error, info);
 
     console.error(

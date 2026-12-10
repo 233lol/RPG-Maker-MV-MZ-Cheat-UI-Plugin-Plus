@@ -1,0 +1,246 @@
+import { Alert } from "../AlertHelper.js";
+import { subscribeGameData } from "../GameDataState.js";
+import { requireGameReady } from "../GameState.js";
+import { t } from "../strings.js";
+import { GeneralCheat } from "./general.js";
+
+export class BattleCheat {
+  declare static canEncounterBackups: WeakMap<any, any>;
+  declare static disableRandomEncounter: boolean;
+  declare static gameStateHooksInstalled: boolean;
+
+  static recover(member) {
+    member.setHp(member.mhp);
+    member.setMp(member.mmp);
+    // 不恢复 TP：部分游戏把 TP 当其它数值（例如欲望值）使用。
+  }
+
+  static recoverAllEnemy() {
+    if (!requireGameReady(t("features.recoverEnemy"))) return;
+
+    for (const member of $gameTroop.members()) {
+      this.recover(member);
+    }
+
+    Alert.success(t("alerts.recoveredEnemies"));
+  }
+
+  static recoverAllParty() {
+    if (!requireGameReady(t("features.recoverParty"))) return;
+
+    for (const member of $gameParty.members()) {
+      this.recover(member);
+    }
+
+    Alert.success(t("alerts.recoveredParty"));
+  }
+
+  static fillTpAllEnemy() {
+    if (!requireGameReady(t("features.fillEnemyTp"))) return;
+
+    for (const member of $gameTroop.members()) {
+      member.setTp(member.maxTp());
+    }
+
+    Alert.success(t("alerts.filledEnemyTp"));
+  }
+
+  static fillTpAllParty() {
+    if (!requireGameReady(t("features.fillPartyTp"))) return;
+
+    for (const member of $gameParty.members()) {
+      member.setTp(member.maxTp());
+    }
+
+    Alert.success(t("alerts.filledPartyTp"));
+  }
+
+  static changeAllEnemyHealth(newHp) {
+    if (!requireGameReady(t("features.modifyEnemyHp"))) return;
+
+    for (const member of $gameTroop.members()) {
+      member.setHp(newHp);
+    }
+
+    Alert.success(t("alerts.enemyHpSet", { hp: newHp }));
+  }
+
+  static changeAllPartyHealth(newHp) {
+    if (!requireGameReady(t("features.modifyPartyHp"))) return;
+
+    for (const member of $gameParty.members()) {
+      member.setHp(newHp);
+    }
+
+    Alert.success(t("alerts.partyHpSet", { hp: newHp }));
+  }
+
+  static canExecuteBattleEndProcess() {
+    return (
+      SceneManager._scene &&
+      SceneManager._scene instanceof Scene_Battle &&
+      BattleManager._phase !== "battleEnd"
+    );
+  }
+
+  static encounterBattle() {
+    if (!requireGameReady(t("features.encounterBattle"))) return;
+
+    $gamePlayer._encounterCount = 0;
+  }
+
+  static victory() {
+    if (this.canExecuteBattleEndProcess()) {
+      $gameTroop.members().forEach((enemy) => {
+        enemy.addNewState(enemy.deathStateId());
+      });
+      BattleManager.processVictory();
+      Alert.success(t("alerts.victory"));
+      return true;
+    }
+    return false;
+  }
+
+  static defeat() {
+    if (this.canExecuteBattleEndProcess()) {
+      $gameParty.members().forEach((actor) => {
+        actor.addNewState(actor.deathStateId());
+      });
+      BattleManager.processDefeat();
+      Alert.success(t("alerts.defeat"));
+      return true;
+    }
+    return false;
+  }
+
+  static escape() {
+    if (this.canExecuteBattleEndProcess()) {
+      // processEscape 内部已经会 performEscape + playEscape，
+      // 这里再手动调用会重复播放动画 / 音效。
+      // _preemptive = true 让 MV/MZ 的逃跑判定直接成功，
+      // 否则「强制逃跑」仍会被 _escapeRatio 的随机数拦住。
+      const previousPreemptive = BattleManager._preemptive;
+
+      BattleManager._preemptive = true;
+
+      try {
+        BattleManager.processEscape();
+      } finally {
+        BattleManager._preemptive = previousPreemptive;
+      }
+
+      Alert.success(t("alerts.escape"));
+      return true;
+    }
+    return false;
+  }
+
+  static abort() {
+    if (this.canExecuteBattleEndProcess()) {
+      // processAbort 内部同样会播放逃跑音效并设置 _escaped
+      BattleManager.processAbort();
+      Alert.success(t("alerts.abort"));
+      return true;
+    }
+    return false;
+  }
+
+  static getCanEncounterBackups() {
+    if (!this.canEncounterBackups) {
+      this.canEncounterBackups = new WeakMap();
+    }
+
+    return this.canEncounterBackups;
+  }
+
+  // 只替换当前 $gamePlayer 实例上的方法，原始方法按实例记录在 WeakMap 里。
+  // 读档 / 新游戏会换一个 Game_Player，旧实例的备份自然失效，不会把
+  // 旧函数错误地装到新实例上。
+  static applyRandomEncounterPatch() {
+    const player = typeof $gamePlayer !== "undefined" ? $gamePlayer : null;
+
+    if (!player || typeof player.canEncounter !== "function") {
+      return false;
+    }
+
+    const backups = this.getCanEncounterBackups();
+
+    if (!backups.has(player)) {
+      backups.set(player, player.canEncounter);
+    }
+
+    player.canEncounter = function () {
+      return false;
+    };
+
+    return true;
+  }
+
+  static restoreRandomEncounterPatch() {
+    const player = typeof $gamePlayer !== "undefined" ? $gamePlayer : null;
+
+    if (!player) {
+      return false;
+    }
+
+    const backups = this.getCanEncounterBackups();
+
+    if (backups.has(player)) {
+      player.canEncounter = backups.get(player);
+      backups.delete(player);
+    }
+
+    return true;
+  }
+
+  static setDisableRandomEncounter(disabled) {
+    if (!requireGameReady(t("features.toggleRandomEncounter"))) {
+      return false;
+    }
+
+    this.disableRandomEncounter = !!disabled;
+
+    return this.disableRandomEncounter
+      ? this.applyRandomEncounterPatch()
+      : this.restoreRandomEncounterPatch();
+  }
+
+  static toggleDisableRandomEncounter() {
+    return this.setDisableRandomEncounter(!this.isDisableRandomEncounter());
+  }
+
+  static isDisableRandomEncounter() {
+    return !!this.disableRandomEncounter;
+  }
+
+  // 读档 / 新游戏后重新套用「不跨存档」以外的状态：
+  //  - 无敌状态按 actorId 记录，猴补丁挂在当时的角色实例上；换实例后
+  //    syncGodModeInterval() 会丢弃过期记录，避免 UI 误报「已开启」；
+  //  - 禁止随机遇敌是玩家主动开的全局开关，需要 patch 到新的 $gamePlayer。
+  static syncAfterGameChange() {
+    try {
+      GeneralCheat.syncGodModeInterval();
+
+      if (this.isDisableRandomEncounter()) {
+        this.applyRandomEncounterPatch();
+      }
+    } catch (error: any) {
+      console.warn("[cheat plugin] 同步游戏状态失败", error);
+    }
+  }
+
+  // 读档 / 新游戏 / 地图切换 / 战斗结束都通过 GameDataState 统一通知；
+  // 面板刷新不再各自包一层 DataManager.setupNewGame（两套猴补丁会互相嵌套）。
+  static installGameStateHooks() {
+    if (this.gameStateHooksInstalled) {
+      return true;
+    }
+
+    this.gameStateHooksInstalled = true;
+    subscribeGameData(() => {
+      this.syncAfterGameChange();
+    });
+
+    return true;
+  }
+}

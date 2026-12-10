@@ -67,6 +67,37 @@ const INTL_LOCALES: Record<string, string> = {
 // 复数形式条目只允许出现这些键，用来和普通嵌套对象区分开
 const PLURAL_FORMS = new Set(["zero", "one", "two", "few", "many", "other"]);
 
+// 把嵌套词典摊平成 "a.b.c" -> 文案 / 复数条目。
+// t() 在表格渲染里会被大量调用，避免每次 split + 逐层 hasOwnProperty。
+function flattenDictionary(
+  value: Record<string, any>,
+  prefix = "",
+  result = new Map<string, any>(),
+): Map<string, any> {
+  for (const [key, child] of Object.entries(value)) {
+    const fullKey = prefix ? `${prefix}.${key}` : key;
+
+    if (
+      child &&
+      typeof child === "object" &&
+      !Array.isArray(child) &&
+      !isPluralEntry(child)
+    ) {
+      flattenDictionary(child, fullKey, result);
+    } else {
+      result.set(fullKey, child);
+    }
+  }
+
+  return result;
+}
+
+const FLAT_DICTIONARIES: Record<string, Map<string, any>> = {
+  "zh-CN": flattenDictionary(zhCN),
+  en: flattenDictionary(en),
+  ja: flattenDictionary(ja),
+};
+
 let currentLocale: string = loadSavedLocale();
 const localeChangeListeners = new Set<(locale: string) => void>();
 
@@ -161,14 +192,38 @@ export function getIntlLocale(): string {
   return INTL_LOCALES[currentLocale] || currentLocale;
 }
 
-function lookup(dictionary: any, key: string): any {
-  return key
-    .split(".")
-    .reduce(
-      (node, part) =>
-        node && Object.hasOwnProperty.call(node, part) ? node[part] : undefined,
-      dictionary,
-    );
+// Intl 格式化器构造开销较大；语言 / 参数不变时复用同一实例。
+// ctor 也一起缓存：测试会临时替换 Intl.* 模拟不可用环境，构造函数变了就重建。
+type FormatCacheEntry<T> = { formatter: T; ctor: any };
+
+const pluralRulesByLocale = new Map<
+  string,
+  FormatCacheEntry<Intl.PluralRules>
+>();
+const numberFormatByKey = new Map<
+  string,
+  FormatCacheEntry<Intl.NumberFormat>
+>();
+const dateTimeFormatByKey = new Map<
+  string,
+  FormatCacheEntry<Intl.DateTimeFormat>
+>();
+
+function getPluralRules(locale: string): Intl.PluralRules | null {
+  const ctor = Intl.PluralRules;
+  const cached = pluralRulesByLocale.get(locale);
+
+  if (cached && cached.ctor === ctor) {
+    return cached.formatter;
+  }
+
+  try {
+    const formatter = new ctor(locale);
+    pluralRulesByLocale.set(locale, { formatter, ctor });
+    return formatter;
+  } catch (error: any) {
+    return null;
+  }
 }
 
 function isPluralEntry(value: any): boolean {
@@ -190,10 +245,10 @@ function pickPlural(entry: any, count: any): any {
 
   try {
     if (typeof Intl !== "undefined" && typeof Intl.PluralRules === "function") {
-      const rules = new Intl.PluralRules(getIntlLocale());
-      const form = rules.select(value);
+      const rules = getPluralRules(getIntlLocale());
+      const form = rules ? rules.select(value) : "";
 
-      if (typeof entry[form] === "string") {
+      if (form && typeof entry[form] === "string") {
         return entry[form];
       }
     }
@@ -209,7 +264,8 @@ function pickPlural(entry: any, count: any): any {
 }
 
 function resolveText(key: TranslationKey, params: any): string | null {
-  let text = lookup(DICTIONARIES[currentLocale], key);
+  const dictionary = FLAT_DICTIONARIES[currentLocale];
+  let text = dictionary ? dictionary.get(key) : undefined;
 
   if (isPluralEntry(text)) {
     text = pickPlural(text, params.count);
@@ -217,7 +273,8 @@ function resolveText(key: TranslationKey, params: any): string | null {
 
   if (typeof text !== "string") {
     // 当前语言缺这条时回退到简体中文，避免切到一半出现空白。
-    text = lookup(DICTIONARIES["zh-CN"], key);
+    const fallback = FLAT_DICTIONARIES["zh-CN"];
+    text = fallback ? fallback.get(key) : undefined;
 
     if (isPluralEntry(text)) {
       text = pickPlural(text, params.count);
@@ -246,6 +303,15 @@ export function t(key: TranslationKey, params: any = {}): string {
   );
 }
 
+// options 是普通对象；序列化失败时返回 null，调用方退化为每次新建格式化器。
+function formatCacheKey(locale: string, options: any): string | null {
+  try {
+    return `${locale}|${JSON.stringify(options || {})}`;
+  } catch (error: any) {
+    return null;
+  }
+}
+
 // 按当前语言格式化数字（千分位、本地数字符号）。
 export function formatNumber(value: any, options: any = undefined): string {
   const num = Number(value);
@@ -259,7 +325,21 @@ export function formatNumber(value: any, options: any = undefined): string {
       typeof Intl !== "undefined" &&
       typeof Intl.NumberFormat === "function"
     ) {
-      return new Intl.NumberFormat(getIntlLocale(), options).format(num);
+      const locale = getIntlLocale();
+      const cacheKey = formatCacheKey(locale, options);
+      const ctor = Intl.NumberFormat;
+      const cached = cacheKey ? numberFormatByKey.get(cacheKey) : undefined;
+      let formatter = cached && cached.ctor === ctor ? cached.formatter : null;
+
+      if (!formatter) {
+        formatter = new ctor(locale, options);
+
+        if (cacheKey) {
+          numberFormatByKey.set(cacheKey, { formatter, ctor });
+        }
+      }
+
+      return formatter.format(num);
     }
   } catch (error: any) {
     // Intl 不可用时退回 String()
@@ -291,7 +371,21 @@ export function formatDateTime(value: any, options: any = undefined): string {
       typeof Intl !== "undefined" &&
       typeof Intl.DateTimeFormat === "function"
     ) {
-      return new Intl.DateTimeFormat(getIntlLocale(), resolved).format(date);
+      const locale = getIntlLocale();
+      const cacheKey = formatCacheKey(locale, resolved);
+      const ctor = Intl.DateTimeFormat;
+      const cached = cacheKey ? dateTimeFormatByKey.get(cacheKey) : undefined;
+      let formatter = cached && cached.ctor === ctor ? cached.formatter : null;
+
+      if (!formatter) {
+        formatter = new ctor(locale, resolved);
+
+        if (cacheKey) {
+          dateTimeFormatByKey.set(cacheKey, { formatter, ctor });
+        }
+      }
+
+      return formatter.format(date);
     }
   } catch (error: any) {
     // Intl 不可用时退回 ISO 片段

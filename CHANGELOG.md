@@ -53,6 +53,17 @@
   开启 `strictNullChecks` / `strictFunctionTypes` / `strictPropertyInitialization` /
   `strictBindCallApply` / `useUnknownInCatchVariables`，`noImplicitAny` / `noImplicitThis`
   继续按目录分阶段推进。
+- 开启 `noUnusedLocals` / `noUnusedParameters` / `noUncheckedIndexedAccess`，清理未使用参数与
+  可能为 `undefined` 的索引访问；`i18n` 测试新增配置对象 `*Key` 扫描，`shortcutConfig` 用
+  `TranslationKey` 约束，避免动态文案 key 漂移。
+- `t()` 在模块加载时把三套词典摊平成 key → 文案，并缓存 `Intl.PluralRules` /
+  `NumberFormat` / `DateTimeFormat`，减少表格渲染中的重复查找与格式化器构造。
+- 拆分 `CheatHelper`（`js/cheat/*`）与 `GlobalShortcut` 配置（`shortcut-config.ts`），
+  保留原导入路径作为统一入口；`GameState.readGlobal()` 移除 `eval` 兜底，改用 `globalThis`。
+- 分页面板统一使用共享的每页选项（含「全部」）；`MapEventPanel` 的设置读取增加类型收敛，
+  损坏的 `viewMode` / 布尔设置会回退到默认值。
+- CI 触发路径补充 `types/**`、`preview/**` 与 `.nvmrc`，并移除已无生成物的
+  `cheat-version-description.json` 忽略项。
 - 统一界面风格：所有输入框 / 下拉框 / 多选框 / 文本域改为紧凑填充框（和搜索框一致），
   统一为 32px 高（10px 标签 + 12px 值）；布尔项默认使用复选框，开关表格行与游戏选项保留开关；
   按钮默认小号；分页栏的每页条数与跳转输入框统一压到 28px；标签页使用紧凑高度；

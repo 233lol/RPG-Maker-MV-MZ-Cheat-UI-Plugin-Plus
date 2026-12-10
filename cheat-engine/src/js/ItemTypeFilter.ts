@@ -41,7 +41,7 @@ function typeIdOf(value: unknown): number {
 }
 
 export function itemTypeField(kind: unknown): string {
-  return KIND_FIELDS[String(kind)] || KIND_FIELDS.item;
+  return KIND_FIELDS[String(kind)] ?? "itypeId";
 }
 
 export function buildItemTypeOptions(
@@ -54,7 +54,7 @@ export function buildItemTypeOptions(
   if (kind === "item") {
     return [1, 2, 3, 4].map((id) => ({
       value: String(id),
-      titleKey: ITEM_TYPE_KEYS[id],
+      titleKey: ITEM_TYPE_KEYS[id] ?? "",
       name: "",
     }));
   }

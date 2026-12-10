@@ -254,7 +254,7 @@ export function toJsonText(value: any): JsonTextResult {
   try {
     const text = JSON.stringify(
       value,
-      (key, val) => {
+      (_key, val) => {
         if (typeof val === "bigint") {
           return val.toString();
         }

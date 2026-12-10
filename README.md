@@ -130,9 +130,9 @@ pnpm run test:packaging # 压缩包结构测试，需要先 make 生成 vendor �
 make check             # lint + format:check + test:unit + typecheck
 ```
 
-Vue 组件使用单文件组件（`.vue`，Options API）：`<template>` 在构建时由 `@vue/compiler-sfc` 编译成 render 函数，样式仍集中在 `css/main.css`；`.vue` 的脚本与模板由 `vue-tsc` 检查（隔离的 TypeScript 6 API，见 `tools/vue-typecheck/`）。已开启 `strictNullChecks` / `strictFunctionTypes` / `strictPropertyInitialization` / `strictBindCallApply` / `useUnknownInCatchVariables`；`noImplicitAny` / `noImplicitThis` 仍按目录分阶段推进。
+Vue 组件使用单文件组件（`.vue`，Options API）：`<template>` 在构建时由 `@vue/compiler-sfc` 编译成 render 函数，样式仍集中在 `css/main.css`；`.vue` 的脚本与模板由 `vue-tsc` 检查（隔离的 TypeScript 6 API，见 `tools/vue-typecheck/`）。已开启 `strictNullChecks` / `strictFunctionTypes` / `strictPropertyInitialization` / `strictBindCallApply` / `useUnknownInCatchVariables` / `noUnusedLocals` / `noUnusedParameters` / `noUncheckedIndexedAccess`；`noImplicitAny` / `noImplicitThis` 仍按目录分阶段推进。
 
-代码风格配置见 `.editorconfig`、`.prettierrc.json`、`eslint.config.mjs`。RPG Maker 在运行时注入大量全局变量（`$gamePlayer`、`DataManager` 等），因此作弊源码关闭了 `no-undef`，其余推荐规则仍然启用。
+代码风格配置见 `.editorconfig`、`.prettierrc.json`、`eslint.config.mjs`。ESLint 目前覆盖 JS 工具、测试、预览页与 MV/MZ 的 `main.js` 引导脚本；`cheat-engine/src` 下的 TS / Vue 由 `tsc` + `vue-tsc` 检查（typescript-eslint 尚未支持项目使用的 TypeScript 7）。RPG Maker 在运行时注入大量全局变量（`$gamePlayer`、`DataManager` 等），因此引导脚本关闭了 `no-undef`。
 
 单元测试除纯函数外，还会用 `node:vm` 执行 classic script 形式的 `cheat/init/import.js`，覆盖低版本 NW.js 提示、ResizeObserver 循环错误过滤与重复加载保护；地图事件面板「只写设置文件、不碰 localStorage」也有独立回归用例。
 

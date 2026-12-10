@@ -106,7 +106,7 @@ const app = createApp(CheatRoot);
 
 // 面板级错误由 PanelErrorBoundary 捕获；这里兜住边界之外的未处理异常，
 // 至少留下可追溯的日志，并用 snackbar 提示用户，而不是静默白屏。
-app.config.errorHandler = (error, instance, info) => {
+app.config.errorHandler = (error, _instance, info) => {
   console.error("[cheat plugin] 未捕获的界面错误", error, info);
 
   try {

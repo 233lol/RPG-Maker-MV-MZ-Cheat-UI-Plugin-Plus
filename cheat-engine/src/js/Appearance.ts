@@ -126,7 +126,7 @@ function contrastTriplet(hex: string): string {
     return "255,255,255";
   }
 
-  const [r, g, b] = [0, 2, 4].map((offset) =>
+  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((offset) =>
     Number.parseInt(value.slice(offset, offset + 2), 16),
   );
   const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;

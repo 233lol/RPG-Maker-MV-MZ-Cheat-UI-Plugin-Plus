@@ -295,7 +295,7 @@ export function formatCommandLabel(
     getCommonEvent?: (id: number) => any;
     getBattleTroop?: (id: number) => any;
   } | null,
-  dataSystem?: any,
+  _dataSystem?: any,
 ): string {
   const params = cmd.parameters || [];
 

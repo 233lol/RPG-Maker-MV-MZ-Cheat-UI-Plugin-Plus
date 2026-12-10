@@ -184,6 +184,14 @@ test("formatNumber / formatDateTime：按当前语言输出", () => {
   assert.equal(formatNumber(1234567), "1,234,567");
 });
 
+test("formatNumber：options 无法序列化时不缓存，但仍正常格式化", () => {
+  const options = {};
+
+  options.self = options;
+
+  assert.equal(formatNumber(1234, options), "1,234");
+});
+
 test("复数与格式化在 Intl 不可用 / 非有限值时的回退", () => {
   const originalPluralRules = Intl.PluralRules;
   const originalNumberFormat = Intl.NumberFormat;
@@ -196,6 +204,7 @@ test("复数与格式化在 Intl 不可用 / 非有限值时的回退", () => {
       }
     };
     assert.equal(t("common.seconds", { count: 5 }), "5 秒");
+    assert.equal(t("common.seconds", { count: 1 }), "1 秒");
     assert.equal(typeof t("time.minutesAgo", { count: Number.NaN }), "string");
 
     Intl.NumberFormat = class {
@@ -371,4 +380,27 @@ test("formatNumber / formatDateTime：非有限值与 Date 实例", () => {
     }),
     "2026/01/02",
   );
+});
+
+test("setLocale：<html lang> 写入失败时静默忽略", () => {
+  const originalDocument = globalThis.document;
+  const originalLocale = getLocale();
+
+  try {
+    globalThis.document = {
+      documentElement: {
+        set lang(_value) {
+          throw new Error("locked");
+        },
+      },
+    };
+
+    assert.doesNotThrow(() => setLocale("en"));
+  } finally {
+    globalThis.document = originalDocument;
+
+    if (getLocale() !== originalLocale) {
+      setLocale(originalLocale);
+    }
+  }
 });

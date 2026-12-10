@@ -38,7 +38,7 @@ export function parseItemLockKey(
     return null;
   }
 
-  return { kind: match[1], id: Number(match[2]) };
+  return { kind: match[1] ?? "", id: Number(match[2]) };
 }
 
 /**

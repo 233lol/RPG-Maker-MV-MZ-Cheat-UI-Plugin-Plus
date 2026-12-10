@@ -155,7 +155,7 @@ export class UtilityCheat {
       return false;
     }
 
-    const method = `clear${kind[0].toUpperCase()}${kind.slice(1)}`;
+    const method = `clear${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
 
     if (typeof screen[method] !== "function") {
       return false;
@@ -206,7 +206,7 @@ export class UtilityCheat {
       return false;
     }
 
-    const method = `stop${kind[0].toUpperCase()}${kind.slice(1)}`;
+    const method = `stop${kind.charAt(0).toUpperCase()}${kind.slice(1)}`;
 
     if (typeof audio[method] !== "function") {
       return false;

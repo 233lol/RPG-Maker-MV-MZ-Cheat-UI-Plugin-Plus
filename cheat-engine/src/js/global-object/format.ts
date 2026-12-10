@@ -141,8 +141,10 @@ export function isHiddenKind(kind: string): boolean {
 }
 
 export function getKindText(kind: string): string {
-  if (Object.hasOwnProperty.call(KIND_TEXT_KEYS, kind)) {
-    return t(`objectKind.${KIND_TEXT_KEYS[kind]}`);
+  const textKey = KIND_TEXT_KEYS[kind];
+
+  if (textKey) {
+    return t(`objectKind.${textKey}`);
   }
 
   return KIND_LITERALS[kind] || kind;

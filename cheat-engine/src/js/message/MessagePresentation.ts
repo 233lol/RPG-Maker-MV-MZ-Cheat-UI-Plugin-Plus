@@ -101,7 +101,9 @@ export function messageTextStyle(serialized: string): Record<string, string> {
         [0, 1],
         [1, 1],
       ]
-        .map(([x, y]) => x * width + "px " + y * width + "px 0 " + outline)
+        .map(
+          ([x = 0, y = 0]) => x * width + "px " + y * width + "px 0 " + outline,
+        )
         .join(",");
     }
 

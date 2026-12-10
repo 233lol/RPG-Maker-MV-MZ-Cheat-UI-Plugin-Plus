@@ -1,5 +1,5 @@
 export class ConfirmDialog {
-  static show(option: any) {}
+  static show(_option: any) {}
 
   static close() {}
 }

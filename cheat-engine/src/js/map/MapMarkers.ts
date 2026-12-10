@@ -53,7 +53,7 @@ function characterNameOf(event: any, data: any, page: any): string {
 }
 
 export function classifyEvent(
-  game: any,
+  _game: any,
   event: any,
   data: any,
   page: any,
