@@ -214,40 +214,7 @@
           t("general.popout")
         }}</v-btn>
       </div>
-    </section-card>
-
-    <section-card :title="t('general.language')" icon="mdi-translate">
-      <div class="d-flex align-center flex-wrap" style="gap: 8px">
-        <v-menu location="top" :attach="'#app'" :min-width="0">
-          <template #activator="{ props }">
-            <v-btn
-              v-bind="props"
-              size="x-small"
-              variant="tonal"
-              class="text-none"
-              append-icon="mdi-menu-down"
-            >
-              {{ localeTitle }}
-            </v-btn>
-          </template>
-          <v-list
-            density="compact"
-            :selected="[locale]"
-            class="cheat-locale-menu py-0"
-          >
-            <v-list-item
-              v-for="option in localeOptions"
-              :key="option.value"
-              :value="option.value"
-              density="compact"
-              class="cheat-locale-menu-item"
-              @click="onLocaleChange(option.value)"
-            >
-              <v-list-item-title>{{ option.title }}</v-list-item-title>
-            </v-list-item>
-          </v-list>
-        </v-menu>
-        <v-spacer></v-spacer>
+      <div class="d-flex justify-end mt-1">
         <a
           :href="versionUrl"
           target="_blank"
@@ -426,8 +393,7 @@ import * as MouseTeleport from "../js/MouseTeleport.js";
 import interpretCodes from "../js/eventCodes.js";
 import { writeGold } from "../js/game-system/stats.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
-import { saveLocale } from "../js/LocaleService.js";
-import { getAvailableLocales, getLocale, setLocale, t } from "../js/strings.js";
+import { t } from "../js/strings.js";
 import * as BuildVersion from "../version.js";
 import { defineComponent } from "../libs/vue.js";
 
@@ -469,9 +435,6 @@ export default defineComponent({
 
   data() {
     return {
-      locale: getLocale(),
-      localeOptions: getAvailableLocales(),
-
       noClip: false,
       mouseTeleport: false,
       gold: 0,
@@ -540,18 +503,6 @@ export default defineComponent({
   methods: {
     ...generalPanelToolsMethods,
     t,
-
-    onLocaleChange(locale: string) {
-      if (!locale || locale === getLocale()) {
-        return;
-      }
-
-      saveLocale(locale);
-      // 只切换运行时语言；t() 的响应式版本号会让界面自动更新，
-      // 不重载游戏窗口，也不重建作弊窗口。
-      this.locale = locale;
-      setLocale(locale);
-    },
 
     initializeVariables() {
       // 键盘监听在 app 挂载时就绑定了，读档 / 加载转圈（MZ 还要初始化 effekseer
@@ -888,14 +839,6 @@ export default defineComponent({
   },
 
   computed: {
-    localeTitle() {
-      const option = this.localeOptions.find(
-        (item) => item.value === this.locale,
-      );
-
-      return option ? option.title : this.locale;
-    },
-
     replOutputText() {
       return this.replOutputEntries.join("\n");
     },

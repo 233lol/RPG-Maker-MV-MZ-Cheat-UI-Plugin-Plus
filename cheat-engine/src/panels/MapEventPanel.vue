@@ -2,6 +2,17 @@
   <v-card class="panel-root ma-0 pa-0" flat>
     <panel-header :title="t('nav.mapEvent')" icon="mdi-map-search">
       <template #actions>
+        <v-btn
+          v-if="popoutSupported"
+          icon
+          size="small"
+          variant="text"
+          :title="t('general.popout')"
+          :aria-label="t('general.popout')"
+          @click="openPopout"
+        >
+          <v-icon size="small">mdi-open-in-new</v-icon>
+        </v-btn>
         <refresh-button variant="text" @click="initializeMapDisplay">
         </refresh-button>
       </template>
@@ -18,6 +29,14 @@
             :label="t('mapEvent.viewMode')"
             hide-details
             class="map-event__view-mode"
+          >
+          </v-select>
+          <v-select
+            v-model="canvasSize"
+            :items="canvasSizeItems"
+            :label="t('mapEvent.mapSize')"
+            hide-details
+            class="map-event__canvas-size"
           >
           </v-select>
           <template v-if="viewMode === 'realistic'">
@@ -426,6 +445,8 @@ import {
 } from "../js/map-event/tools.js";
 import { mapEventToolsMethods } from "../js/map-event/tools-actions.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
+import * as MapWindowPopout from "../js/MapWindowPopout.js";
+import { GeneralCheat } from "../js/CheatHelper.js";
 import { t } from "../js/strings.js";
 import type { TranslationKey } from "../js/strings.js";
 import { KeyValueStorage } from "../js/KeyValueStorage.js";
@@ -497,6 +518,21 @@ function normalizeReadIntervalValue(value: unknown): number {
   return Math.min(1000, Math.max(100, parsed));
 }
 
+// 0 表示沿用旧版的自动尺寸；正数限制在可用的像素范围内。
+function normalizeCanvasSize(value: unknown): number {
+  if (value === null || value === undefined || value === "") {
+    return 0;
+  }
+
+  const parsed = Number.parseInt(String(value), 10);
+
+  if (!Number.isFinite(parsed) || parsed <= 0) {
+    return 0;
+  }
+
+  return Math.min(1200, Math.max(300, parsed));
+}
+
 export default defineComponent({
   name: "MapEventPanel",
 
@@ -525,6 +561,9 @@ export default defineComponent({
       currentMapId: 0,
       canvasWidth: 550,
       canvasHeight: 550,
+      canvasSize: normalizeCanvasSize(
+        this.loadSetting("mapEventPanel_canvasSize", 0),
+      ),
       cellSize: 14, // Size of each grid cell in pixels (dynamic for full view)
       baseCellSize: 14, // Original cellSize for limited view mode
 
@@ -617,6 +656,22 @@ export default defineComponent({
 
     viewMode(newValue) {
       this.saveSetting("mapEventPanel_viewMode", newValue);
+      this.needsRedraw = true;
+      this.$nextTick(() => {
+        if (this.isCanvasVisible) this.renderMap();
+      });
+    },
+
+    canvasSize(newValue) {
+      const size = normalizeCanvasSize(newValue);
+
+      if (size !== newValue) {
+        this.canvasSize = size;
+        return;
+      }
+
+      this.saveSetting("mapEventPanel_canvasSize", size);
+      this.updateCanvasSize();
       this.needsRedraw = true;
       this.$nextTick(() => {
         if (this.isCanvasVisible) this.renderMap();
@@ -759,6 +814,24 @@ export default defineComponent({
       ];
     },
 
+    canvasSizeItems() {
+      return [
+        { title: t("mapEvent.mapSizeAuto"), value: 0 },
+        ...[400, 500, 600, 750, 900, 1000].map((size) => ({
+          title: `${size}px`,
+          value: size,
+        })),
+      ];
+    },
+
+    popoutSupported() {
+      // 地图窗口里不再嵌套打开第二个地图窗口。
+      return (
+        !(typeof window !== "undefined" && window.__CHEAT_MAP_WINDOW__) &&
+        MapWindowPopout.isMapWindowSupported()
+      );
+    },
+
     minimapModeItems() {
       return [
         { title: t("mapEvent.minimapModeFollow"), value: "follow" },
@@ -896,6 +969,13 @@ export default defineComponent({
       this.startRenderLoop();
     },
 
+    openPopout() {
+      // 打开只有地图的独立窗口；成功后收起游戏内作弊菜单，方便边看地图边操作。
+      if (MapWindowPopout.open()) {
+        GeneralCheat.closeCheatModal();
+      }
+    },
+
     // $gameMap 在游戏对象创建前是 undefined（例如自动恢复上次面板时）。
     // 返回 0 表示「当前没有地图」，调用方按无数据处理即可。
     getCurrentMapId() {
@@ -989,15 +1069,27 @@ export default defineComponent({
     updateCanvasSize() {
       if (!this.mapData) return;
 
+      const customSize = normalizeCanvasSize(this.canvasSize);
+
       if (this.limitedView) {
-        // For limited view, use base cellSize and calculate canvas size
-        this.cellSize = this.baseCellSize;
-        const maxSize = this.maxViewSize;
-        this.canvasWidth = Math.min(600, maxSize * this.cellSize);
-        this.canvasHeight = Math.min(600, maxSize * this.cellSize);
+        if (customSize > 0) {
+          // 用户选了尺寸：限制视图铺满所选方形画布，格子按视图格数均分。
+          this.cellSize = Math.max(
+            1,
+            Math.floor(customSize / this.maxViewSize),
+          );
+          this.canvasWidth = this.cellSize * this.maxViewSize;
+          this.canvasHeight = this.canvasWidth;
+        } else {
+          // 自动模式：沿用固定格子大小的旧尺寸。
+          this.cellSize = this.baseCellSize;
+          const maxSize = this.maxViewSize;
+          this.canvasWidth = Math.min(600, maxSize * this.cellSize);
+          this.canvasHeight = Math.min(600, maxSize * this.cellSize);
+        }
       } else {
-        // For full view, dynamically adjust cellSize to fit the map within 600px
-        const maxCanvasSize = 600;
+        // 全图视图：按所选（或默认 600px）画布自适应缩放，整张地图完整显示。
+        const maxCanvasSize = customSize > 0 ? customSize : 600;
         const scaleX = maxCanvasSize / this.mapData.width;
         const scaleY = maxCanvasSize / this.mapData.height;
 

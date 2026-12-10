@@ -9,6 +9,7 @@ import {
 } from "../libs/vuetify.js";
 
 import MainComponent from "../MainComponent.vue";
+import MapWindow from "../MapWindow.vue";
 import { Alert } from "../js/AlertHelper.js";
 import {
   applyAppearanceTheme,
@@ -80,6 +81,10 @@ const CheatRoot = defineComponent({
   name: "CheatRoot",
   setup() {
     const theme = useTheme();
+    // 地图独立窗口只挂载地图面板，不加载作弊导航 / 其它面板。
+    const isMapWindow =
+      typeof window !== "undefined" && window.__CHEAT_MAP_WINDOW__ === true;
+    const RootPanel = isMapWindow ? MapWindow : MainComponent;
 
     const applyTheme = () => {
       applyAppearanceToDom();
@@ -96,7 +101,7 @@ const CheatRoot = defineComponent({
       h(components.VApp, null, {
         default: () =>
           h(components.VMain, null, {
-            default: () => h(MainComponent),
+            default: () => h(RootPanel),
           }),
       });
   },

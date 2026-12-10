@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import MapEventPanel from "../../cheat-engine/www/cheat/panels/MapEventPanel.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 import { ConfirmDialog } from "../../cheat-engine/www/cheat/js/DialogHelper.js";
+import { GeneralCheat } from "../../cheat-engine/www/cheat/js/CheatHelper.js";
+import * as MapWindowPopout from "../../cheat-engine/www/cheat/js/MapWindowPopout.js";
 import { SELF_SWITCH_KEYS } from "../../cheat-engine/www/cheat/js/map-event/tools.js";
 
 const GAME_GLOBALS = [
@@ -28,6 +30,7 @@ function makePanel(overrides = {}) {
     lastKnownMapId: 0,
     canvasWidth: 550,
     canvasHeight: 550,
+    canvasSize: 0,
     cellSize: 14,
     baseCellSize: 14,
     maxViewSize: 25,
@@ -373,6 +376,48 @@ test("MapEventPanel.updateCanvasSize：限制视图固定格子大小，全图�
   panel.cellSize = 9;
   panel.updateCanvasSize();
   assert.equal(panel.cellSize, 9);
+});
+
+test("MapEventPanel.updateCanvasSize：自定义尺寸同时作用于限制视图与全图", () => {
+  const panel = makePanel({
+    mapData: { width: 100, height: 50 },
+    limitedView: true,
+    canvasSize: 750,
+  });
+
+  panel.updateCanvasSize();
+  assert.equal(panel.cellSize, 30); // floor(750 / 25)
+  assert.equal(panel.canvasWidth, 750);
+  assert.equal(panel.canvasHeight, 750);
+
+  panel.limitedView = false;
+  panel.updateCanvasSize();
+  assert.equal(panel.cellSize, 7); // floor(min(750 / 100, 750 / 50))
+  assert.equal(panel.canvasWidth, 700);
+  assert.equal(panel.canvasHeight, 350);
+});
+
+test("MapEventPanel.watch.canvasSize：保存合法值并立即重绘", () => {
+  const saved = [];
+  const panel = makePanel({
+    canvasSize: 0,
+    saveSetting(key, value) {
+      saved.push([key, value]);
+    },
+    updateCanvasSize() {
+      saved.push(["size"]);
+    },
+  });
+
+  MapEventPanel.watch.canvasSize.call(panel, 750);
+  assert.deepEqual(saved, [["mapEventPanel_canvasSize", 750], ["size"]]);
+  assert.equal(panel.needsRedraw, true);
+
+  // 非法值先收敛回 0，再触发下一轮保存 / 重绘。
+  saved.length = 0;
+  MapEventPanel.watch.canvasSize.call(panel, -1);
+  assert.equal(panel.canvasSize, 0);
+  assert.deepEqual(saved, []);
 });
 
 test("MapEventPanel.setupCanvasVisibilityObserver：优先使用 IntersectionObserver", () => {
@@ -1803,4 +1848,46 @@ test("MapEventPanel.confirmTriggerSelectedEvent / reloadEventTools", () => {
 
   panel.reloadEventTools();
   assert.deepEqual(events, ["update", "init"]);
+});
+
+test("MapEventPanel.openPopout：打开地图专用窗口后收起作弊菜单", () => {
+  const win = {
+    closed: false,
+    focus() {},
+    close() {
+      this.closed = true;
+    },
+  };
+  const calls = [];
+
+  globalThis.nw = { Window: { open() {} } };
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open(url, name, features) {
+      calls.push([url, name, features]);
+      return win;
+    },
+  };
+
+  const originalClose = GeneralCheat.closeCheatModal;
+  let closed = 0;
+  GeneralCheat.closeCheatModal = () => {
+    closed++;
+  };
+
+  try {
+    const panel = makePanel();
+
+    panel.openPopout();
+
+    assert.equal(calls.length, 1);
+    assert.match(calls[0][0], /\/www\/cheat\/map\.html$/);
+    assert.equal(calls[0][1], "cheat-map-window");
+    assert.equal(closed, 1);
+  } finally {
+    GeneralCheat.closeCheatModal = originalClose;
+    MapWindowPopout.close();
+    delete globalThis.nw;
+    delete globalThis.window;
+  }
 });

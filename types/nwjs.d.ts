@@ -34,6 +34,8 @@ interface Window {
   __CHEAT_APPLIED__?: any;
   __CHEAT_STANDALONE__?: boolean;
   __CHEAT_STANDALONE_ERROR__?: string;
+  __CHEAT_MAP_WINDOW__?: boolean;
+  __CHEAT_MAP_WINDOW_ERROR__?: string;
   __CHEAT_POPOUT_CLOSED__?: () => void;
   __CHEAT_PREVIEW__?: boolean;
   __CHEAT_PREVIEW_BRIDGE__?: any;

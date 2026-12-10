@@ -367,10 +367,35 @@ function bundleExternalPlugin(libsBaseDir) {
       }));
       // 独立窗口入口在运行时再加载 setup，避免复制整份 UI。
       build.onResolve({ filter: /(^|[\\/])setup\.js$/ }, (args) => {
-        if (path.basename(args.importer) === "standalone.js") {
+        if (
+          ["standalone.js", "map-window.js"].includes(
+            path.basename(args.importer),
+          )
+        ) {
           return { path: args.path, external: true };
         }
         return undefined;
+      });
+      // 代理全局必须早于 shared chunk 执行：独立窗口入口只静态导入这一份
+      // 小模块，并在其中安装代理后再动态加载 setup / 面板。
+      build.onResolve({ filter: /(^|[\\/])OpenerGlobals\.js$/ }, (args) => {
+        if (
+          !["standalone.js", "map-window.js"].includes(
+            path.basename(args.importer),
+          )
+        ) {
+          return undefined;
+        }
+
+        let relative = toPosix(
+          path.relative(libsBaseDir, path.resolve(args.resolveDir, args.path)),
+        );
+
+        if (!relative.startsWith(".")) {
+          relative = `./${relative}`;
+        }
+
+        return { path: relative, external: true };
       });
     },
   };
@@ -624,18 +649,34 @@ function renameHashedChunks(files) {
 
 /**
  * 生产构建按面板拆分：
- *   - init/import.js / init/setup.js / init/standalone.js / version.js 四个入口
+ *   - init/setup.js / init/standalone.js / init/map-window.js 三个 ESM 入口
  *   - chunks/<Panel>-<hash>.js：每个面板一个 chunk，首次打开时加载
  *   - chunks/shared.js：所有面板共用的 js / components 模块
+ *   - init/import.js 与 version.js 不参与 bundle，保留逐文件构建产物
+ *
+ * import.js 被 MV / MZ 以 classic <script> 加载，产物里不能出现 import /
+ * export。参与 bundle 时 esbuild 会把源码里的 `typeof require` 改写成从
+ * shared chunk 导入的 require shim，运行时就报
+ * "Cannot use import statement outside a module"。
  *
  * dev / test 仍逐文件输出，方便调试、单测直接 import 和覆盖率统计。
  */
 async function bundleProduction() {
+  const classicImportPath = path.join(outDir, "init", "import.js");
+  const openerGlobalsPath = path.join(outDir, "init", "OpenerGlobals.js");
+  // 必须在 cleanOutput 之前读取逐文件转译产物。
+  const classicImport = readFileSync(classicImportPath);
+  // 代理模块必须保持独立：它要被独立窗口入口静态导入，并且不能反过来
+  // 依赖 shared chunk（否则 shared 里的顶层代码会先于代理安装执行）。
+  const openerGlobals = readFileSync(openerGlobalsPath);
+
   const result = await esbuild.build({
     absWorkingDir: root,
-    entryPoints: ["init/import.js", "init/setup.js", "init/standalone.js"].map(
-      (rel) => path.join(outDir, rel),
-    ),
+    entryPoints: [
+      "init/setup.js",
+      "init/standalone.js",
+      "init/map-window.js",
+    ].map((rel) => path.join(outDir, rel)),
     outdir: outDir,
     outbase: "cheat-engine/www/cheat",
     bundle: true,
@@ -661,11 +702,15 @@ async function bundleProduction() {
 
   const files = renameHashedChunks(await mergeSharedChunks(result));
 
-  // version.js 不参与 bundle，保留逐文件构建出的独立版本模块。
-  files.push({
-    path: path.join(outDir, "version.js"),
-    contents: readFileSync(path.join(outDir, "version.js")),
-  });
+  // import.js / OpenerGlobals.js 保持独立；version.js 不参与 bundle。
+  files.push(
+    { path: classicImportPath, contents: classicImport },
+    { path: openerGlobalsPath, contents: openerGlobals },
+    {
+      path: path.join(outDir, "version.js"),
+      contents: readFileSync(path.join(outDir, "version.js")),
+    },
+  );
 
   // 先清掉逐文件产物，再只写回 bundle 结果；libs/ 由 cleanOutput 保留。
   cleanOutput(outDir);

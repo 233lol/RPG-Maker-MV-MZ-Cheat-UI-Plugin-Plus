@@ -11,6 +11,7 @@ import {
   setAppearance,
   subscribeAppearance,
 } from "../../cheat-engine/www/cheat/js/Appearance.js";
+import AppearancePanel from "../../cheat-engine/www/cheat/panels/AppearancePanel.js";
 
 function reset() {
   resetAppearance();
@@ -120,4 +121,32 @@ test("resetAppearance：恢复默认并忽略异常监听器", () => {
     unsubscribeBad();
     console.warn = originalWarn;
   }
+});
+
+test("AppearancePanel.onLocaleChange：空值 / 相同语言直接返回", () => {
+  const panel = {
+    ...AppearancePanel.methods,
+    ...AppearancePanel.data.call({}),
+  };
+
+  assert.doesNotThrow(() => panel.onLocaleChange(""));
+  assert.doesNotThrow(() => panel.onLocaleChange(null));
+});
+
+test("AppearancePanel.localeTitle：找不到选项时回退到语言代码", () => {
+  const makePanel = (overrides) => ({
+    ...AppearancePanel.methods,
+    ...AppearancePanel.data.call({}),
+    ...overrides,
+  });
+
+  const panel = makePanel({
+    locale: "xx-YY",
+    localeOptions: [{ title: "English", value: "en" }],
+  });
+
+  assert.equal(AppearancePanel.computed.localeTitle.call(panel), "xx-YY");
+
+  panel.locale = "en";
+  assert.equal(AppearancePanel.computed.localeTitle.call(panel), "English");
 });

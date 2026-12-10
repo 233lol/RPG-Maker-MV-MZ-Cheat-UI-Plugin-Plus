@@ -732,25 +732,6 @@ test("GeneralPanel.created / watch / beforeUnmount 生命周期钩子", () => {
   assert.equal(popupDisabled, 1);
 });
 
-test("GeneralPanel.onLocaleChange 空值 / 相同语言直接返回", () => {
-  const panel = makeGeneralPanel();
-
-  assert.doesNotThrow(() => panel.onLocaleChange(""));
-  assert.doesNotThrow(() => panel.onLocaleChange(null));
-});
-
-test("GeneralPanel.localeTitle 找不到选项时回退到语言代码", () => {
-  const panel = makeGeneralPanel({
-    locale: "xx-YY",
-    localeOptions: [{ title: "English", value: "en" }],
-  });
-
-  assert.equal(GeneralPanel.computed.localeTitle.call(panel), "xx-YY");
-
-  panel.locale = "en";
-  assert.equal(GeneralPanel.computed.localeTitle.call(panel), "English");
-});
-
 test("GeneralPanel.inspectCurrentEvent 未知事件 / 空记录 / 成功 / 失败", async () => {
   const nextTickCallbacks = [];
   const basePanel = makeGeneralPanel({

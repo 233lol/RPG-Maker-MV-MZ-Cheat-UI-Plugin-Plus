@@ -40,6 +40,40 @@
       </v-checkbox>
     </section-card>
 
+    <section-card :title="t('appearance.language')" icon="mdi-translate">
+      <div class="d-flex align-center flex-wrap" style="gap: 8px">
+        <v-menu location="bottom" :attach="'#app'" :min-width="0">
+          <template #activator="{ props }">
+            <v-btn
+              v-bind="props"
+              size="x-small"
+              variant="tonal"
+              class="text-none"
+              append-icon="mdi-menu-down"
+            >
+              {{ localeTitle }}
+            </v-btn>
+          </template>
+          <v-list
+            density="compact"
+            :selected="[locale]"
+            class="cheat-locale-menu py-0"
+          >
+            <v-list-item
+              v-for="option in localeOptions"
+              :key="option.value"
+              :value="option.value"
+              density="compact"
+              class="cheat-locale-menu-item"
+              @click="onLocaleChange(option.value)"
+            >
+              <v-list-item-title>{{ option.title }}</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
+      </div>
+    </section-card>
+
     <section-card
       :title="t('appearance.accent')"
       icon="mdi-palette-swatch-outline"
@@ -78,7 +112,8 @@ import {
   resetAppearance,
   setAppearance,
 } from "../js/Appearance.js";
-import { t } from "../js/strings.js";
+import { saveLocale } from "../js/LocaleService.js";
+import { getAvailableLocales, getLocale, setLocale, t } from "../js/strings.js";
 import { defineComponent } from "../libs/vue.js";
 
 export default defineComponent({
@@ -95,6 +130,8 @@ export default defineComponent({
       accent: appearance.accent,
       accentColors: ACCENT_COLORS,
       appearance: appearance,
+      locale: getLocale(),
+      localeOptions: getAvailableLocales(),
     };
   },
 
@@ -143,6 +180,18 @@ export default defineComponent({
       this.syncFromAppearance();
     },
 
+    onLocaleChange(locale: string) {
+      if (!locale || locale === getLocale()) {
+        return;
+      }
+
+      saveLocale(locale);
+      // 只切换运行时语言；t() 的响应式版本号会让界面自动更新，
+      // 不重载游戏窗口，也不重建作弊窗口。
+      this.locale = locale;
+      setLocale(locale);
+    },
+
     reset() {
       resetAppearance();
       this.syncFromAppearance();
@@ -151,6 +200,14 @@ export default defineComponent({
   },
 
   computed: {
+    localeTitle() {
+      const option = this.localeOptions.find(
+        (item) => item.value === this.locale,
+      );
+
+      return option ? option.title : this.locale;
+    },
+
     opacityPercent() {
       return Math.round(
         Math.min(1, Math.max(0.1, Number(this.opacity) / 100)) * 100,

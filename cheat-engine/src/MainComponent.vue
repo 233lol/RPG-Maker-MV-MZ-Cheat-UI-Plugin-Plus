@@ -35,6 +35,7 @@ import { installGameDataHooks } from "./js/GameDataState.js";
 import { loadPanelState, savePanelState } from "./js/PanelState.js";
 import { Key } from "./js/KeyCodes.js";
 import * as CheatWindowPopout from "./js/CheatWindowPopout.js";
+import * as MapWindowPopout from "./js/MapWindowPopout.js";
 import { installMessageHistory } from "./js/message/MessageLogRuntime.js";
 import { toggleMinimap } from "./js/map/MinimapSettings.js";
 import { getAvailableLocales, getLocale, setLocale } from "./js/strings.js";
@@ -173,6 +174,7 @@ export default defineComponent({
 
     if (!isStandaloneCheat()) {
       CheatWindowPopout.closeForGameShutdown();
+      MapWindowPopout.closeForGameShutdown();
     }
     window.removeEventListener("keydown", this.onGlobalKeyDown, true);
     window.removeEventListener("keyup", this.onGlobalKeyUp, true);

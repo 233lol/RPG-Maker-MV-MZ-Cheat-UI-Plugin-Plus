@@ -3,6 +3,7 @@ import { execFileSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import vm from "node:vm";
 import { unzipSync } from "fflate";
 
 function pack(repoRoot, type) {
@@ -37,6 +38,40 @@ function extractQuotedStrings(source) {
   return [...source.matchAll(/["']([^"']+)["']/g)].map((match) => match[1]);
 }
 
+// import.js 由 MV / MZ 以 classic <script> 加载，不能是 ES module。
+// 用 vm.Script 编译正好复现运行时的判定（静态 import / export 会抛 SyntaxError）。
+function assertClassicScript(files, archivePath) {
+  const text = files[archivePath].toString("utf8");
+
+  assert.doesNotThrow(
+    () => new vm.Script(text, { filename: archivePath }),
+    `${archivePath} 必须能作为 classic script 解析（不能含 import / export）`,
+  );
+}
+
+// 独立窗口入口必须只静态导入独立代理模块；代理安装前不能先执行 shared chunk，
+// 否则 shared 里的顶层代码会读到未代理的 Utils 并让窗口白屏。
+function assertOpenerProxyBootstrap(files, prefix) {
+  const entryPath = `${prefix}init/map-window.js`;
+  const proxyPath = `${prefix}init/OpenerGlobals.js`;
+  const entry = files[entryPath].toString("utf8");
+  const proxy = files[proxyPath].toString("utf8");
+
+  assert.match(
+    entry,
+    /from"\.\/OpenerGlobals\.js"/,
+    `${entryPath} 没有先加载代理模块`,
+  );
+  assert.ok(
+    !entry.includes("../chunks/shared.js"),
+    `${entryPath} 不应在代理安装前静态加载 shared chunk`,
+  );
+  assert.ok(
+    !proxy.includes("chunks/shared.js"),
+    `${proxyPath} 不能依赖 shared chunk`,
+  );
+}
+
 export function registerPackaging({ test, repoRoot }) {
   test("打包：MV 压缩包结构与初始化 main.js 正确", () => {
     const files = pack(repoRoot, "mv");
@@ -47,6 +82,8 @@ export function registerPackaging({ test, repoRoot }) {
       "MV 压缩包内所有文件都应位于 www/ 下",
     );
     assert.ok(names.includes("www/cheat/init/import.js"));
+    assertClassicScript(files, "www/cheat/init/import.js");
+    assertOpenerProxyBootstrap(files, "www/cheat/");
     assert.ok(names.includes("www/js/main.js"));
     assert.ok(names.includes("www/cheat/libs/vue.js"));
     assert.ok(names.includes("www/cheat/libs/vuetify.js"));
@@ -57,6 +94,9 @@ export function registerPackaging({ test, repoRoot }) {
     );
     assert.ok(names.includes("www/cheat/init/setup.js"));
     assert.ok(names.includes("www/cheat/init/standalone.js"));
+    assert.ok(names.includes("www/cheat/init/map-window.js"));
+    assert.ok(names.includes("www/cheat/init/OpenerGlobals.js"));
+    assert.ok(names.includes("www/cheat/map.html"));
     assert.ok(names.includes("www/cheat/version.js"));
     assert.ok(names.includes("www/cheat/chunks/shared.js"));
     assert.ok(
@@ -119,6 +159,8 @@ export function registerPackaging({ test, repoRoot }) {
       "MZ 压缩包不应有 www/ 前缀",
     );
     assert.ok(names.includes("cheat/init/import.js"));
+    assertClassicScript(files, "cheat/init/import.js");
+    assertOpenerProxyBootstrap(files, "cheat/");
     assert.ok(names.includes("js/main.js"));
     assert.ok(names.includes("cheat/libs/vue.js"));
     assert.ok(names.includes("cheat/libs/vuetify.js"));
@@ -127,6 +169,9 @@ export function registerPackaging({ test, repoRoot }) {
     assert.ok(names.includes("cheat/fonts/materialdesignicons-webfont.woff2"));
     assert.ok(names.includes("cheat/init/setup.js"));
     assert.ok(names.includes("cheat/init/standalone.js"));
+    assert.ok(names.includes("cheat/init/map-window.js"));
+    assert.ok(names.includes("cheat/init/OpenerGlobals.js"));
+    assert.ok(names.includes("cheat/map.html"));
     assert.ok(names.includes("cheat/version.js"));
     assert.ok(names.includes("cheat/chunks/shared.js"));
     assert.ok(
