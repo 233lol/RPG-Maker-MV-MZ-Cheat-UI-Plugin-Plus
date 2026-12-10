@@ -58,11 +58,14 @@ Vue 2 + Vuetify 2 迁移至 Vue 3，UI 框架已升级至 Vuetify 4。
 没有测试游戏、也不想装 NW.js 时，可以在普通浏览器里查看完整界面：
 
 ```shell
-pnpm preview          # 默认 http://127.0.0.1:8080/preview/
+pnpm preview          # 默认开发构建；http://127.0.0.1:8080/preview/
+pnpm preview --prod   # 使用生产构建预览（vendor + 业务代码都与 make 一致）
 pnpm preview --port 9000
 pnpm preview --port 9000 --host 0.0.0.0   # 局域网其他设备访问
 ```
 
+- `pnpm preview` 会按当前模式重新生成 Vue / Vuetify / Shiki / CSS 与业务代码，
+  因此 `--prod` 看到的就是生产构建的实际显示效果；也可以直接使用 `pnpm preview:prod`。
 - 从其他设备访问时用 `--host 0.0.0.0`，再打开 `http://<本机IP>:9000/preview/`；
   直接访问 `/preview`（不带结尾斜杠）会自动重定向到 `/preview/`。
 - 使用 `preview/mock-game.js` 的演示数据（角色 / 物品 / 事件 / 开关变量 / 图片 / 计时器等），
@@ -237,6 +240,7 @@ pnpm test:mz        # 只测 MZ
 | `tools/` | Vendor 构建脚本、`build-cheat.mjs`（TS/Vue → 运行时 JS）、`pack.mjs`（打包）、`preview-server.mjs` |
 | `tools/vue-typecheck/` | 隔离的 `vue-tsc` + TypeScript 6 API 工作区（`.vue` 类型检查） |
 | `tools/preview-server.mjs` | 浏览器 UI 预览用的零依赖静态服务器（`pnpm preview`） |
+| `tools/preview.mjs` | `pnpm preview` 入口：按 `--prod` / dev 重新生成 vendor + 业务代码后启动预览 |
 | `preview/` | 浏览器 UI 预览页与 mock 游戏数据（不打包进 MV/MZ 压缩包） |
 | `tests/` | nw.js 无头端到端测试（需要测试游戏与 nwjs-sdk） |
 | `tests/unit/` | `node --test` 纯函数 / 设置迁移 / 启动逻辑单元测试（CI 可直接运行） |

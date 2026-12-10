@@ -31,7 +31,8 @@
     "test:mv": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs && node tests/run.mjs mv",
     "test:mz": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs && node tests/run.mjs mz",
     "test:packaging": "node tests/run-packaging.mjs",
-    "preview": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs dev && node tools/preview-server.mjs",
+    "preview": "node tools/preview.mjs",
+    "preview:prod": "node tools/preview.mjs --prod",
     "typecheck:ts": "node tools/ensure-cheat-artifacts.mjs && tsc -p tsconfig.json",
     "typecheck:vue": "pnpm --dir tools/vue-typecheck run typecheck"
   },
