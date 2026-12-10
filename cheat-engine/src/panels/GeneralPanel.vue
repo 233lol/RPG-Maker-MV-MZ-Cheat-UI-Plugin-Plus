@@ -358,7 +358,6 @@
           </div>
           <v-textarea
             :model-value="replOutputText"
-            auto-grow
             rows="23"
             readonly
             hide-details

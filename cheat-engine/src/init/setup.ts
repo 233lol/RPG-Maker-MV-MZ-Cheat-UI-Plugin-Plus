@@ -142,6 +142,9 @@ app.use(
       },
       VDialog: {
         attach: "#app",
+        // 独立窗口 / 小尺寸窗口里，较高的对话框（例如调试 REPL）在视口内滚动，
+        // 避免底部内容超出窗口后无法访问。
+        scrollable: true,
       },
       VMenu: {
         attach: "#app",
