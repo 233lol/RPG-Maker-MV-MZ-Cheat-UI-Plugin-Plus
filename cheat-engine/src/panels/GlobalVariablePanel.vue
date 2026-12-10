@@ -439,156 +439,28 @@
       @jump="jumpToPage"
     >
     </pagination-footer>
-    <v-dialog v-model="jsonDialog.show" max-width="720" persistent>
-      <v-card @keydown.stop @keyup.stop @keypress.stop>
-        <v-card-title class="d-flex align-center">
-          <span class="text-title-medium">{{ jsonDialog.title }}</span>
-          <v-spacer></v-spacer>
-          <v-btn icon size="small" variant="text" @click="closeJsonDialog">
-            <v-icon>mdi-close</v-icon>
-          </v-btn>
-        </v-card-title>
-        <v-card-text>
-          <v-text-field
-            v-if="jsonDialog.requireKey"
-            v-model="jsonDialog.keyText"
-            :label="t('globalVariable.propertyName')"
-            hide-details
-            class="mb-2"
-            @keydown.stop
-          >
-          </v-text-field>
-          <v-textarea
-            v-model="jsonDialog.text"
-            rows="14"
-            auto-grow
-            hide-details
-            style="font-family: monospace; font-size: 12px"
-            @keydown.stop
-            @keyup.stop
-            @keypress.stop
-          >
-          </v-textarea>
-          <div v-if="jsonDialog.error" class="text-error text-body-small mt-2">
-            {{ jsonDialog.error }}
-          </div>
-          <div class="text-body-small text-medium-emphasis mt-2">
-            {{ t("globalVariable.jsonFormatHint") }}
-          </div>
-        </v-card-text>
-        <v-card-actions>
-          <v-spacer></v-spacer>
-          <v-btn variant="text" @click="closeJsonDialog">{{
-            t("common.cancel")
-          }}</v-btn>
-          <v-btn color="primary" @click="submitJsonDialog">{{
-            t("common.save")
-          }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
-    <v-dialog v-model="limitsDialog.show" max-width="560" persistent>
-      <v-card @keydown.stop @keyup.stop @keypress.stop>
-        <v-card-title class="d-flex align-center">
-          <span class="text-title-medium">{{
-            t("globalVariable.limitsTitle")
-          }}</span>
-          <v-spacer></v-spacer>
-          <v-btn
-            icon
-            size="small"
-            variant="text"
-            @click="limitsDialog.show = false"
-          >
-            <v-icon>mdi-close</v-icon>
-          </v-btn>
-        </v-card-title>
-        <v-card-text>
-          <v-row dense>
-            <v-col cols="6">
-              <v-text-field
-                v-model.number="limitsDialog.maxDepth"
-                type="number"
-                min="1"
-                :label="t('globalVariable.maxDepth')"
-                hide-details
-                @keydown.stop
-              >
-              </v-text-field>
-            </v-col>
-            <v-col cols="6">
-              <v-text-field
-                v-model.number="limitsDialog.maxKeysPerNode"
-                type="number"
-                min="1"
-                :label="t('globalVariable.maxKeysPerNode')"
-                hide-details
-                @keydown.stop
-              >
-              </v-text-field>
-            </v-col>
-            <v-col cols="6">
-              <v-text-field
-                v-model.number="limitsDialog.maxResults"
-                type="number"
-                min="1"
-                :label="t('globalVariable.maxResults')"
-                hide-details
-                @keydown.stop
-              >
-              </v-text-field>
-            </v-col>
-            <v-col cols="6">
-              <v-text-field
-                v-model.number="limitsDialog.maxNodes"
-                type="number"
-                min="1"
-                :label="t('globalVariable.maxNodes')"
-                hide-details
-                @keydown.stop
-              >
-              </v-text-field>
-            </v-col>
-            <v-col cols="6">
-              <v-text-field
-                v-model.number="limitsDialog.maxTimeMs"
-                type="number"
-                min="1"
-                :label="t('globalVariable.maxTimeMs')"
-                hide-details
-                @keydown.stop
-              >
-              </v-text-field>
-            </v-col>
-          </v-row>
-          <div class="text-body-small text-medium-emphasis mt-3">
-            {{ t("globalVariable.limitsHint") }}
-          </div>
-        </v-card-text>
-        <v-card-actions>
-          <v-btn variant="text" @click="resetSearchLimits">{{
-            t("common.restoreDefault")
-          }}</v-btn>
-          <v-spacer></v-spacer>
-          <v-btn variant="text" @click="limitsDialog.show = false">{{
-            t("common.cancel")
-          }}</v-btn>
-          <v-btn color="primary" @click="saveSearchLimits">{{
-            t("common.save")
-          }}</v-btn>
-        </v-card-actions>
-      </v-card>
-    </v-dialog>
+    <global-variable-json-dialog
+      :dialog="jsonDialog"
+      @close="closeJsonDialog"
+      @submit="submitJsonDialog"
+    ></global-variable-json-dialog>
+    <global-variable-limits-dialog
+      :dialog="limitsDialog"
+      @close="limitsDialog.show = false"
+      @reset="resetSearchLimits"
+      @save="saveSearchLimits"
+    ></global-variable-limits-dialog>
   </v-card>
 </template>
 
 <script lang="ts">
+import GlobalVariableJsonDialog from "../components/GlobalVariableJsonDialog.vue";
+import GlobalVariableLimitsDialog from "../components/GlobalVariableLimitsDialog.vue";
 import PaginationFooter from "../components/PaginationFooter.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
 import { Alert } from "../js/AlertHelper.js";
-import { ConfirmDialog } from "../js/DialogHelper.js";
 import { KeyValueStorage } from "../js/KeyValueStorage.js";
 import { getCheatSettingsPath } from "../js/SettingsPath.js";
 import { paginate } from "../js/PaginationHelper.js";
@@ -597,20 +469,16 @@ import { tablePanelMixin } from "../js/TablePanelMixin.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import {
   ROOT_FILTERS,
-  SEARCH_LIMIT_REASONS,
   SEARCH_LIMITS,
-  deleteChildValue,
-  formatPathText,
-  getChildValue,
-  getRootNamesByFilter,
   invalidateRootScanCache,
-  parseValueByKind,
   resolvePathValue,
   scanRootGlobalsCached,
-  searchGlobalTree,
-  setChildValue,
-  toJsonText,
 } from "../js/GlobalObjectHelper.js";
+import {
+  globalVariableEditMethods,
+  globalVariableFavoriteMethods,
+} from "../js/global-object/panel-actions.js";
+import { globalVariableSearchMethods } from "../js/global-object/search-actions.js";
 import {
   buildBreadcrumbItems,
   buildEntries as buildEntryRows,
@@ -619,21 +487,8 @@ import {
   filterEntries,
   filterFavoriteRows,
   findPageOfKey as findEntryPage,
-  isFavoritePath,
   normalizeFavoritePaths,
-  toggleFavoritePath,
 } from "../js/GlobalVariableRows.js";
-import {
-  buildAddHistoryEntry,
-  buildDeleteHistoryEntry,
-  buildSetHistoryEntry,
-  pushHistoryEntry,
-  revertHistoryEntry,
-} from "../js/GlobalVariableHistory.js";
-
-// 搜索上限的模块级缓存：设置文件只在第一次真正需要时同步读一次，
-// 之后重复打开面板都复用内存里的值，不再走 fs.readFileSync。
-let cachedSearchLimits: any = null;
 
 function nowMs() {
   return typeof performance !== "undefined" &&
@@ -665,7 +520,14 @@ export default defineComponent({
 
   mixins: [tablePanelMixin],
 
-  components: { PaginationFooter, PanelHeader, RefreshButton, SearchField },
+  components: {
+    GlobalVariableJsonDialog,
+    GlobalVariableLimitsDialog,
+    PaginationFooter,
+    PanelHeader,
+    RefreshButton,
+    SearchField,
+  },
 
   data() {
     return {
@@ -913,6 +775,9 @@ export default defineComponent({
   },
 
   methods: {
+    ...globalVariableFavoriteMethods,
+    ...globalVariableEditMethods,
+    ...globalVariableSearchMethods,
     t,
 
     // ---------- 初始加载（推迟到首帧之后） ----------
@@ -1128,92 +993,6 @@ export default defineComponent({
       this.navigateTo([...this.path, entry.key]);
     },
 
-    // ---------- 收藏 ----------
-
-    toggleFavoritesOnly() {
-      this.showFavoritesOnly = !this.showFavoritesOnly;
-    },
-
-    isEntryFavorite(item) {
-      if (!item || item.key === undefined) {
-        return false;
-      }
-
-      const path = item.fullPath || [...this.path, item.key];
-      return isFavoritePath(this.favoritePaths, path);
-    },
-
-    toggleEntryFavorite(item) {
-      if (!item || item.key === undefined) {
-        return;
-      }
-
-      const path = item.fullPath || [...this.path, item.key];
-      this.favoritePaths = toggleFavoritePath(this.favoritePaths, path);
-    },
-
-    jumpToFavorite(item) {
-      if (
-        !item ||
-        !Array.isArray(item.fullPath) ||
-        item.fullPath.length === 0
-      ) {
-        return;
-      }
-
-      this.navigateTo(item.fullPath.slice(0, -1), {
-        highlightKey: item.fullPath[item.fullPath.length - 1],
-      });
-    },
-
-    onEntryNameClick(item) {
-      if (item && item.fullPath) {
-        this.jumpToFavorite(item);
-        return;
-      }
-
-      this.enterEntry(item);
-    },
-
-    // ---------- 编辑历史 / 撤销 ----------
-
-    historyRoot() {
-      return typeof window !== "undefined" ? window : {};
-    },
-
-    recordUndo(entry) {
-      if (!entry) {
-        return;
-      }
-
-      this.undoStack = pushHistoryEntry(this.undoStack, entry);
-    },
-
-    undoLastChange() {
-      if (!Array.isArray(this.undoStack) || this.undoStack.length === 0) {
-        Alert.warn(t("globalVariable.undoEmpty"));
-        return;
-      }
-
-      const entry = this.undoStack[this.undoStack.length - 1];
-      const result = revertHistoryEntry(this.historyRoot(), entry);
-
-      if (!result.ok) {
-        Alert.error(
-          t("globalVariable.undoFailed", { message: result.message }),
-        );
-        return;
-      }
-
-      this.undoStack = this.undoStack.slice(0, -1);
-
-      const path = Array.isArray(entry.path) ? entry.path : [];
-      const label = formatPathText([...path, entry.key]);
-
-      this.navigateTo(path, { highlightKey: entry.key });
-      Alert.success(t("globalVariable.undone", { path: label }));
-    },
-
     // 重新读取当前层的值（force=true 时忽略输入框焦点保护）
     refresh(force = false) {
       if (!force && this.isEditingInput()) {
@@ -1221,529 +1000,6 @@ export default defineComponent({
       }
 
       this.rebuildEntries();
-    },
-
-    // ---------- 修改值 ----------
-
-    // 是否正在输入框里打字（避免自动刷新覆盖用户输入）
-    isEditingInput() {
-      const root = this.$el;
-      const active = document.activeElement;
-
-      if (!root || !active || typeof root.contains !== "function") {
-        return false;
-      }
-
-      if (!root.contains(active)) {
-        return false;
-      }
-
-      // 搜索框本身不算「正在编辑值」：焦点停在搜索框时自动刷新不应暂停，
-      // 否则游戏变量变化后列表会静默停止更新。
-      const searchField = this.$refs.searchField;
-      const searchRoot = searchField && (searchField.$el || searchField);
-
-      if (
-        searchRoot &&
-        typeof searchRoot.contains === "function" &&
-        searchRoot.contains(active)
-      ) {
-        return false;
-      }
-
-      const tagName = active.tagName;
-      return (
-        tagName === "INPUT" ||
-        tagName === "TEXTAREA" ||
-        (active as HTMLElement).isContentEditable === true
-      );
-    },
-
-    onValueInput(entry, text) {
-      const parsed = parseValueByKind(text, entry.kind);
-
-      if (!parsed.ok) {
-        Alert.warn(
-          t("globalVariable.modifyFailed", { message: parsed.message }),
-        );
-        this.refresh(true);
-        return;
-      }
-
-      this.applyValue(entry, parsed.value);
-    },
-
-    onBoolInput(entry, value) {
-      this.applyValue(entry, value === true);
-    },
-
-    applyValue(entry, value) {
-      if (!this.container) {
-        return;
-      }
-
-      const previous = getChildValue(this.container, entry.key);
-
-      if (!previous.ok) {
-        Alert.error(
-          t("globalVariable.readFailed", { message: previous.message }),
-        );
-        this.refresh(true);
-        return;
-      }
-
-      const hadOwn = Object.prototype.hasOwnProperty.call(
-        this.container,
-        entry.key,
-      );
-      const oldValue = previous.value;
-      const result = setChildValue(this.container, entry.key, value);
-
-      if (!result.ok) {
-        Alert.error(
-          t("globalVariable.modifyFailed", { message: result.message }),
-        );
-        this.refresh(true);
-        return;
-      }
-
-      if (!hadOwn || !Object.is(oldValue, value)) {
-        this.recordUndo(
-          buildSetHistoryEntry(this.path, entry.key, oldValue, hadOwn),
-        );
-      }
-
-      this.refresh(true);
-    },
-
-    // ---------- JSON 编辑 / 新增 ----------
-
-    openJsonEditor(entry) {
-      if (!entry || !entry.isContainer || !this.container) {
-        return;
-      }
-
-      const child = getChildValue(this.container, entry.key);
-
-      if (!child.ok) {
-        Alert.error(t("globalVariable.readFailed", { message: child.message }));
-        return;
-      }
-
-      const json = toJsonText(child.value);
-
-      if (!json.ok) {
-        Alert.error(json.message);
-        return;
-      }
-
-      this.jsonDialog = {
-        show: true,
-        mode: "edit",
-        title: t("globalVariable.editJsonTitle", {
-          path: formatPathText([...this.path, entry.key]),
-        }),
-        keyText: "",
-        requireKey: false,
-        text: json.text,
-        error: "",
-        targetKey: entry.key,
-      };
-    },
-
-    openJsonAdd(entry) {
-      if (!this.container) {
-        return;
-      }
-
-      let targetLabel =
-        this.path.length === 0 ? "window" : formatPathText(this.path);
-      let isArray = Array.isArray(this.container);
-      const targetKey = entry ? entry.key : null;
-
-      if (entry) {
-        const child = getChildValue(this.container, entry.key);
-
-        if (!child.ok) {
-          Alert.error(
-            t("globalVariable.readFailed", { message: child.message }),
-          );
-          return;
-        }
-
-        targetLabel = formatPathText([...this.path, entry.key]);
-        isArray = Array.isArray(child.value);
-      }
-
-      this.jsonDialog = {
-        show: true,
-        mode: "add",
-        title: t("globalVariable.addTitle", {
-          kind: isArray
-            ? t("globalVariable.addElement")
-            : t("globalVariable.addProperty"),
-          path: targetLabel,
-        }),
-        keyText: "",
-        requireKey: !isArray,
-        text: isArray ? "null" : t("globalVariable.newValueText"),
-        error: "",
-        targetKey,
-      };
-    },
-
-    closeJsonDialog() {
-      this.jsonDialog.show = false;
-      this.jsonDialog.error = "";
-    },
-
-    // 新增时写入哪个对象（targetKey 为 null 表示当前层）
-    resolveDialogTargetContainer() {
-      const dialog = this.jsonDialog;
-
-      if (dialog.mode === "add" && dialog.targetKey !== null) {
-        const child = getChildValue(this.container, dialog.targetKey);
-
-        if (!child.ok) {
-          return { ok: false, message: child.message };
-        }
-
-        return { ok: true, value: child.value };
-      }
-
-      return { ok: true, value: this.container };
-    },
-
-    submitJsonDialog() {
-      const dialog = this.jsonDialog;
-      dialog.error = "";
-
-      if (!this.container) {
-        dialog.error = t("globalVariable.layerNotWritable");
-        return;
-      }
-
-      const resolved = this.resolveDialogTargetContainer();
-
-      if (!resolved.ok) {
-        dialog.error = t("globalVariable.readFailed", {
-          message: resolved.message,
-        });
-        return;
-      }
-
-      const targetContainer = resolved.value;
-      let parsed;
-
-      try {
-        parsed = JSON.parse(dialog.text);
-      } catch (error: any) {
-        dialog.error = t("globalVariable.jsonParseFailed", {
-          message: String((error && error.message) || error),
-        });
-        return;
-      }
-
-      let key = dialog.targetKey;
-
-      if (dialog.mode === "add") {
-        if (Array.isArray(targetContainer)) {
-          key = targetContainer.length;
-        } else {
-          key = String(dialog.keyText || "").trim();
-
-          if (!key) {
-            dialog.error = t("globalVariable.keyRequired");
-            return;
-          }
-        }
-      }
-
-      const previous = getChildValue(targetContainer, key);
-
-      if (!previous.ok) {
-        dialog.error = t("globalVariable.readFailed", {
-          message: previous.message,
-        });
-        return;
-      }
-
-      const hadOwn = Object.prototype.hasOwnProperty.call(targetContainer, key);
-      const targetPath =
-        dialog.mode === "add" && dialog.targetKey !== null
-          ? [...this.path, dialog.targetKey]
-          : this.path.slice();
-      const result = setChildValue(targetContainer, key, parsed);
-
-      if (!result.ok) {
-        dialog.error = t("globalVariable.writeFailed", {
-          message: result.message,
-        });
-        return;
-      }
-
-      if (dialog.mode === "add" && !hadOwn) {
-        this.recordUndo(buildAddHistoryEntry(targetPath, key));
-      } else {
-        this.recordUndo(
-          buildSetHistoryEntry(targetPath, key, previous.value, hadOwn),
-        );
-      }
-
-      dialog.show = false;
-      this.rebuildEntries();
-      Alert.success(t("globalVariable.saved"));
-    },
-
-    // ---------- 删除属性 ----------
-
-    confirmDeleteEntry(entry) {
-      if (!entry || entry.isRoot) {
-        return;
-      }
-
-      const self = this;
-      const label = formatPathText([...this.path, entry.key]);
-
-      ConfirmDialog.show({
-        width: 460,
-        message: t("globalVariable.deleteConfirm", { label }),
-        actions: [
-          {
-            icon: "mdi-close",
-            label: t("common.cancel"),
-            color: "white",
-            action: ConfirmDialog.close,
-          },
-          {
-            icon: "mdi-delete",
-            color: "red",
-            label: t("common.delete"),
-            action() {
-              self.deleteEntry(entry);
-              ConfirmDialog.close();
-            },
-          },
-        ],
-      });
-    },
-
-    deleteEntry(entry) {
-      if (!this.container) {
-        return;
-      }
-
-      const previous = getChildValue(this.container, entry.key);
-
-      if (!previous.ok) {
-        Alert.error(
-          t("globalVariable.readFailed", { message: previous.message }),
-        );
-        return;
-      }
-
-      const isArray = Array.isArray(this.container);
-      const result = deleteChildValue(this.container, entry.key);
-
-      if (!result.ok) {
-        Alert.error(
-          t("globalVariable.deleteFailed", { message: result.message }),
-        );
-        return;
-      }
-
-      this.recordUndo(
-        buildDeleteHistoryEntry(this.path, entry.key, previous.value, isArray),
-      );
-      this.rebuildEntries();
-      Alert.success(t("globalVariable.deleted", { name: entry.name }));
-    },
-
-    // ---------- 搜索 ----------
-
-    toggleDeepSearch() {
-      this.deepSearch = !this.deepSearch;
-    },
-
-    scheduleSearch(resetPage = true) {
-      if (resetPage) {
-        this.pagination.page = 1;
-      }
-
-      this.clearSearchTimer();
-
-      if (!this.searchActive) {
-        this.cancelDeepSearch();
-        this.deepSearchResults = [];
-        this.deepSearchTruncated = false;
-        this.deepSearchLimitReason = "";
-        return;
-      }
-
-      this.searchTimer = window.setTimeout(() => {
-        this.runDeepSearch(this.search);
-      }, 300);
-    },
-
-    // 取消尚未开始 / 正在等待让出的深度搜索。
-    // searchGlobalTree 是同步的，无法中途打断，只能让结果在返回后被丢弃。
-    cancelDeepSearch() {
-      this.__deepSearchToken = (this.__deepSearchToken || 0) + 1;
-      this.deepSearching = false;
-    },
-
-    // 深度搜索的起点：在根层只搜索当前筛选出的全局变量，
-    // 避免遍历 window 上的浏览器 / NW.js 宿主对象（会直接搞崩进程）。
-    buildSearchRoot() {
-      if (!this.isRoot) {
-        return this.container || window;
-      }
-
-      const root = {};
-      getRootNamesByFilter(this.rootScan, this.rootFilter).forEach((name) => {
-        const child = getChildValue(window, name);
-        if (child.ok) {
-          root[name] = child.value;
-        }
-      });
-
-      return root;
-    },
-
-    async runDeepSearch(keyword) {
-      if (!this.searchActive) {
-        return;
-      }
-
-      const token = (this.__deepSearchToken || 0) + 1;
-      this.__deepSearchToken = token;
-      this.deepSearching = true;
-
-      // 先让出一帧让「搜索中...」渲染出来。searchGlobalTree 是同步的，
-      // 对较大的全局对象树最长会阻塞 2 秒，无法在扫描过程中更新 UI。
-      await new Promise((resolve) => setTimeout(resolve, 0));
-
-      if (token !== this.__deepSearchToken) {
-        // 已有更新的搜索接管，deepSearching 由它负责
-        return;
-      }
-
-      if (!this.searchActive) {
-        this.deepSearching = false;
-        return;
-      }
-
-      try {
-        const { results, truncated, reason } = searchGlobalTree(
-          this.buildSearchRoot(),
-          keyword,
-          { basePath: this.path.slice(), ...this.searchLimits },
-        );
-
-        this.deepSearchResults = results;
-        this.deepSearchTruncated = truncated;
-        this.deepSearchLimitReason = truncated
-          ? t(
-              (reason && SEARCH_LIMIT_REASONS[reason]) ||
-                "globalVariable.limitDefault",
-            )
-          : "";
-      } catch (error: any) {
-        this.deepSearchResults = [];
-        this.deepSearchTruncated = false;
-        this.deepSearchLimitReason = "";
-        Alert.error(
-          t("globalVariable.searchFailed", { message: String(error) }),
-        );
-      } finally {
-        if (token === this.__deepSearchToken) {
-          this.deepSearching = false;
-        }
-      }
-    },
-
-    // ---------- 深度搜索上限设置 ----------
-
-    loadSearchLimits() {
-      if (cachedSearchLimits) {
-        this.searchLimits = { ...cachedSearchLimits };
-        return;
-      }
-
-      try {
-        const raw = this.limitStorage.getItem("limits");
-
-        if (!raw) {
-          cachedSearchLimits = { ...SEARCH_LIMITS };
-          this.searchLimits = { ...cachedSearchLimits };
-          return;
-        }
-
-        const saved = JSON.parse(raw);
-        const merged = { ...SEARCH_LIMITS };
-
-        Object.keys(merged).forEach((key) => {
-          const value = Number(saved[key]);
-          if (Number.isFinite(value) && value > 0) {
-            merged[key] = value;
-          }
-        });
-
-        cachedSearchLimits = merged;
-        this.searchLimits = { ...merged };
-      } catch (error: any) {
-        cachedSearchLimits = { ...SEARCH_LIMITS };
-        this.searchLimits = { ...cachedSearchLimits };
-      }
-    },
-
-    openSearchLimits() {
-      this.limitsDialog = { show: true, ...this.searchLimits };
-    },
-
-    resetSearchLimits() {
-      this.limitsDialog = { show: true, ...SEARCH_LIMITS };
-    },
-
-    saveSearchLimits() {
-      const next = { ...SEARCH_LIMITS };
-
-      Object.keys(next).forEach((key) => {
-        const value = Math.floor(Number(this.limitsDialog[key]));
-        if (Number.isFinite(value) && value > 0) {
-          next[key] = value;
-        }
-      });
-
-      this.searchLimits = next;
-      this.limitsDialog = { show: false, ...next };
-      cachedSearchLimits = { ...next };
-
-      try {
-        this.limitStorage.setItem("limits", JSON.stringify(next));
-      } catch (error: any) {
-        Alert.warn(t("globalVariable.saveLimitsFailed"));
-      }
-
-      this.scheduleSearch();
-    },
-
-    clearSearchTimer() {
-      if (this.searchTimer) {
-        window.clearTimeout(this.searchTimer);
-        this.searchTimer = null;
-      }
-    },
-
-    jumpToSearchResult(result) {
-      if (!result) {
-        return;
-      }
-
-      // navigateTo 会清空搜索并重新定位分页 / 高亮
-      this.navigateTo(result.path.slice(0, -1), {
-        highlightKey: result.path[result.path.length - 1],
-      });
     },
 
     // ---------- 自动刷新 ----------

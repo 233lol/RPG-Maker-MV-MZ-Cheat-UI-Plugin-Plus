@@ -27,13 +27,10 @@ all: $(type)
 
 vendor: $(vuetifycss) $(mdicss) $(mdifonts) ui-vendor
 
-# 每次构建都强制按当前 VUE 重新生成 shiki / vue / vuetify，
-# 避免上一次的 dev 构建被误打包进产物
+# 按当前 VUE 模式生成 shiki / vue / vuetify / assets；
+# tools/vendor.mjs 会在模式与输入都没变时跳过重复生成。
 ui-vendor:
-	pnpm run vendor:shiki$(if $(filter dev,$(VUE)),:dev)
-	pnpm run vendor:vue$(if $(filter dev,$(VUE)),:dev)
-	pnpm run vendor:vuetify$(if $(filter dev,$(VUE)),:dev)
-	pnpm run vendor:assets$(if $(filter dev,$(VUE)),:dev)
+	node tools/vendor.mjs $(VUE)
 
 # dev: 使用 Vue 开发构建打包（组件告警 + Devtools），便于排查问题
 dev:
@@ -56,7 +53,7 @@ $(vuetifycss) $(mdicss) $(mdifonts):
 # 所有删除 / 链接 / 文件生成操作都走 node 脚本（tools/*.mjs），
 # 使 Makefile 在 cmd.exe 与 POSIX shell 下都能工作
 clean:
-	node tools/clean.mjs "*.zip" "*-latest.zip" "$(verfn)" "$(shiki)" "$(vuetify)" "$(vue)" "$(vuetifycss)" "$(mdicss)" "cheat-engine/www/cheat/fonts/materialdesignicons-webfont.*"
+	node tools/clean.mjs "*.zip" "*-latest.zip" "$(verfn)" "$(shiki)" "$(vuetify)" "$(vue)" "$(vuetifycss)" "$(mdicss)" "cheat-engine/www/cheat/fonts/materialdesignicons-webfont.*" "cheat-engine/.vendor-mode"
 	node tools/build-cheat.mjs clean
 
 # tools/pack.mjs prefixes MV archives with www/ and leaves MZ archives at the

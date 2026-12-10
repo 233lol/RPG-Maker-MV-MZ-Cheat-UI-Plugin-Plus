@@ -64,6 +64,15 @@
   损坏的 `viewMode` / 布尔设置会回退到默认值。
 - CI 触发路径补充 `types/**`、`preview/**` 与 `.nvmrc`，并移除已无生成物的
   `cheat-version-description.json` 忽略项。
+- 拆分超大面板：`MapEventPanel` 的画布交互与事件工具、`GlobalVariablePanel` 的搜索 /
+  收藏 / 编辑动作、`GeneralPanel` 的调试菜单与 REPL 分别移到 `js/map-event/*`、
+  `js/global-object/*`、`general-panel-tools.ts`；JSON / 搜索上限对话框拆成组件，
+  原有 `Panel.methods.xxx` 入口保持不变。
+- 新增面板 render 冒烟测试：用自定义 host renderer 挂载全部面板（Vuetify 标签用 stub），
+  CI 可以发现模板表达式 / slot / 未定义 helper 的运行时错误。
+- Material Design Icons 字体按实际使用的 197 个图标做 woff2 子集化，字体从约 400KB
+  降到约 12KB，MV / MZ 压缩包约 1.13MB → 0.76MB；`tools/vendor.mjs` 在构建模式与输入
+  未变化时跳过重复生成 vendor，日常 `make` 更快。
 - 统一界面风格：所有输入框 / 下拉框 / 多选框 / 文本域改为紧凑填充框（和搜索框一致），
   统一为 32px 高（10px 标签 + 12px 值）；布尔项默认使用复选框，开关表格行与游戏选项保留开关；
   按钮默认小号；分页栏的每页条数与跳转输入框统一压到 28px；标签页使用紧凑高度；

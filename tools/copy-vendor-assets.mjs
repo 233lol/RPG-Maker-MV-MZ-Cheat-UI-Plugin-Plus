@@ -9,6 +9,7 @@ import {
 } from "fs";
 import { resolve, dirname, extname } from "path";
 import { fileURLToPath } from "url";
+import subsetFont from "subset-font";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const root = resolve(__dirname, "..");
@@ -92,10 +93,11 @@ const mdiScannedFiles = sourceIcons.files + libIcons.files;
 // .mdi-rotate-90 / @keyframes 这类工具规则没有 content，全部保留。
 // 捕获组必须带上 `mdi-` 前缀，才能和扫描出来的图标名（mdi-close）对上。
 const MDI_ICON_RULE =
-  /\.(mdi-[a-z0-9-]+)::before\s*\{\s*content:\s*"[^"]*"\s*;?\s*\}/g;
+  /\.(mdi-[a-z0-9-]+)::before\s*\{\s*content:\s*"\\([0-9a-fA-F]+)"\s*;?\s*\}/g;
 
 let mdiTotal = 0;
 let mdiKept = 0;
+const mdiCodePoints = new Set();
 {
   let out = "";
   let cursor = 0;
@@ -106,6 +108,10 @@ let mdiKept = 0;
     if (usedMdi.has(m[1])) {
       out += m[0];
       mdiKept++;
+      const codePoint = Number.parseInt(m[2], 16);
+      if (Number.isFinite(codePoint)) {
+        mdiCodePoints.add(codePoint);
+      }
     }
     cursor = m.index + m[0].length;
   }
@@ -151,11 +157,38 @@ if (existsSync(mdiFontsSrc)) {
       rmSync(resolve(destFonts, file), { force: true });
     }
   }
-  // Copy woff2 only
-  for (const file of readdirSync(mdiFontsSrc)) {
-    if (extname(file) === ".woff2") {
-      copyFileSync(resolve(mdiFontsSrc, file), resolve(destFonts, file));
+  // 只把用到的图标字形打进 woff2。全量字体约 400KB，而界面实际只用
+  // 100 多个图标；subset-font 使用 harfbuzz 的 wasm 实现，跨平台且不依赖 Python。
+  const fontName = "materialdesignicons-webfont.woff2";
+  const fontSrc = resolve(mdiFontsSrc, fontName);
+  const fontDest = resolve(destFonts, fontName);
+  const codePoints = [...mdiCodePoints].sort((a, b) => a - b);
+
+  if (existsSync(fontSrc) && codePoints.length > 0) {
+    try {
+      const subset = await subsetFont(
+        readFileSync(fontSrc),
+        String.fromCodePoint(...codePoints),
+        { targetFormat: "woff2" },
+      );
+      writeFileSync(fontDest, subset);
+      console.log(
+        `Subset ${fontName}: ${codePoints.length} icons -> ${destFonts}`,
+      );
+    } catch (error) {
+      console.warn(
+        `WARNING: 字体子集化失败，回退为完整 woff2：${error.message}`,
+      );
+      copyFileSync(fontSrc, fontDest);
+      console.log(`Copied .woff2 from @mdi/font/fonts -> ${destFonts}`);
     }
+  } else {
+    // 没有解析到图标码点时保持可用性优先，直接复制完整字体。
+    for (const file of readdirSync(mdiFontsSrc)) {
+      if (extname(file) === ".woff2") {
+        copyFileSync(resolve(mdiFontsSrc, file), resolve(destFonts, file));
+      }
+    }
+    console.log(`Copied .woff2 from @mdi/font/fonts -> ${destFonts}`);
   }
-  console.log(`Copied .woff2 from @mdi/font/fonts -> ${destFonts}`);
 }

@@ -68,10 +68,7 @@ const modeArgs = mode === "dev" ? ["dev"] : [];
 
 run("ensure-cheat-artifacts.mjs");
 // 与 Makefile 的 ui-vendor 保持一致：vendor 也按当前模式重新生成。
-run("build-shiki.mjs", modeArgs);
-run("copy-vue.mjs", modeArgs);
-run("build-vuetify.mjs", modeArgs);
-run("copy-vendor-assets.mjs", modeArgs);
+run("vendor.mjs", [mode]);
 run("build-cheat.mjs", modeArgs);
 
 console.log(

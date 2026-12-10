@@ -30,7 +30,7 @@ Vendor scripts (all available via `pnpm run vendor:*`):
 | `vendor:vuetify:dev` | same file but unminified (readable Vuetify stack traces, for debugging) |
 | `vendor:vue` | `cheat-engine/www/cheat/libs/vue.js` (runtime-only production build `vue.runtime.esm-browser.prod.js`) |
 | `vendor:vue:dev` | same file but runtime-only development build (warnings + Vue Devtools, for debugging) |
-| `vendor:assets` | `css/vuetify.css`, `css/materialdesignicons.css`, `fonts/*` (copied from npm packages; prod = minified `*.min.css` + no sourceMappingURL, `vendor:assets:dev` = unminified) |
+| `vendor:assets` | `css/vuetify.css`, `css/materialdesignicons.css`, `fonts/*` (copied from npm packages; prod = minified `*.min.css` + no sourceMappingURL, `vendor:assets:dev` = unminified; MDI CSS/font are subset to the icons used by the source) |
 | `vendor:libs` | combo script: runs `vendor:vuetify` + `vendor:vue` + `vendor:assets` (does **not** include shiki) |
 
 `vendor:shiki` is auto-triggered by Makefile dependency. `make vendor` runs all four.
