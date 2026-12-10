@@ -335,6 +335,92 @@ for (const file of vueFiles) {
 
 rewriteVueImports(outDir);
 
+/**
+ * 生产构建把全部运行时模块合并成 4 个入口文件：
+ *   - init/import.js（classic script）
+ *   - init/setup.js（窗口骨架 + 全部面板）
+ *   - init/standalone.js（独立窗口入口，运行时再 import setup.js）
+ *   - version.js
+ *
+ * 这样 www/cheat 下不再保留 90+ 个 js/、panels/、components/ 文件。
+ * dev / test 仍逐文件输出，方便调试、单测直接 import 和覆盖率统计。
+ */
+async function bundleProduction() {
+  const result = await esbuild.build({
+    absWorkingDir: root,
+    entryPoints: [
+      "init/import.js",
+      "init/setup.js",
+      "init/standalone.js",
+      "version.js",
+    ].map((rel) => path.join(outDir, rel)),
+    outdir: outDir,
+    outbase: "cheat-engine/www/cheat",
+    bundle: true,
+    // 不拆 chunk：面板动态 import 在压缩后内联进 setup.js，文件数最少。
+    splitting: false,
+    format: "esm",
+    target: "es2020",
+    minify: true,
+    charset: "utf8",
+    sourcemap: false,
+    write: false,
+    platform: "neutral",
+    entryNames: "[dir]/[name]",
+    logOverride: {
+      "unsupported-require-call": "silent",
+      // 界面里的 REPL 和 GameState 会直接 eval，属于有意为之。
+      "direct-eval": "silent",
+    },
+    logLevel: "warning",
+    plugins: [
+      {
+        name: "cheat-bundle-externals",
+        setup(build) {
+          // NW.js 运行时提供 require；vendor 文件保持独立，避免把
+          // vue / vuetify / shiki 打进每个入口。
+          build.onResolve({ filter: /^(fs|path|nw\.gui)$/ }, (args) => ({
+            path: args.path,
+            external: true,
+          }));
+          build.onResolve({ filter: /[\\/]libs[\\/][^\\/]+$/ }, (args) => ({
+            // esbuild 不会按输出位置重写 external 的相对路径；统一按
+            // init/setup.js（所有 UI 代码最终所在的入口）计算到 libs/ 的距离。
+            path: toPosix(
+              path.relative(
+                path.join(outDir, "init"),
+                path.resolve(args.resolveDir, args.path),
+              ),
+            ),
+            external: true,
+          }));
+          // 独立窗口入口在运行时再加载合并后的 setup，避免复制整份 UI。
+          build.onResolve({ filter: /(^|[\\/])setup\.js$/ }, (args) => {
+            if (path.basename(args.importer) === "standalone.js") {
+              return { path: args.path, external: true };
+            }
+            return undefined;
+          });
+        },
+      },
+    ],
+  });
+
+  // 先清掉逐文件产物，再只写回 bundle 结果；libs/ 由 cleanOutput 保留。
+  cleanOutput(outDir);
+
+  for (const file of result.outputFiles) {
+    mkdirSync(path.dirname(file.path), { recursive: true });
+    writeFileSync(file.path, file.contents);
+  }
+
+  return result.outputFiles.length;
+}
+
+const bundledFileCount = minify ? await bundleProduction() : 0;
+
 console.log(
-  `[build-cheat] ${tsFiles.length} 个 TS + ${vueFiles.length} 个 Vue -> cheat-engine/www/cheat (${mode})`,
+  `[build-cheat] ${tsFiles.length} 个 TS + ${vueFiles.length} 个 Vue -> cheat-engine/www/cheat (${mode})${
+    bundledFileCount ? `，合并为 ${bundledFileCount} 个 JS 入口` : ""
+  }`,
 );

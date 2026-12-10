@@ -17,6 +17,24 @@ import {
 } from "../js/Appearance.js";
 import { t } from "../js/strings.js";
 
+// 生产构建会把所有模块合并进 init/setup.js。e2e 测试直接 import 这个入口，
+// 通过下面的再导出访问内部模块，确保和游戏窗口里运行的是同一份模块实例
+// （单独 import js/CheatHelper.js 会得到另一份状态）。这些再导出不会增加
+// 额外代码：对应模块本来就在 UI 的依赖图里。
+export * from "../js/AlertHelper.js";
+export * from "../js/AtomicFile.js";
+export * from "../js/CheatHelper.js";
+export * from "../js/ClickGuard.js";
+export * from "../js/GameState.js";
+export * from "../js/GlobalShortcut.js";
+export * from "../js/KeyCodes.js";
+export * from "../js/KeyValueStorage.js";
+export * from "../js/LockService.js";
+export * from "../js/PaginationHelper.js";
+export * from "../js/SaveBackupHelper.js";
+export * from "../js/SettingsPath.js";
+export * from "../js/strings.js";
+
 // 深色 / 浅色两套主题共用同一组语义色名。强调色（primary / secondary）
 // 会在运行时由 Appearance.applyAppearanceTheme() 覆盖，这里只提供默认值。
 const cheatThemes = {

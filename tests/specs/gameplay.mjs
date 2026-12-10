@@ -4,7 +4,7 @@ export function registerGameplay({ test, page, type, state }) {
   test("穿墙 / 移动速度 / 游戏速度 / 随机遇敌 / 无敌模式全部生效", async () => {
     const during = await page.evaluate(async () => {
       const { GeneralCheat, SpeedCheat, GameSpeedCheat, BattleCheat } =
-        await import(new URL("cheat/js/CheatHelper.js", document.baseURI).href);
+        await import(new URL("cheat/init/setup.js", document.baseURI).href);
 
       if ($gamePlayer._through) GeneralCheat.toggleNoClip();
       if (BattleCheat.isDisableRandomEncounter()) {
@@ -59,7 +59,7 @@ export function registerGameplay({ test, page, type, state }) {
 
     const after = await page.evaluate(async () => {
       const { GeneralCheat, SpeedCheat, GameSpeedCheat, BattleCheat } =
-        await import(new URL("cheat/js/CheatHelper.js", document.baseURI).href);
+        await import(new URL("cheat/init/setup.js", document.baseURI).href);
       const actor = $gameParty.members()[0];
 
       GeneralCheat.godModeOff(actor);
@@ -90,7 +90,7 @@ export function registerGameplay({ test, page, type, state }) {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;
       const { GeneralCheat } = await import(
-        new URL("cheat/js/CheatHelper.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const general = await api.openPanel("general-panel", "GeneralPanel");
@@ -316,7 +316,7 @@ export function registerGameplay({ test, page, type, state }) {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;
       const { LockService } = await import(
-        new URL("cheat/js/LockService.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const switchPanel = await api.openPanel(
@@ -425,7 +425,7 @@ export function registerGameplay({ test, page, type, state }) {
   test("读档 / 新游戏后随机遇敌状态同步到新玩家实例", async () => {
     const result = await page.evaluate(async () => {
       const { BattleCheat } = await import(
-        new URL("cheat/js/CheatHelper.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const realPlayer = $gamePlayer;
@@ -476,17 +476,17 @@ export function registerGameplay({ test, page, type, state }) {
       const base = document.baseURI;
       const api = window.__cheatTest;
       const { GLOBAL_SHORTCUT } = await import(
-        new URL("cheat/js/GlobalShortcut.js", base).href
+        new URL("cheat/init/setup.js", base).href
       );
-      const { Key } = await import(new URL("cheat/js/KeyCodes.js", base).href);
+      const { Key } = await import(new URL("cheat/init/setup.js", base).href);
       const { KeyValueStorage } = await import(
-        new URL("cheat/js/KeyValueStorage.js", base).href
+        new URL("cheat/init/setup.js", base).href
       );
       const { GameSpeedCheat } = await import(
-        new URL("cheat/js/CheatHelper.js", base).href
+        new URL("cheat/init/setup.js", base).href
       );
       const { getCheatSettingsPath } = await import(
-        new URL("cheat/js/SettingsPath.js", base).href
+        new URL("cheat/init/setup.js", base).href
       );
       const fs = require("fs");
 
@@ -586,7 +586,7 @@ export function registerGameplay({ test, page, type, state }) {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;
       const { GameSpeedCheat } = await import(
-        new URL("cheat/js/CheatHelper.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const panel = await api.openPanel("general-panel", "GeneralPanel");

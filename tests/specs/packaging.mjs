@@ -55,6 +55,13 @@ export function registerPackaging({ test, repoRoot }) {
     assert.ok(
       names.includes("www/cheat/fonts/materialdesignicons-webfont.woff2"),
     );
+    assert.ok(names.includes("www/cheat/init/setup.js"));
+    assert.ok(names.includes("www/cheat/init/standalone.js"));
+    assert.ok(names.includes("www/cheat/version.js"));
+    assert.ok(
+      !names.some((name) => /^www\/cheat\/(js|panels|components)\//.test(name)),
+      "生产包不应再包含逐文件模块，应先运行 make 生成 bundle",
+    );
     assert.ok(
       !names.some((name) => name.endsWith(".gitkeep")),
       "压缩包里不应包含 .gitkeep",
@@ -103,6 +110,13 @@ export function registerPackaging({ test, repoRoot }) {
     assert.ok(names.includes("cheat/libs/shiki.bundle.mjs"));
     assert.ok(names.includes("cheat/css/vuetify.css"));
     assert.ok(names.includes("cheat/fonts/materialdesignicons-webfont.woff2"));
+    assert.ok(names.includes("cheat/init/setup.js"));
+    assert.ok(names.includes("cheat/init/standalone.js"));
+    assert.ok(names.includes("cheat/version.js"));
+    assert.ok(
+      !names.some((name) => /^cheat\/(js|panels|components)\//.test(name)),
+      "生产包不应再包含逐文件模块，应先运行 make 生成 bundle",
+    );
     assert.ok(
       !names.some((name) => name.endsWith(".gitkeep")),
       "压缩包里不应包含 .gitkeep",

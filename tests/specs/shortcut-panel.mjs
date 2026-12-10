@@ -6,9 +6,9 @@ export function registerShortcutPanel({ test, page }) {
       const api = window.__cheatTest;
       const base = document.baseURI;
       const { GLOBAL_SHORTCUT } = await import(
-        new URL("cheat/js/GlobalShortcut.js", base).href
+        new URL("cheat/init/setup.js", base).href
       );
-      const { Key } = await import(new URL("cheat/js/KeyCodes.js", base).href);
+      const { Key } = await import(new URL("cheat/init/setup.js", base).href);
 
       const panel = await api.openPanel("shortcut-panel", "ShortcutPanel");
       await api.waitFor(() => panel.shortcuts.length > 0, 5000, 50);

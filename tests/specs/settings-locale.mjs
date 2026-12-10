@@ -5,7 +5,7 @@ export function registerSettingsLocale({ test, page }) {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;
       const strings = await import(
-        new URL("cheat/js/strings.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const original = strings.getLocale();
@@ -84,7 +84,7 @@ export function registerSettingsLocale({ test, page }) {
       const api = window.__cheatTest;
       const fs = require("fs");
       const { getCheatSettingsPath } = await import(
-        new URL("cheat/js/SettingsPath.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const filePath = getCheatSettingsPath("map-event.json");

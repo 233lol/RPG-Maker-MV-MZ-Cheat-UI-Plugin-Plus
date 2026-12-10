@@ -9,9 +9,7 @@ export function registerStability({ test, page }) {
         getPageCount,
         normalizeItemsPerPage,
         paginate,
-      } = await import(
-        new URL("cheat/js/PaginationHelper.js", document.baseURI).href
-      );
+      } = await import(new URL("cheat/init/setup.js", document.baseURI).href);
 
       return {
         all: getPageBounds(23, 3, -1),
@@ -64,10 +62,10 @@ export function registerStability({ test, page }) {
   test("原子写入：文件完整且不残留临时文件", async () => {
     const result = await page.evaluate(async () => {
       const { KeyValueStorage } = await import(
-        new URL("cheat/js/KeyValueStorage.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
       const { getCheatSettingsPath } = await import(
-        new URL("cheat/js/SettingsPath.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
       const fs = require("fs");
       const path = require("path");
@@ -110,7 +108,7 @@ export function registerStability({ test, page }) {
   test("Alert 初始化阶段不调用原生 alert", async () => {
     const result = await page.evaluate(async () => {
       const { Alert } = await import(
-        new URL("cheat/js/AlertHelper.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const originalAlert = window.alert;
@@ -140,7 +138,7 @@ export function registerStability({ test, page }) {
   test("点击守卫：作弊弹层内的点击被拦截", async () => {
     const result = await page.evaluate(async () => {
       const { isCheatUiTarget } = await import(
-        new URL("cheat/js/ClickGuard.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const modal = document.createElement("div");
@@ -555,7 +553,7 @@ export function registerStability({ test, page }) {
   test("旧快照回填：成功读取但无数据时只尝试一次", async () => {
     const result = await page.evaluate(async () => {
       const { SaveBackupCheat: Backups } = await import(
-        new URL("cheat/js/SaveBackupHelper.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
       const fs = require("fs");
       const os = require("os");
@@ -622,7 +620,7 @@ export function registerStability({ test, page }) {
   test("分页 mixin：过滤后当前页自动收回到有效范围", async () => {
     const result = await page.evaluate(async () => {
       const { paginationWatcherMixin } = await import(
-        new URL("cheat/js/PaginationHelper.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
       const { nextTick } = await import(
         new URL("cheat/libs/vue.js", document.baseURI).href
@@ -698,7 +696,7 @@ export function registerStability({ test, page }) {
   test("Alert 队列：超出上限丢弃最旧提示并在安装 handler 后清空", async () => {
     const result = await page.evaluate(async () => {
       const { Alert } = await import(
-        new URL("cheat/js/AlertHelper.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const originalHandler = Alert.handler;
@@ -774,7 +772,7 @@ export function registerStability({ test, page }) {
   test("GameState：数据未就绪时安全返回 false 并给出一次提示", async () => {
     const result = await page.evaluate(async () => {
       const { Alert } = await import(
-        new URL("cheat/js/AlertHelper.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
       const {
         getGameParty,
@@ -787,7 +785,7 @@ export function registerStability({ test, page }) {
         requirePartyReady,
         requireSwitchesReady,
         requireVariablesReady,
-      } = await import(new URL("cheat/js/GameState.js", document.baseURI).href);
+      } = await import(new URL("cheat/init/setup.js", document.baseURI).href);
 
       const originalHandler = Alert.handler;
       const originalPending = Alert.pending;
@@ -873,7 +871,7 @@ export function registerStability({ test, page }) {
   test("原子写入：自动创建目录、失败时清理临时文件且不破坏已存在目录", async () => {
     const result = await page.evaluate(async () => {
       const { writeJsonAtomic, writeTextAtomic } = await import(
-        new URL("cheat/js/AtomicFile.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
       const fs = require("fs");
       const os = require("os");
@@ -928,7 +926,7 @@ export function registerStability({ test, page }) {
   test("点击守卫：菜单 / snackbar / tooltip 与异常 target", async () => {
     const result = await page.evaluate(async () => {
       const { isCheatUiTarget } = await import(
-        new URL("cheat/js/ClickGuard.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const make = (className) => {
@@ -982,7 +980,7 @@ export function registerStability({ test, page }) {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;
       const { KEY_VALUE_STORAGE } = await import(
-        new URL("cheat/js/KeyValueStorage.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       const panel = await api.openPanel("save-recall-panel", "SaveRecallPanel");
@@ -1055,7 +1053,7 @@ export function registerStability({ test, page }) {
         new URL("cheat/libs/vue.js", document.baseURI).href
       );
       const { getPageBounds } = await import(
-        new URL("cheat/js/PaginationHelper.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
 
       await api.openPanel("item-setting-panel", "ItemSettingPanel");
@@ -1143,7 +1141,7 @@ export function registerStability({ test, page }) {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;
       const { getPageBounds } = await import(
-        new URL("cheat/js/PaginationHelper.js", document.baseURI).href
+        new URL("cheat/init/setup.js", document.baseURI).href
       );
       const panel = await api.openPanel(
         "skill-setting-panel",

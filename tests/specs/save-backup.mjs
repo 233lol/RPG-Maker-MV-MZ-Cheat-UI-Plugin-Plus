@@ -5,10 +5,10 @@ export function registerSaveBackup({ test, page, type }) {
     const result = await page.evaluate(async () => {
       const base = document.baseURI;
       const { SceneCheat } = await import(
-        new URL("cheat/js/CheatHelper.js", base).href
+        new URL("cheat/init/setup.js", base).href
       );
       const { SaveBackupCheat: Backups } = await import(
-        new URL("cheat/js/SaveBackupHelper.js", base).href
+        new URL("cheat/init/setup.js", base).href
       );
       const api = window.__cheatTest;
       const fs = require("fs");
@@ -411,7 +411,7 @@ export function registerSaveBackup({ test, page, type }) {
     const result = await page.evaluate(async () => {
       const base = document.baseURI;
       const { SaveBackupCheat: Backups } = await import(
-        new URL("cheat/js/SaveBackupHelper.js", base).href
+        new URL("cheat/init/setup.js", base).href
       );
       const api = window.__cheatTest;
 
