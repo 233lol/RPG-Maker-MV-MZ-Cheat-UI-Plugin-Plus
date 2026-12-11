@@ -308,6 +308,7 @@ import {
   facingEventId,
   readNearbyEvents,
   readReferenceValue,
+  sameNearbyEvents,
   writeReferenceValue,
 } from "../js/event-analyzer/EventExplorerState.js";
 import {
@@ -576,11 +577,23 @@ export default defineComponent({
         return;
       }
 
-      this.nearbyEvents = readNearbyEvents(game);
+      const rows = readNearbyEvents(game);
+      const rowsChanged = !sameNearbyEvents(this.nearbyEvents, rows);
+
+      if (rowsChanged) {
+        this.nearbyEvents = rows;
+      }
 
       const facing = facingEventId(game);
-      this.facingEvent =
-        this.nearbyEvents.find((row) => row.id === facing) || null;
+      const nextFacing = rows.find((row) => row.id === facing) || null;
+
+      // 列表没变且朝向事件 id 不变时保留旧引用，避免每秒触发模板重渲染。
+      if (
+        rowsChanged ||
+        (this.facingEvent?.id ?? 0) !== (nextFacing?.id ?? 0)
+      ) {
+        this.facingEvent = nextFacing;
+      }
     },
 
     setEntryMode(mode: string) {

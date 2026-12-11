@@ -533,6 +533,11 @@ test("EventAnalyzerPanel：refreshContext 成功路径", () => {
     panel.refreshContext();
     assert.equal(panel.nearbyEvents.length, 1);
     assert.equal(panel.facingEvent, null);
+
+    // 内容不变时保留原数组引用，避免每秒重渲染列表
+    const firstRows = panel.nearbyEvents;
+    panel.refreshContext();
+    assert.equal(panel.nearbyEvents, firstRows);
   } finally {
     globalThis.window = originalWindow;
     globalThis.$gamePlayer = originalPlayer;

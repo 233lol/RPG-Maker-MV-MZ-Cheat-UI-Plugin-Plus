@@ -8,6 +8,7 @@ import {
   filterReferenceRows,
   readNearbyEvents,
   readReferenceValue,
+  sameNearbyEvents,
   writeReferenceValue,
 } from "../../cheat-engine/www/cheat/js/event-analyzer/EventExplorerState.js";
 
@@ -217,4 +218,23 @@ test("引用读取：未知类型 / 无效 ID", () => {
     {},
   );
   assert.deepEqual(rows, []);
+});
+
+test("sameNearbyEvents：内容一致时返回 true，字段变化时返回 false", () => {
+  const rows = [
+    { id: 1, mapId: 1, name: "A", x: 1, y: 2, distance: 3, page: 1 },
+  ];
+
+  assert.equal(
+    sameNearbyEvents(
+      rows,
+      rows.map((row) => ({ ...row })),
+    ),
+    true,
+  );
+  assert.equal(sameNearbyEvents(rows, []), false);
+  assert.equal(sameNearbyEvents(rows, [{ ...rows[0], x: 9 }]), false);
+  assert.equal(sameNearbyEvents(rows, [{ ...rows[0], page: 0 }]), false);
+  assert.equal(sameNearbyEvents(null, rows), false);
+  assert.equal(sameNearbyEvents(rows, [null]), false);
 });

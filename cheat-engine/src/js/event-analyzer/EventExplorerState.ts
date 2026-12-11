@@ -27,6 +27,36 @@ export function readNearbyEvents(game: any): any[] {
     .sort((a, b) => a.distance - b.distance || a.id - b.id);
 }
 
+// 面板每秒刷新一次附近事件；内容没变时保持原数组引用，避免整张列表重渲染。
+export function sameNearbyEvents(a: any, b: any): boolean {
+  if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+    return false;
+  }
+
+  for (let index = 0; index < a.length; index++) {
+    const left = a[index];
+    const right = b[index];
+
+    if (!left || !right) {
+      return false;
+    }
+
+    if (
+      left.id !== right.id ||
+      left.mapId !== right.mapId ||
+      left.name !== right.name ||
+      left.x !== right.x ||
+      left.y !== right.y ||
+      left.distance !== right.distance ||
+      left.page !== right.page
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 export function facingEventId(game: any): number {
   try {
     const map = game.$gameMap;
