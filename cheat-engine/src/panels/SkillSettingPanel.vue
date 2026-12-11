@@ -52,6 +52,15 @@
               {{ item.isLearned ? "mdi-check-circle" : "mdi-circle-outline" }}
             </v-icon>
           </template>
+          <template #item.name="{ item }">
+            <tcg-card-tooltip
+              kind="skill"
+              :record-id="item.id"
+              :label="item.name"
+            >
+              {{ item.name }}
+            </tcg-card-tooltip>
+          </template>
           <template #item.actions="{ item }">
             <v-btn
               icon
@@ -193,6 +202,7 @@
 
 <script lang="ts">
 import PaginationFooter from "../components/PaginationFooter.vue";
+import TcgCardTooltip from "../components/TcgCardTooltip.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
@@ -238,7 +248,13 @@ export default defineComponent({
 
   mixins: [gameDataWatcherMixin, panelStateMixin],
 
-  components: { PaginationFooter, PanelHeader, RefreshButton, SearchField },
+  components: {
+    PaginationFooter,
+    PanelHeader,
+    RefreshButton,
+    SearchField,
+    TcgCardTooltip,
+  },
 
   data() {
     return {

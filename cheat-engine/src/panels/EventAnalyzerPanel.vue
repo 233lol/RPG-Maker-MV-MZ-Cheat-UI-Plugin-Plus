@@ -249,6 +249,26 @@
             <p v-else class="text-body-small text-medium-emphasis">
               {{ t("eventAnalyzer.noConditions") }}
             </p>
+            <div
+              v-if="selectedKind === 'battle' && enemyMembers.length"
+              class="mt-3"
+            >
+              <div class="text-body-small font-weight-bold mb-1">
+                {{ t("profile.enemyMembers") }}
+              </div>
+              <div class="d-flex flex-wrap ga-1">
+                <v-chip
+                  v-for="member in enemyMembers"
+                  :key="member.index"
+                  size="small"
+                  link
+                  :title="t('profile.openEnemy')"
+                  @click="openEnemyProfile(member.enemyId)"
+                >
+                  {{ member.name }}
+                </v-chip>
+              </div>
+            </div>
           </template>
 
           <template v-else-if="detailTab === 'references'">
@@ -394,6 +414,11 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
+
+    <enemy-profile-dialog
+      v-model="enemyProfileOpen"
+      :profile="enemyProfile"
+    ></enemy-profile-dialog>
   </v-card>
 </template>
 
@@ -401,6 +426,7 @@
 import { defineComponent } from "../libs/vue.js";
 import SearchField from "../components/SearchField.vue";
 import PanelHeader from "../components/PanelHeader.vue";
+import EnemyProfileDialog from "../components/EnemyProfileDialog.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { isGameReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -409,6 +435,7 @@ import { t } from "../js/strings.js";
 import { EventDatabase } from "../js/event-analyzer/EventDatabase.js";
 import { SequenceTracer } from "../js/event-analyzer/SequenceTracer.js";
 import { runEventCommands } from "../js/event-analyzer/EventRunner.js";
+import { readEnemyProfile } from "../js/profile/EnemyProfile.js";
 import { WatchService } from "../js/WatchService.js";
 import {
   battleConditionLines,
@@ -514,6 +541,8 @@ type EventAnalyzerData = {
   confirmRun: boolean;
   runEnabled: boolean;
   pendingRunRow: TreeRow | null;
+  enemyProfileOpen: boolean;
+  enemyProfile: any;
   preload: {
     running: boolean;
     stop: boolean;
@@ -532,7 +561,7 @@ export default defineComponent({
 
   mixins: [gameDataWatcherMixin],
 
-  components: { PanelHeader, SearchField },
+  components: { PanelHeader, SearchField, EnemyProfileDialog },
 
   data(): EventAnalyzerData {
     return {
@@ -564,6 +593,8 @@ export default defineComponent({
       confirmRun: false,
       runEnabled: false,
       pendingRunRow: null as any,
+      enemyProfileOpen: false,
+      enemyProfile: null as any,
       preload: {
         running: false,
         stop: false,
@@ -601,6 +632,37 @@ export default defineComponent({
         { title: t("eventAnalyzer.references"), value: "references" },
         { title: t("eventAnalyzer.commands"), value: "commands" },
       ];
+    },
+
+    enemyMembers(): Array<{
+      index: number;
+      enemyId: number;
+      name: string;
+    }> {
+      if (this.selectedKind !== "battle" || !this.db) {
+        return [];
+      }
+
+      const troop = this.db.getBattleTroop(this.selectedEventId);
+      const members = Array.isArray(troop && troop.members)
+        ? troop.members
+        : [];
+      const game = gameWindow();
+      const dataEnemies = game && game.$dataEnemies;
+
+      return members
+        .map((member: any, index: number) => {
+          const enemyId = Number(member && member.enemyId) || 0;
+          const record = dataEnemies && dataEnemies[enemyId];
+
+          return {
+            index,
+            enemyId,
+            name:
+              record && record.name ? String(record.name) : `Enemy #${enemyId}`,
+          };
+        })
+        .filter((member) => member.enemyId > 0);
     },
 
     filteredNearbyEvents() {
@@ -662,6 +724,8 @@ export default defineComponent({
       clearInterval(this.timer);
       this.timer = null;
     }
+
+    this.enemyProfileOpen = false;
   },
 
   activated() {
@@ -1064,6 +1128,17 @@ export default defineComponent({
       }
     },
 
+    openEnemyProfile(enemyId: number) {
+      const profile = readEnemyProfile(Number(enemyId));
+
+      if (!profile) {
+        return;
+      }
+
+      this.enemyProfile = profile;
+      this.enemyProfileOpen = true;
+    },
+
     runWholePage() {
       this.pendingRunRow = null;
       this.confirmRun = true;
@@ -1097,7 +1172,6 @@ export default defineComponent({
 
     runCommands() {
       this.confirmRun = false;
-
       const row = this.pendingRunRow;
       const list = this.sourceListForRow(row);
       const start = row && row.commandIndex != null ? row.commandIndex : 0;

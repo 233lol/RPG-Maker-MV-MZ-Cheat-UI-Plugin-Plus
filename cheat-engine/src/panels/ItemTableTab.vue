@@ -90,6 +90,15 @@
       v-model:items-per-page="pagination.itemsPerPage"
       :items-per-page-options="itemsPerPageOptions"
     >
+      <template #item.name="{ item }">
+        <tcg-card-tooltip
+          :kind="item.kind"
+          :record-id="item.id"
+          :label="item.name"
+        >
+          {{ item.name }}
+        </tcg-card-tooltip>
+      </template>
       <template #item.amount="{ item }">
         <v-text-field
           style="width: 60px"
@@ -138,6 +147,7 @@ import { t } from "../js/strings.js";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
+import TcgCardTooltip from "../components/TcgCardTooltip.vue";
 import { defineComponent, markRaw, toRaw } from "../libs/vue.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -196,6 +206,7 @@ export default defineComponent({
     PanelHeader,
     RefreshButton,
     SearchField,
+    TcgCardTooltip,
   },
 
   data(): ItemTableData {

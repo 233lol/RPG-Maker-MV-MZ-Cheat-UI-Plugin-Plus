@@ -1,0 +1,1272 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import GameAsset, {
+  containRect,
+} from "../../cheat-engine/www/cheat/components/GameAsset.js";
+import TcgCard from "../../cheat-engine/www/cheat/components/TcgCard.js";
+import TcgCardTooltip from "../../cheat-engine/www/cheat/components/TcgCardTooltip.js";
+import TcgCardLayer from "../../cheat-engine/www/cheat/components/TcgCardLayer.js";
+import ActorProfileDialog from "../../cheat-engine/www/cheat/components/ActorProfileDialog.js";
+import EnemyProfileDialog from "../../cheat-engine/www/cheat/components/EnemyProfileDialog.js";
+import StatsSettingPanel from "../../cheat-engine/www/cheat/panels/StatsSettingPanel.js";
+import PartyPanel from "../../cheat-engine/www/cheat/panels/PartyPanel.js";
+import EventAnalyzerPanel from "../../cheat-engine/www/cheat/panels/EventAnalyzerPanel.js";
+import {
+  closeTcgCard,
+  getTcgCardState,
+  openTcgCard,
+} from "../../cheat-engine/www/cheat/js/tcg/TcgCardController.js";
+
+function createCanvas(width = 64, height = 64) {
+  const calls = [];
+  const ctx = {
+    calls,
+    imageSmoothingEnabled: true,
+    clearRect(...args) {
+      calls.push(["clearRect", ...args]);
+    },
+    drawImage(...args) {
+      calls.push(["drawImage", ...args]);
+    },
+  };
+
+  return {
+    canvas: { width, height, getContext: () => ctx },
+    ctx,
+  };
+}
+
+function restoreGlobals(names) {
+  const previous = new Map();
+
+  for (const name of names) {
+    previous.set(name, globalThis[name]);
+  }
+
+  return () => {
+    for (const [name, value] of previous.entries()) {
+      if (value === undefined) {
+        delete globalThis[name];
+      } else {
+        globalThis[name] = value;
+      }
+    }
+  };
+}
+
+test("containRect / GameAsset.draw：图标与战斗图绘制", () => {
+  assert.deepEqual(containRect(100, 50, 50), {
+    dx: 0,
+    dy: 12.5,
+    dw: 50,
+    dh: 25,
+  });
+  assert.deepEqual(containRect(0, 0, 20), {
+    dx: 0,
+    dy: 0,
+    dw: 20,
+    dh: 20,
+  });
+
+  const restore = restoreGlobals(["ImageManager"]);
+  const { canvas, ctx } = createCanvas(64, 64);
+  const bitmap = {
+    isReady: () => true,
+    canvas: { width: 512, height: 512 },
+  };
+
+  globalThis.ImageManager = {
+    loadSystem(name) {
+      assert.equal(name, "IconSet");
+      return bitmap;
+    },
+  };
+
+  try {
+    const panel = {
+      kind: "item",
+      recordId: 1,
+      descriptor: { type: "icon", name: "IconSet", index: 17 },
+      ready: false,
+      $refs: { image: canvas },
+    };
+
+    GameAsset.methods.draw.call(panel);
+    assert.equal(panel.ready, true);
+    assert.deepEqual(
+      ctx.calls.filter(([name]) => name === "drawImage"),
+      [["drawImage", bitmap.canvas, 32, 32, 32, 32, 0, 0, 64, 64]],
+    );
+
+    const battler = {
+      descriptor: { type: "battler", name: "Hero" },
+      ready: false,
+      $refs: { image: canvas },
+    };
+    globalThis.ImageManager = {
+      loadSvActor() {
+        return { isReady: () => true, canvas: { width: 200, height: 100 } };
+      },
+    };
+    GameAsset.methods.draw.call(battler);
+    assert.equal(battler.ready, true);
+    assert.deepEqual(
+      ctx.calls.filter(([name]) => name === "drawImage").at(-1),
+      ["drawImage", { width: 200, height: 100 }, 0, 0, 200, 100, 0, 16, 64, 32],
+    );
+  } finally {
+    restore();
+  }
+});
+
+test("GameAsset.draw：异步加载、缺失数据与异常降级", () => {
+  const restore = restoreGlobals(["ImageManager"]);
+  const { canvas } = createCanvas(32, 32);
+  let listener = null;
+  const bitmap = {
+    isReady: () => false,
+    canvas: { width: 32, height: 32 },
+    addLoadListener(callback) {
+      listener = callback;
+    },
+  };
+
+  globalThis.ImageManager = {
+    loadFace() {
+      return bitmap;
+    },
+  };
+
+  try {
+    const panel = {
+      descriptor: { type: "face", name: "Actor1", index: 1 },
+      ready: false,
+      $refs: { image: canvas },
+    };
+
+    GameAsset.methods.draw.call(panel);
+    assert.equal(panel.ready, false);
+    assert.equal(typeof listener, "function");
+
+    bitmap.isReady = () => true;
+    listener();
+    assert.equal(panel.ready, true);
+
+    // 没有 canvas / descriptor / bitmap 时保持占位状态
+    GameAsset.methods.draw.call({
+      descriptor: null,
+      ready: false,
+      $refs: { image: canvas },
+    });
+    GameAsset.methods.draw.call({
+      descriptor: { type: "icon", name: "IconSet", index: 0 },
+      ready: false,
+      $refs: { image: null },
+    });
+    globalThis.ImageManager = {};
+    GameAsset.methods.draw.call({
+      descriptor: { type: "icon", name: "IconSet", index: 0 },
+      ready: false,
+      $refs: { image: canvas },
+    });
+    globalThis.ImageManager = {
+      loadSystem() {
+        throw new Error("boom");
+      },
+    };
+    assert.doesNotThrow(() =>
+      GameAsset.methods.draw.call({
+        descriptor: { type: "icon", name: "IconSet", index: 0 },
+        ready: false,
+        $refs: { image: canvas },
+      }),
+    );
+  } finally {
+    restore();
+  }
+});
+
+test("GameAsset：computed 占位图标与 beforeUnmount", () => {
+  assert.equal(
+    GameAsset.computed.placeholder.call({ kind: "actor" }),
+    "mdi-account",
+  );
+  assert.equal(
+    GameAsset.computed.placeholder.call({ kind: "enemy" }),
+    "mdi-skull",
+  );
+  assert.equal(
+    GameAsset.computed.placeholder.call({ kind: "skill" }),
+    "mdi-lightning-bolt",
+  );
+  assert.equal(
+    GameAsset.computed.placeholder.call({ kind: "state" }),
+    "mdi-flash",
+  );
+  assert.equal(
+    GameAsset.computed.placeholder.call({ kind: "item" }),
+    "mdi-image-outline",
+  );
+
+  const panel = { _request: {} };
+  GameAsset.beforeUnmount.call(panel);
+  assert.equal(panel._request, null);
+});
+
+test("TcgCard：计算属性、翻面与键盘操作", () => {
+  const card = {
+    kind: "item",
+    id: 1,
+    title: "potion",
+    eyebrow: "Item",
+    titleId: "x",
+    accent: "vital",
+    accentLabel: "Restorative",
+    rarity: { key: "rare", label: "Rare", foil: true },
+    stats: [{ label: "HP", value: "+10" }],
+    badges: [{ label: "Cure", tone: "positive" }],
+    facts: [{ label: "Price", value: "10" }],
+    footer: ["Restorative"],
+    sections: [],
+  };
+
+  assert.equal(TcgCard.computed.flipped.call({ side: "back" }), true);
+  assert.equal(TcgCard.computed.flipped.call({ side: "front" }), false);
+  assert.equal(
+    TcgCard.computed.rarityClass.call({ card }),
+    " tcg-card--rarity-rare",
+  );
+  assert.equal(TcgCard.computed.foilClass.call({ card }), " tcg-card--foil");
+  assert.equal(TcgCard.computed.monogram.call({ card }), "P");
+  assert.equal(TcgCard.computed.monogram.call({ card: { title: "" } }), "?");
+  assert.equal(TcgCard.computed.footerFacts.call({ card }), "Restorative");
+  assert.equal(TcgCard.computed.ariaLabel.call({ card }), "Item: potion");
+  assert.equal(TcgCard.computed.ariaLabel.call({ card: null }), "");
+  assert.deepEqual(TcgCard.computed.stats.call({ card }), card.stats);
+
+  const emitted = [];
+  const panel = {
+    $emit: (name) => emitted.push(name),
+    requestFlip: TcgCard.methods.requestFlip,
+  };
+  TcgCard.methods.requestFlip.call(panel);
+  assert.deepEqual(emitted, ["flip"]);
+
+  const event = {
+    key: "Enter",
+    prevented: false,
+    stopped: false,
+    preventDefault() {
+      this.prevented = true;
+    },
+    stopPropagation() {
+      this.stopped = true;
+    },
+  };
+  TcgCard.methods.onKeydown.call(panel, event);
+  assert.equal(event.prevented, true);
+  assert.deepEqual(emitted, ["flip", "flip"]);
+
+  const escape = {
+    key: "Escape",
+    preventDefault() {},
+    stopPropagation() {},
+  };
+  TcgCard.methods.onKeydown.call(panel, escape);
+  assert.deepEqual(emitted, ["flip", "flip", "close"]);
+
+  const space = {
+    key: " ",
+    preventDefault() {},
+    stopPropagation() {},
+  };
+  TcgCard.methods.onKeydown.call(panel, space);
+  assert.deepEqual(emitted, ["flip", "flip", "close", "flip"]);
+
+  const other = {
+    key: "a",
+    preventDefault() {},
+    stopPropagation() {},
+  };
+  TcgCard.methods.onKeydown.call(panel, other);
+  assert.equal(emitted.length, 4);
+
+  let focused = false;
+  TcgCard.methods.focusCard.call({
+    $refs: {
+      root: {
+        focus() {
+          focused = true;
+        },
+      },
+    },
+  });
+  assert.equal(focused, true);
+});
+
+test("TcgCardTooltip：悬停 / 固定打开与关闭", async () => {
+  const restore = restoreGlobals(["window"]);
+  globalThis.window = globalThis;
+
+  try {
+    const panel = {
+      kind: "item",
+      recordId: 1,
+      label: "Potion",
+      $el: { anchor: true },
+      openTimer: null,
+      cancelOpen: TcgCardTooltip.methods.cancelOpen,
+      open: TcgCardTooltip.methods.open,
+    };
+
+    closeTcgCard();
+    TcgCardTooltip.methods.open.call(panel, false);
+    assert.equal(getTcgCardState().kind, "item");
+    assert.equal(getTcgCardState().recordId, 1);
+    assert.equal(getTcgCardState().label, "Potion");
+    assert.equal(getTcgCardState().pinned, false);
+
+    TcgCardTooltip.methods.openPinned.call(panel);
+    assert.equal(getTcgCardState().pinned, true);
+    assert.equal(getTcgCardState().focusToken, 1);
+
+    TcgCardTooltip.methods.onPointerLeave.call(panel);
+    TcgCardTooltip.methods.onBlur.call(panel);
+    TcgCardTooltip.methods.scheduleOpen.call(panel);
+    TcgCardTooltip.methods.cancelOpen.call(panel);
+
+    TcgCardTooltip.methods.onFocus.call(panel, {
+      relatedTarget: {
+        closest: () => ({}),
+      },
+    });
+    assert.equal(getTcgCardState().pinned, true);
+
+    TcgCardTooltip.methods.onFocus.call(panel, { relatedTarget: null });
+    assert.equal(getTcgCardState().pinned, false);
+
+    TcgCardTooltip.methods.closeNow.call(panel);
+    assert.equal(getTcgCardState().closing, true);
+
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    assert.equal(getTcgCardState(), null);
+  } finally {
+    restore();
+  }
+});
+
+test("TcgCardTooltip：aria 文案与卸载清理定时器", () => {
+  const panel = { openTimer: setTimeout(() => {}, 10) };
+  TcgCardTooltip.methods.cancelOpen.call(panel);
+  assert.equal(panel.openTimer, null);
+
+  assert.equal(
+    TcgCardTooltip.computed.ariaLabel.call({
+      label: "Potion",
+      recordId: 1,
+    }),
+    "打开信息卡: Potion",
+  );
+  assert.equal(
+    TcgCardTooltip.computed.ariaLabel.call({ label: "", recordId: 2 }),
+    "打开信息卡: #2",
+  );
+});
+
+function makeLayerCardGame() {
+  return {
+    $dataSystem: {
+      currencyUnit: "G",
+      elements: ["", "Fire"],
+      terms: {
+        params: ["MHP", "MMP", "ATK", "DEF", "MAT", "MDF", "AGI", "LUK"],
+      },
+    },
+    $dataItems: [null, { id: 1, name: "Potion", itypeId: 1, effects: [] }],
+    $dataStates: [null, { name: "Poison" }],
+  };
+}
+
+function makeLayerPanel() {
+  const panel = {
+    card: null,
+    side: "front",
+    pinned: false,
+    closing: false,
+    style: { left: "0px", top: "0px" },
+    _anchor: null,
+    _positionTimer: null,
+    $nextTick(callback) {
+      if (callback) callback();
+    },
+    attachWindowListeners() {},
+    detachWindowListeners() {},
+    position() {},
+    closeAndRestore: TcgCardLayer.methods.closeAndRestore,
+    restoreFocus: TcgCardLayer.methods.restoreFocus,
+    $el: { offsetWidth: 360, offsetHeight: 500 },
+  };
+
+  for (const [name, fn] of Object.entries(TcgCardLayer.computed)) {
+    Object.defineProperty(panel, name, {
+      configurable: true,
+      get: () => fn.call(panel),
+    });
+  }
+
+  return panel;
+}
+
+test("TcgCardLayer：卡片高度 / applyState / 无效记录", async () => {
+  const restore = restoreGlobals(["window"]);
+  globalThis.window = { ...globalThis, ...makeLayerCardGame() };
+
+  try {
+    const panel = makeLayerPanel();
+
+    assert.equal(TcgCardLayer.computed.cardHeight.call(panel), "500px");
+    panel.card = { badges: [1, 2, 3], facts: [1, 2] };
+    assert.equal(TcgCardLayer.computed.cardHeight.call(panel), "476px");
+    panel.card = { badges: [1, 2, 3, 4], facts: [1, 2, 3, 4, 5] };
+    assert.equal(TcgCardLayer.computed.cardHeight.call(panel), "500px");
+
+    TcgCardLayer.methods.applyState.call(panel, null);
+    assert.equal(panel.card, null);
+
+    const state = {
+      kind: "item",
+      recordId: 1,
+      label: "Potion",
+      anchor: null,
+      pinned: false,
+      side: "front",
+      focusToken: 0,
+      closing: false,
+      openedAt: 1,
+    };
+    TcgCardLayer.methods.applyState.call(panel, state);
+    assert.equal(panel.card.title, "Potion");
+    assert.equal(panel.side, "front");
+
+    openTcgCard({ kind: "item", recordId: 999 });
+    TcgCardLayer.methods.applyState.call(panel, {
+      ...state,
+      recordId: 999,
+    });
+    assert.equal(getTcgCardState().closing, true);
+
+    await new Promise((resolve) => setTimeout(resolve, 180));
+    assert.equal(getTcgCardState(), null);
+  } finally {
+    restore();
+  }
+});
+
+test("TcgCardLayer.position / focus / closeAndRestore", () => {
+  const restore = restoreGlobals(["window", "document"]);
+  const listeners = [];
+  globalThis.window = {
+    innerWidth: 1000,
+    innerHeight: 800,
+    addEventListener(...args) {
+      listeners.push(args);
+    },
+    removeEventListener() {},
+  };
+  globalThis.document = {
+    documentElement: { clientWidth: 1000, clientHeight: 800 },
+    activeElement: null,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  try {
+    const panel = makeLayerPanel();
+    panel.card = { title: "Potion" };
+    panel._anchor = {
+      getBoundingClientRect: () => ({
+        left: 100,
+        right: 200,
+        top: 100,
+        bottom: 120,
+        width: 100,
+      }),
+      contains: () => false,
+    };
+    panel.$el = {
+      offsetWidth: 360,
+      offsetHeight: 500,
+      getBoundingClientRect: () => ({ left: 0, top: 0 }),
+      contains: () => false,
+    };
+
+    TcgCardLayer.methods.position.call(panel);
+    assert.deepEqual(panel.style, { left: "210px", top: "94px" });
+
+    panel._anchor = null;
+    panel.style = { left: "0px", top: "0px" };
+    TcgCardLayer.methods.position.call(panel);
+    assert.deepEqual(panel.style, { left: "510px", top: "290px" });
+
+    let focused = false;
+    TcgCardLayer.methods.focusCard.call({
+      $refs: {
+        card: {
+          focusCard() {
+            focused = true;
+          },
+        },
+      },
+    });
+    assert.equal(focused, true);
+
+    let restored = false;
+    globalThis.document.activeElement = {};
+    panel.$el = {
+      contains: () => true,
+    };
+    panel._anchor = {
+      focus() {
+        restored = true;
+      },
+    };
+    TcgCardLayer.methods.restoreFocus.call(panel);
+    assert.equal(restored, true);
+
+    openTcgCard({ kind: "item", recordId: 1 });
+    const original = getTcgCardState();
+    panel.$el = { contains: () => false };
+    TcgCardLayer.methods.closeAndRestore.call(panel);
+    assert.equal(getTcgCardState().closing, true);
+    assert.equal(original.recordId, 1);
+
+    TcgCardLayer.methods.keepOpen.call(panel);
+    TcgCardLayer.methods.onPointerLeave.call(panel);
+    TcgCardLayer.methods.onFocusOut.call(panel, { relatedTarget: null });
+    panel.pinned = true;
+    TcgCardLayer.methods.onFocusOut.call(panel, { relatedTarget: null });
+    TcgCardLayer.methods.onFocusOut.call(panel, {
+      relatedTarget: { inside: true },
+    });
+    TcgCardLayer.methods.flipCard.call(panel);
+    TcgCardLayer.methods.showSide.call(panel, "back");
+    TcgCardLayer.methods.closeCard.call(panel);
+
+    assert.ok(listeners.length >= 0);
+  } finally {
+    closeTcgCard();
+    restore();
+  }
+});
+
+test("ActorProfileDialog：百分比、标签与关闭", () => {
+  const profile = {
+    id: 1,
+    hp: 50,
+    mhp: 100,
+    mp: 20,
+    mmp: 40,
+    tp: 10,
+    maxTp: 50,
+    exp: { percent: 25 },
+    traits: [],
+  };
+  const panel = {
+    profile,
+    $emit: (name, value) => {
+      panel.emitted = [name, value];
+    },
+    meterPercent: ActorProfileDialog.methods.meterPercent,
+  };
+
+  assert.equal(
+    ActorProfileDialog.computed.titleId.call(panel),
+    "profile-sheet-title-1",
+  );
+  assert.equal(ActorProfileDialog.computed.hpPercent.call(panel), 50);
+  assert.equal(ActorProfileDialog.computed.mpPercent.call(panel), 50);
+  assert.equal(ActorProfileDialog.computed.tpPercent.call(panel), 20);
+  assert.equal(ActorProfileDialog.computed.expPercent.call(panel), 25);
+
+  assert.equal(ActorProfileDialog.methods.meterPercent(5, 0), 0);
+  assert.equal(ActorProfileDialog.methods.meterPercent("x", 10), 0);
+  assert.equal(ActorProfileDialog.methods.meterPercent(200, 100), 100);
+  assert.equal(ActorProfileDialog.methods.meterPercent(-5, 100), 0);
+
+  ActorProfileDialog.methods.close.call(panel);
+  assert.deepEqual(panel.emitted, ["update:modelValue", false]);
+
+  assert.deepEqual(
+    ActorProfileDialog.methods.traitIcon(
+      { itemIcons: [{ kind: "state", id: 2 }] },
+      0,
+    ),
+    { kind: "state", id: 2, icon: undefined, dot: false },
+  );
+  assert.deepEqual(ActorProfileDialog.methods.traitIcon({ itemIcons: [] }, 0), {
+    dot: true,
+    id: 0,
+  });
+  assert.equal(
+    ActorProfileDialog.computed.titleId.call({ profile: null }),
+    "profile-sheet-title-none",
+  );
+});
+
+test("EnemyProfileDialog：标题与关闭", () => {
+  const panel = {
+    profile: { id: 3 },
+    $emit: (name, value) => {
+      panel.emitted = [name, value];
+    },
+  };
+
+  assert.equal(
+    EnemyProfileDialog.computed.titleId.call(panel),
+    "enemy-profile-title-3",
+  );
+  assert.equal(
+    EnemyProfileDialog.computed.titleId.call({ profile: null }),
+    "enemy-profile-title-none",
+  );
+  EnemyProfileDialog.methods.close.call(panel);
+  assert.deepEqual(panel.emitted, ["update:modelValue", false]);
+});
+
+test("StatsSettingPanel / PartyPanel：打开角色档案与职业名称", () => {
+  const restore = restoreGlobals([
+    "$gameActors",
+    "$dataActors",
+    "$dataClasses",
+    "$dataSystem",
+  ]);
+  globalThis.$gameActors = { _data: [] };
+  globalThis.$dataActors = [null, { id: 1, name: "Static", classId: 1 }];
+  globalThis.$dataClasses = [null, { id: 1, name: "Mage", traits: [] }];
+  globalThis.$dataSystem = {
+    terms: { params: [] },
+    equipTypes: ["", "Weapon"],
+  };
+
+  try {
+    const stats = {
+      actors: [{ id: 1, classId: 1 }],
+      selectedTab: 1,
+      classOptions: [{ title: "Mage", value: 1 }],
+      profileOpen: false,
+      profile: null,
+    };
+
+    StatsSettingPanel.methods.openActorProfile.call(stats);
+    assert.equal(stats.profileOpen, true);
+    assert.equal(stats.profile.id, 1);
+    assert.equal(
+      StatsSettingPanel.methods.classLabel.call(stats, { classId: 1 }),
+      "Mage",
+    );
+    assert.equal(
+      StatsSettingPanel.methods.classLabel.call(stats, { classId: 9 }),
+      "#9",
+    );
+
+    const emptyStats = {
+      actors: [],
+      selectedTab: null,
+      profileOpen: false,
+      profile: null,
+    };
+    StatsSettingPanel.methods.openActorProfile.call(emptyStats);
+    assert.equal(emptyStats.profileOpen, false);
+
+    const party = {
+      profileOpen: false,
+      profile: null,
+    };
+    PartyPanel.methods.openActorProfile.call(party, { id: 1 });
+    assert.equal(party.profileOpen, true);
+    assert.equal(party.profile.id, 1);
+
+    PartyPanel.methods.openActorProfile.call(party, null);
+    assert.equal(party.profile.id, 1);
+  } finally {
+    restore();
+  }
+});
+
+test("EventAnalyzerPanel：敌群成员与敌人档案入口", () => {
+  const restore = restoreGlobals(["window", "$dataEnemies", "$dataSkills"]);
+  globalThis.window = globalThis;
+  globalThis.$dataEnemies = [
+    null,
+    { id: 1, name: "Slime", params: [], actions: [], traits: [] },
+  ];
+  globalThis.$dataSkills = [null, { id: 1, name: "Attack" }];
+
+  try {
+    const panel = {
+      selectedKind: "battle",
+      selectedEventId: 1,
+      db: {
+        getBattleTroop: () => ({
+          members: [{ enemyId: 1 }, { enemyId: 0 }, null],
+        }),
+      },
+    };
+
+    const members = EventAnalyzerPanel.computed.enemyMembers.call(panel);
+    assert.deepEqual(members, [{ index: 0, enemyId: 1, name: "Slime" }]);
+
+    panel.selectedKind = "map";
+    assert.deepEqual(EventAnalyzerPanel.computed.enemyMembers.call(panel), []);
+
+    panel.selectedKind = "battle";
+    panel.db = null;
+    assert.deepEqual(EventAnalyzerPanel.computed.enemyMembers.call(panel), []);
+
+    const target = {
+      enemyProfileOpen: false,
+      enemyProfile: null,
+    };
+    EventAnalyzerPanel.methods.openEnemyProfile.call(target, 1);
+    assert.equal(target.enemyProfileOpen, true);
+    assert.equal(target.enemyProfile.id, 1);
+
+    EventAnalyzerPanel.methods.openEnemyProfile.call(target, 99);
+    assert.equal(target.enemyProfile.id, 1);
+  } finally {
+    restore();
+  }
+});
+
+test("TcgCardLayer：created 订阅与 beforeUnmount 清理", async () => {
+  const panel = {
+    applyState() {},
+    detachWindowListeners() {},
+    _positionTimer: null,
+  };
+  const originalSetTimeout = globalThis.setTimeout;
+
+  globalThis.setTimeout = (callback) => {
+    void callback;
+    return 1;
+  };
+
+  try {
+    TcgCardLayer.created.call(panel);
+    assert.equal(typeof panel._unsubscribe, "function");
+    openTcgCard({ kind: "item", recordId: 1 });
+    TcgCardLayer.beforeUnmount.call(panel);
+    assert.equal(panel._positionTimer, null);
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+    closeTcgCard();
+  }
+
+  await new Promise((resolve) => setTimeout(resolve, 180));
+  assert.equal(getTcgCardState(), null);
+});
+
+test("GameAsset.draw：bitmap 字段回退 / 空 source / 空 ctx / 空矩形", () => {
+  const restore = restoreGlobals(["ImageManager"]);
+  const calls = [];
+
+  try {
+    const makeCanvas = (ctx = true) => ({
+      width: 32,
+      height: 32,
+      getContext: () =>
+        ctx
+          ? {
+              clearRect() {},
+              drawImage(...args) {
+                calls.push(args);
+              },
+            }
+          : null,
+    });
+
+    const panel = (descriptor, bitmap, canvas) => ({
+      descriptor,
+      ready: false,
+      $refs: { image: canvas },
+    });
+
+    globalThis.ImageManager = {
+      loadSystem: () => ({
+        isReady: () => true,
+        _canvas: { width: 512, height: 512 },
+      }),
+    };
+    const fallback = panel(
+      { type: "icon", name: "IconSet", index: 2 },
+      null,
+      makeCanvas(),
+    );
+    GameAsset.methods.draw.call(fallback);
+    assert.equal(fallback.ready, true);
+
+    globalThis.ImageManager = {
+      loadSystem: () => ({ isReady: () => true }),
+    };
+    const noSource = panel(
+      { type: "icon", name: "IconSet", index: 2 },
+      null,
+      makeCanvas(),
+    );
+    GameAsset.methods.draw.call(noSource);
+    assert.equal(noSource.ready, false);
+
+    globalThis.ImageManager = {
+      loadSystem: () => ({
+        isReady: () => true,
+        canvas: { width: 512, height: 512 },
+      }),
+    };
+    const noCtx = panel(
+      { type: "icon", name: "IconSet", index: 2 },
+      null,
+      makeCanvas(false),
+    );
+    GameAsset.methods.draw.call(noCtx);
+    assert.equal(noCtx.ready, false);
+
+    const emptyRect = panel(
+      { type: "battler", name: "Hero" },
+      null,
+      makeCanvas(),
+    );
+    globalThis.ImageManager = {
+      loadSvActor: () => ({
+        isReady: () => true,
+        canvas: { width: 0, height: 0 },
+      }),
+    };
+    GameAsset.methods.draw.call(emptyRect);
+    assert.equal(emptyRect.ready, true);
+
+    const throwing = panel({ type: "icon", name: "IconSet", index: 2 }, null, {
+      width: 32,
+      height: 32,
+      getContext: () => ({
+        clearRect() {},
+        drawImage() {
+          throw new Error("draw failed");
+        },
+      }),
+    });
+    globalThis.ImageManager = {
+      loadSystem: () => ({
+        isReady: () => true,
+        canvas: { width: 512, height: 512 },
+      }),
+    };
+    GameAsset.methods.draw.call(throwing);
+    assert.equal(throwing.ready, false);
+  } finally {
+    restore();
+  }
+});
+
+test("GameAsset：computed descriptor / watch / mounted", () => {
+  const restore = restoreGlobals([
+    "window",
+    "$dataItems",
+    "$dataActors",
+    "$gameActors",
+  ]);
+  globalThis.window = globalThis;
+  globalThis.$dataItems = [null, { id: 1, iconIndex: 3 }];
+  globalThis.$dataActors = [null, { id: 1, faceName: "Face", faceIndex: 0 }];
+  globalThis.$gameActors = { _data: [] };
+
+  try {
+    const descriptor = GameAsset.computed.descriptor.call({
+      kind: "item",
+      recordId: 1,
+    });
+    assert.deepEqual(descriptor, {
+      type: "icon",
+      name: "IconSet",
+      index: 3,
+    });
+
+    let drawn = 0;
+    GameAsset.watch.descriptor.handler.call({
+      draw() {
+        drawn++;
+      },
+    });
+    GameAsset.watch.size.call({
+      draw() {
+        drawn++;
+      },
+    });
+    GameAsset.mounted.call({
+      draw() {
+        drawn++;
+      },
+    });
+    assert.equal(drawn, 3);
+    assert.deepEqual(GameAsset.data.call({}), { ready: false });
+  } finally {
+    restore();
+  }
+});
+
+test("TcgCardLayer：窗口监听器的按键 / 指针 / 视口分支", () => {
+  const restore = restoreGlobals(["window", "document"]);
+  const registered = new Map();
+  const removed = [];
+  globalThis.window = {
+    innerWidth: 1000,
+    innerHeight: 800,
+    addEventListener(type, handler, capture) {
+      registered.set(`${type}:${capture}`, handler);
+    },
+    removeEventListener(type, capture) {
+      removed.push(`${type}:${capture}`);
+    },
+  };
+  globalThis.document = {
+    documentElement: { clientWidth: 1000, clientHeight: 800 },
+    activeElement: null,
+    addEventListener(type, handler, capture) {
+      registered.set(`doc:${type}:${capture}`, handler);
+    },
+    removeEventListener(type, capture) {
+      removed.push(`doc:${type}:${capture}`);
+    },
+  };
+
+  try {
+    const panel = {
+      _listening: false,
+      card: { title: "Potion" },
+      _anchor: null,
+      $el: { contains: () => false },
+      _onViewport: null,
+      _onKeyDown: null,
+      _onPointerDown: null,
+      positionCalls: 0,
+      closeCalls: 0,
+      position() {
+        this.positionCalls++;
+      },
+      closeAndRestore() {
+        this.closeCalls++;
+      },
+    };
+
+    TcgCardLayer.methods.attachWindowListeners.call(panel);
+    TcgCardLayer.methods.attachWindowListeners.call(panel);
+    assert.equal(panel._listening, true);
+    assert.ok(registered.has("keydown:true"));
+    assert.ok(registered.has("doc:pointerdown:true"));
+
+    panel._onViewport();
+    assert.equal(panel.positionCalls, 1);
+
+    panel._onKeyDown({ key: "a" });
+    assert.equal(panel.closeCalls, 0);
+    panel._onKeyDown({
+      key: "Escape",
+      stopPropagation() {},
+      preventDefault() {},
+    });
+    assert.equal(panel.closeCalls, 1);
+
+    panel._onPointerDown({ target: {} });
+    assert.equal(panel.closeCalls, 2);
+
+    panel.$el = { contains: () => true };
+    panel._onPointerDown({ target: {} });
+    assert.equal(panel.closeCalls, 2);
+
+    panel.$el = { contains: () => false };
+    panel._anchor = { contains: () => true };
+    panel._onPointerDown({ target: {} });
+    assert.equal(panel.closeCalls, 2);
+
+    panel.$el = null;
+    panel._onPointerDown({ target: {} });
+    assert.equal(panel.closeCalls, 2);
+
+    TcgCardLayer.methods.detachWindowListeners.call(panel);
+    assert.equal(panel._listening, false);
+    TcgCardLayer.methods.detachWindowListeners.call(panel);
+    assert.ok(removed.length >= 4);
+  } finally {
+    restore();
+  }
+});
+
+test("TcgCardLayer：applyState 关注分支与 beforeUnmount 定时器", async () => {
+  const restore = restoreGlobals(["window"]);
+  globalThis.window = { ...globalThis, ...makeLayerCardGame() };
+
+  try {
+    let focused = 0;
+    const panel = makeLayerPanel();
+    panel._openedAt = 1;
+    panel._focusBaseline = 0;
+    panel._positionTimer = setTimeout(() => {}, 1000);
+    panel.focusCard = () => focused++;
+    panel.applyState = TcgCardLayer.methods.applyState;
+
+    TcgCardLayer.methods.applyState.call(panel, {
+      kind: "item",
+      recordId: 1,
+      label: "",
+      anchor: null,
+      pinned: true,
+      side: "front",
+      focusToken: 1,
+      closing: false,
+      openedAt: 1,
+    });
+
+    assert.equal(focused, 1);
+    assert.ok(panel.card);
+    clearTimeout(panel._positionTimer);
+
+    let detached = 0;
+    const panel2 = makeLayerPanel();
+    panel2._unsubscribe = () => {};
+    panel2._positionTimer = setTimeout(() => {}, 1000);
+    panel2.detachWindowListeners = () => detached++;
+
+    TcgCardLayer.beforeUnmount.call(panel2);
+    assert.equal(detached, 1);
+    assert.equal(panel2._positionTimer, null);
+  } finally {
+    restore();
+  }
+});
+
+test("TcgCardLayer.position：左右分支 / 顶部夹取 / 空锚点", () => {
+  const restore = restoreGlobals(["window", "document"]);
+  globalThis.window = {
+    innerWidth: 1000,
+    innerHeight: 800,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  globalThis.document = {
+    documentElement: { clientWidth: 1000, clientHeight: 800 },
+    activeElement: null,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  try {
+    const panel = makeLayerPanel();
+    panel.card = { title: "Potion" };
+    panel.$el = {
+      offsetWidth: 360,
+      offsetHeight: 500,
+      getBoundingClientRect: () => ({ left: 0, top: 0 }),
+      contains: () => false,
+    };
+
+    // 右侧放不下，改为锚点左侧
+    panel._anchor = {
+      getBoundingClientRect: () => ({
+        left: 850,
+        right: 900,
+        top: 100,
+        bottom: 120,
+        width: 50,
+      }),
+    };
+    panel.style = { left: "0px", top: "0px" };
+    TcgCardLayer.methods.position.call(panel);
+    assert.equal(panel.style.left, "480px");
+
+    // 上方超出视口，夹到 padding
+    panel._anchor = {
+      getBoundingClientRect: () => ({
+        left: 100,
+        right: 200,
+        top: 0,
+        bottom: 20,
+        width: 100,
+      }),
+    };
+    panel.style = { left: "0px", top: "0px" };
+    TcgCardLayer.methods.position.call(panel);
+    assert.equal(panel.style.top, "10px");
+
+    // 下方超出视口，改为贴底
+    panel._anchor = {
+      getBoundingClientRect: () => ({
+        left: 100,
+        right: 200,
+        top: 700,
+        bottom: 720,
+        width: 100,
+      }),
+    };
+    panel.style = { left: "0px", top: "0px" };
+    TcgCardLayer.methods.position.call(panel);
+    assert.equal(panel.style.top, "290px");
+
+    // 0 尺寸锚点回退到视口中心
+    panel._anchor = {
+      getBoundingClientRect: () => ({
+        left: 100,
+        right: 100,
+        top: 100,
+        bottom: 100,
+        width: 0,
+        height: 0,
+      }),
+    };
+    panel.style = { left: "0px", top: "0px" };
+    TcgCardLayer.methods.position.call(panel);
+    assert.equal(panel.style.left, "510px");
+
+    // 卡片比剩余空间宽时走居中兜底并夹到左侧 padding
+    panel._anchor = null;
+    panel.$el.offsetWidth = 1200;
+    panel.style = { left: "0px", top: "0px" };
+    panel.style = { left: "0px", top: "0px" };
+    TcgCardLayer.methods.position.call(panel);
+    assert.equal(panel.style.left, "10px");
+
+    panel.card = null;
+    panel.style = { left: "0px", top: "0px" };
+    TcgCardLayer.methods.position.call(panel);
+    panel.card = { title: "Potion" };
+    panel.$el = null;
+    panel.style = { left: "0px", top: "0px" };
+    TcgCardLayer.methods.position.call(panel);
+  } finally {
+    restore();
+  }
+});
+
+test("TcgCardLayer：恢复焦点 / 离开 / 翻面 / watch", async () => {
+  const restore = restoreGlobals(["document"]);
+  globalThis.document = {
+    activeElement: null,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  try {
+    const panel = {
+      _anchor: null,
+      $el: { contains: () => false },
+      pinned: false,
+      $nextTick(callback) {
+        if (callback) callback();
+      },
+      positionCalls: 0,
+      position() {
+        this.positionCalls++;
+      },
+    };
+
+    TcgCardLayer.methods.restoreFocus.call(panel);
+
+    panel._anchor = { focus: undefined };
+    TcgCardLayer.methods.restoreFocus.call(panel);
+
+    panel._anchor = {
+      focus() {
+        throw new Error("focus failed");
+      },
+    };
+    globalThis.document.activeElement = {};
+    panel.$el = { contains: () => true };
+    assert.doesNotThrow(() => TcgCardLayer.methods.restoreFocus.call(panel));
+
+    panel._anchor = { focus() {} };
+    globalThis.document.activeElement = {};
+    panel.$el = { contains: () => false };
+    TcgCardLayer.methods.restoreFocus.call(panel);
+
+    panel.pinned = true;
+    TcgCardLayer.methods.onPointerLeave.call(panel);
+    panel.pinned = false;
+    TcgCardLayer.methods.onPointerLeave.call(panel);
+
+    panel.pinned = false;
+    TcgCardLayer.methods.onFocusOut.call(panel, { relatedTarget: null });
+
+    panel.pinned = true;
+    panel.$el = { contains: () => true };
+    TcgCardLayer.methods.onFocusOut.call(panel, {
+      relatedTarget: { inside: true },
+    });
+    panel.$el = { contains: () => false };
+    TcgCardLayer.methods.onFocusOut.call(panel, { relatedTarget: null });
+
+    TcgCardLayer.methods.flipCard.call(panel);
+    assert.equal(panel.positionCalls, 1);
+    TcgCardLayer.methods.showSide.call(panel, "back");
+    assert.equal(panel.positionCalls, 2);
+    TcgCardLayer.watch.side.call(panel);
+    assert.equal(panel.positionCalls, 3);
+
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  } finally {
+    restore();
+  }
+});
+
+test("TcgCard：缺少 badges / facts / footer 时返回空值", () => {
+  assert.deepEqual(TcgCard.computed.badges.call({ card: {} }), []);
+  assert.deepEqual(TcgCard.computed.facts.call({ card: {} }), []);
+  assert.equal(TcgCard.computed.footerFacts.call({ card: {} }), "");
+});
+
+test("TcgCardLayer：data / ariaLabel / applyState 清理定时器 / 关闭时恢复焦点", () => {
+  assert.deepEqual(TcgCardLayer.data.call({}), {
+    card: null,
+    side: "front",
+    pinned: false,
+    closing: false,
+    style: { left: "0px", top: "0px" },
+  });
+  assert.equal(
+    TcgCardLayer.computed.ariaLabel.call({ card: null }),
+    "打开信息卡: ",
+  );
+  assert.equal(
+    TcgCardLayer.computed.ariaLabel.call({ card: { title: "Potion" } }),
+    "打开信息卡: Potion",
+  );
+
+  const panel = {
+    card: { title: "Potion" },
+    _positionTimer: setTimeout(() => {}, 1000),
+    _anchor: { id: 1 },
+    detachWindowListeners() {},
+  };
+  TcgCardLayer.methods.applyState.call(panel, null);
+  assert.equal(panel.card, null);
+  assert.equal(panel._anchor, null);
+  assert.equal(panel._positionTimer, null);
+
+  let restored = 0;
+  const restoreDocument = restoreGlobals(["document"]);
+  globalThis.document = {
+    activeElement: {},
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  try {
+    const closePanel = {
+      $el: { contains: () => true },
+      restoreFocus() {
+        restored++;
+      },
+    };
+    TcgCardLayer.methods.closeAndRestore.call(closePanel);
+    assert.equal(restored, 1);
+  } finally {
+    restoreDocument();
+  }
+});

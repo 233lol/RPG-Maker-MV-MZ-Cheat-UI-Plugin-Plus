@@ -46,6 +46,16 @@
                 icon
                 size="x-small"
                 variant="text"
+                :title="t('profile.openActor')"
+                :aria-label="t('profile.openActor')"
+                @click="openActorProfile(row)"
+              >
+                <v-icon size="small">mdi-card-account-details-outline</v-icon>
+              </v-btn>
+              <v-btn
+                icon
+                size="x-small"
+                variant="text"
                 :disabled="!row.canMoveUp"
                 :title="t('party.moveUp')"
                 :aria-label="t('party.moveUp')"
@@ -108,6 +118,10 @@
         </v-btn>
       </div>
     </section-card>
+    <actor-profile-dialog
+      v-model="profileOpen"
+      :profile="profile"
+    ></actor-profile-dialog>
   </v-card>
 </template>
 
@@ -116,7 +130,9 @@ import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SectionCard from "../components/SectionCard.vue";
 import EmptyHint from "../components/EmptyHint.vue";
+import ActorProfileDialog from "../components/ActorProfileDialog.vue";
 import { Alert } from "../js/AlertHelper.js";
+import { readActorProfile } from "../js/profile/ActorProfile.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { panelStateMixin } from "../js/PanelState.js";
@@ -138,7 +154,13 @@ export default defineComponent({
 
   mixins: [gameDataWatcherMixin, panelStateMixin],
 
-  components: { RefreshButton, PanelHeader, SectionCard, EmptyHint },
+  components: {
+    RefreshButton,
+    PanelHeader,
+    SectionCard,
+    EmptyHint,
+    ActorProfileDialog,
+  },
 
   data() {
     return {
@@ -146,11 +168,17 @@ export default defineComponent({
       availableRows: [] as AvailableActor[],
       battleMemberCount: 0,
       selectedAddId: null as number | null,
+      profileOpen: false,
+      profile: null as any,
     };
   },
 
   created() {
     this.initializeVariables();
+  },
+
+  deactivated() {
+    this.profileOpen = false;
   },
 
   computed: {
@@ -181,6 +209,21 @@ export default defineComponent({
 
     applyPanelState(state: any) {
       this.selectedAddId = state.selectedAddId ?? null;
+    },
+
+    openActorProfile(row: PartyRow) {
+      if (!row) {
+        return;
+      }
+
+      const profile = readActorProfile(row.id);
+
+      if (!profile) {
+        return;
+      }
+
+      this.profile = profile;
+      this.profileOpen = true;
     },
 
     initializeVariables() {

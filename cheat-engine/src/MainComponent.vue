@@ -13,6 +13,7 @@
     </cheat-modal>
     <alert-snackbar></alert-snackbar>
     <confirm-dialog></confirm-dialog>
+    <tcg-card-layer></tcg-card-layer>
     <minimap-host v-if="!standalone && !preview"></minimap-host>
   </div>
 </template>
@@ -26,6 +27,7 @@ import { LockService } from "./js/LockService.js";
 import AlertSnackbar from "./components/AlertSnackbar.vue";
 import ConfirmDialog from "./components/ConfirmDialog.vue";
 import MinimapHost from "./components/MinimapHost.vue";
+import TcgCardLayer from "./components/TcgCardLayer.vue";
 import {
   clearGameInput,
   customizeRPGMakerFunctions,
@@ -70,7 +72,13 @@ function isEditableTarget(target: any) {
 
 export default defineComponent({
   name: "MainComponent",
-  components: { CheatModal, AlertSnackbar, ConfirmDialog, MinimapHost },
+  components: {
+    CheatModal,
+    AlertSnackbar,
+    ConfirmDialog,
+    MinimapHost,
+    TcgCardLayer,
+  },
 
   data() {
     return {

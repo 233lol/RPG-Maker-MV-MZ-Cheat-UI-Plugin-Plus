@@ -1802,6 +1802,8 @@ test("设置类面板 data / created / panelStateId 默认值", () => {
     paramNames: [],
     classOptions: [],
     actors: [],
+    profileOpen: false,
+    profile: null,
   });
   assert.equal(StatsSettingPanel.computed.panelStateId.call({}), "stats");
 

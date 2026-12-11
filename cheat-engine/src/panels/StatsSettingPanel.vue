@@ -2,6 +2,16 @@
   <v-card class="panel-root ma-0 pa-0" flat>
     <panel-header :title="t('nav.stats')" icon="mdi-sword-cross">
       <template #actions>
+        <v-btn
+          icon
+          size="x-small"
+          variant="text"
+          :title="t('profile.openActor')"
+          :aria-label="t('profile.openActor')"
+          @click="openActorProfile"
+        >
+          <v-icon size="small">mdi-card-account-details-outline</v-icon>
+        </v-btn>
         <refresh-button variant="text" @click="initializeVariables">
         </refresh-button>
       </template>
@@ -74,14 +84,33 @@
                   ></v-textarea>
                 </v-col>
                 <v-col cols="12" sm="6">
-                  <v-select
-                    :label="t('stats.class')"
-                    :items="classOptions"
-                    :model-value="actor.classId"
-                    hide-details
-                    @update:model-value="onClassChange(actor, $event)"
-                  >
-                  </v-select>
+                  <div class="d-flex align-center" style="gap: 4px">
+                    <v-select
+                      :label="t('stats.class')"
+                      :items="classOptions"
+                      :model-value="actor.classId"
+                      hide-details
+                      class="flex-grow-1"
+                      @update:model-value="onClassChange(actor, $event)"
+                    >
+                    </v-select>
+                    <tcg-card-tooltip
+                      v-if="actor.classId > 0"
+                      kind="class"
+                      :record-id="actor.classId"
+                      :label="classLabel(actor)"
+                    >
+                      <v-btn
+                        icon
+                        size="x-small"
+                        variant="text"
+                        :title="t('tcg.open')"
+                        :aria-label="t('tcg.open')"
+                      >
+                        <v-icon size="small">mdi-cards-outline</v-icon>
+                      </v-btn>
+                    </tcg-card-tooltip>
+                  </div>
                 </v-col>
               </v-row>
             </section-card>
@@ -249,6 +278,10 @@
         </v-window>
       </v-window-item>
     </v-window>
+    <actor-profile-dialog
+      v-model="profileOpen"
+      :profile="profile"
+    ></actor-profile-dialog>
   </v-card>
 </template>
 
@@ -257,6 +290,9 @@ import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SectionCard from "../components/SectionCard.vue";
 import EmptyHint from "../components/EmptyHint.vue";
+import ActorProfileDialog from "../components/ActorProfileDialog.vue";
+import TcgCardTooltip from "../components/TcgCardTooltip.vue";
+import { readActorProfile } from "../js/profile/ActorProfile.js";
 import { GeneralCheat } from "../js/CheatHelper.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { LockService } from "../js/LockService.js";
@@ -305,6 +341,8 @@ type StatsSettingData = {
   paramNames: string[];
   classOptions: Array<{ title: string; value: number }>;
   actors: StatsActorRow[];
+  profileOpen: boolean;
+  profile: any;
 };
 
 export default defineComponent({
@@ -312,7 +350,14 @@ export default defineComponent({
 
   mixins: [gameDataWatcherMixin, panelStateMixin],
 
-  components: { RefreshButton, PanelHeader, SectionCard, EmptyHint },
+  components: {
+    RefreshButton,
+    PanelHeader,
+    SectionCard,
+    EmptyHint,
+    ActorProfileDialog,
+    TcgCardTooltip,
+  },
 
   data(): StatsSettingData {
     return {
@@ -321,11 +366,17 @@ export default defineComponent({
       paramNames: [] as any[], // name of stats (Max HP, ATK, ...)
       classOptions: [] as any[],
       actors: [] as any[],
+      profileOpen: false,
+      profile: null as any,
     };
   },
 
   created() {
     this.initializeVariables();
+  },
+
+  deactivated() {
+    this.profileOpen = false;
   },
 
   computed: {
@@ -423,6 +474,34 @@ export default defineComponent({
       if (!SUB_TABS.includes(this.selectedSubTab)) {
         this.selectedSubTab = "attributes";
       }
+    },
+
+    openActorProfile() {
+      const actor =
+        this.actors.find((row) => row.id === this.selectedTab) ||
+        this.actors[0] ||
+        null;
+
+      if (!actor) {
+        return;
+      }
+
+      const profile = readActorProfile(actor.id);
+
+      if (!profile) {
+        return;
+      }
+
+      this.profile = profile;
+      this.profileOpen = true;
+    },
+
+    classLabel(actor: StatsActorRow) {
+      const option = this.classOptions.find(
+        (item) => Number(item.value) === Number(actor.classId),
+      );
+
+      return option ? String(option.title) : `#${actor.classId}`;
     },
 
     onNameChange(item: StatsActorRow) {
