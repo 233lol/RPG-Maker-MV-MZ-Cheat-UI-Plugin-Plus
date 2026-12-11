@@ -382,7 +382,16 @@ test("CheatModal：数据库编辑器导航与动态面板映射", () => {
     navTreeItems: [],
   });
   assert.ok(Array.isArray(nav));
-  assert.ok(nav.some((item) => item.component === "enemy-database-panel"));
-  assert.ok(nav.some((item) => item.component === "skill-database-panel"));
-  assert.ok(nav.some((item) => item.component === "class-database-panel"));
+
+  const database = nav.find((item) => item.id === "database");
+  assert.ok(Array.isArray(database?.children));
+  assert.ok(
+    database.children.some((item) => item.component === "enemy-database-panel"),
+  );
+  assert.ok(
+    database.children.some((item) => item.component === "skill-database-panel"),
+  );
+  assert.ok(
+    database.children.some((item) => item.component === "class-database-panel"),
+  );
 });

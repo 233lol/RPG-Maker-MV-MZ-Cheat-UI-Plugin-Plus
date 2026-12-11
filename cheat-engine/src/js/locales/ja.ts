@@ -81,6 +81,7 @@ export default {
     about: "このプラグインについて",
     settings: "設定",
     saves: "セーブ",
+    database: "データベース",
     enemyDatabase: "敵データベース",
     skillDatabase: "技能データベース",
     classDatabase: "職業データベース",

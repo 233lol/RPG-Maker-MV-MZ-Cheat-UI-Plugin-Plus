@@ -81,6 +81,7 @@ export default {
     about: "About",
     settings: "Settings",
     saves: "Saves",
+    database: "Database",
     enemyDatabase: "Enemy database",
     skillDatabase: "Skill database",
     classDatabase: "Class database",

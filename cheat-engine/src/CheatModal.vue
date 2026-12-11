@@ -340,19 +340,26 @@ export default defineComponent({
           component: "skill-setting-panel",
         },
         {
-          name: t("nav.enemyDatabase"),
-          icon: "mdi-skull-outline",
-          component: "enemy-database-panel",
-        },
-        {
-          name: t("nav.skillDatabase"),
-          icon: "mdi-auto-fix",
-          component: "skill-database-panel",
-        },
-        {
-          name: t("nav.classDatabase"),
-          icon: "mdi-school",
-          component: "class-database-panel",
+          id: "database",
+          name: t("nav.database"),
+          icon: "mdi-database-outline",
+          children: [
+            {
+              name: t("nav.enemyDatabase"),
+              icon: "mdi-skull-outline",
+              component: "enemy-database-panel",
+            },
+            {
+              name: t("nav.skillDatabase"),
+              icon: "mdi-auto-fix",
+              component: "skill-database-panel",
+            },
+            {
+              name: t("nav.classDatabase"),
+              icon: "mdi-school",
+              component: "class-database-panel",
+            },
+          ],
         },
         {
           name: t("nav.variable"),

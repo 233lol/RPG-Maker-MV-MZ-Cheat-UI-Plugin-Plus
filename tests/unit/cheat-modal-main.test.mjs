@@ -149,7 +149,11 @@ test("CheatModal：设置 / 存档分组收拢低频面板", () => {
 
   assert.deepEqual(
     groups.map((item) => item.id),
-    ["items", "saves", "settings"],
+    ["items", "database", "saves", "settings"],
+  );
+  assert.deepEqual(
+    group("database").children.map((child) => child.component),
+    ["enemy-database-panel", "skill-database-panel", "class-database-panel"],
   );
   assert.deepEqual(
     group("saves").children.map((child) => child.component),
@@ -169,12 +173,22 @@ test("CheatModal：设置 / 存档分组收拢低频面板", () => {
   assert.ok(!topLevelComponents.includes("shortcut-panel"));
   assert.ok(!topLevelComponents.includes("save-backup-panel"));
   assert.ok(!topLevelComponents.includes("save-slot-panel"));
+  assert.ok(!topLevelComponents.includes("enemy-database-panel"));
+  assert.ok(!topLevelComponents.includes("skill-database-panel"));
+  assert.ok(!topLevelComponents.includes("class-database-panel"));
   assert.ok(topLevelComponents.includes("utility-panel"));
   assert.ok(topLevelComponents.includes("teleport-panel"));
 
-  assert.deepEqual(modal.groupIds(), ["items", "saves", "settings"]);
+  assert.deepEqual(modal.groupIds(), [
+    "items",
+    "database",
+    "saves",
+    "settings",
+  ]);
   assert.equal(modal.groupIdOf("shortcut-panel"), "settings");
   assert.equal(modal.groupIdOf("save-backup-panel"), "saves");
+  assert.equal(modal.groupIdOf("enemy-database-panel"), "database");
+  assert.equal(modal.groupIdOf("class-database-panel"), "database");
   assert.equal(modal.groupIdOf("item-setting-panel"), "items");
   assert.equal(modal.groupIdOf("teleport-panel"), null);
   assert.equal(modal.groupIdOf("general-panel"), null);

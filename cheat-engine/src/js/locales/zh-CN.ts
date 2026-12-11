@@ -80,6 +80,7 @@ export default {
     about: "关于",
     settings: "设置",
     saves: "存档",
+    database: "数据库",
     enemyDatabase: "敌人数据库",
     skillDatabase: "技能数据库",
     classDatabase: "职业数据库",
