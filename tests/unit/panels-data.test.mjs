@@ -114,6 +114,12 @@ test("createItemDatabasePanel：activated / deactivated 转发给物品表格", 
         stopLockSync() {
           calls.push("stop");
         },
+        resumeGameDataRefresh() {
+          calls.push("resume");
+        },
+        pauseGameDataRefresh() {
+          calls.push("pause");
+        },
       },
     },
   });
@@ -121,7 +127,7 @@ test("createItemDatabasePanel：activated / deactivated 转发给物品表格", 
   Panel.activated.call(panel);
   Panel.deactivated.call(panel);
 
-  assert.deepEqual(calls, ["start", "stop"]);
+  assert.deepEqual(calls, ["start", "resume", "stop", "pause"]);
 
   // 子组件尚未挂载时不应抛错
   const emptyPanel = makePanel(Panel, { $refs: {} });

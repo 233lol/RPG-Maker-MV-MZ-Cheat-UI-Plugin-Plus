@@ -87,12 +87,18 @@ export function createItemDatabasePanel({
       if (table && typeof table.startLockSync === "function") {
         table.startLockSync();
       }
+      if (table && typeof table.resumeGameDataRefresh === "function") {
+        table.resumeGameDataRefresh();
+      }
     },
 
     deactivated() {
       const table = this.$refs.itemTable;
       if (table && typeof table.stopLockSync === "function") {
         table.stopLockSync();
+      }
+      if (table && typeof table.pauseGameDataRefresh === "function") {
+        table.pauseGameDataRefresh();
       }
     },
 

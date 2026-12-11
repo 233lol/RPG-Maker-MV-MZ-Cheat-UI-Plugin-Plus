@@ -155,6 +155,10 @@ type ItemTableData = {
   panelStateExtraKeys: string[];
   // 由 startLockSync / stopLockSync 在运行时挂到组件实例上，不属于 data。
   __itemLockSyncTimer?: number | null;
+  // gameDataWatcherMixin 的运行时状态：父面板被 keep-alive 隐藏时由它转发。
+  __gameDataActive?: boolean;
+  __gameDataDirty?: boolean;
+  __gameDataRefreshTimer?: ReturnType<typeof setTimeout> | null;
 };
 
 export default defineComponent({
@@ -306,6 +310,27 @@ export default defineComponent({
 
   methods: {
     t,
+
+    // 子组件不会收到 keep-alive 的 activated / deactivated，由
+    // ItemDatabasePanel 转发：隐藏时暂停游戏数据订阅，切回时补一次刷新。
+    pauseGameDataRefresh() {
+      (this as any).__gameDataActive = false;
+
+      if ((this as any).__gameDataRefreshTimer) {
+        (this as any).__gameDataDirty = true;
+      }
+
+      (this as any).__clearGameDataRefreshTimer?.();
+    },
+
+    resumeGameDataRefresh() {
+      (this as any).__gameDataActive = true;
+
+      if ((this as any).__gameDataDirty) {
+        (this as any).__gameDataDirty = false;
+        (this as any).__scheduleGameDataRefresh?.();
+      }
+    },
 
     startLockSync() {
       if (this.__itemLockSyncTimer) {

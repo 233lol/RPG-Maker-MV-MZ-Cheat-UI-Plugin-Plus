@@ -208,6 +208,34 @@ test("ItemTableTab.startLockSync / stopLockSync：幂等启停定时器", () => 
   }
 });
 
+test("ItemTableTab.pauseGameDataRefresh / resumeGameDataRefresh：隐藏时暂停补刷新", () => {
+  const cleared = [];
+  const scheduled = [];
+
+  const panel = makeItemPanel({
+    __gameDataActive: true,
+    __gameDataDirty: false,
+    __gameDataRefreshTimer: 3,
+    __clearGameDataRefreshTimer() {
+      cleared.push("clear");
+      this.__gameDataRefreshTimer = null;
+    },
+    __scheduleGameDataRefresh() {
+      scheduled.push("schedule");
+    },
+  });
+
+  panel.pauseGameDataRefresh();
+  assert.equal(panel.__gameDataActive, false);
+  assert.equal(panel.__gameDataDirty, true);
+  assert.deepEqual(cleared, ["clear"]);
+
+  panel.resumeGameDataRefresh();
+  assert.equal(panel.__gameDataActive, true);
+  assert.equal(panel.__gameDataDirty, false);
+  assert.deepEqual(scheduled, ["schedule"]);
+});
+
 test("ItemTableTab：panelStateId 区分不同物品类型", () => {
   assert.equal(
     ItemTableTab.computed.panelStateId.call({ stateKey: "item" }),
