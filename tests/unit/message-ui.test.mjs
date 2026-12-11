@@ -19,6 +19,30 @@ import MessagePortrait, {
   faceSourceRect,
 } from "../../cheat-engine/www/cheat/components/MessagePortrait.js";
 import MessageTextContent from "../../cheat-engine/www/cheat/components/MessageTextContent.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
+
+function createCanvas(width = 22, height = 22) {
+  const calls = [];
+  const ctx = {
+    calls,
+    imageSmoothingEnabled: true,
+    clearRect(...args) {
+      calls.push(["clearRect", ...args]);
+    },
+    drawImage(...args) {
+      calls.push(["drawImage", ...args]);
+    },
+  };
+
+  return {
+    canvas: { width, height, getContext: () => ctx },
+    ctx,
+  };
+}
+
+function drawCalls(ctx) {
+  return ctx.calls.filter(([name]) => name === "drawImage");
+}
 
 test("消息滚动：底部判定、恢复位置与状态重置", () => {
   resetMessageLogViewState();
@@ -118,4 +142,300 @@ test("组件声明：默认值与文本分段 computed", () => {
 
   const parts = MessageTextContent.computed.parts.call({ text: "[icon 1]a" });
   assert.deepEqual(parts, [{ icon: 1 }, { text: "a" }]);
+
+  assert.equal(
+    MessagePortrait.computed.label.call({ speaker: "Hero" }),
+    t("messageLog.portraitAlt", { name: "Hero" }),
+  );
+  assert.equal(
+    MessagePortrait.computed.label.call({ speaker: "" }),
+    t("messageLog.portraitUnavailable"),
+  );
+});
+
+test("MessageIcon.draw：缺少画布 / ImageManager 时安全返回", () => {
+  const originalImageManager = globalThis.ImageManager;
+  const { canvas } = createCanvas();
+
+  try {
+    const panel = { index: 0, $refs: {} };
+    assert.doesNotThrow(() => MessageIcon.methods.draw.call(panel));
+
+    delete globalThis.ImageManager;
+    assert.doesNotThrow(() =>
+      MessageIcon.methods.draw.call({ index: 0, $refs: { canvas } }),
+    );
+  } finally {
+    globalThis.ImageManager = originalImageManager;
+  }
+});
+
+test("MessageIcon.draw：图片就绪时按图标矩形绘制", () => {
+  const originalImageManager = globalThis.ImageManager;
+  const image = { tag: "bitmap" };
+  const { canvas, ctx } = createCanvas(22, 22);
+
+  globalThis.ImageManager = {
+    loadSystem(name) {
+      assert.equal(name, "IconSet");
+      return { isReady: () => true, canvas: image };
+    },
+  };
+
+  try {
+    MessageIcon.methods.draw.call({ index: 17, size: 22, $refs: { canvas } });
+
+    assert.equal(ctx.imageSmoothingEnabled, false);
+    assert.deepEqual(drawCalls(ctx), [
+      ["drawImage", image, 32, 32, 32, 32, 0, 0, 22, 22],
+    ]);
+  } finally {
+    globalThis.ImageManager = originalImageManager;
+  }
+});
+
+test("MessageIcon.draw：图片未就绪时等加载完成再绘制，过期请求不再绘制", () => {
+  const originalImageManager = globalThis.ImageManager;
+  const image = { tag: "bitmap" };
+  const { canvas, ctx } = createCanvas(22, 22);
+  const listeners = [];
+  let ready = false;
+
+  globalThis.ImageManager = {
+    loadSystem() {
+      return {
+        isReady: () => ready,
+        canvas: image,
+        addLoadListener(callback) {
+          listeners.push(callback);
+        },
+      };
+    },
+  };
+
+  try {
+    const panel = { index: 0, size: 22, $refs: { canvas } };
+
+    MessageIcon.methods.draw.call(panel);
+    MessageIcon.methods.draw.call(panel);
+    assert.equal(listeners.length, 2);
+    assert.deepEqual(drawCalls(ctx), []);
+
+    // 第一次请求已经过期：即使图片加载完成也不应覆盖当前图标。
+    ready = true;
+    listeners[0]();
+    assert.deepEqual(drawCalls(ctx), []);
+
+    listeners[1]();
+    assert.equal(drawCalls(ctx).length, 1);
+
+    // beforeUnmount 会让未完成的请求失效。
+    MessageIcon.beforeUnmount.call(panel);
+    assert.equal(panel._request, null);
+  } finally {
+    globalThis.ImageManager = originalImageManager;
+  }
+});
+
+test("MessageIcon.draw：画布上下文缺失或绘制抛错时不崩溃", () => {
+  const originalImageManager = globalThis.ImageManager;
+  const image = { tag: "bitmap" };
+  const listeners = [];
+  const brokenContext = {
+    width: 22,
+    height: 22,
+    getContext: () => null,
+  };
+
+  globalThis.ImageManager = {
+    loadSystem() {
+      return {
+        isReady: () => true,
+        canvas: image,
+        addLoadListener(callback) {
+          listeners.push(callback);
+        },
+      };
+    },
+  };
+
+  try {
+    MessageIcon.methods.draw.call({
+      index: 0,
+      size: 22,
+      $refs: { canvas: brokenContext },
+    });
+    assert.equal(listeners.length, 1);
+    assert.doesNotThrow(() => listeners[0]());
+
+    const throwingCanvas = {
+      width: 22,
+      height: 22,
+      getContext: () => ({
+        clearRect() {},
+        drawImage() {
+          throw new Error("draw failed");
+        },
+      }),
+    };
+
+    assert.doesNotThrow(() =>
+      MessageIcon.methods.draw.call({
+        index: 0,
+        size: 22,
+        $refs: { canvas: throwingCanvas },
+      }),
+    );
+  } finally {
+    globalThis.ImageManager = originalImageManager;
+  }
+});
+
+test("MessagePortrait.draw：头像按脸部矩形绘制并标记 ready", () => {
+  const originalImageManager = globalThis.ImageManager;
+  const image = { tag: "face" };
+  const { canvas, ctx } = createCanvas(56, 56);
+
+  globalThis.ImageManager = {
+    loadFace(name) {
+      assert.equal(name, "Actor1");
+      return { isReady: () => true, canvas: image };
+    },
+  };
+
+  try {
+    const panel = {
+      faceName: "Actor1",
+      faceIndex: 5,
+      pictureName: "",
+      speaker: "Hero",
+      ready: false,
+      size: 56,
+      $refs: { canvas },
+    };
+
+    MessagePortrait.methods.draw.call(panel);
+
+    assert.equal(panel.ready, true);
+    assert.deepEqual(drawCalls(ctx), [
+      ["drawImage", image, 144, 144, 144, 144, 0, 0, 56, 56],
+    ]);
+
+    MessagePortrait.beforeUnmount.call(panel);
+    assert.equal(panel._request, null);
+  } finally {
+    globalThis.ImageManager = originalImageManager;
+  }
+});
+
+test("MessagePortrait.draw：立绘按原始比例居中缩放", () => {
+  const originalImageManager = globalThis.ImageManager;
+  const image = { tag: "picture" };
+  const { canvas, ctx } = createCanvas(56, 56);
+
+  globalThis.ImageManager = {
+    loadPicture(name) {
+      assert.equal(name, "Portrait");
+      return {
+        isReady: () => true,
+        canvas: image,
+        width: 112,
+        height: 56,
+      };
+    },
+  };
+
+  try {
+    const panel = {
+      faceName: "",
+      faceIndex: 0,
+      pictureName: "Portrait",
+      ready: false,
+      size: 56,
+      $refs: { canvas },
+    };
+
+    MessagePortrait.methods.draw.call(panel);
+
+    assert.equal(panel.ready, true);
+    assert.deepEqual(drawCalls(ctx), [
+      ["drawImage", image, 0, 0, 112, 56, 0, 14, 56, 28],
+    ]);
+  } finally {
+    globalThis.ImageManager = originalImageManager;
+  }
+});
+
+test("MessagePortrait.draw：异步加载、缺少画布与异常都安全降级", () => {
+  const originalImageManager = globalThis.ImageManager;
+  const image = { tag: "face" };
+  const { canvas } = createCanvas(56, 56);
+  const listeners = [];
+  let ready = false;
+
+  globalThis.ImageManager = {
+    loadFace() {
+      return {
+        isReady: () => ready,
+        canvas: image,
+        addLoadListener(callback) {
+          listeners.push(callback);
+        },
+      };
+    },
+    loadPicture() {
+      throw new Error("load failed");
+    },
+  };
+
+  try {
+    const panel = {
+      faceName: "Actor1",
+      faceIndex: 0,
+      pictureName: "",
+      ready: false,
+      size: 56,
+      $refs: {},
+    };
+
+    assert.doesNotThrow(() => MessagePortrait.methods.draw.call(panel));
+    assert.equal(panel.ready, false);
+
+    panel.$refs = { canvas };
+    MessagePortrait.methods.draw.call(panel);
+    assert.equal(panel.ready, false);
+    assert.equal(listeners.length, 1);
+
+    ready = true;
+    listeners[0]();
+    assert.equal(panel.ready, true);
+
+    const picturePanel = {
+      ...panel,
+      faceName: "",
+      pictureName: "Portrait",
+      ready: true,
+    };
+
+    assert.doesNotThrow(() => MessagePortrait.methods.draw.call(picturePanel));
+    assert.equal(picturePanel.ready, false);
+
+    // 既没有脸图也没有立绘时不加载图片，保持占位状态。
+    const emptyPanel = {
+      ...panel,
+      faceName: "",
+      pictureName: "",
+      ready: true,
+    };
+    assert.doesNotThrow(() => MessagePortrait.methods.draw.call(emptyPanel));
+    assert.equal(emptyPanel.ready, false);
+
+    MessagePortrait.methods.draw.call({
+      ...panel,
+      faceName: "Actor1",
+      $refs: { canvas: { width: 56, height: 56, getContext: () => null } },
+    });
+  } finally {
+    globalThis.ImageManager = originalImageManager;
+  }
 });

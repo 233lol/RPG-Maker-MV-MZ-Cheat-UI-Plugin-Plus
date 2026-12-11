@@ -96,6 +96,56 @@ test("createItemDatabasePanel：工厂组件初始化数据并转换表格行", 
   assert.deepEqual(emptyPanel.items, []);
 });
 
+test("createItemDatabasePanel：render 把状态与表格属性转发给 ItemTableTab", () => {
+  const items = [{ name: "Potion", description: "Heals 50 HP" }];
+  const headers = [
+    { title: "Name", key: "name" },
+    { title: "Description", key: "desc" },
+  ];
+  const convertToTableData = (item) => ({
+    name: item.name,
+    desc: item.description,
+  });
+
+  const Panel = createItemDatabasePanel({
+    name: "ItemSettingPanel",
+    stateKey: "item",
+    getItems: () => items,
+    descTitleKey: "items.desc",
+    titleKey: "items.title",
+    icon: "mdi-bag-personal-outline",
+  });
+
+  const panel = {
+    stateKey: "item",
+    panelTitle: "Items",
+    panelIcon: "mdi-bag-personal-outline",
+    items,
+    headers,
+    convertToTableData,
+  };
+
+  assert.equal(typeof Panel.data, "function");
+  assert.equal(Panel.data.call({}).panelIcon, "mdi-bag-personal-outline");
+
+  const vnode = Panel.render.call(panel);
+  assert.equal(vnode.props.class, "panel-root ma-0 pa-0");
+  assert.equal(vnode.props.flat, true);
+
+  const table = vnode.children.default();
+  assert.equal(table.type.name, "ItemTableTab");
+  assert.deepEqual(table.props, {
+    ref: "itemTable",
+    stateKey: "item",
+    panelTitle: "Items",
+    panelIcon: "mdi-bag-personal-outline",
+    items,
+    headers,
+    asTableData: convertToTableData,
+    searchableAttrs: ["name", "desc"],
+  });
+});
+
 test("createItemDatabasePanel：activated / deactivated 转发给物品表格", () => {
   const Panel = createItemDatabasePanel({
     name: "ItemSettingPanel",

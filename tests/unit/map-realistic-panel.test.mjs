@@ -45,6 +45,40 @@ function makePanel(overrides = {}) {
   return panel;
 }
 
+function makeMarkerGame() {
+  return {
+    $gameMap: {
+      mapId: () => 1,
+      events: () => [
+        null,
+        {
+          _eventId: 1,
+          _realX: 2,
+          _realY: 3,
+          _pageIndex: 0,
+          event: () => ({ name: "Slime", pages: [] }),
+          page: () => ({ moveType: 1, list: [], image: {} }),
+          isTransparent: () => false,
+          opacity: () => 255,
+        },
+      ],
+    },
+    $dataMap: { events: { 1: { name: "Slime", pages: [] } } },
+    $gamePlayer: {
+      x: 0,
+      y: 0,
+      setPosition(x, y) {
+        this.x = x;
+        this.y = y;
+      },
+      center() {},
+      makeEncounterCount() {},
+    },
+    $gameParty: null,
+    $gameScreen: null,
+  };
+}
+
 test("地图视图：模式文案、小地图范围与真实视图几何", () => {
   const panel = makePanel();
 
@@ -87,37 +121,7 @@ test("地图视图：缩放、全图与跟随", () => {
 
 test("地图视图：搜索标记并选中 / 传送", () => {
   const originalWindow = globalThis.window;
-  globalThis.window = {
-    $gameMap: {
-      mapId: () => 1,
-      events: () => [
-        null,
-        {
-          _eventId: 1,
-          _realX: 2,
-          _realY: 3,
-          _pageIndex: 0,
-          event: () => ({ name: "Slime", pages: [] }),
-          page: () => ({ moveType: 1, list: [], image: {} }),
-          isTransparent: () => false,
-          opacity: () => 255,
-        },
-      ],
-    },
-    $dataMap: { events: { 1: { name: "Slime", pages: [] } } },
-    $gamePlayer: {
-      x: 0,
-      y: 0,
-      setPosition(x, y) {
-        this.x = x;
-        this.y = y;
-      },
-      center() {},
-      makeEncounterCount() {},
-    },
-    $gameParty: null,
-    $gameScreen: null,
-  };
+  globalThis.window = makeMarkerGame();
 
   const originalPlayer = globalThis.$gamePlayer;
   globalThis.$gamePlayer = globalThis.window.$gamePlayer;
@@ -165,6 +169,67 @@ test("地图视图：搜索标记并选中 / 传送", () => {
     assert.equal(globalThis.window.$gamePlayer.x, 2);
     assert.equal(globalThis.window.$gamePlayer.y, 3);
   } finally {
+    globalThis.window = originalWindow;
+    globalThis.$gamePlayer = originalPlayer;
+  }
+});
+
+test("地图视图：标记缓存按地图 / 搜索失效，并在 200ms 后过期", () => {
+  const originalWindow = globalThis.window;
+  const originalPlayer = globalThis.$gamePlayer;
+  const originalNow = Date.now;
+  const game = makeMarkerGame();
+  let now = 1000;
+
+  globalThis.window = game;
+  globalThis.$gamePlayer = game.$gamePlayer;
+  Date.now = () => now;
+
+  try {
+    const panel = makePanel();
+
+    const first = panel.collectMarkerRows();
+    assert.equal(first.length, 1);
+    assert.equal(panel.__markerCacheKey, "1|");
+    assert.equal(panel.__markerCacheRows, first);
+
+    // 非响应式实例字段缓存：不会写回 data 里已删除的 markerCache* 字段。
+    for (const key of [
+      "markerCacheKey",
+      "markerCacheTime",
+      "markerCacheRows",
+    ]) {
+      assert.equal(key in panel, false);
+    }
+
+    now += 100;
+    assert.equal(panel.collectMarkerRows(), first);
+
+    // 搜索词变化后立即重新扫描。
+    panel.mapSearch = "slime";
+    const filtered = panel.collectMarkerRows();
+    assert.notEqual(filtered, first);
+    assert.equal(filtered.length, 1);
+    assert.equal(panel.__markerCacheKey, "1|slime");
+
+    // 200ms 内继续复用，超过 200ms 后重新扫描。
+    now += 199;
+    assert.equal(panel.collectMarkerRows(), filtered);
+    now += 2;
+    const expired = panel.collectMarkerRows();
+    assert.notEqual(expired, filtered);
+
+    // 地图切换后即使搜索词不变也会失效。
+    game.$gameMap.mapId = () => 2;
+    const changedMap = panel.collectMarkerRows();
+    assert.notEqual(changedMap, expired);
+    assert.equal(panel.__markerCacheKey, "2|slime");
+
+    // 没有地图数据时不扫描。
+    panel.mapData = null;
+    assert.deepEqual(panel.collectMarkerRows(), []);
+  } finally {
+    Date.now = originalNow;
     globalThis.window = originalWindow;
     globalThis.$gamePlayer = originalPlayer;
   }
