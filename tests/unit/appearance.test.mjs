@@ -55,6 +55,11 @@ test("setAppearance：收敛不透明度 / 主题 / 强调色并广播", () => {
     setAppearance({ accent: "red" });
     assert.equal(getAppearance().accent, DEFAULT_APPEARANCE.accent);
 
+    setAppearance({ themeStyle: "legacy" });
+    assert.equal(getAppearance().themeStyle, "legacy");
+    setAppearance({ themeStyle: "bad" });
+    assert.equal(getAppearance().themeStyle, "current");
+
     assert.ok(seen.length >= 7);
   } finally {
     unsubscribe();
@@ -122,6 +127,40 @@ test("resetAppearance：恢复默认并忽略异常监听器", () => {
     unsubscribeBad();
     console.warn = originalWarn;
   }
+});
+
+test("setAppearance：非法字体 / 侧栏 / 主题样式回退默认值", () => {
+  setAppearance({
+    gameFont: "yes",
+    sidebarVisible: "no",
+    themeStyle: "unknown",
+    opacity: Number.NaN,
+  });
+
+  assert.equal(getAppearance().gameFont, DEFAULT_APPEARANCE.gameFont);
+  assert.equal(
+    getAppearance().sidebarVisible,
+    DEFAULT_APPEARANCE.sidebarVisible,
+  );
+  assert.equal(getAppearance().themeStyle, "current");
+  assert.equal(getAppearance().opacity, DEFAULT_APPEARANCE.opacity);
+
+  assert.doesNotThrow(() => subscribeAppearance(null));
+});
+
+test("applyAppearanceTheme：缺少 colors / 未知主题名时安全返回", () => {
+  setAppearance({ themeStyle: "legacy" });
+
+  assert.doesNotThrow(() =>
+    applyAppearanceTheme({
+      global: { name: { value: "dark" } },
+      themes: {
+        dark: {},
+        light: { colors: {} },
+        custom: { colors: { background: "#123456" } },
+      },
+    }),
+  );
 });
 
 test("applyGameFontToDom：读取游戏字体并在关闭时清理", () => {
@@ -289,6 +328,40 @@ test("AppearancePanel：透明度 / 强调色 / 重置 / 无 DOM 时安全返回
   } finally {
     delete globalThis.document;
   }
+});
+
+test("applyAppearanceTheme：Legacy 配色可切换并恢复", () => {
+  const theme = {
+    global: { name: { value: "dark" } },
+    themes: {
+      dark: {
+        colors: {
+          background: "#0b1016",
+          surface: "#131a23",
+          primary: "#2196f3",
+          secondary: "#2196f3",
+        },
+      },
+      light: {
+        colors: {
+          background: "#eef2f7",
+          surface: "#ffffff",
+          primary: "#2196f3",
+          secondary: "#2196f3",
+        },
+      },
+    },
+  };
+
+  setAppearance({ themeStyle: "legacy" });
+  applyAppearanceTheme(theme);
+  assert.equal(theme.themes.dark.colors.background, "#1e1e1e");
+  assert.equal(theme.themes.light.colors.background, "#e0e0e0");
+
+  setAppearance({ themeStyle: "current" });
+  applyAppearanceTheme(theme);
+  assert.equal(theme.themes.dark.colors.background, "#0b1016");
+  assert.equal(theme.themes.light.colors.background, "#eef2f7");
 });
 
 test("AppearancePanel：游戏字体 / 侧栏 / 窗口尺寸", () => {

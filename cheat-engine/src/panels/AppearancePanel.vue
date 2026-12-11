@@ -54,6 +54,17 @@
         @update:model-value="onSidebarChange"
       >
       </v-checkbox>
+      <v-select
+        v-model="themeStyle"
+        :items="themeStyleOptions"
+        item-title="title"
+        item-value="value"
+        :label="t('appearance.themeStyle')"
+        hide-details
+        class="mt-2"
+        @update:model-value="onThemeStyleChange"
+      >
+      </v-select>
     </section-card>
 
     <section-card :title="t('appearance.windowSize')" icon="mdi-crop-free">
@@ -178,6 +189,7 @@ export default defineComponent({
       darkTheme: appearance.theme === "dark",
       gameFont: appearance.gameFont,
       sidebarVisible: appearance.sidebarVisible,
+      themeStyle: appearance.themeStyle,
       accent: appearance.accent,
       accentColors: ACCENT_COLORS,
       appearance: appearance,
@@ -207,6 +219,7 @@ export default defineComponent({
       this.darkTheme = appearance.theme === "dark";
       this.gameFont = appearance.gameFont;
       this.sidebarVisible = appearance.sidebarVisible;
+      this.themeStyle = appearance.themeStyle;
       this.accent = appearance.accent;
     },
 
@@ -241,6 +254,11 @@ export default defineComponent({
 
     onSidebarChange(visible: any) {
       setAppearance({ sidebarVisible: !!visible });
+      this.syncFromAppearance();
+    },
+
+    onThemeStyleChange(style: any) {
+      setAppearance({ themeStyle: style === "legacy" ? "legacy" : "current" });
       this.syncFromAppearance();
     },
 
@@ -310,6 +328,13 @@ export default defineComponent({
   },
 
   computed: {
+    themeStyleOptions() {
+      return [
+        { title: t("appearance.themeCurrent"), value: "current" },
+        { title: t("appearance.themeLegacy"), value: "legacy" },
+      ];
+    },
+
     localeTitle() {
       const option = this.localeOptions.find(
         (item) => item.value === this.locale,

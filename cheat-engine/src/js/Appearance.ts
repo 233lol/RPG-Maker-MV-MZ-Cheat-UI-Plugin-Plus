@@ -12,6 +12,7 @@ interface Appearance {
   accent: string;
   gameFont: boolean;
   sidebarVisible: boolean;
+  themeStyle: "current" | "legacy";
 }
 
 const STORAGE_KEY = "data";
@@ -23,6 +24,45 @@ const DEFAULT_APPEARANCE: Appearance = {
   accent: "#2196f3",
   gameFont: false,
   sidebarVisible: true,
+  themeStyle: "current",
+};
+
+export const LEGACY_THEME_COLORS: Record<string, Record<string, string>> = {
+  dark: {
+    background: "#1e1e1e",
+    surface: "#2d2d2d",
+    "surface-bright": "#383838",
+    "surface-variant": "#424242",
+    "on-surface": "#e0e0e0",
+    "on-surface-variant": "#bdbdbd",
+  },
+  light: {
+    background: "#e0e0e0",
+    surface: "#f5f5f5",
+    "surface-bright": "#fafafa",
+    "surface-variant": "#eeeeee",
+    "on-surface": "#212121",
+    "on-surface-variant": "#616161",
+  },
+};
+
+export const CURRENT_THEME_COLORS: Record<string, Record<string, string>> = {
+  dark: {
+    background: "#0b1016",
+    surface: "#131a23",
+    "surface-bright": "#19222d",
+    "surface-variant": "#1e2835",
+    "on-surface": "#e6edf5",
+    "on-surface-variant": "#94a3b8",
+  },
+  light: {
+    background: "#eef2f7",
+    surface: "#ffffff",
+    "surface-bright": "#f7f9fc",
+    "surface-variant": "#e8eef5",
+    "on-surface": "#1c2633",
+    "on-surface-variant": "#5a6675",
+  },
 };
 
 export const ACCENT_COLORS = [
@@ -79,6 +119,7 @@ function normalizeAppearance(source: any): Appearance {
       typeof value.sidebarVisible === "boolean"
         ? value.sidebarVisible
         : DEFAULT_APPEARANCE.sidebarVisible,
+    themeStyle: value.themeStyle === "legacy" ? "legacy" : "current",
   };
 }
 
@@ -345,6 +386,12 @@ export function applyAppearanceTheme(theme: any): void {
           continue;
         }
 
+        Object.assign(
+          palette.colors,
+          appearance.themeStyle === "legacy"
+            ? LEGACY_THEME_COLORS[name] || {}
+            : CURRENT_THEME_COLORS[name] || {},
+        );
         palette.colors.primary = appearance.accent;
         palette.colors.secondary = appearance.accent;
       }
