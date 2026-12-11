@@ -457,6 +457,36 @@ test("LockService：物品锁超过背包上限时按上限收敛", () => {
   assert.equal(LockService.applyItemLocks(), false, "不会每秒重复写 500");
 });
 
+test("LockService：已有数量超过背包上限时锁定不会扣掉物品", () => {
+  const amounts = { item: 500 };
+  const { gained } = installItemEnvironment(amounts, 99);
+
+  // 勾选锁定会把当前数量存成 lockValue：500 已经超过上限，应保持现状。
+  LockService.setItemLocks({
+    "item:1": { lockEnabled: true, lockValue: 500 },
+  });
+
+  assert.deepEqual(gained, []);
+  assert.equal(amounts.item, 500);
+  assert.equal(LockService.applyItemLocks(), false);
+
+  // 把锁定值调得更高同样不能反向扣数量。
+  LockService.setItemLocks({
+    "item:1": { lockEnabled: true, lockValue: 600 },
+  });
+
+  assert.deepEqual(gained, []);
+  assert.equal(amounts.item, 500);
+
+  // 明确降低锁定值时才允许减少。
+  LockService.setItemLocks({
+    "item:1": { lockEnabled: true, lockValue: 40 },
+  });
+
+  assert.deepEqual(gained, [["item", -460]]);
+  assert.equal(amounts.item, 40);
+});
+
 test("LockService：按单个物品应用锁 / 游戏数据缺失时安全返回", () => {
   const amounts = { item: 0, weapon: 0 };
   const { gained } = installItemEnvironment(amounts);

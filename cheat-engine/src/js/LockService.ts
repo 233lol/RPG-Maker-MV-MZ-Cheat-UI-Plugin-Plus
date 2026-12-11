@@ -472,7 +472,20 @@ export class LockService {
       // 引擎的背包上限（MV / MZ 默认 99）会截断 gainItem。
       // 不在这里按上限收敛的话，锁 999 会每秒写一次、永远不相等。
       const max = getPartyItemMax(item);
-      const target = Math.min(normalizeItemAmount(lock.lockValue, 0), max);
+      const desired = normalizeItemAmount(lock.lockValue, 0);
+
+      if (current === desired) {
+        continue;
+      }
+
+      // 当前数量已经超过背包上限（改过上限的插件 / 旧存档 / 手动修改）时，
+      // 锁定值大于等于当前数量只表示「保持现状」；不能再向下夹到 max，
+      // 否则勾选锁定会把 500 个物品直接扣成 99 个。
+      if (desired > current && current >= max) {
+        continue;
+      }
+
+      const target = desired > current ? Math.min(desired, max) : desired;
 
       if (current === target) {
         continue;
