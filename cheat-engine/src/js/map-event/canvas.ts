@@ -155,11 +155,38 @@ export const mapEventCanvasMethods = {
       return [];
     }
 
-    const rows = readMapMarkers(game)
-      .concat(readPartyMarkers(game))
-      .concat(readSavedPoints(game));
+    let mapId = 0;
 
-    return filterMarkers(rows, this.mapSearch);
+    try {
+      mapId = Number(game.$gameMap && game.$gameMap.mapId()) || 0;
+    } catch (error: any) {
+      mapId = 0;
+    }
+
+    const key = `${mapId}|${this.mapSearch || ""}`;
+    const now = Date.now();
+
+    // 渲染和下拉框构建会在同一帧里各调用一次；短时间内复用结果，
+    // 避免重复扫描全部事件。标记本身仍会按面板刷新间隔更新。
+    if (
+      this.markerCacheKey === key &&
+      now - Number(this.markerCacheTime || 0) < 200
+    ) {
+      return this.markerCacheRows || [];
+    }
+
+    const rows = filterMarkers(
+      readMapMarkers(game)
+        .concat(readPartyMarkers(game))
+        .concat(readSavedPoints(game)),
+      this.mapSearch,
+    );
+
+    this.markerCacheKey = key;
+    this.markerCacheTime = now;
+    this.markerCacheRows = rows;
+
+    return rows;
   },
 
   updateRealisticUnit() {

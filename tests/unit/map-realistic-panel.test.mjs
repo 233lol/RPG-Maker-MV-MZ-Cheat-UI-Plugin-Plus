@@ -128,6 +128,7 @@ test("地图视图：搜索标记并选中 / 传送", () => {
     const rows = panel.collectMarkerRows();
     assert.equal(rows.length, 1);
     assert.equal(rows[0].name, "Slime");
+    assert.equal(panel.collectMarkerRows(), rows, "短时间内的重复调用复用缓存");
 
     panel.mapSearch = "slime";
     assert.equal(panel.markerOptions.length, 1);

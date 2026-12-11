@@ -580,6 +580,10 @@ export default defineComponent({
 
       // Track last known map ID to detect map changes
       lastKnownMapId: 0,
+      // 标记行缓存：同一次渲染 / 下拉框构建里不重复扫描事件
+      markerCacheTime: 0,
+      markerCacheKey: "",
+      markerCacheRows: [] as any[],
 
       // Visibility and runtime control
       isCanvasVisible: false, // whether the canvas is currently visible in viewport
