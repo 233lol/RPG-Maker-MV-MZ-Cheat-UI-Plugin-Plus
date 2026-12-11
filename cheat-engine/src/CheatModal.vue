@@ -78,11 +78,12 @@
         :style="'width: calc(100% - ' + navWidth + 'px);'"
         class="cheat-panel-scroll fill-height d-inline overflow-y-auto hide-scrollbar"
       >
-        <!-- 缓存全部面板：切走再切回保留搜索词、分页、滚动位置与画布状态。
-                 各面板必须在 deactivated 里暂停定时器 / 监听器，见 js/GameDataWatcher.js
-                 与各面板的 activated/deactivated 实现。 -->
+        <!-- 缓存最近 8 个面板：切走再切回保留滚动位置与画布状态；被淘汰的
+                 旧面板重新打开时从 panel-state.json 恢复搜索词 / 分页。
+                 各面板必须在 deactivated 里暂停定时器 / 监听器，见
+                 js/GameDataWatcher.js 与各面板的 activated/deactivated 实现。 -->
         <panel-error-boundary :panel-name="modelValue">
-          <keep-alive>
+          <keep-alive :max="8">
             <component :is="modelValue"></component>
           </keep-alive>
         </panel-error-boundary>
