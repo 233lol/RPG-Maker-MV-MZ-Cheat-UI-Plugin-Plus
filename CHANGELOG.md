@@ -67,8 +67,15 @@
   `NumberFormat` / `DateTimeFormat`，减少表格渲染中的重复查找与格式化器构造。
 - 拆分 `CheatHelper`（`js/cheat/*`）与 `GlobalShortcut` 配置（`shortcut-config.ts`），
   保留原导入路径作为统一入口；`GameState.readGlobal()` 移除 `eval` 兜底，改用 `globalThis`。
-- 分页面板统一使用共享的每页选项（含「全部」）；`MapEventPanel` 的设置读取增加类型收敛，
-  损坏的 `viewMode` / 布尔设置会回退到默认值。
+- 分页面板统一使用共享的每页选项；开关 / 变量 / 物品 / 地图 / 存档快照等大表格不再提供
+  「全部」页大小，改为 50 / 100 条，避免一次渲染数千行导致界面卡顿，旧状态里的「全部」
+  会自动回退到 20 条。`MapEventPanel` 的设置读取增加类型收敛，损坏的 `viewMode` /
+  布尔设置会回退到默认值。
+- 消息记录面板轮询时先比较历史版本，没有新消息 / 文本变化就跳过 `list()`，不再每秒克隆
+  整份记录并触发 `v-data-table` 重渲染。
+- 地图标记搜索同时匹配当前界面语言与英文类型名：中文界面下输入「敌人 / 宝箱」等也能
+  找到对应标记。
+- CI 移除单独的 `test:unit` 步骤，由 `test:coverage:check` 一次完成单测与覆盖率门槛检查。
 - CI 触发路径补充 `types/**`、`preview/**` 与 `.nvmrc`，并移除已无生成物的
   `cheat-version-description.json` 忽略项。
 - 拆分超大面板：`MapEventPanel` 的画布交互与事件工具、`GlobalVariablePanel` 的搜索 /

@@ -36,10 +36,16 @@ test("tablePanelMixin.data 提供搜索 / 分页默认值", () => {
 
   assert.equal(data.search, "");
   assert.deepEqual(data.pagination, { page: 1, itemsPerPage: 5 });
+  assert.equal(data.allItemsPerPageOption, true);
   assert.deepEqual(data.panelStateExtraKeys, []);
   const options = tablePanelMixin.computed.itemsPerPageOptions.call({});
   assert.ok(Array.isArray(options));
   assert.ok(options.length > 0);
+
+  const noAll = tablePanelMixin.computed.itemsPerPageOptions.call({
+    allItemsPerPageOption: false,
+  });
+  assert.equal(noAll.includes(-1), false);
 });
 
 test("tablePanelMixin：快照包含搜索、分页与声明的额外字段", () => {
@@ -78,6 +84,25 @@ test("tablePanelMixin：恢复状态时只覆盖存在的字段", () => {
   table.applyPanelState.call(panel, { search: 42 });
   assert.equal(panel.search, "剑");
   assert.equal(panel.excludeNameless, false);
+});
+
+test("tablePanelMixin：去掉「全部」的面板把旧状态的 -1 回退到 20", () => {
+  const panel = makePanel({
+    allItemsPerPageOption: false,
+    pagination: { page: 2, itemsPerPage: 5 },
+  });
+
+  table.applyPanelState.call(panel, {
+    pagination: { page: 2, itemsPerPage: -1 },
+  });
+
+  assert.deepEqual(panel.pagination, { page: 2, itemsPerPage: 20 });
+
+  // 正常页大小保持不变
+  table.applyPanelState.call(panel, {
+    pagination: { page: 2, itemsPerPage: 50 },
+  });
+  assert.equal(panel.pagination.itemsPerPage, 50);
 });
 
 test("tablePanelMixin：totalCount / pageCount 的默认实现", () => {

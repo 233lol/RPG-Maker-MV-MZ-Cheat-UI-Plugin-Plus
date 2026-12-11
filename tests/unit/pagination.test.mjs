@@ -86,7 +86,20 @@ test("getItemsPerPageOptions 末项为「全部」", () => {
 
   assert.equal(last.value, -1);
   assert.equal(last.title, "全部");
-  assert.deepEqual(getItemsPerPageOptions().slice(0, 4), [5, 10, 15, 20]);
+  assert.deepEqual(
+    getItemsPerPageOptions().slice(0, 6),
+    [5, 10, 15, 20, 50, 100],
+  );
+});
+
+test("getItemsPerPageOptions(false)：大表格不提供「全部」", () => {
+  const options = getItemsPerPageOptions(false);
+
+  assert.deepEqual(options, [5, 10, 15, 20, 50, 100]);
+  assert.equal(
+    options.some((option) => typeof option === "object" && option.value === -1),
+    false,
+  );
 });
 
 test("paginationWatcherMixin：页数变少时把当前页收回范围内", () => {

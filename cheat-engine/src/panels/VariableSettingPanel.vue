@@ -179,6 +179,8 @@ export default defineComponent({
   data() {
     return {
       lockKind: "variable",
+      // 变量最多 5000 个，去掉「全部」避免一次渲染全部行。
+      allItemsPerPageOption: false,
       jsonDialog: {
         show: false,
         id: 0,

@@ -218,7 +218,7 @@ pnpm test:mz        # 只测 MZ
 | `cheat-engine/src/js/LockService.ts` | 全局开关 / 变量锁定服务 |
 | `cheat-engine/src/js/AtomicFile.ts` | 原子写入 JSON / 文本文件 |
 | `cheat-engine/src/js/GameState.ts` | 游戏数据就绪检查 |
-| `cheat-engine/src/js/PaginationHelper.ts` | 统一分页计算（含“全部”） |
+| `cheat-engine/src/js/PaginationHelper.ts` | 统一分页计算（含“全部”，大表格可关闭） |
 | `cheat-engine/src/js/strings.ts` | 共享 UI 文案 + 多语言入口（`t()` / `formatNumber()` / `formatDateTime()`） |
 | `cheat-engine/src/js/locales/` | 简体中文 / English / 日本語 文案表（支持 `{count}` 复数） |
 | `cheat-engine/src/js/LocaleService.ts` | 语言检测与持久化 |

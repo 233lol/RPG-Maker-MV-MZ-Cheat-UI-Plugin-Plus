@@ -463,7 +463,7 @@ import SearchField from "../components/SearchField.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { KeyValueStorage } from "../js/KeyValueStorage.js";
 import { getCheatSettingsPath } from "../js/SettingsPath.js";
-import { paginate } from "../js/PaginationHelper.js";
+import { getItemsPerPageOptions, paginate } from "../js/PaginationHelper.js";
 import { t } from "../js/strings.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
@@ -580,6 +580,8 @@ export default defineComponent({
 
       // 分页
       pagination: { page: 1, itemsPerPage: 50 },
+      // 进入 $dataItems 等大数组时行数可能上万，去掉「全部」避免一次渲染。
+      allItemsPerPageOption: false,
       panelStateExtraKeys: [
         "rootFilter",
         "autoRefresh",
@@ -693,7 +695,7 @@ export default defineComponent({
     },
 
     itemsPerPageOptions() {
-      return [10, 20, 50, 100, { title: t("common.all"), value: -1 }];
+      return getItemsPerPageOptions(false);
     },
 
     isRoot() {

@@ -15,10 +15,22 @@ interface PageBounds {
 }
 
 // 分页选项在每次调用时按当前语言生成，避免切换语言后「全部」仍是旧文案。
-export function getItemsPerPageOptions(): Array<
-  number | { title: string; value: number }
-> {
-  return [5, 10, 15, 20, { title: t("common.all"), value: -1 }];
+//
+// `includeAll = false` 供行数可能上千的表格使用（开关 / 变量 / 物品 / 地图）。
+// 这些表格选「全部」时 Vuetify 会一次性渲染所有行，5000 个开关会生成数万个
+// DOM 节点并卡住界面；改为提供 50 / 100 的中等页大小。
+export function getItemsPerPageOptions(
+  includeAll = true,
+): Array<number | { title: string; value: number }> {
+  const options: Array<number | { title: string; value: number }> = [
+    5, 10, 15, 20, 50, 100,
+  ];
+
+  if (includeAll) {
+    options.push({ title: t("common.all"), value: -1 });
+  }
+
+  return options;
 }
 
 // 返回 0 表示「全部」

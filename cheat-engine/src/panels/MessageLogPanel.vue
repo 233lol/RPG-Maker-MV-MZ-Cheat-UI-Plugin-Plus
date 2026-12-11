@@ -241,6 +241,8 @@ interface MessageLogPrivate {
   _lastScrollTop: number;
   _applyingScroll: boolean;
   _newestId: any;
+  _lastVersion: number | null;
+  _lastSearch: string;
   _timer: ReturnType<typeof setInterval> | null;
 }
 
@@ -267,6 +269,11 @@ export default defineComponent({
       retentionMin: MESSAGE_LOG_RETENTION_MIN,
       retentionMax: MESSAGE_LOG_RETENTION_MAX,
     };
+  },
+
+  created() {
+    this._lastVersion = null;
+    this._lastSearch = "";
   },
 
   computed: {
@@ -366,14 +373,37 @@ export default defineComponent({
 
     refresh() {
       const history = getMessageHistory();
-      const rows = history ? history.list(this.search) : [];
+
+      if (!history) {
+        this.rows = [];
+        this.error = "";
+        this._lastVersion = null;
+        this._lastSearch = this.search;
+        return;
+      }
+
+      // 每秒轮询时先看历史版本：没有新消息 / 文本变化就完全不调用 list()，
+      // 避免克隆整份记录并让 v-data-table 无条件重渲染。
+      const version =
+        typeof history.version === "function" ? history.version() : null;
+
+      if (
+        version !== null &&
+        version === this._lastVersion &&
+        this.search === this._lastSearch
+      ) {
+        return;
+      }
+
+      const rows = history.list(this.search);
+      const newestId = rows.length ? rows[rows.length - 1].id : null;
+      const grew = newestId !== this._newestId;
 
       this.error = "";
       this.rows = rows;
-
-      const newestId = rows.length ? rows[rows.length - 1].id : null;
-      const grew = newestId !== this._newestId;
       this._newestId = newestId;
+      this._lastVersion = version;
+      this._lastSearch = this.search;
 
       if (grew || this._pendingScroll) {
         this.applyScroll();

@@ -159,6 +159,8 @@ export default defineComponent({
 
       maps: [] as any[],
 
+      // 地图数量可能接近 9999，去掉「全部」避免一次渲染全部行。
+      allItemsPerPageOption: false,
       panelStateExtraKeys: ["excludeFullPath"],
     };
   },

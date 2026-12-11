@@ -517,6 +517,9 @@ test("ItemTableTab.syncLockedRows：只同步锁定行", () => {
   const panel = makeItemPanel({ items: [potion, ether] });
   panel.initializeVariables();
   panel.tableItems[0].lockEnabled = true;
+  LockService.setItemLocks({
+    "item:1": { lockEnabled: true, lockValue: 2 },
+  });
 
   amounts[1] = 8;
   amounts[2] = 9;
@@ -524,6 +527,25 @@ test("ItemTableTab.syncLockedRows：只同步锁定行", () => {
 
   assert.equal(panel.tableItems[0].amount, 8, "锁定行跟随游戏值");
   assert.equal(panel.tableItems[1].amount, 7, "未锁定行保留显示值");
+});
+
+test("ItemTableTab.syncLockedRows：没有物品锁时跳过遍历", () => {
+  globalThis.$gamePlayer = {};
+  globalThis.$gameParty = partyWithItems({ 1: 2 });
+
+  const panel = makeItemPanel();
+  panel.tableItems = [
+    { id: 1, lockEnabled: false, amount: 2, _item: { id: 1 } },
+  ];
+
+  let reads = 0;
+  panel.readItemAmount = () => {
+    reads += 1;
+    return 2;
+  };
+
+  panel.syncLockedRows();
+  assert.equal(reads, 0);
 });
 
 test("ItemTableTab.onItemChange：锁定中的物品会更新锁定数量", () => {

@@ -123,6 +123,23 @@ function makeHistory(options = {}) {
   return { game, queue, history };
 }
 
+test("version：捕获 / 清空消息时递增，list 不改变版本", () => {
+  const { queue, history } = makeHistory();
+  const initial = history.version();
+
+  assert.equal(initial, 0);
+
+  queue.add("Hello");
+  assert.equal(history.version(), initial + 1);
+
+  const afterAdd = history.version();
+  history.list();
+  assert.equal(history.version(), afterAdd, "只读列表不产生新版本");
+
+  history.clear();
+  assert.ok(history.version() > afterAdd);
+});
+
 test("install：幂等，并包装消息队列", () => {
   const { game, queue, history } = makeHistory();
 

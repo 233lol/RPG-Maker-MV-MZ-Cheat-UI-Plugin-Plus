@@ -151,6 +151,7 @@ type ItemTableData = {
   lockFilter: string;
   typeFilter: string;
   tableItems: any[];
+  allItemsPerPageOption: boolean;
   panelStateExtraKeys: string[];
   // 由 startLockSync / stopLockSync 在运行时挂到组件实例上，不属于 data。
   __itemLockSyncTimer?: number | null;
@@ -176,6 +177,8 @@ export default defineComponent({
       lockFilter: LOCK_FILTER_ALL,
       typeFilter: ITEM_TYPE_ALL,
       tableItems: [] as any[],
+      // 物品数据库可以有上千条，去掉「全部」避免一次渲染全部行。
+      allItemsPerPageOption: false,
       panelStateExtraKeys: [
         "excludeNameless",
         "onlyOwnedItems",
@@ -463,6 +466,12 @@ export default defineComponent({
 
     syncLockedRows() {
       if (!isPartyReady() || !Array.isArray(this.tableItems)) {
+        return;
+      }
+
+      // 没有物品锁时完全跳过遍历；LockService 每秒已经会写回一次，
+      // 面板只在有锁时才需要把游戏值同步回显示行。
+      if (!LockService.hasItemLocks()) {
         return;
       }
 

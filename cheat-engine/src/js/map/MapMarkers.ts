@@ -1,5 +1,7 @@
 import { KEY_VALUE_STORAGE } from "../KeyValueStorage.js";
 import { MapEventClassifier } from "../map-event/classifier.js";
+import { t } from "../strings.js";
+import type { TranslationKey } from "../strings.js";
 
 export const MAP_MARKER_COLORS = Object.freeze({
   actor: "#34d399",
@@ -18,6 +20,23 @@ export const MAP_MARKER_LABELS = Object.freeze({
   treasure: "Treasure",
   event: "Event",
 });
+
+// 标记搜索需要同时匹配英文类型名和当前界面语言。例如中文界面下
+// 输入「敌人」应能找到 enemy 标记，而不是只能输入英文 "enemy"。
+const MAP_MARKER_LABEL_KEYS: Record<string, TranslationKey> = {
+  actor: "mapEvent.markerKind.actor",
+  saved: "mapEvent.markerKind.saved",
+  npc: "mapEvent.markerKind.npc",
+  enemy: "mapEvent.markerKind.enemy",
+  treasure: "mapEvent.markerKind.treasure",
+  event: "mapEvent.markerKind.event",
+};
+
+function localizedMarkerLabel(kind: string): string {
+  const key = MAP_MARKER_LABEL_KEYS[kind];
+
+  return key ? t(key) : "";
+}
 
 function eventPosition(event: any): { x: number; y: number } | null {
   const x = Number.isFinite(event._realX)
@@ -285,6 +304,7 @@ export function filterMarkers(markers: any[], query: string): any[] {
       marker.eventId,
       marker.kind,
       MAP_MARKER_LABELS[marker.kind],
+      localizedMarkerLabel(marker.kind),
     ]
       .join(" ")
       .toLowerCase();

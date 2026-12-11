@@ -9,6 +9,10 @@ function makeHistory(rows = []) {
   return {
     rows: rows.slice(),
     queries: [],
+    versionValue: 0,
+    version() {
+      return this.versionValue;
+    },
     list(query = "") {
       this.queries.push(query);
       return this.rows;
@@ -16,6 +20,7 @@ function makeHistory(rows = []) {
     clear() {
       this.cleared = true;
       this.rows = [];
+      this.versionValue += 1;
     },
     exportText() {
       return this.exported || "";
@@ -100,6 +105,25 @@ test("MessageLogPanel：刷新、搜索与行文本", () => {
   assert.equal(line.includes("#3"), true);
 
   assert.equal(panel.textStyle("").fontSize, "16px");
+});
+
+test("MessageLogPanel：历史版本不变时轮询不重复取列表", () => {
+  const history = makeHistory([]);
+  const { panel } = makePanel(history);
+
+  panel.refresh();
+  const count = history.queries.length;
+
+  panel.refresh();
+  assert.equal(history.queries.length, count, "相同版本直接跳过");
+
+  history.versionValue += 1;
+  panel.refresh();
+  assert.equal(history.queries.length, count + 1, "版本变化后重新取列表");
+
+  panel.search = "bob";
+  panel.refresh();
+  assert.equal(history.queries.length, count + 2, "搜索词变化也要重新取列表");
 });
 
 test("MessageLogPanel：保存 / 重置显示设置并同步运行时", () => {

@@ -176,6 +176,9 @@ test("markerVisible / filterMarkers：图层开关与搜索", () => {
   assert.deepEqual(filterMarkers(rows, ""), rows);
   assert.deepEqual(filterMarkers(rows, "slime"), [rows[0]]);
   assert.deepEqual(filterMarkers(rows, "treasure 2"), [rows[1]]);
+  // 中文界面下也能按本地化的类型名搜索
+  assert.deepEqual(filterMarkers(rows, "敌人"), [rows[0]]);
+  assert.deepEqual(filterMarkers(rows, "宝箱"), [rows[1]]);
   assert.deepEqual(filterMarkers(rows, "missing"), []);
 });
 

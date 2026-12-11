@@ -40,6 +40,9 @@ export function createMessageHistory(
 ): any {
   const entries: MessageLogRow[] = [];
   let nextId = 1;
+  // 条目内容版本：面板每秒轮询时用它判断「有没有新消息 / 文本变化」，
+  // 避免每次都克隆整份列表并触发 v-data-table 重渲染。
+  let version = 0;
   let installed = false;
   let rendererInstalled = false;
   let lastQueue: any = null;
@@ -74,6 +77,10 @@ export function createMessageHistory(
     return Math.max(MAX_MESSAGE_LOG_ENTRIES, preferences.retention);
   }
 
+  function bumpVersion() {
+    version += 1;
+  }
+
   function insert(row: MessageLogRow) {
     const index = entries.findIndex((entry) => entry.id > row.id);
 
@@ -84,6 +91,7 @@ export function createMessageHistory(
     }
 
     enforceMemoryLimit();
+    bumpVersion();
     schedulePersist();
   }
 
@@ -170,6 +178,7 @@ export function createMessageHistory(
 
       entries.unshift(...valid);
       enforceMemoryLimit();
+      bumpVersion();
     } catch (error: any) {
       console.warn("[cheat plugin] 恢复消息记录失败", error);
     }
@@ -337,6 +346,7 @@ export function createMessageHistory(
           }
 
           row.rawText = raw;
+          bumpVersion();
           schedulePersist();
         }
 
@@ -452,6 +462,7 @@ export function createMessageHistory(
       batches.set(queue, [first]);
       lastQueue = queue;
       lastId = first.id;
+      bumpVersion();
       schedulePersist();
     } catch (error: any) {
       // Observe the normal rendering pipeline; never rerun plugin evaluators.
@@ -479,6 +490,7 @@ export function createMessageHistory(
   function clear() {
     session++;
     entries.length = 0;
+    bumpVersion();
     lastQueue = null;
     lastId = null;
     cancelPersistTimer();
@@ -508,6 +520,7 @@ export function createMessageHistory(
     }
 
     enforceMemoryLimit();
+    bumpVersion();
   }
 
   function exportText() {
@@ -541,6 +554,7 @@ export function createMessageHistory(
     exportText,
     flush: persistNow,
     size: () => entries.length,
+    version: () => version,
     getPreferences: () => Object.assign({}, preferences),
     dispose() {
       if (unsubscribeGameData) {

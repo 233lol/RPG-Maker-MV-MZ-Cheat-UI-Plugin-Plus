@@ -152,6 +152,8 @@ export default defineComponent({
 
       locations: [] as any[],
 
+      // 保存点/地图可能很多，去掉「全部」避免一次渲染全部行。
+      allItemsPerPageOption: false,
       currentMapName: "",
     };
   },

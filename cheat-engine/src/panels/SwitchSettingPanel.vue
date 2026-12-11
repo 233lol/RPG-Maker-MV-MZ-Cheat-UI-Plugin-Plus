@@ -138,6 +138,8 @@ export default defineComponent({
   data() {
     return {
       lockKind: "switch",
+      // 开关最多 5000 个，去掉「全部」避免一次渲染全部行。
+      allItemsPerPageOption: false,
     };
   },
 

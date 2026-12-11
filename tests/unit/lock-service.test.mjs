@@ -508,10 +508,12 @@ test("LockService：物品锁也计入 hasAnyLock / 定时器", () => {
   });
 
   assert.equal(LockService.hasAnyLock(), true);
+  assert.equal(LockService.hasItemLocks(), true);
   assert.equal(timers.size, 1);
 
   LockService.setItemLocks({});
   assert.equal(LockService.hasAnyLock(), false);
+  assert.equal(LockService.hasItemLocks(), false);
   assert.equal(timers.size, 0);
 });
 

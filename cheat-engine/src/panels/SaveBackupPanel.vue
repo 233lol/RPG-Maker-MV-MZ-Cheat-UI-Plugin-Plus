@@ -371,6 +371,9 @@ export default defineComponent({
     return {
       available: false,
 
+      // 快照数量会随使用增长，去掉「全部」避免一次渲染全部行。
+      allItemsPerPageOption: false,
+
       // 自动快照设置（存在 save-backups/config.json）。
       // 这里只是首帧占位，真实值由 reload() 立刻从磁盘读入
       settings: {

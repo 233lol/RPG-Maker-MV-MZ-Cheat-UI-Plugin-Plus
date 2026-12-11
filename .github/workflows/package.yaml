@@ -67,9 +67,9 @@ jobs:
         run: pnpm run lint
       - name: check formatting
         run: pnpm run format:check
-      - name: unit tests
-        run: pnpm run test:unit
-      - name: coverage check
+      # coverage check 会构建并以 --experimental-test-coverage 跑完整单测，
+      # 同时应用行 / 分支 / 函数覆盖率门槛，无需再单独跑一遍 test:unit。
+      - name: unit tests + coverage check
         run: pnpm run test:coverage:check
       - name: typecheck
         run: pnpm run typecheck

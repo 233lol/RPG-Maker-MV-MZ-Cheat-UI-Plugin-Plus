@@ -302,6 +302,12 @@ export class LockService {
     return this.itemLocks;
   }
 
+  static hasItemLocks() {
+    this.ensureLoaded();
+
+    return Object.keys(this.itemLocks).length > 0;
+  }
+
   static hasAnyLock() {
     this.ensureLoaded();
 
