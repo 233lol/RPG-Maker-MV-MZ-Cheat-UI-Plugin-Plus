@@ -17,6 +17,7 @@ import {
 import { ConfirmDialog } from "../../cheat-engine/www/cheat/js/DialogHelper.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 import { tablePanelMixin } from "../../cheat-engine/www/cheat/js/TablePanelMixin.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
 globalThis.Game_Actor = class Game_Actor {};
 
@@ -1256,6 +1257,231 @@ test("SkillSettingPanel：面板状态保存 / 恢复每个角色的筛选与分
       pagination: { page: 3, itemsPerPage: 10 },
     },
   ]);
+});
+
+test("SkillSettingPanel：审查入口 / 无游戏 / 计算属性", async () => {
+  const panel = makeSkillPanel({
+    review: {
+      show: false,
+      skillName: "",
+      skill: null,
+      rows: [],
+      scanning: false,
+      stop: false,
+      progress: 0,
+      total: 0,
+      error: "",
+    },
+    reviewDb: null,
+  });
+  const originalWindow = globalThis.window;
+
+  try {
+    delete globalThis.window;
+    panel.openSkillReview(null, { _skill: { id: 1, name: "Fire" } });
+    assert.equal(panel.review.show, true);
+    assert.equal(panel.review.error, t("skill.reviewNoGame"));
+
+    globalThis.window = {};
+    panel.openSkillReview(null, { _skill: { id: 1, name: "Fire" } });
+    assert.deepEqual(panel.review.rows, []);
+
+    assert.equal(
+      SkillSettingPanel.computed.reviewHeaders.call(panel).length,
+      4,
+    );
+    assert.equal(
+      SkillSettingPanel.computed.filterOptions.call(panel).length,
+      3,
+    );
+    assert.equal(
+      SkillSettingPanel.computed.itemsPerPageOptions.call(panel).length > 0,
+      true,
+    );
+
+    await panel.scanReviewAllMaps();
+    panel.reviewDb = {};
+    panel.review.skill = null;
+    await panel.scanReviewAllMaps();
+    panel.review.skill = { id: 1, name: "Fire" };
+    panel.review.scanning = true;
+    await panel.scanReviewAllMaps();
+
+    panel.openSkillReview(null, null);
+    panel.reviewDb = null;
+    assert.deepEqual(panel.scanReviewInDatabase({ id: 1, name: "Fire" }), []);
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
+test("SkillSettingPanel：技能引用审查格式化", () => {
+  const panel = makeSkillPanel();
+  const game = {
+    $gameSwitches: { value: (id) => id === 1 },
+    $gameVariables: { value: () => 3 },
+    $gameSelfSwitches: { value: () => true },
+  };
+
+  const originalWindow = globalThis.window;
+  globalThis.window = game;
+
+  try {
+    assert.equal(panel.reviewKindLabel("learn"), t("skill.reviewKindLearn"));
+    assert.equal(panel.reviewKindLabel("forget"), t("skill.reviewKindForget"));
+    assert.equal(panel.reviewKindLabel("other"), t("skill.reviewKindName"));
+
+    assert.match(
+      panel.reviewLocation({
+        source: "common",
+        eventId: 2,
+        eventName: "Tutorial",
+      }),
+      /Tutorial/,
+    );
+    assert.match(
+      panel.reviewLocation({
+        source: "battle",
+        eventId: 3,
+        eventName: "Boss",
+        page: 1,
+      }),
+      /Boss/,
+    );
+    assert.match(
+      panel.reviewLocation({
+        source: "map",
+        mapId: 1,
+        eventId: 4,
+        eventName: "Chest",
+        page: 2,
+      }),
+      /Chest/,
+    );
+
+    assert.equal(panel.reviewConditions([]), "—");
+    assert.equal(
+      panel.reviewConditions([
+        { type: "switch", label: "Door", value: true },
+        { type: "variable", label: "Counter", value: 3 },
+      ]),
+      "Door: ON · Counter: 3",
+    );
+
+    panel.review = {
+      show: true,
+      skillName: "Fire",
+      skill: { id: 1, name: "Fire" },
+      rows: [],
+      scanning: false,
+      stop: false,
+      progress: 0,
+      total: 0,
+      error: "",
+    };
+    panel.closeReview();
+    assert.equal(panel.review.show, false);
+    assert.equal(panel.review.stop, true);
+
+    panel.review = { show: true, stop: false };
+    SkillSettingPanel.deactivated.call(panel);
+    assert.equal(panel.review.show, false);
+    assert.equal(panel.review.stop, true);
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
+test("SkillSettingPanel：扫描当前数据库 / 全部地图", async () => {
+  const panel = makeSkillPanel();
+  const game = {
+    $dataSystem: { switches: [null, "S"], variables: [null, "V"] },
+    $gameSwitches: { value: () => false },
+    $gameVariables: { value: () => 0 },
+    $gameSelfSwitches: { value: () => false },
+  };
+  const originalWindow = globalThis.window;
+  globalThis.window = game;
+
+  try {
+    const event = {
+      id: 1,
+      name: "Chest",
+      pages: [{ conditions: {}, list: [{ code: 318, parameters: [1, 0, 9] }] }],
+    };
+    panel.reviewDb = {
+      getCurrentMapId: () => 1,
+      getMapEvents: () => [event],
+      getAllCommonEvents: () => [],
+      getAllBattleTroops: () => [],
+    };
+    assert.equal(panel.scanReviewInDatabase({ id: 9, name: "Fire" }).length, 1);
+
+    panel.review = {
+      show: true,
+      skillName: "Fire",
+      skill: { id: 9, name: "Fire" },
+      rows: [],
+      scanning: false,
+      stop: false,
+      progress: 0,
+      total: 0,
+      error: "",
+    };
+    panel.reviewDb = {
+      getAllMapInfos: () => [
+        { id: 1, name: "A" },
+        { id: 2, name: "B" },
+      ],
+      isMapLoaded: (id) => id === 1,
+      loadMap: async () => true,
+      getMapEvents: (id) =>
+        id === 2
+          ? [
+              {
+                id: 2,
+                name: "B chest",
+                pages: [
+                  {
+                    conditions: {},
+                    list: [{ code: 318, parameters: [1, 0, 9] }],
+                  },
+                ],
+              },
+            ]
+          : [],
+    };
+
+    await panel.scanReviewAllMaps();
+
+    assert.equal(panel.review.scanning, false);
+    assert.equal(panel.review.progress, 2);
+    assert.equal(panel.review.rows.length, 1);
+
+    panel.review.rows = [];
+    panel.review.progress = 0;
+    let loads = 0;
+    panel.reviewDb = {
+      getAllMapInfos: () => [
+        { id: 1, name: "A" },
+        { id: 2, name: "B" },
+      ],
+      isMapLoaded: () => false,
+      loadMap: async () => {
+        loads += 1;
+        panel.review.stop = true;
+        return true;
+      },
+      getMapEvents: () => [],
+    };
+
+    await panel.scanReviewAllMaps();
+    assert.equal(loads, 1);
+    assert.equal(panel.review.progress, 1);
+    assert.equal(panel.review.stop, false);
+  } finally {
+    globalThis.window = originalWindow;
+  }
 });
 
 test("SkillSettingPanel.initializeVariables：过滤空技能并保留已有筛选状态", () => {

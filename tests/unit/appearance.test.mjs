@@ -170,6 +170,84 @@ test("applyGameFontToDom：读取游戏字体并在关闭时清理", () => {
   }
 });
 
+test("applyGameFontToDom：Window_Base 回退、字体规则复制与异常样式表", () => {
+  const properties = [];
+  const removed = [];
+  const appended = [];
+  const style = {
+    id: "",
+    textContent: "",
+    removed: 0,
+    remove() {
+      this.removed += 1;
+    },
+  };
+
+  globalThis.document = {
+    documentElement: {
+      style: {
+        setProperty(name, value) {
+          properties.push([name, value]);
+        },
+        removeProperty(name) {
+          removed.push(name);
+        },
+      },
+    },
+    styleSheets: [
+      {
+        cssRules: [{ type: 5, cssText: "@font-face{font-family:GameFont;}" }],
+      },
+      {
+        get cssRules() {
+          throw new Error("cross-origin");
+        },
+      },
+    ],
+    getElementById: (id) =>
+      appended.length > 0 && appended[0].id === id ? appended[0] : null,
+    createElement: () => style,
+    head: {
+      appendChild(node) {
+        appended.push(node);
+      },
+    },
+    baseURI: "file:///game/",
+  };
+  globalThis.window = {
+    Window_Base: {
+      prototype: {
+        standardFontFace: () => "GameFont2",
+      },
+    },
+    FontManager: {
+      _urls: { "bad name!": "x.woff", GoodFont: "fonts/GoodFont.woff" },
+    },
+    location: { href: "file:///game/" },
+  };
+  delete globalThis.$gameSystem;
+
+  try {
+    setAppearance({ gameFont: true });
+    applyGameFontToDom();
+
+    assert.match(String(properties.at(-1)[1]), /GameFont2/);
+    assert.equal(appended.length, 1);
+    assert.match(style.textContent, /font-face/);
+    assert.match(style.textContent, /GoodFont/);
+
+    // 已经复制过时不重复插入
+    applyGameFontToDom();
+    assert.equal(appended.length, 1);
+
+    setAppearance({ gameFont: false });
+    applyGameFontToDom();
+    assert.equal(removed.at(-1), "--cheat-game-font");
+  } finally {
+    delete globalThis.window;
+  }
+});
+
 test("AppearancePanel：透明度 / 强调色 / 重置 / 无 DOM 时安全返回", () => {
   const panel = {
     ...AppearancePanel.methods,

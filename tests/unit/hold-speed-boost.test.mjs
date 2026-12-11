@@ -198,3 +198,44 @@ test("没有 document 时初始化 / 关闭都安全返回", () => {
   assert.doesNotThrow(() => setHoldSpeedBoostEnabled(false));
   assert.doesNotThrow(() => initializeHoldSpeedBoost());
 });
+
+test("HoldSpeedBoost：边界按键与重复按下不会卡住加速", async () => {
+  const { listeners } = installDocument();
+  const applied = [];
+
+  GameSpeedCheat.getRate = () => 1;
+  GameSpeedCheat.getSceneOption = () => undefined;
+  GameSpeedCheat.setGameSpeed = (...args) => applied.push(args);
+
+  setHoldSpeedBoostEnabled(true);
+  initializeHoldSpeedBoost();
+
+  // 松开未按下的 Ctrl / 其他按键都安全返回
+  listeners.get("keyup")({ key: "Shift" });
+  listeners.get("keyup")({ key: "Control" });
+  assert.deepEqual(applied, []);
+
+  // closest 抛错时按“非输入框”处理
+  listeners.get("keydown")({
+    key: "Control",
+    target: {
+      closest() {
+        throw new Error("boom");
+      },
+    },
+  });
+  // location 缺失也接受；重复按下不应创建第二个定时器
+  listeners.get("keydown")({ key: "Control" });
+  listeners.get("keydown")({ key: "Control" });
+
+  await new Promise((resolve) => setTimeout(resolve, 240));
+  assert.equal(applied.length, 1);
+
+  // 已加速时再次按下不会覆盖 baseline
+  listeners.get("keydown")({ key: "Control" });
+  await new Promise((resolve) => setTimeout(resolve, 240));
+  assert.equal(applied.length, 1);
+
+  listeners.get("keyup")({ key: "Control" });
+  assert.equal(applied.length, 2);
+});

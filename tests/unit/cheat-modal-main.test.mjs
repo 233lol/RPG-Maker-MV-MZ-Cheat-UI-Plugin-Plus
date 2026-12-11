@@ -1065,6 +1065,34 @@ test("CheatModal.mounted：非法面板回退到第一个导航项并注册 resi
   assert.deepEqual(emitted, []);
 });
 
+test("CheatModal.onExternalWindowResize：有效尺寸更新几何，非法值忽略", () => {
+  const modal = makeModal({
+    geometry: { x: 10, y: 20, width: 600, height: 400 },
+  });
+
+  CheatModal.methods.onExternalWindowResize.call(modal, {
+    detail: { width: 800, height: 600 },
+  });
+  assert.deepEqual(modal.geometry, {
+    x: 10,
+    y: 20,
+    width: 800,
+    height: 600,
+  });
+
+  const previous = { ...modal.geometry };
+  CheatModal.methods.onExternalWindowResize.call(modal, {
+    detail: { width: "bad", height: 500 },
+  });
+  assert.deepEqual(modal.geometry, previous);
+
+  CheatModal.methods.onExternalWindowResize.call(modal, null);
+  assert.deepEqual(modal.geometry, previous);
+
+  CheatModal.methods.onExternalWindowResize.call(modal, {});
+  assert.deepEqual(modal.geometry, previous);
+});
+
 test("CheatModal.beforeUnmount：清理尺寸同步定时器 / 观察者 / resize 监听", () => {
   const cleared = [];
   const removed = [];

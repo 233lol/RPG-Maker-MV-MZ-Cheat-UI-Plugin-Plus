@@ -96,6 +96,13 @@ test("FavoriteService：读取 / 写入失败时降级", () => {
 
     FavoriteService.storage = {
       getItem() {
+        return JSON.stringify(["switch:2"]);
+      },
+    };
+    assert.deepEqual(FavoriteService.readStorage(), ["switch:2"]);
+
+    FavoriteService.storage = {
+      getItem() {
         return "{bad";
       },
     };
@@ -105,6 +112,11 @@ test("FavoriteService：读取 / 写入失败时降级", () => {
       setItem() {
         throw new Error("write failed");
       },
+    };
+    assert.doesNotThrow(() => FavoriteService.writeStorage());
+
+    FavoriteService.storage = {
+      setItem() {},
     };
     assert.doesNotThrow(() => FavoriteService.writeStorage());
   } finally {

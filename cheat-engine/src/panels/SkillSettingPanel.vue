@@ -54,6 +54,16 @@
           </template>
           <template #item.actions="{ item }">
             <v-btn
+              icon
+              size="x-small"
+              variant="text"
+              :title="t('skill.review')"
+              :aria-label="t('skill.review')"
+              @click.stop="openSkillReview(actor, item)"
+            >
+              <v-icon size="small">mdi-magnify-scan</v-icon>
+            </v-btn>
+            <v-btn
               v-if="item.isLearned"
               size="x-small"
               variant="tonal"
@@ -88,6 +98,96 @@
         </v-data-table>
       </v-window-item>
     </v-window>
+
+    <v-dialog v-model="review.show" max-width="920" scrollable>
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          <span class="text-title-medium">{{
+            t("skill.reviewTitle", { name: review.skillName })
+          }}</span>
+          <v-spacer></v-spacer>
+          <v-btn icon size="small" variant="text" @click="closeReview">
+            <v-icon>mdi-close</v-icon>
+          </v-btn>
+        </v-card-title>
+        <v-card-text>
+          <div class="d-flex align-center flex-wrap ga-2 mb-2">
+            <v-btn
+              size="x-small"
+              color="primary"
+              variant="tonal"
+              :disabled="review.scanning"
+              @click="scanReviewAllMaps"
+            >
+              {{ t("skill.reviewScanAll") }}
+            </v-btn>
+            <v-btn
+              v-if="review.scanning"
+              size="x-small"
+              color="warning"
+              variant="tonal"
+              @click="review.stop = true"
+            >
+              {{ t("skill.reviewStop") }}
+            </v-btn>
+            <span class="text-caption text-medium-emphasis">
+              {{
+                review.scanning
+                  ? t("skill.reviewProgress", {
+                      done: review.progress,
+                      total: review.total,
+                    })
+                  : t("skill.reviewCount", { count: review.rows.length })
+              }}
+            </span>
+          </div>
+
+          <v-alert
+            v-if="review.error"
+            type="error"
+            density="compact"
+            class="mb-2"
+            >{{ review.error }}</v-alert
+          >
+
+          <v-data-table
+            v-if="review.rows.length > 0"
+            density="compact"
+            :headers="reviewHeaders"
+            :items="review.rows"
+            item-value="id"
+            :items-per-page="20"
+          >
+            <template #item.kind="{ item }">
+              <v-chip
+                size="x-small"
+                :color="
+                  item.kind === 'learn'
+                    ? 'success'
+                    : item.kind === 'forget'
+                      ? 'error'
+                      : 'info'
+                "
+                variant="tonal"
+              >
+                {{ reviewKindLabel(item.kind) }}
+              </v-chip>
+            </template>
+            <template #item.location="{ item }">
+              {{ reviewLocation(item) }}
+            </template>
+            <template #item.conditions="{ item }">
+              <span class="text-caption">{{
+                reviewConditions(item.conditions)
+              }}</span>
+            </template>
+          </v-data-table>
+          <p v-else class="text-body-small text-medium-emphasis pa-2">
+            {{ t("skill.reviewEmpty") }}
+          </p>
+        </v-card-text>
+      </v-card>
+    </v-dialog>
   </v-card>
 </template>
 
@@ -105,11 +205,33 @@ import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { panelStateMixin } from "../js/PanelState.js";
 import { t } from "../js/strings.js";
+import { EventDatabase } from "../js/event-analyzer/EventDatabase.js";
+import {
+  scanSkillCommonEvent,
+  scanSkillEvent,
+  scanSkillTroop,
+} from "../js/skill/SkillReview.js";
 
 // 模块级缓存：getFilteredSkills 每轮渲染被调用 5 次（表格 items + 4 个分页方法），
 // 缓存过滤结果避免重复全量 map+filter；搜索/过滤开关/已学技能/刷新数据任一变化即失效。
 // 按 actor.id 存储，entry 内校验 actor 引用，重建 actors 后自动重算，不会堆积泄漏。
 const filteredSkillsCache = new Map<any, any>();
+
+function gameWindow() {
+  try {
+    if (
+      typeof window !== "undefined" &&
+      window.__CHEAT_STANDALONE__ &&
+      window.opener
+    ) {
+      return window.opener;
+    }
+  } catch (error: any) {
+    // 跨窗口访问失败时退回当前窗口
+  }
+
+  return typeof window !== "undefined" ? window : null;
+}
 
 export default defineComponent({
   name: "SkillSettingPanel",
@@ -123,11 +245,28 @@ export default defineComponent({
       selectedTab: null as any,
       actors: [] as any[],
       allSkills: [] as any[],
+      review: {
+        show: false,
+        skillName: "",
+        skill: null as any,
+        rows: [] as any[],
+        scanning: false,
+        stop: false,
+        progress: 0,
+        total: 0,
+        error: "",
+      },
+      reviewDb: null as any,
     };
   },
 
   created() {
     this.initializeVariables();
+  },
+
+  deactivated() {
+    this.review.stop = true;
+    this.review.show = false;
   },
 
   computed: {
@@ -173,6 +312,15 @@ export default defineComponent({
         { title: t("skill.filterAll"), value: "all" },
         { title: t("skill.filterAvailable"), value: "available" },
         { title: t("skill.filterLearned"), value: "learned" },
+      ];
+    },
+
+    reviewHeaders() {
+      return [
+        { title: t("skill.reviewKind"), key: "kind", width: 90 },
+        { title: t("skill.reviewLocation"), key: "location" },
+        { title: t("skill.reviewEvidence"), key: "evidence" },
+        { title: t("skill.reviewConditions"), key: "conditions" },
       ];
     },
   },
@@ -387,6 +535,194 @@ export default defineComponent({
       if (actor.pagination.page > pageCount) {
         actor.pagination.page = pageCount;
       }
+    },
+
+    openSkillReview(_actor: any, skillItem: any) {
+      const skill = skillItem && skillItem._skill;
+
+      if (!skill) {
+        return;
+      }
+
+      const game = gameWindow();
+      this.review = {
+        show: true,
+        skillName: String(skill.name || `Skill ${skill.id}`),
+        skill,
+        rows: [],
+        scanning: false,
+        stop: false,
+        progress: 0,
+        total: 0,
+        error: "",
+      };
+
+      if (!game) {
+        this.review.error = t("skill.reviewNoGame");
+        return;
+      }
+
+      const db = new EventDatabase(game);
+      db.loadFromGlobals();
+      this.reviewDb = db;
+      this.review.rows = this.scanReviewInDatabase(skill);
+    },
+
+    scanReviewInDatabase(skill: any) {
+      const db = this.reviewDb;
+
+      if (!db) {
+        return [];
+      }
+
+      const game = gameWindow();
+      const dataSystem = game && game.$dataSystem;
+      const rows: any[] = [];
+      const mapId = db.getCurrentMapId();
+
+      for (const event of db.getMapEvents(mapId)) {
+        rows.push(...scanSkillEvent(event, skill, dataSystem, game, mapId));
+      }
+
+      for (const info of db.getAllCommonEvents()) {
+        rows.push(
+          ...scanSkillCommonEvent(
+            db.getCommonEvent(info.id),
+            skill,
+            dataSystem,
+            game,
+          ),
+        );
+      }
+
+      for (const info of db.getAllBattleTroops()) {
+        rows.push(
+          ...scanSkillTroop(
+            db.getBattleTroop(info.id),
+            skill,
+            dataSystem,
+            game,
+          ),
+        );
+      }
+
+      return rows;
+    },
+
+    async scanReviewAllMaps() {
+      if (!this.reviewDb || !this.review.skill || this.review.scanning) {
+        return;
+      }
+
+      const db = this.reviewDb;
+      const game = gameWindow();
+      const dataSystem = game && game.$dataSystem;
+      const infos = db.getAllMapInfos();
+      const seen = new Set(this.review.rows.map((row: any) => row.id));
+
+      this.review.scanning = true;
+      this.review.stop = false;
+      this.review.progress = 0;
+      this.review.total = infos.length;
+      this.review.error = "";
+
+      try {
+        for (const info of infos) {
+          if (this.review.stop) {
+            break;
+          }
+
+          this.review.progress += 1;
+
+          if (!db.isMapLoaded(info.id)) {
+            await db.loadMap(info.id);
+          }
+
+          for (const event of db.getMapEvents(info.id)) {
+            for (const row of scanSkillEvent(
+              event,
+              this.review.skill,
+              dataSystem,
+              game,
+              info.id,
+            )) {
+              if (!seen.has(row.id)) {
+                seen.add(row.id);
+                this.review.rows.push(row);
+              }
+            }
+          }
+
+          // 让出主线程，避免连续解析大量地图时界面卡死。
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      } catch (error: any) {
+        this.review.error = String(
+          error && error.message ? error.message : error,
+        );
+      } finally {
+        this.review.scanning = false;
+        this.review.stop = false;
+      }
+    },
+
+    closeReview() {
+      this.review.stop = true;
+      this.review.show = false;
+    },
+
+    reviewKindLabel(kind: string) {
+      if (kind === "learn") {
+        return t("skill.reviewKindLearn");
+      }
+
+      if (kind === "forget") {
+        return t("skill.reviewKindForget");
+      }
+
+      return t("skill.reviewKindName");
+    },
+
+    reviewLocation(row: any) {
+      if (row.source === "common") {
+        return `${t("skill.reviewCommon")} #${row.eventId} ${
+          row.eventName || ""
+        }`;
+      }
+
+      if (row.source === "battle") {
+        return `${t("skill.reviewBattle")} #${row.eventId} ${
+          row.eventName || ""
+        } · ${t("eventAnalyzer.pageNumber", { page: row.page })}`;
+      }
+
+      const mapName =
+        typeof $dataMapInfos !== "undefined" &&
+        $dataMapInfos &&
+        $dataMapInfos[row.mapId]
+          ? $dataMapInfos[row.mapId].name
+          : `Map ${row.mapId}`;
+
+      return `${mapName} · ${row.eventName || "Event"} #${row.eventId} · ${t(
+        "eventAnalyzer.pageNumber",
+        { page: row.page },
+      )}`;
+    },
+
+    reviewConditions(conditions: any[]) {
+      if (!Array.isArray(conditions) || conditions.length === 0) {
+        return "—";
+      }
+
+      return conditions
+        .map((condition) => {
+          if (condition.type === "variable") {
+            return `${condition.label}: ${condition.value}`;
+          }
+
+          return `${condition.label}: ${condition.value ? "ON" : "OFF"}`;
+        })
+        .join(" · ");
     },
 
     addSkill(actor: any, skillItem: any) {
