@@ -298,6 +298,12 @@ export function t(key: TranslationKey, params: any = {}): string {
     return key;
   }
 
+  // 表格渲染会大量调用 t()，绝大多数文案没有占位符。先跳过正则替换，
+  // 避免每次渲染都跑一遍 /\{(\w+)\}/g。
+  if (!text.includes("{") || !params || Object.keys(params).length === 0) {
+    return text;
+  }
+
   return text.replace(/\{(\w+)\}/g, (match, name) =>
     Object.hasOwnProperty.call(params, name) ? String(params[name]) : match,
   );

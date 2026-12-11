@@ -41,6 +41,11 @@ test("t：支持 {name} 占位符", () => {
   assert.equal(t("common.reloadTarget", {}), "重新加载{target}");
 });
 
+test("t：无占位符或没有参数时跳过正则替换", () => {
+  assert.equal(t("common.search", { unused: "x" }), "搜索...");
+  assert.equal(t("common.reloadTarget", null), "重新加载{target}");
+});
+
 test("导航文案完整且不重复", () => {
   const names = Object.values(zhCN.nav);
 
