@@ -1,6 +1,6 @@
 import { Alert } from "./AlertHelper.js";
 import { ConfirmDialog } from "./DialogHelper.js";
-import { isMZEngine } from "./SettingsPath.js";
+import { getAppRoot, isMZEngine } from "./SettingsPath.js";
 import { t } from "./strings.js";
 
 import {
@@ -404,7 +404,8 @@ export class SaveBackupCheat {
     // 部分游戏在这里会抛错，所以必须留这条路径。
     try {
       const path = require("path");
-      const base = process.cwd();
+      // 不能直接用 process.cwd()：快捷方式 / 启动器可能把 cwd 指到别处。
+      const base = getAppRoot();
       const saveName = this.getSaveName(slot);
 
       if (this.isMZ()) {

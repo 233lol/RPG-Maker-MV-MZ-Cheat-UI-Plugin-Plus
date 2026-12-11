@@ -2,6 +2,7 @@
  * 存档 / 快照的压缩与解码（MV LZString、MZ pako）。
  */
 
+import { getAppRoot } from "../SettingsPath.js";
 import { t } from "../strings.js";
 
 export class SaveBackupCodec {
@@ -62,9 +63,10 @@ export class SaveBackupCodec {
 
       const fs = require("fs");
       const path = require("path");
+      const appRoot = getAppRoot();
       const candidates = [
-        path.resolve(process.cwd(), "js", "libs", "pako.min.js"),
-        path.resolve(process.cwd(), "www", "js", "libs", "pako.min.js"),
+        path.resolve(appRoot, "js", "libs", "pako.min.js"),
+        path.resolve(appRoot, "www", "js", "libs", "pako.min.js"),
       ];
 
       for (const candidate of candidates) {
@@ -109,12 +111,13 @@ export class SaveBackupCodec {
       if (typeof require === "function" && typeof process !== "undefined") {
         const fs = require("fs");
         const path = require("path");
+        const appRoot = getAppRoot();
 
         for (const relative of [
           "js/libs/lz-string.js",
           "www/js/libs/lz-string.js",
         ]) {
-          const candidate = path.resolve(process.cwd(), relative);
+          const candidate = path.resolve(appRoot, relative);
 
           if (!fs.existsSync(candidate)) {
             continue;

@@ -258,6 +258,34 @@ test("resolveLZString / resolvePako：nw.js 下按游戏目录加载 CommonJS �
   });
 });
 
+test("resolveLZString / resolvePako：优先按 nw.App.startPath 查找模块", () => {
+  resetCodec();
+
+  withTempCwd((cwd) => {
+    const appRoot = path.join(cwd, "app-root");
+    const libs = path.join(appRoot, "js", "libs");
+    fs.mkdirSync(libs, { recursive: true });
+    fs.writeFileSync(
+      path.join(libs, "lz-string.js"),
+      "module.exports = { compressToBase64: (t) => 'LZ:' + t, decompressFromBase64: (t) => t.slice(3) };",
+    );
+    fs.writeFileSync(
+      path.join(libs, "pako.min.js"),
+      "module.exports = { deflate: (t) => 'PAKO:' + t, inflate: (t) => t.slice(5) };",
+    );
+
+    globalThis.require = createRequire(path.join(appRoot, "entry.js"));
+    globalThis.nw = { App: { startPath: appRoot } };
+
+    try {
+      assert.equal(SaveBackupCodec.getLZString().compressToBase64("x"), "LZ:x");
+      assert.equal(SaveBackupCodec.getPako().deflate("x"), "PAKO:x");
+    } finally {
+      delete globalThis.nw;
+    }
+  });
+});
+
 test("resolvePako / resolveLZString 读取全局对象抛错时降级", () => {
   resetCodec();
 

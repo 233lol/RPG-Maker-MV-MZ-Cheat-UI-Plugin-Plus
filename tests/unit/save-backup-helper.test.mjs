@@ -979,6 +979,24 @@ test("SaveBackupCheat.hasSave 支持 web storage 与异常回退", () => {
   }
 });
 
+test("SaveBackupCheat.getSaveFilePath：目录兜底优先使用 nw.App.startPath", () => {
+  withTempCwd((dir) => {
+    const appRoot = path.join(dir, "app-root");
+    globalThis.StorageManager = {};
+    globalThis.nw = { App: { startPath: appRoot } };
+
+    try {
+      globalThis.Utils.RPGMAKER_NAME = "MZ";
+      assert.equal(
+        SaveBackupCheat.getSaveFilePath(5),
+        path.join(appRoot, "save", "file5.rmmzsave"),
+      );
+    } finally {
+      delete globalThis.nw;
+    }
+  });
+});
+
 test("SaveBackupCheat.getSaveFilePath 路径接口抛错时回退或返回 null", () => {
   withTempCwd((dir) => {
     globalThis.StorageManager = {
