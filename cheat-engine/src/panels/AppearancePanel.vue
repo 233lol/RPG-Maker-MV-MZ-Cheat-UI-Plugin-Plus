@@ -38,6 +38,22 @@
         @update:model-value="onThemeChange"
       >
       </v-checkbox>
+      <v-checkbox
+        v-model="gameFont"
+        density="compact"
+        hide-details
+        :label="t('appearance.gameFont')"
+        @update:model-value="onGameFontChange"
+      >
+      </v-checkbox>
+      <v-checkbox
+        v-model="sidebarVisible"
+        density="compact"
+        hide-details
+        :label="t('appearance.sidebarVisible')"
+        @update:model-value="onSidebarChange"
+      >
+      </v-checkbox>
     </section-card>
 
     <section-card :title="t('appearance.language')" icon="mdi-translate">
@@ -127,6 +143,8 @@ export default defineComponent({
     return {
       opacity: Math.round(appearance.opacity * 100),
       darkTheme: appearance.theme === "dark",
+      gameFont: appearance.gameFont,
+      sidebarVisible: appearance.sidebarVisible,
       accent: appearance.accent,
       accentColors: ACCENT_COLORS,
       appearance: appearance,
@@ -148,6 +166,8 @@ export default defineComponent({
       this.appearance = appearance;
       this.opacity = Math.round(appearance.opacity * 100);
       this.darkTheme = appearance.theme === "dark";
+      this.gameFont = appearance.gameFont;
+      this.sidebarVisible = appearance.sidebarVisible;
       this.accent = appearance.accent;
     },
 
@@ -172,6 +192,16 @@ export default defineComponent({
 
     onThemeChange(dark: any) {
       setAppearance({ theme: dark ? "dark" : "light" });
+      this.syncFromAppearance();
+    },
+
+    onGameFontChange(enabled: any) {
+      setAppearance({ gameFont: !!enabled });
+      this.syncFromAppearance();
+    },
+
+    onSidebarChange(visible: any) {
+      setAppearance({ sidebarVisible: !!visible });
       this.syncFromAppearance();
     },
 

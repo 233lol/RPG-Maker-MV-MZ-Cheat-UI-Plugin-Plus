@@ -16,6 +16,26 @@
         icon
         size="x-small"
         variant="text"
+        :title="
+          sidebarVisible
+            ? t('appearance.hideSidebar')
+            : t('appearance.showSidebar')
+        "
+        :aria-label="
+          sidebarVisible
+            ? t('appearance.hideSidebar')
+            : t('appearance.showSidebar')
+        "
+        @click="toggleSidebar"
+      >
+        <v-icon size="small" aria-hidden="true">{{
+          sidebarVisible ? "mdi-menu-open" : "mdi-menu"
+        }}</v-icon>
+      </v-btn>
+      <v-btn
+        icon
+        size="x-small"
+        variant="text"
         :title="t('common.close')"
         :aria-label="t('common.close')"
         @click="$emit('close')"
@@ -25,6 +45,7 @@
     </div>
     <div class="d-flex flex-grow-1 ma-0 pa-0 cheat-window-content">
       <div
+        v-if="sidebarVisible"
         :style="'width: ' + navWidth + 'px;'"
         class="cheat-nav-shell fill-height d-inline overflow-y-auto hide-scrollbar"
       >
@@ -75,7 +96,11 @@
         </v-list>
       </div>
       <div
-        :style="'width: calc(100% - ' + navWidth + 'px);'"
+        :style="
+          'width: ' +
+          (sidebarVisible ? 'calc(100% - ' + navWidth + 'px)' : '100%') +
+          ';'
+        "
         class="cheat-panel-scroll fill-height d-inline overflow-y-auto hide-scrollbar"
       >
         <!-- 缓存最近 8 个面板：切走再切回保留滚动位置与画布状态；被淘汰的
@@ -95,6 +120,11 @@
 <script lang="ts">
 import { defineAsyncComponent, defineComponent } from "./libs/vue.js";
 import { t } from "./js/strings.js";
+import {
+  getAppearance,
+  setAppearance,
+  subscribeAppearance,
+} from "./js/Appearance.js";
 import {
   clampGeometry as clampWindowGeometry,
   getDefaultGeometry,
@@ -214,7 +244,16 @@ export default defineComponent({
       // 默认展开「物品」分组；分组用稳定 id（不是本地化名称），
       // 语言切换后展开状态不会对不上。
       openedGroups: ["items"],
+      sidebarVisible: getAppearance().sidebarVisible,
     };
+  },
+
+  created() {
+    (this as any).__unsubscribeAppearance = subscribeAppearance(
+      (appearance: any) => {
+        this.sidebarVisible = appearance.sidebarVisible !== false;
+      },
+    );
   },
 
   watch: {
@@ -429,6 +468,11 @@ export default defineComponent({
   beforeUnmount() {
     this.stopDrag();
 
+    if ((this as any).__unsubscribeAppearance) {
+      (this as any).__unsubscribeAppearance();
+      (this as any).__unsubscribeAppearance = null;
+    }
+
     if ((this as any).__sizeSyncTimer) {
       window.clearTimeout((this as any).__sizeSyncTimer);
       (this as any).__sizeSyncTimer = null;
@@ -445,6 +489,11 @@ export default defineComponent({
 
   methods: {
     t,
+
+    toggleSidebar() {
+      setAppearance({ sidebarVisible: !this.sidebarVisible });
+      this.sidebarVisible = getAppearance().sidebarVisible;
+    },
 
     getRootElement() {
       const root = this.$refs.cardRoot;

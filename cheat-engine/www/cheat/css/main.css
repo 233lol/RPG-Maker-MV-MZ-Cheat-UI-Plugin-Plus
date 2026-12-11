@@ -182,6 +182,8 @@ body::-webkit-scrollbar {
 
 #app > .v-application {
   background: transparent !important;
+  /* 外观 > 使用游戏字体：变量由 Appearance.applyGameFontToDom() 写入。 */
+  font-family: var(--cheat-game-font, "Roboto", sans-serif);
 }
 
 /* ============================================================================

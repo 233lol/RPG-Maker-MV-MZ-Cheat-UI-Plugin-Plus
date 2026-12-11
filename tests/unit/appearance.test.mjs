@@ -6,6 +6,7 @@ import {
   MAX_OPACITY,
   MIN_OPACITY,
   applyAppearanceTheme,
+  applyGameFontToDom,
   getAppearance,
   resetAppearance,
   setAppearance,
@@ -120,6 +121,52 @@ test("resetAppearance：恢复默认并忽略异常监听器", () => {
   } finally {
     unsubscribeBad();
     console.warn = originalWarn;
+  }
+});
+
+test("applyGameFontToDom：读取游戏字体并在关闭时清理", () => {
+  const properties = [];
+  const removed = [];
+  const fontStyle = { id: "", textContent: "" };
+  const documentMock = {
+    documentElement: {
+      style: {
+        setProperty(name, value) {
+          properties.push([name, value]);
+        },
+        removeProperty(name) {
+          removed.push(name);
+        },
+      },
+    },
+    styleSheets: [],
+    getElementById: () => null,
+    createElement: () => fontStyle,
+    head: { appendChild() {} },
+    baseURI: "file:///game/",
+  };
+  globalThis.document = documentMock;
+  globalThis.$gameSystem = { mainFontFace: () => "GameFont" };
+  globalThis.window = {
+    FontManager: { _urls: { GameFont: "fonts/GameFont.woff" } },
+    location: { href: "file:///game/" },
+  };
+
+  try {
+    setAppearance({ gameFont: true });
+    applyGameFontToDom();
+
+    assert.equal(properties.at(-1)[0], "--cheat-game-font");
+    assert.match(String(properties.at(-1)[1]), /GameFont/);
+    assert.equal(fontStyle.id, "cheat-game-fonts");
+    assert.match(fontStyle.textContent, /@font-face/);
+
+    setAppearance({ gameFont: false });
+    applyGameFontToDom();
+    assert.equal(removed.at(-1), "--cheat-game-font");
+  } finally {
+    delete globalThis.$gameSystem;
+    delete globalThis.window;
   }
 });
 

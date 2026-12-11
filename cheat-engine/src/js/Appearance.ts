@@ -10,6 +10,8 @@ interface Appearance {
   opacity: number;
   theme: string;
   accent: string;
+  gameFont: boolean;
+  sidebarVisible: boolean;
 }
 
 const STORAGE_KEY = "data";
@@ -19,6 +21,8 @@ const DEFAULT_APPEARANCE: Appearance = {
   opacity: 0.9,
   theme: "dark",
   accent: "#2196f3",
+  gameFont: false,
+  sidebarVisible: true,
 };
 
 export const ACCENT_COLORS = [
@@ -67,6 +71,14 @@ function normalizeAppearance(source: any): Appearance {
       typeof value.accent === "string" && HEX_COLOR.test(value.accent)
         ? value.accent.toLowerCase()
         : DEFAULT_APPEARANCE.accent,
+    gameFont:
+      typeof value.gameFont === "boolean"
+        ? value.gameFont
+        : DEFAULT_APPEARANCE.gameFont,
+    sidebarVisible:
+      typeof value.sidebarVisible === "boolean"
+        ? value.sidebarVisible
+        : DEFAULT_APPEARANCE.sidebarVisible,
   };
 }
 
@@ -175,6 +187,120 @@ function applyAccentToDom(accent: string): void {
   }
 }
 
+/**
+ * 读取游戏当前字体，写入 --cheat-game-font。游戏字体可能由插件通过
+ * FontManager / @font-face 注册，因此同时复制这些规则到作弊界面。
+ */
+export function applyGameFontToDom(): void {
+  if (
+    typeof document === "undefined" ||
+    !document ||
+    !document.documentElement
+  ) {
+    return;
+  }
+
+  const root = document.documentElement;
+  const styleId = "cheat-game-fonts";
+
+  if (!getAppearance().gameFont) {
+    root.style.removeProperty("--cheat-game-font");
+    document.getElementById(styleId)?.remove();
+    return;
+  }
+
+  let family = "GameFont";
+
+  try {
+    if (typeof $gameSystem !== "undefined" && $gameSystem) {
+      if (typeof $gameSystem.mainFontFace === "function") {
+        family = $gameSystem.mainFontFace();
+      }
+    }
+
+    const windowBase =
+      typeof window !== "undefined" ? (window as any).Window_Base : null;
+
+    if (
+      family === "GameFont" &&
+      windowBase &&
+      windowBase.prototype &&
+      typeof windowBase.prototype.standardFontFace === "function"
+    ) {
+      family = windowBase.prototype.standardFontFace.call({});
+    }
+  } catch (error: any) {
+    // 游戏尚未初始化时保留默认字体
+  }
+
+  root.style.setProperty(
+    "--cheat-game-font",
+    `${String(family || "GameFont")}, "Trebuchet MS", sans-serif`,
+  );
+
+  copyGameFontFaces(styleId);
+}
+
+function copyGameFontFaces(styleId: string): void {
+  if (document.getElementById(styleId)) {
+    return;
+  }
+
+  const rules: string[] = [];
+  const source = typeof window !== "undefined" ? (window as any) : null;
+
+  try {
+    const sheets = Array.from(document.styleSheets || []);
+
+    for (const sheet of sheets) {
+      const sheetRules = Array.from(sheet.cssRules || []);
+
+      for (const rule of sheetRules) {
+        if (rule.type !== 5 || rules.length >= 32) {
+          continue;
+        }
+
+        rules.push(rule.cssText);
+      }
+    }
+  } catch (error: any) {
+    // 跨域样式表无法读取，忽略
+  }
+
+  try {
+    const urls = source?.FontManager?._urls;
+
+    for (const name of Object.keys(urls || {})) {
+      if (!/^[\w -]+$/.test(name)) {
+        continue;
+      }
+
+      rules.push(
+        `@font-face{font-family:"${name}";src:url("${
+          new URL(String(urls[name]), source.location?.href || document.baseURI)
+            .href
+        }");}`,
+      );
+    }
+  } catch (error: any) {
+    // FontManager 不可用时忽略
+  }
+
+  if (rules.length === 0) {
+    return;
+  }
+
+  try {
+    const style = document.createElement("style");
+
+    style.id = styleId;
+    style.textContent = rules.join("\n");
+    document.head?.appendChild(style);
+  } catch (error: any) {
+    // 非浏览器环境忽略
+  }
+}
+
 export function applyAppearanceToDom(): void {
   try {
     if (
@@ -189,6 +315,7 @@ export function applyAppearanceToDom(): void {
       "--cheat-window-opacity",
       String(getAppearance().opacity),
     );
+    applyGameFontToDom();
   } catch (error: any) {
     // 非浏览器环境忽略
   }
