@@ -13,7 +13,7 @@
     </cheat-modal>
     <alert-snackbar></alert-snackbar>
     <confirm-dialog></confirm-dialog>
-    <minimap-overlay v-if="!standalone && !preview"></minimap-overlay>
+    <minimap-host v-if="!standalone && !preview"></minimap-host>
   </div>
 </template>
 
@@ -25,7 +25,7 @@ import { GeneralCheat } from "./js/CheatHelper.js";
 import { LockService } from "./js/LockService.js";
 import AlertSnackbar from "./components/AlertSnackbar.vue";
 import ConfirmDialog from "./components/ConfirmDialog.vue";
-import MinimapOverlay from "./components/MinimapOverlay.vue";
+import MinimapHost from "./components/MinimapHost.vue";
 import {
   clearGameInput,
   customizeRPGMakerFunctions,
@@ -70,7 +70,7 @@ function isEditableTarget(target: any) {
 
 export default defineComponent({
   name: "MainComponent",
-  components: { CheatModal, AlertSnackbar, ConfirmDialog, MinimapOverlay },
+  components: { CheatModal, AlertSnackbar, ConfirmDialog, MinimapHost },
 
   data() {
     return {
