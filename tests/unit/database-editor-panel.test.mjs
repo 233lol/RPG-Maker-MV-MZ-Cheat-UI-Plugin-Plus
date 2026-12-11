@@ -1,0 +1,388 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import DatabaseEditorPanel from "../../cheat-engine/www/cheat/panels/DatabaseEditorPanel.js";
+import CheatModal from "../../cheat-engine/www/cheat/CheatModal.js";
+import { DatabaseOverrides } from "../../cheat-engine/www/cheat/js/database/DatabaseOverrides.js";
+
+function makeGame(overrides = {}) {
+  return {
+    $dataSystem: {
+      elements: ["", "Fire", "Ice"],
+      skillTypes: ["", "Magic"],
+      weaponTypes: ["", "Sword"],
+      armorTypes: ["", "Light"],
+      equipTypes: ["", "Weapon", "Shield"],
+      switches: ["", "Story"],
+      terms: {
+        params: ["MHP", "MMP", "ATK", "DEF", "MAT", "MDF", "AGI", "LUK"],
+        xparams: Array.from({ length: 10 }, (_, i) => `X${i}`),
+        sparams: Array.from({ length: 10 }, (_, i) => `S${i}`),
+      },
+    },
+    $dataItems: [null, { id: 1, name: "Potion" }],
+    $dataWeapons: [null, { id: 1, name: "Sword" }],
+    $dataArmors: [null, { id: 1, name: "Shield" }],
+    $dataSkills: [
+      null,
+      {
+        id: 1,
+        name: "Fire",
+        damage: { type: 1, elementId: 1 },
+        effects: [],
+        traits: [],
+      },
+    ],
+    $dataStates: [null, { id: 1, name: "Poison" }],
+    $dataCommonEvents: [null, { id: 1, name: "Intro" }],
+    $dataTroops: [null, { id: 1, name: "Slimes" }],
+    $dataAnimations: [null, { id: 1, name: "Fire" }],
+    $dataEnemies: [
+      null,
+      {
+        id: 1,
+        name: "Slime",
+        description: "",
+        params: [100, 0, 10, 5, 0, 0, 3, 1],
+        exp: 10,
+        gold: 5,
+        actions: [],
+        traits: [],
+        dropItems: [],
+      },
+    ],
+    $dataClasses: [
+      null,
+      {
+        id: 1,
+        name: "Mage",
+        params: Array.from({ length: 8 }, () => [0, 1, 2, 3, 4]),
+        expParams: [30, 20, 0, 0],
+        learnings: [],
+        traits: [],
+      },
+    ],
+    DataManager: {
+      makeSaveContents() {
+        return {};
+      },
+      extractSaveContents() {},
+      setupNewGame() {},
+    },
+    ...overrides,
+  };
+}
+
+function withGame(run) {
+  const game = makeGame();
+  const previousWindow = globalThis.window;
+  const previousEvent = globalThis.CustomEvent;
+  globalThis.window = game;
+  globalThis.CustomEvent = class CustomEvent {
+    constructor(type, options) {
+      this.type = type;
+      this.detail = options && options.detail;
+    }
+  };
+  DatabaseOverrides.resetAll(false);
+
+  try {
+    run(game);
+  } finally {
+    DatabaseOverrides.resetAll(false);
+    globalThis.CustomEvent = previousEvent;
+    if (previousWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = previousWindow;
+    }
+  }
+}
+
+function makePanel(kind = "enemy", overrides = {}) {
+  const panel = {
+    kind,
+    search: "",
+    state: null,
+    detailTab: "overview",
+    level: 1,
+    error: "",
+    status: "",
+    confirmation: "",
+    pending: null,
+    profileOpen: false,
+    profile: null,
+    __externalDirty: false,
+    __unsubscribe: null,
+    ...DatabaseEditorPanel.methods,
+    ...overrides,
+  };
+
+  for (const [name, fn] of Object.entries(DatabaseEditorPanel.computed)) {
+    Object.defineProperty(panel, name, {
+      configurable: true,
+      get: () => fn.call(panel),
+    });
+  }
+
+  return panel;
+}
+
+test("DatabaseEditorPanel：data 默认值与 kind 计算属性", () => {
+  assert.deepEqual(DatabaseEditorPanel.data.call({}), {
+    search: "",
+    state: null,
+    detailTab: "overview",
+    level: 1,
+    error: "",
+    status: "",
+    confirmation: "",
+    pending: null,
+    profileOpen: false,
+    profile: null,
+    __unsubscribe: null,
+    __externalDirty: false,
+  });
+
+  for (const kind of ["enemy", "skill", "class"]) {
+    const panel = makePanel(kind);
+
+    assert.equal(panel.databaseKind, kind);
+    assert.equal(typeof panel.title, "string");
+    assert.equal(typeof panel.icon, "string");
+    assert.equal(typeof panel.kindLabel, "string");
+    assert.ok(panel.tabs.length >= 3);
+  }
+
+  assert.equal(makePanel("unknown").databaseKind, "enemy");
+});
+
+test("DatabaseEditorPanel：初始化、选择、过滤与计算属性", () => {
+  withGame((game) => {
+    const panel = makePanel("enemy");
+
+    panel.initializeVariables(false);
+    assert.ok(panel.state);
+    assert.equal(panel.state.selectedId, 1);
+    assert.equal(panel.draft.name, "Slime");
+    assert.equal(panel.paramNames[0], "MHP");
+    assert.equal(panel.filteredRows.length, 1);
+
+    panel.search = "slime";
+    assert.equal(panel.filteredRows.length, 1);
+    panel.search = "aa";
+    assert.equal(panel.filteredRows.length, 0);
+    panel.search = "";
+
+    panel.choose({ id: 1 });
+    assert.equal(panel.state.selectedId, 1);
+    panel.choose(null);
+    assert.equal(panel.state.selectedId, 1);
+
+    assert.equal(panel.maxLevel, 99);
+    assert.equal(panel.validLevel, 1);
+    panel.level = 500;
+    assert.equal(panel.validLevel, 99);
+    assert.equal(panel.curveValue(0), 0);
+
+    assert.equal(panel.scopeOptions.length, 15);
+    assert.equal(panel.hitTypeOptions.length, 3);
+    assert.equal(panel.damageTypeOptions.length, 7);
+    assert.equal(panel.occasionOptions.length, 4);
+    assert.equal(panel.stypeOptions[0].title, "Magic");
+    assert.equal(panel.animationOptions[0].value, -1);
+    assert.equal(panel.elementOptions[0].value, -1);
+    assert.equal(panel.elementOptions[1].value, 0);
+    assert.equal(panel.elementOptions[2].title, "Fire");
+
+    assert.equal(panel.paramLabel(0), "MHP");
+    assert.equal(panel.paramLabel(99), "Param 100");
+    assert.equal(panel.expParamLabel(0).length > 0, true);
+  });
+});
+
+test("DatabaseEditorPanel：应用 / 放弃 / 重置 / 确认流程", () => {
+  withGame((game) => {
+    const panel = makePanel("enemy");
+    panel.initializeVariables(false);
+
+    panel.draft.name = "Ooze";
+    assert.equal(panel.hasDraftChanges, true);
+
+    panel.apply();
+    assert.equal(game.$dataEnemies[1].name, "Ooze");
+    assert.equal(panel.hasDraftChanges, false);
+    assert.ok(panel.status.length > 0);
+
+    panel.draft.name = "Temp";
+    panel.discard();
+    assert.equal(panel.draft.name, "Ooze");
+
+    panel.confirmReset();
+    assert.equal(panel.pending.type, "reset");
+    panel.proceed();
+    assert.equal(game.$dataEnemies[1].name, "Slime");
+
+    panel.reload();
+    assert.equal(panel.confirmation, "");
+  });
+});
+
+test("DatabaseEditorPanel：选择确认 / 重载确认 / 错误路径", () => {
+  withGame((game) => {
+    const panel = makePanel("enemy");
+    panel.initializeVariables(false);
+
+    game.$dataEnemies.push({
+      id: 2,
+      name: "Bat",
+      params: [1, 2, 3, 4, 5, 6, 7, 8],
+      exp: 1,
+      gold: 1,
+      actions: [],
+      traits: [],
+      dropItems: [],
+    });
+
+    panel.initializeVariables(true);
+    assert.equal(panel.state.rows.length, 2);
+
+    panel.draft.name = "Draft";
+    panel.choose({ id: 2 });
+    assert.equal(panel.pending.type, "select");
+    panel.proceed();
+    assert.equal(panel.state.selectedId, 2);
+
+    panel.draft.name = "Draft2";
+    panel.reload();
+    assert.equal(panel.pending.type, "reload");
+    panel.proceed();
+    assert.equal(panel.state.selectedId, 2);
+
+    panel.draft.exp = -1;
+    panel.apply();
+    assert.ok(panel.error.includes("invalid number"));
+
+    panel.draft.exp = 1;
+    panel.apply();
+    assert.equal(panel.error, "");
+
+    panel.proceed();
+    assert.equal(panel.pending, null);
+    assert.equal(panel.confirmation, "");
+  });
+});
+
+test("DatabaseEditorPanel：职业曲线编辑", () => {
+  withGame(() => {
+    const panel = makePanel("class");
+    panel.initializeVariables(false);
+
+    assert.equal(panel.maxLevel, 4);
+    panel.level = 3;
+    assert.equal(panel.curveValue(0), 3);
+    panel.setCurve(0, 99);
+    assert.equal(panel.draft.params[0][3], 99);
+    panel.setCurve(9, 1);
+    panel.level = -1;
+    panel.normalizeLevel();
+    assert.equal(panel.level, 1);
+    assert.equal(panel.curveValue(0), 1);
+
+    panel.state.draft.params = null;
+    assert.equal(panel.maxLevel, 99);
+    assert.equal(panel.curveValue(0), 0);
+    panel.setCurve(0, 1);
+  });
+});
+
+test("DatabaseEditorPanel：敌人档案入口", () => {
+  withGame(() => {
+    const panel = makePanel("enemy");
+    panel.initializeVariables(false);
+
+    panel.openProfile();
+    assert.equal(panel.profileOpen, true);
+    assert.equal(panel.profile.id, 1);
+
+    panel.state.selectedId = 99;
+    panel.profileOpen = false;
+    panel.openProfile();
+    assert.equal(panel.profileOpen, false);
+
+    panel.state = null;
+    panel.openProfile();
+    assert.equal(panel.profileOpen, false);
+  });
+});
+
+test("DatabaseEditorPanel：初始化失败与外部数据变化", () => {
+  const game = makeGame();
+  Object.defineProperty(game, "$dataEnemies", {
+    configurable: true,
+    get() {
+      throw new Error("database broken");
+    },
+  });
+  const previousWindow = globalThis.window;
+  globalThis.window = game;
+
+  try {
+    const panel = makePanel("enemy");
+    panel.initializeVariables(false);
+    assert.equal(panel.state, null);
+    assert.ok(panel.error.includes("database broken"));
+
+    panel.__externalDirty = true;
+    panel.state = null;
+    DatabaseEditorPanel.activated.call(panel);
+    assert.equal(panel.__externalDirty, false);
+
+    let unsubscribed = false;
+    panel.__unsubscribe = () => {
+      unsubscribed = true;
+    };
+    DatabaseEditorPanel.beforeUnmount.call(panel);
+    assert.equal(unsubscribed, true);
+    assert.equal(panel.__unsubscribe, null);
+  } finally {
+    if (previousWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = previousWindow;
+    }
+  }
+});
+
+test("CheatModal：数据库编辑器导航与动态面板映射", () => {
+  assert.equal(
+    CheatModal.computed.activePanelComponent.call({
+      modelValue: "enemy-database-panel",
+    }),
+    "DatabaseEditorPanel",
+  );
+  assert.deepEqual(
+    CheatModal.computed.activePanelProps.call({
+      modelValue: "class-database-panel",
+    }),
+    { kind: "class" },
+  );
+  assert.equal(
+    CheatModal.computed.activePanelComponent.call({
+      modelValue: "general-panel",
+    }),
+    "general-panel",
+  );
+  assert.deepEqual(
+    CheatModal.computed.activePanelProps.call({ modelValue: "general-panel" }),
+    {},
+  );
+
+  const nav = CheatModal.computed.navTreeItems.call({
+    navTreeItems: [],
+  });
+  assert.ok(Array.isArray(nav));
+  assert.ok(nav.some((item) => item.component === "enemy-database-panel"));
+  assert.ok(nav.some((item) => item.component === "skill-database-panel"));
+  assert.ok(nav.some((item) => item.component === "class-database-panel"));
+});

@@ -2675,3 +2675,155 @@ body > .v-overlay__content {
     transition: none;
   }
 }
+
+/* ============================================================================
+   数据库编辑器（敌人 / 技能 / 职业）
+   ========================================================================== */
+.database-editor__layout {
+  display: flex;
+  gap: 12px;
+  min-height: 0;
+  height: calc(100% - 8px);
+}
+
+.database-editor__rail {
+  display: flex;
+  flex: 0 0 230px;
+  flex-direction: column;
+  min-height: 0;
+  padding-right: 12px;
+  border-right: 1px solid var(--cheat-divider);
+}
+
+.database-editor__list {
+  flex: 1 1 auto;
+  min-height: 0;
+  max-height: 420px;
+  margin-top: 8px;
+  overflow-y: auto;
+}
+
+.database-editor__choice {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  margin: 0 0 3px;
+  padding: 6px 8px;
+  border: 1px solid transparent;
+  border-radius: var(--cheat-radius-sm);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.database-editor__choice:hover {
+  background: var(--cheat-hover);
+}
+
+.database-editor__choice:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-primary));
+  outline-offset: 1px;
+}
+
+.database-editor__choice.is-selected {
+  border-color: rgba(var(--v-theme-primary), 0.42);
+  background: var(--cheat-accent-soft);
+}
+
+.database-editor__choice-name {
+  overflow: hidden;
+  font-size: 12px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.database-editor__choice small {
+  margin-top: 1px;
+  color: var(--cheat-text-tertiary);
+  font-size: 10px;
+}
+
+.database-editor__edited {
+  margin-left: 4px;
+  color: rgb(var(--v-theme-warning));
+}
+
+.database-editor__inspector {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.database-editor__heading {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--cheat-divider);
+}
+
+.database-editor__heading-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.database-editor__apply {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 4px;
+}
+
+.database-editor__level {
+  max-width: 220px;
+  margin-bottom: 4px;
+}
+
+.database-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.database-row {
+  padding: 6px 8px 2px;
+  border: 1px solid var(--cheat-divider);
+  border-radius: var(--cheat-radius-sm);
+  background: var(--cheat-surface-soft);
+}
+
+.database-row__head {
+  display: flex;
+  align-items: center;
+  margin-bottom: 2px;
+}
+
+.database-row__index {
+  color: var(--cheat-text-tertiary);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+@media (max-width: 820px) {
+  .database-editor__layout {
+    flex-direction: column;
+    height: auto;
+  }
+
+  .database-editor__rail {
+    flex-basis: auto;
+    max-height: 220px;
+    padding-right: 0;
+    padding-bottom: 8px;
+    border-right: 0;
+    border-bottom: 1px solid var(--cheat-divider);
+  }
+}

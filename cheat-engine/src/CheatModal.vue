@@ -109,7 +109,11 @@
                  js/GameDataWatcher.js 与各面板的 activated/deactivated 实现。 -->
         <panel-error-boundary :panel-name="modelValue">
           <keep-alive :max="8">
-            <component :is="modelValue"></component>
+            <component
+              :is="activePanelComponent"
+              :key="modelValue"
+              v-bind="activePanelProps"
+            ></component>
           </keep-alive>
         </panel-error-boundary>
       </div>
@@ -135,6 +139,12 @@ import PanelErrorBoundary from "./components/PanelErrorBoundary.vue";
 // 面板按需加载：启动时只解析窗口骨架、导航和当前面板，避免把全部面板
 // （以及它们依赖的地图 / 存档 / 事件分析模块）都塞进首屏模块图。
 const asyncPanel = (loader: () => Promise<any>) => defineAsyncComponent(loader);
+
+const DATABASE_EDITOR_KINDS: Record<string, string> = {
+  "enemy-database-panel": "enemy",
+  "skill-database-panel": "skill",
+  "class-database-panel": "class",
+};
 
 function isStandaloneWindow() {
   return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
@@ -219,6 +229,9 @@ export default defineComponent({
     MessageLogPanel: asyncPanel(() => import("./panels/MessageLogPanel.vue")),
     EventAnalyzerPanel: asyncPanel(
       () => import("./panels/EventAnalyzerPanel.vue"),
+    ),
+    DatabaseEditorPanel: asyncPanel(
+      () => import("./panels/DatabaseEditorPanel.vue"),
     ),
     WatcherPanel: asyncPanel(() => import("./panels/WatcherPanel.vue")),
     UtilityPanel: asyncPanel(() => import("./panels/UtilityPanel.vue")),
@@ -325,6 +338,21 @@ export default defineComponent({
           name: t("nav.skill"),
           icon: "mdi-lightning-bolt",
           component: "skill-setting-panel",
+        },
+        {
+          name: t("nav.enemyDatabase"),
+          icon: "mdi-skull-outline",
+          component: "enemy-database-panel",
+        },
+        {
+          name: t("nav.skillDatabase"),
+          icon: "mdi-auto-fix",
+          component: "skill-database-panel",
+        },
+        {
+          name: t("nav.classDatabase"),
+          icon: "mdi-school",
+          component: "class-database-panel",
         },
         {
           name: t("nav.variable"),
@@ -453,6 +481,18 @@ export default defineComponent({
         ret[item.component] = item;
       });
       return ret;
+    },
+
+    activePanelComponent() {
+      return DATABASE_EDITOR_KINDS[this.modelValue]
+        ? "DatabaseEditorPanel"
+        : this.modelValue;
+    },
+
+    activePanelProps() {
+      const kind = DATABASE_EDITOR_KINDS[this.modelValue];
+
+      return kind ? { kind } : {};
     },
   },
 

@@ -6,6 +6,7 @@
 import { readTraitRows } from "./TraitSummary.js";
 import type { ProfileTraitRow } from "./TraitSummary.js";
 import { t } from "../strings.js";
+import { getGameWindow } from "../message/MessageLogRuntime.js";
 
 const DEFAULT_PARAMS = ["MHP", "MMP", "ATK", "DEF", "MAT", "MDF", "AGI", "LUK"];
 
@@ -53,7 +54,9 @@ export type EnemyProfile = {
 
 function globalScope(): any {
   try {
-    return typeof window !== "undefined" ? window : globalThis;
+    return (
+      getGameWindow() || (typeof window !== "undefined" ? window : globalThis)
+    );
   } catch (error: any) {
     return globalThis;
   }

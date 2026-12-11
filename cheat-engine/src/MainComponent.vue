@@ -34,6 +34,7 @@ import {
 } from "./init/customize_functions.js";
 import { isCheatUiTarget, setGameInputBlocked } from "./js/ClickGuard.js";
 import { installGameDataHooks } from "./js/GameDataState.js";
+import { installDatabaseOverrides } from "./js/database/DatabaseOverrides.js";
 import { loadPanelState, savePanelState } from "./js/PanelState.js";
 import { Key } from "./js/KeyCodes.js";
 import * as CheatWindowPopout from "./js/CheatWindowPopout.js";
@@ -138,6 +139,7 @@ export default defineComponent({
       if (!isPreview()) {
         customizeRPGMakerFunctions();
         installGameDataHooks();
+        installDatabaseOverrides();
       }
 
       installMessageHistory(window);

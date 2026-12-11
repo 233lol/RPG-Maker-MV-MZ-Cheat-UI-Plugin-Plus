@@ -5,6 +5,7 @@
 // 预览页、插件改写的记录和缺失的系统表都不会让档案打不开。
 
 import { t } from "../strings.js";
+import { getGameWindow } from "../message/MessageLogRuntime.js";
 import type { TranslationKey } from "../strings.js";
 
 export type ProfileTraitIcon = {
@@ -133,7 +134,9 @@ const TRAIT_GROUPS: Array<{
 
 function globalScope(): any {
   try {
-    return typeof window !== "undefined" ? window : globalThis;
+    return (
+      getGameWindow() || (typeof window !== "undefined" ? window : globalThis)
+    );
   } catch (error: any) {
     return globalThis;
   }

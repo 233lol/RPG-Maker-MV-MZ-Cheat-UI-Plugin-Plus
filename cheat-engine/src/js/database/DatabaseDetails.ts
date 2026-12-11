@@ -72,7 +72,23 @@ const SLOT_TYPES = [
   "database.slotType.doubleAttack",
 ] as const;
 
-const TRAIT_LABEL_KEYS: Record<number, TranslationKey> = {
+export const EFFECT_LABEL_KEYS: Record<number, TranslationKey> = {
+  11: "database.effect.recoverHp",
+  12: "database.effect.recoverMp",
+  13: "database.effect.gainTp",
+  21: "database.effect.addState",
+  22: "database.effect.removeState",
+  31: "database.effect.addBuff",
+  32: "database.effect.addDebuff",
+  33: "database.effect.removeBuff",
+  34: "database.effect.removeDebuff",
+  41: "database.effect.special",
+  42: "database.effect.growParam",
+  43: "database.effect.learnSkill",
+  44: "database.effect.commonEvent",
+};
+
+export const TRAIT_LABEL_KEYS: Record<number, TranslationKey> = {
   11: "database.trait.elementRate",
   12: "database.trait.debuffRate",
   13: "database.trait.stateRate",
@@ -100,23 +116,26 @@ const TRAIT_LABEL_KEYS: Record<number, TranslationKey> = {
   64: "database.trait.partyAbility",
 };
 
-const EFFECT_LABEL_KEYS: Record<number, TranslationKey> = {
-  11: "database.effect.recoverHp",
-  12: "database.effect.recoverMp",
-  13: "database.effect.gainTp",
-  21: "database.effect.addState",
-  22: "database.effect.removeState",
-  31: "database.effect.addBuff",
-  32: "database.effect.addDebuff",
-  33: "database.effect.removeBuff",
-  34: "database.effect.removeDebuff",
-  41: "database.effect.special",
-  42: "database.effect.growParam",
-  43: "database.effect.learnSkill",
-  44: "database.effect.commonEvent",
-};
-
 const RATE_TRAIT_CODES = new Set([11, 12, 13, 21, 22, 23, 32, 61]);
+
+export function traitLabel(code: number): string {
+  const key = TRAIT_LABEL_KEYS[code];
+
+  return key ? t(key) : t("database.trait.unknown", { code });
+}
+
+export function effectLabel(code: number): string {
+  const key = EFFECT_LABEL_KEYS[code];
+
+  return key ? t(key) : t("database.effect.unknown", { code });
+}
+
+export const TRAIT_CODES = Object.keys(TRAIT_LABEL_KEYS)
+  .map(Number)
+  .sort((a, b) => a - b);
+export const EFFECT_CODES = Object.keys(EFFECT_LABEL_KEYS)
+  .map(Number)
+  .sort((a, b) => a - b);
 
 function dataList(game: any, key: string): any[] {
   const list = game && game[key];
@@ -233,9 +252,7 @@ export function formatTrait(game: any, row: any): string {
   const code = Number(row && row.code);
   const dataId = Number(row && row.dataId) || 0;
   const value = Number(row && row.value);
-  const label = TRAIT_LABEL_KEYS[code]
-    ? t(TRAIT_LABEL_KEYS[code])
-    : t("database.trait.unknown", { code });
+  const label = traitLabel(code);
   const target = traitTarget(game, code, dataId);
   const shown = RATE_TRAIT_CODES.has(code)
     ? formatPercent(Number.isFinite(value) ? value : 0)
@@ -295,9 +312,7 @@ function effectDetails(game: any, code: number, row: any): string {
  */
 export function formatEffect(game: any, row: any): string {
   const code = Number(row && row.code);
-  const label = EFFECT_LABEL_KEYS[code]
-    ? t(EFFECT_LABEL_KEYS[code])
-    : t("database.effect.unknown", { code });
+  const label = effectLabel(code);
 
   return `${label}: ${effectDetails(game, code, row)}`;
 }
