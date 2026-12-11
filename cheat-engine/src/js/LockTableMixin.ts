@@ -10,6 +10,7 @@
 //   writeValue(id, value) 写回游戏
 //   normalizeValue(value) 展示 / 存锁定表前的归一化（变量需要 markRaw）
 import { LOCK_FILTER_ALL } from "./LockFilter.js";
+import { FavoriteService } from "./FavoriteService.js";
 import { LockService } from "./LockService.js";
 import { tablePanelMixin } from "./TablePanelMixin.js";
 import { t } from "./strings.js";
@@ -151,6 +152,7 @@ export const lockTableMixin = {
           id,
           name,
           value: current,
+          favorite: FavoriteService.has(this.lockKind, id),
           lockEnabled: savedLock ? savedLock.lockEnabled : false,
           lockValue: savedLock ? savedLock.lockValue : current,
         };
@@ -242,6 +244,14 @@ export const lockTableMixin = {
       }
 
       this.writePersistedLocks();
+    },
+
+    toggleFavorite(item) {
+      if (!item || !Number.isInteger(item.id) || item.id <= 0) {
+        return;
+      }
+
+      item.favorite = FavoriteService.toggle(this.lockKind, item.id);
     },
 
     toggleAllFilteredLocks() {

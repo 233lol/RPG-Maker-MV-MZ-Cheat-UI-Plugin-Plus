@@ -1403,7 +1403,7 @@ test("设置类面板 data / created / panelStateId 默认值", () => {
     SwitchSettingPanel.computed.tableHeaders
       .call(switches)
       .map((header) => header.key),
-    ["name", "value", "lock"],
+    ["name", "value", "favorite", "lock"],
   );
   assert.equal(SwitchSettingPanel.computed.panelStateId.call({}), "switches");
   assert.deepEqual(
@@ -1417,7 +1417,7 @@ test("设置类面板 data / created / panelStateId 默认值", () => {
     VariableSettingPanel.computed.tableHeaders
       .call(variables)
       .map((header) => header.key),
-    ["name", "value", "lock"],
+    ["name", "value", "favorite", "lock"],
   );
   assert.deepEqual(variables.jsonDialog, {
     show: false,

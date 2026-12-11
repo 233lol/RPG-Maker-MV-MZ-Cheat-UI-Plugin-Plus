@@ -91,6 +91,23 @@
           }}</v-icon>
         </v-btn>
       </template>
+      <template #item.favorite="{ item }">
+        <v-btn
+          icon
+          size="x-small"
+          variant="text"
+          :color="item.favorite ? 'warning' : 'grey'"
+          :title="
+            item.favorite ? t('common.favoriteRemove') : t('common.favoriteAdd')
+          "
+          :aria-label="
+            item.favorite ? t('common.favoriteRemove') : t('common.favoriteAdd')
+          "
+          @click.stop="toggleFavorite(item)"
+        >
+          <v-icon>{{ item.favorite ? "mdi-star" : "mdi-star-outline" }}</v-icon>
+        </v-btn>
+      </template>
       <template #bottom>
         <pagination-footer
           v-model:page="pagination.page"
@@ -114,6 +131,7 @@ import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
 import { ConfirmDialog } from "../js/DialogHelper.js";
+import { sortRowsByFavorite } from "../js/FavoriteService.js";
 import { lockTableMixin } from "../js/LockTableMixin.js";
 import { isSwitchesReady, requireSwitchesReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -159,6 +177,12 @@ export default defineComponent({
           key: "value",
         },
         {
+          title: t("common.favorite"),
+          key: "favorite",
+          sortable: false,
+          width: 44,
+        },
+        {
           title: t("switch.lock"),
           key: "lock",
           sortable: false,
@@ -173,12 +197,14 @@ export default defineComponent({
     },
 
     filteredTableItems(): any[] {
-      return this.tableItems.filter(
-        (item) =>
-          item.id !== 0 &&
-          !(this.excludeNameless && !item.name) &&
-          matchesLockFilter(this.lockFilter, item.lockEnabled) &&
-          matchesKeyword(this.search, item.name),
+      return sortRowsByFavorite(
+        this.tableItems.filter(
+          (item) =>
+            item.id !== 0 &&
+            !(this.excludeNameless && !item.name) &&
+            matchesLockFilter(this.lockFilter, item.lockEnabled) &&
+            matchesKeyword(this.search, item.name),
+        ),
       );
     },
 

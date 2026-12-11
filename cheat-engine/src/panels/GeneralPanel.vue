@@ -34,15 +34,31 @@
     </section-card>
 
     <section-card :title="t('common.sectionOptions')" icon="mdi-tune">
-      <v-text-field
-        v-model="gold"
-        :label="t('general.gold')"
-        hide-details
-        @change="onGoldChange"
-        @focus="$event.target.select()"
-        @keydown.stop
-      >
-      </v-text-field>
+      <div class="d-flex align-center" style="gap: 8px">
+        <v-text-field
+          v-model="gold"
+          :label="t('general.gold')"
+          hide-details
+          class="flex-grow-1"
+          @change="onGoldChange"
+          @focus="$event.target.select()"
+          @keydown.stop
+        >
+        </v-text-field>
+        <v-btn
+          icon
+          size="small"
+          variant="text"
+          :color="goldLock ? 'warning' : 'grey'"
+          :title="goldLock ? t('general.goldUnlock') : t('general.goldLock')"
+          :aria-label="
+            goldLock ? t('general.goldUnlock') : t('general.goldLock')
+          "
+          @click="toggleGoldLock"
+        >
+          <v-icon>{{ goldLock ? "mdi-lock" : "mdi-lock-open-variant" }}</v-icon>
+        </v-btn>
+      </div>
 
       <div class="mt-3">
         <v-slider
@@ -389,6 +405,7 @@ import SectionCard from "../components/SectionCard.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { generalPanelToolsMethods } from "../js/general-panel-tools.js";
 import * as MouseTeleport from "../js/MouseTeleport.js";
+import { LockService } from "../js/LockService.js";
 import interpretCodes from "../js/eventCodes.js";
 import { writeGold } from "../js/game-system/stats.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -437,6 +454,7 @@ export default defineComponent({
       noClip: false,
       mouseTeleport: false,
       gold: 0,
+      goldLock: false,
       speed: 0,
       fixSpeed: false,
 
@@ -513,7 +531,13 @@ export default defineComponent({
       this.mouseTeleport = MouseTeleport.isMouseTeleportEnabled();
       this.speed = $gamePlayer ? $gamePlayer.moveSpeed() : 4;
       this.fixSpeed = SpeedCheat.isFixed();
-      this.gold = $gameParty ? $gameParty._gold : 0;
+      const goldLock = LockService.getGoldLock();
+      this.goldLock = !!goldLock;
+      this.gold = goldLock
+        ? goldLock.lockValue
+        : $gameParty
+          ? $gameParty._gold
+          : 0;
 
       this.gameSpeed = GameSpeedCheat.getRate();
       const gameSpeedSceneOption = GameSpeedCheat.getSceneOption();
@@ -550,6 +574,23 @@ export default defineComponent({
       this.onSpeedChange();
     },
 
+    toggleGoldLock() {
+      if (this.goldLock) {
+        LockService.setGoldLock(null);
+        this.goldLock = false;
+        Alert.info(t("general.goldUnlocked"));
+        this.initializeVariables();
+        return;
+      }
+
+      const value = Math.max(0, Math.floor(Number(this.gold) || 0));
+
+      LockService.setGoldLock({ lockEnabled: true, lockValue: value });
+      this.goldLock = true;
+      Alert.success(t("general.goldLocked", { value }));
+      this.initializeVariables();
+    },
+
     onGoldChange() {
       const value = Number(this.gold);
 
@@ -582,6 +623,10 @@ export default defineComponent({
             message: result.message || "",
           }),
         );
+      }
+
+      if (this.goldLock) {
+        LockService.setGoldLock({ lockEnabled: true, lockValue: value });
       }
 
       this.initializeVariables();

@@ -24,6 +24,7 @@ function resetLocks() {
   LockService.setSwitchLocks({});
   LockService.setVariableLocks({});
   LockService.setItemLocks({});
+  LockService.setGoldLock(null);
   delete globalThis.$gameSwitches;
   delete globalThis.$gameVariables;
   delete globalThis.$gameParty;
@@ -575,4 +576,38 @@ test("LockService：applyAllLocks 同时应用开关 / 变量 / 物品", () => {
 
   assert.deepEqual(calls, ["s1", "v2"]);
   assert.equal(amounts.item, 2);
+});
+
+test("LockService：金币锁定写入当前 / 目标值，并参与定时器调度", () => {
+  globalThis.$gameParty = { _gold: 10 };
+
+  LockService.setGoldLock({ lockEnabled: true, lockValue: 500.8 });
+
+  assert.deepEqual(LockService.getGoldLock(), {
+    lockEnabled: true,
+    lockValue: 500,
+  });
+  assert.equal(globalThis.$gameParty._gold, 500);
+  assert.equal(LockService.hasAnyLock(), true);
+  assert.equal(timers.size, 1);
+
+  globalThis.$gameParty._gold = 20;
+  assert.equal(LockService.applyGoldLock(), true);
+  assert.equal(globalThis.$gameParty._gold, 500);
+  assert.equal(LockService.applyGoldLock(), false);
+
+  LockService.setGoldLock({ lockEnabled: false, lockValue: 1 });
+  assert.equal(LockService.getGoldLock(), null);
+  assert.equal(LockService.hasAnyLock(), false);
+  assert.equal(timers.size, 0);
+
+  // 非法目标不会写入
+  LockService.setGoldLock({ lockEnabled: true, lockValue: -1 });
+  assert.equal(LockService.getGoldLock(), null);
+});
+
+test("LockService：没有 $gameParty 时金币锁定安全返回", () => {
+  delete globalThis.$gameParty;
+  LockService.setGoldLock({ lockEnabled: true, lockValue: 99 });
+  assert.equal(LockService.applyGoldLock(), false);
 });

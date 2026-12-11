@@ -23,6 +23,22 @@ type LockEntry = { lockEnabled: boolean; lockValue: any };
 
 type ItemLockEntry = { lockEnabled: true; lockValue: number };
 
+type GoldLockEntry = { lockEnabled: true; lockValue: number };
+
+function sanitizeGoldLock(raw: any): GoldLockEntry | null {
+  if (!raw || typeof raw !== "object" || !raw.lockEnabled) {
+    return null;
+  }
+
+  const value = Math.floor(Number(raw.lockValue));
+
+  if (!Number.isFinite(value) || value < 0) {
+    return null;
+  }
+
+  return { lockEnabled: true, lockValue: value };
+}
+
 function cloneValue(value) {
   if (value === null || typeof value !== "object") {
     return value;
@@ -208,9 +224,11 @@ export class LockService {
   declare static switchStorage: KeyValueStorage;
   declare static variableStorage: KeyValueStorage;
   declare static itemStorage: KeyValueStorage;
+  declare static goldStorage: KeyValueStorage;
   declare static switchLocks: Record<number, LockEntry>;
   declare static variableLocks: Record<number, LockEntry>;
   declare static itemLocks: Record<string, ItemLockEntry>;
+  declare static goldLock: GoldLockEntry | null;
   declare static timer: number | null;
 
   static ensureLoaded() {
@@ -228,9 +246,13 @@ export class LockService {
     this.itemStorage = new KeyValueStorage(
       getCheatSettingsPath("item-locks.json"),
     );
+    this.goldStorage = new KeyValueStorage(
+      getCheatSettingsPath("gold-lock.json"),
+    );
     this.switchLocks = sanitizeLocks(this.readStorage(this.switchStorage));
     this.variableLocks = sanitizeLocks(this.readStorage(this.variableStorage));
     this.itemLocks = sanitizeItemLocks(this.readStorage(this.itemStorage));
+    this.goldLock = sanitizeGoldLock(this.readStorage(this.goldStorage));
     this.schedule();
 
     return this;
@@ -274,6 +296,27 @@ export class LockService {
     return this.itemLocks;
   }
 
+  static getGoldLock(): GoldLockEntry | null {
+    this.ensureLoaded();
+    return this.goldLock ? { ...this.goldLock } : null;
+  }
+
+  static setGoldLock(lock: any): GoldLockEntry | null {
+    this.ensureLoaded();
+    this.goldLock = sanitizeGoldLock(lock);
+
+    try {
+      this.goldStorage.setItem("data", JSON.stringify(this.goldLock || {}));
+    } catch (error: any) {
+      console.warn("[cheat plugin] 写入金币锁定设置失败", error);
+    }
+
+    this.schedule();
+    this.applyGoldLock();
+
+    return this.getGoldLock();
+  }
+
   // 面板用完整表数据重建锁定表，一次写入磁盘。
   static setSwitchLocks(locks) {
     this.ensureLoaded();
@@ -314,7 +357,8 @@ export class LockService {
     return (
       Object.values(this.switchLocks).some((lock) => lock.lockEnabled) ||
       Object.values(this.variableLocks).some((lock) => lock.lockEnabled) ||
-      Object.values(this.itemLocks).some((lock) => lock.lockEnabled)
+      Object.values(this.itemLocks).some((lock) => lock.lockEnabled) ||
+      !!this.goldLock
     );
   }
 
@@ -369,6 +413,30 @@ export class LockService {
     this.applySwitchLocks();
     this.applyVariableLocks();
     this.applyItemLocks();
+    this.applyGoldLock();
+  }
+
+  static applyGoldLock(): boolean {
+    this.ensureLoaded();
+
+    if (!this.goldLock || typeof $gameParty === "undefined" || !$gameParty) {
+      return false;
+    }
+
+    const target = this.goldLock.lockValue;
+    const current = Number($gameParty._gold);
+
+    if (current === target) {
+      return false;
+    }
+
+    try {
+      $gameParty._gold = target;
+      return true;
+    } catch (error: any) {
+      console.warn("[cheat plugin] 应用金币锁定失败", error);
+      return false;
+    }
   }
 
   static applySwitchLocks() {

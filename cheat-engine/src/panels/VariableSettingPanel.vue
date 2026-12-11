@@ -97,6 +97,23 @@
           }}</v-icon>
         </v-btn>
       </template>
+      <template #item.favorite="{ item }">
+        <v-btn
+          icon
+          size="x-small"
+          variant="text"
+          :color="item.favorite ? 'warning' : 'grey'"
+          :title="
+            item.favorite ? t('common.favoriteRemove') : t('common.favoriteAdd')
+          "
+          :aria-label="
+            item.favorite ? t('common.favoriteRemove') : t('common.favoriteAdd')
+          "
+          @click.stop="toggleFavorite(item)"
+        >
+          <v-icon>{{ item.favorite ? "mdi-star" : "mdi-star-outline" }}</v-icon>
+        </v-btn>
+      </template>
       <template #bottom>
         <pagination-footer
           v-model:page="pagination.page"
@@ -156,6 +173,7 @@ import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
 import { lockTableMixin } from "../js/LockTableMixin.js";
+import { sortRowsByFavorite } from "../js/FavoriteService.js";
 import { isVariablesReady, requireVariablesReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { matchesLockFilter } from "../js/LockFilter.js";
@@ -207,6 +225,12 @@ export default defineComponent({
           key: "value",
         },
         {
+          title: t("common.favorite"),
+          key: "favorite",
+          sortable: false,
+          width: 44,
+        },
+        {
           title: t("variable.lock"),
           key: "lock",
           sortable: false,
@@ -224,27 +248,29 @@ export default defineComponent({
       const search = this.search;
       const hasSearch = String(search ?? "").trim().length > 0;
 
-      return this.tableItems.filter((item) => {
-        if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
-          return false;
-        }
+      return sortRowsByFavorite(
+        this.tableItems.filter((item) => {
+          if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
+            return false;
+          }
 
-        if (this.excludeNameless && !item.name) {
-          return false;
-        }
+          if (this.excludeNameless && !item.name) {
+            return false;
+          }
 
-        if (!hasSearch) {
-          return true;
-        }
+          if (!hasSearch) {
+            return true;
+          }
 
-        // 复杂变量要 JSON.stringify 才能搜索。没有搜索词时不要为每一行
-        // 都序列化一遍，否则面板一刷新就白白遍历所有对象变量。
-        return matchesKeyword(
-          search,
-          item.name,
-          this.formatValueForSearch(item.value),
-        );
-      });
+          // 复杂变量要 JSON.stringify 才能搜索。没有搜索词时不要为每一行
+          // 都序列化一遍，否则面板一刷新就白白遍历所有对象变量。
+          return matchesKeyword(
+            search,
+            item.name,
+            this.formatValueForSearch(item.value),
+          );
+        }),
+      );
     },
   },
 
