@@ -82,6 +82,9 @@ test("createItemDatabasePanel：工厂组件初始化数据并转换表格行", 
   assert.deepEqual(panel.convertToTableData(source[0]), {
     name: "Potion",
     desc: "Heals 50 HP",
+    price: 0,
+    effects: "",
+    params: "",
   });
 
   // 数据源为空 / undefined 时退回空数组
@@ -210,6 +213,9 @@ test("物品 / 武器 / 防具面板：各自读取对应的数据库", () => {
     assert.deepEqual(panel.convertToTableData(panel.items[0]), {
       name,
       desc: description,
+      price: 0,
+      effects: "",
+      params: "",
     });
   }
 });

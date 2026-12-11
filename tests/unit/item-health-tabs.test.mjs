@@ -247,6 +247,31 @@ test("ItemTableTab：panelStateId 区分不同物品类型", () => {
   );
 });
 
+test("ItemTableTab.tableHeaders：价格 / 效果 / 参数列可独立开关", () => {
+  const headers = [
+    { key: "name" },
+    { key: "desc" },
+    { key: "price" },
+    { key: "effects" },
+    { key: "params" },
+  ];
+  const panel = makeItemPanel({ headers });
+
+  assert.deepEqual(
+    panel.tableHeaders.map((header) => header.key),
+    ["name", "desc", "amount", "lock"],
+  );
+
+  panel.showPrice = true;
+  panel.showEffects = true;
+  panel.showParams = true;
+
+  assert.deepEqual(
+    panel.tableHeaders.map((header) => header.key),
+    ["name", "desc", "price", "effects", "params", "amount", "lock"],
+  );
+});
+
 test("ItemTableTab.initializeVariables：队伍未就绪时只准备表头", () => {
   const panel = makeItemPanel();
 

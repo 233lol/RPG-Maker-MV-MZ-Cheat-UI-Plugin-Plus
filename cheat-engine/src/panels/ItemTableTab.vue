@@ -57,6 +57,27 @@
         @keydown.stop
       >
       </v-select>
+      <v-checkbox
+        v-model="showPrice"
+        density="compact"
+        hide-details
+        :label="t('items.showPrice')"
+      >
+      </v-checkbox>
+      <v-checkbox
+        v-model="showEffects"
+        density="compact"
+        hide-details
+        :label="t('items.showEffects')"
+      >
+      </v-checkbox>
+      <v-checkbox
+        v-model="showParams"
+        density="compact"
+        hide-details
+        :label="t('items.showParams')"
+      >
+      </v-checkbox>
     </div>
 
     <v-data-table
@@ -148,6 +169,9 @@ type ItemKind = "item" | "weapon" | "armor";
 type ItemTableData = {
   excludeNameless: boolean;
   onlyOwnedItems: boolean;
+  showPrice: boolean;
+  showEffects: boolean;
+  showParams: boolean;
   lockFilter: string;
   typeFilter: string;
   tableItems: any[];
@@ -178,6 +202,9 @@ export default defineComponent({
     return {
       excludeNameless: true,
       onlyOwnedItems: false,
+      showPrice: false,
+      showEffects: false,
+      showParams: false,
       lockFilter: LOCK_FILTER_ALL,
       typeFilter: ITEM_TYPE_ALL,
       tableItems: [] as any[],
@@ -186,6 +213,9 @@ export default defineComponent({
       panelStateExtraKeys: [
         "excludeNameless",
         "onlyOwnedItems",
+        "showPrice",
+        "showEffects",
+        "showParams",
         "lockFilter",
         "typeFilter",
       ],
@@ -246,8 +276,14 @@ export default defineComponent({
 
   computed: {
     tableHeaders() {
+      const hidden = new Set<string>();
+
+      if (!this.showPrice) hidden.add("price");
+      if (!this.showEffects) hidden.add("effects");
+      if (!this.showParams) hidden.add("params");
+
       return [
-        ...this.headers,
+        ...this.headers.filter((header: any) => !hidden.has(header.key)),
         {
           title: t("items.amount"),
           key: "amount",
