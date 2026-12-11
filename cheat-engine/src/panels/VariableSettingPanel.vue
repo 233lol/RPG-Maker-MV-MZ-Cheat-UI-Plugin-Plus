@@ -39,6 +39,16 @@
         :label="t('variable.hideNameless')"
       >
       </v-checkbox>
+      <v-select
+        v-model="valueFilter"
+        :items="valueFilterOptions"
+        item-title="title"
+        item-value="value"
+        :label="t('variable.valueFilter')"
+        hide-details
+        class="variable-value-filter"
+      >
+      </v-select>
     </div>
 
     <v-data-table
@@ -197,6 +207,8 @@ export default defineComponent({
   data() {
     return {
       lockKind: "variable",
+      valueFilter: "all",
+      panelStateExtraKeys: ["excludeNameless", "lockFilter", "valueFilter"],
       // 变量最多 5000 个，去掉「全部」避免一次渲染全部行。
       allItemsPerPageOption: false,
       jsonDialog: {
@@ -244,6 +256,15 @@ export default defineComponent({
       return this.names;
     },
 
+    valueFilterOptions() {
+      return [
+        { title: t("variable.valueFilterAll"), value: "all" },
+        { title: t("variable.valueFilterPositive"), value: "positive" },
+        { title: t("variable.valueFilterNegative"), value: "negative" },
+        { title: t("variable.valueFilterZero"), value: "zero" },
+      ];
+    },
+
     filteredTableItems(): any[] {
       const search = this.search;
       const hasSearch = String(search ?? "").trim().length > 0;
@@ -255,6 +276,10 @@ export default defineComponent({
           }
 
           if (this.excludeNameless && !item.name) {
+            return false;
+          }
+
+          if (!this.matchesValueFilter(item.value)) {
             return false;
           }
 
@@ -303,6 +328,24 @@ export default defineComponent({
 
     normalizeValue(value: any) {
       return this.markValueForDisplay(value);
+    },
+
+    matchesValueFilter(value: any) {
+      const filter = this.valueFilter || "all";
+
+      if (filter === "all") {
+        return true;
+      }
+
+      if (filter === "zero") {
+        return value === 0 || value === null || value === undefined;
+      }
+
+      if (typeof value !== "number" || !Number.isFinite(value)) {
+        return false;
+      }
+
+      return filter === "positive" ? value > 0 : value < 0;
     },
 
     /* ------------------------------ 面板操作 ------------------------------ */

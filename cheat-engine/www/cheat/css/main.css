@@ -1043,6 +1043,12 @@ body > .v-overlay__content {
   flex: 0 0 144px;
 }
 
+.variable-value-filter {
+  max-width: 150px;
+  min-width: 130px;
+  flex: 0 0 150px;
+}
+
 .message-log__font-size,
 .message-log__retention {
   max-width: 96px;

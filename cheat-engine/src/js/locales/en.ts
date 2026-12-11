@@ -267,6 +267,11 @@ export default {
   variable: {
     label: "variable",
     hideNameless: "Hide unnamed variables",
+    valueFilter: "Value filter",
+    valueFilterAll: "All values",
+    valueFilterPositive: "Positive",
+    valueFilterNegative: "Negative",
+    valueFilterZero: "Zero / unset",
     lockAll: "Lock all filtered variables",
     unlockAll: "Unlock all filtered variables",
     name: "Variable name",

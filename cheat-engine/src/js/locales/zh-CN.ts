@@ -266,6 +266,11 @@ export default {
   variable: {
     label: "变量",
     hideNameless: "隐藏无名变量",
+    valueFilter: "数值筛选",
+    valueFilterAll: "全部值",
+    valueFilterPositive: "正数",
+    valueFilterNegative: "负数",
+    valueFilterZero: "零 / 未设置",
     lockAll: "锁定所有过滤项",
     unlockAll: "解锁所有过滤项",
     name: "变量名",

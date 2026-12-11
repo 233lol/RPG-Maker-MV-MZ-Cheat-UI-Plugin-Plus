@@ -497,6 +497,34 @@ test("VariableSettingPanel.filteredTableItems：没有搜索词时不序列化�
   assert.equal(calls, 2);
 });
 
+test("VariableSettingPanel：数值类型筛选正数 / 负数 / 零", () => {
+  const panel = makeVariablePanel({
+    tableItems: [
+      { id: 1, name: "A", value: 5 },
+      { id: 2, name: "B", value: -2 },
+      { id: 3, name: "C", value: 0 },
+      { id: 4, name: "D", value: null },
+      { id: 5, name: "E", value: "text" },
+    ],
+  });
+
+  const ids = () =>
+    VariableSettingPanel.computed.filteredTableItems
+      .call(panel)
+      .map((item) => item.id);
+
+  assert.deepEqual(ids(), [1, 2, 3, 4, 5]);
+
+  panel.valueFilter = "positive";
+  assert.deepEqual(ids(), [1]);
+
+  panel.valueFilter = "negative";
+  assert.deepEqual(ids(), [2]);
+
+  panel.valueFilter = "zero";
+  assert.deepEqual(ids(), [3, 4]);
+});
+
 test("VariableSettingPanel.filteredTableItems：按名称 / 值搜索并隐藏无名项", () => {
   const panel = makeVariablePanel({
     tableItems: [

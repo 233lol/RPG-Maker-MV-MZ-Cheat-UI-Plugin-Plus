@@ -267,6 +267,11 @@ export default {
   variable: {
     label: "変数",
     hideNameless: "名前のない変数を隠す",
+    valueFilter: "値の絞り込み",
+    valueFilterAll: "すべての値",
+    valueFilterPositive: "正の数",
+    valueFilterNegative: "負の数",
+    valueFilterZero: "ゼロ / 未設定",
     lockAll: "絞り込んだ項目をすべてロック",
     unlockAll: "絞り込んだ項目のロックをすべて解除",
     name: "変数名",
