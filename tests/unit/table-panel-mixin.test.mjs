@@ -105,6 +105,25 @@ test("tablePanelMixin：去掉「全部」的面板把旧状态的 -1 回退到 
   assert.equal(panel.pagination.itemsPerPage, 50);
 });
 
+test("tablePanelMixin：恢复状态时收敛异常页码与页大小", () => {
+  const panel = makePanel();
+
+  table.applyPanelState.call(panel, {
+    pagination: { page: "bad", itemsPerPage: 999 },
+  });
+  assert.deepEqual(panel.pagination, { page: 1, itemsPerPage: 100 });
+
+  table.applyPanelState.call(panel, {
+    pagination: { page: 2.9, itemsPerPage: 0 },
+  });
+  assert.deepEqual(panel.pagination, { page: 2, itemsPerPage: 5 });
+
+  table.applyPanelState.call(panel, {
+    pagination: { page: 3, itemsPerPage: -1 },
+  });
+  assert.deepEqual(panel.pagination, { page: 3, itemsPerPage: -1 });
+});
+
 test("tablePanelMixin：totalCount / pageCount 的默认实现", () => {
   assert.equal(tableComputed.totalCount.call({}), 0);
   assert.equal(

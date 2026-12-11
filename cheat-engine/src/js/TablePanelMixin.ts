@@ -87,13 +87,23 @@ export const tablePanelMixin = {
       if (state.pagination && typeof state.pagination === "object") {
         this.pagination = { ...this.pagination, ...state.pagination };
 
-        // 旧版本可能把「全部」(-1) 存进了 panel-state.json。去掉该选项的大
-        // 表格在恢复状态时必须回退到普通页大小，否则 Vuetify 仍会渲染全部行。
-        if (
-          this.allItemsPerPageOption === false &&
-          normalizeItemsPerPage(this.pagination.itemsPerPage) <= 0
-        ) {
-          this.pagination.itemsPerPage = 20;
+        const rawPage = Number(this.pagination.page);
+        this.pagination.page =
+          Number.isFinite(rawPage) && rawPage >= 1 ? Math.floor(rawPage) : 1;
+
+        // panel-state.json 可能被旧版本 / 手工改成任意值。页大小按界面选项
+        // 收敛，避免 99999 让表格一次渲染全部行；「全部」(-1) 只在不提供
+        // 该选项的大表格里回退到 20，正常表格回退到 5。
+        const rawPerPage = Number(this.pagination.itemsPerPage);
+        const perPage = normalizeItemsPerPage(rawPerPage);
+
+        if (rawPerPage === -1 && this.allItemsPerPageOption !== false) {
+          this.pagination.itemsPerPage = -1;
+        } else if (perPage <= 0) {
+          this.pagination.itemsPerPage =
+            this.allItemsPerPageOption === false ? 20 : 5;
+        } else {
+          this.pagination.itemsPerPage = Math.min(perPage, 100);
         }
       }
 
