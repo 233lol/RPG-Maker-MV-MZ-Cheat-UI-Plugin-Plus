@@ -299,6 +299,7 @@ import SearchField from "../components/SearchField.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { isGameReady } from "../js/GameState.js";
+import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { t } from "../js/strings.js";
 import { EventDatabase } from "../js/event-analyzer/EventDatabase.js";
 import { SequenceTracer } from "../js/event-analyzer/SequenceTracer.js";
@@ -408,6 +409,8 @@ type EventAnalyzerData = {
 
 export default defineComponent({
   name: "EventAnalyzerPanel",
+
+  mixins: [gameDataWatcherMixin],
 
   components: { PanelHeader, SearchField },
 
@@ -566,6 +569,12 @@ export default defineComponent({
 
       this.refreshContext();
       this.refreshBrowse();
+
+      // 读档 / 新游戏后数据库和地图名都会换掉；保持当前选择，但用新数据
+      // 重新构建详情，避免继续显示上一局的事件内容。
+      if (this.hasSelection && this.selectedEventId) {
+        this.buildInspector();
+      }
     },
 
     refreshContext() {

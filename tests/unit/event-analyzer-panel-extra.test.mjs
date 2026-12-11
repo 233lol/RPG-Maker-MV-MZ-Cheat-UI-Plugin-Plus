@@ -297,6 +297,28 @@ test("EventAnalyzerPanel：data 默认值", () => {
   assert.equal(data.db, null);
 });
 
+test("EventAnalyzerPanel：reload 会用新数据重建当前选中的事件", () => {
+  const originalWindow = globalThis.window;
+  globalThis.window = makeGame();
+
+  try {
+    const panel = makePanel({
+      hasSelection: true,
+      selectedEventId: 1,
+      selectedMapId: 1,
+    });
+    let built = 0;
+    panel.buildInspector = () => {
+      built++;
+    };
+
+    panel.reload();
+    assert.equal(built, 1);
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
 test("EventAnalyzerPanel：reload 保留已有地图选择 / refreshContext 无数据", () => {
   const originalWindow = globalThis.window;
   globalThis.window = makeGame();
