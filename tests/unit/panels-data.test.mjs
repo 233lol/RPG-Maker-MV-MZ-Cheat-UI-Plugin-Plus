@@ -718,6 +718,8 @@ test("StatsSettingPanel.onLevelChange / onExpChange：合法值写回，非法�
 
   panel.onLevelChange({ ...item, level: "0" });
   panel.onLevelChange({ ...item, level: "bad" });
+  panel.onLevelChange({ ...item, level: "" });
+  panel.onLevelChange({ ...item, level: "   " });
   assert.equal(actor.level, 8);
 
   panel.onExpChange({ ...item, exp: "456" });
@@ -725,8 +727,9 @@ test("StatsSettingPanel.onLevelChange / onExpChange：合法值写回，非法�
 
   panel.onExpChange({ ...item, exp: "-1" });
   panel.onExpChange({ ...item, exp: "bad" });
+  panel.onExpChange({ ...item, exp: "" });
   assert.equal(actor.exp, 456);
-  assert.equal(refreshed, 6);
+  assert.equal(refreshed, 9);
 });
 
 test("StatsSettingPanel.onParamChange：写入扣除基础值 / 装备 / 成长的追加值", () => {
@@ -750,7 +753,18 @@ test("StatsSettingPanel.onParamChange：写入扣除基础值 / 装备 / 成长�
   item.param[1] = "bad";
   panel.onParamChange(item, 1);
   assert.equal(actor._paramPlus[1], 12);
-  assert.equal(refreshed, 2);
+
+  item.param[1] = "";
+  panel.onParamChange(item, 1);
+  assert.equal(actor._paramPlus[1], 12, "清空输入不应把能力值改成 0");
+
+  // 有 +100% Buff 时输入 20，应反算出 (20 / 2 - 5 - 2 - 1) = 2。
+  actor.paramBuffRate = () => 2;
+  item.param[1] = 20;
+  panel.onParamChange(item, 1);
+  assert.equal(actor._paramPlus[1], 2);
+
+  assert.equal(refreshed, 4);
 });
 
 test("StatsSettingPanel.onGodModeChange：切换无敌并刷新", () => {
@@ -1212,6 +1226,12 @@ test("HealthSettingPanel.onDetailChange：只写回有效 HP / MP / TP 并刷新
       hp: { hp: "bad" },
       mp: { mp: "bad" },
       tp: { tp: "bad" },
+    },
+    {
+      _member: member,
+      hp: { hp: "" },
+      mp: { mp: "   " },
+      tp: { tp: null },
     },
   ]);
 

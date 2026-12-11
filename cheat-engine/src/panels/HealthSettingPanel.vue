@@ -168,6 +168,7 @@ import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { getActiveStates, getAvailableStates } from "../js/actor/states.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
+import { clampNumber, parseNumberInput } from "../js/Tools.js";
 
 interface PartyStateRow {
   id: number | string;
@@ -180,9 +181,9 @@ interface PartyStateRow {
 
 interface HealthEditItem {
   _member?: any;
-  hp: { hp: any };
-  mp: { mp: any };
-  tp?: { tp: any };
+  hp: { hp: any; mhp?: any };
+  mp: { mp: any; mmp?: any };
+  tp?: { tp: any; maxTp?: any };
 }
 
 export default defineComponent({
@@ -308,17 +309,34 @@ export default defineComponent({
         const member = item._member;
         if (!member) continue;
 
-        const hp = Number(item.hp.hp);
-        const mp = Number(item.mp.mp);
-        const tp = Number(item.tp && item.tp.tp);
-        if (Number.isFinite(hp)) {
-          member.setHp(hp);
+        // 清空文本框时 Number("") 是 0；这里必须先识别空输入，否则会把
+        // 「清空 HP」当成「HP 设为 0」，直接把角色打倒。
+        const hp = parseNumberInput(item.hp && item.hp.hp);
+        const mp = parseNumberInput(item.mp && item.mp.mp);
+        const tp = parseNumberInput(item.tp && item.tp.tp);
+
+        if (hp !== null) {
+          const maxHp = parseNumberInput(item.hp && item.hp.mhp);
+          const next = clampNumber(hp, 0, maxHp === null ? Infinity : maxHp);
+          if (next !== Number(member.hp)) {
+            member.setHp(next);
+          }
         }
-        if (Number.isFinite(mp)) {
-          member.setMp(mp);
+
+        if (mp !== null) {
+          const maxMp = parseNumberInput(item.mp && item.mp.mmp);
+          const next = clampNumber(mp, 0, maxMp === null ? Infinity : maxMp);
+          if (next !== Number(member.mp)) {
+            member.setMp(next);
+          }
         }
-        if (Number.isFinite(tp) && typeof member.setTp === "function") {
-          member.setTp(tp);
+
+        if (tp !== null && typeof member.setTp === "function") {
+          const maxTp = parseNumberInput(item.tp && item.tp.maxTp);
+          const next = clampNumber(tp, 0, maxTp === null ? Infinity : maxTp);
+          if (next !== Number(member.tp)) {
+            member.setTp(next);
+          }
         }
       }
       this.initializeVariables();

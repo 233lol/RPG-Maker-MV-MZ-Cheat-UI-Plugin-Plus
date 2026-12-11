@@ -241,6 +241,7 @@ import { t } from "../js/strings.js";
 import { getClassOptions } from "../js/actor/actors.js";
 import { getEquipItem, getEquipmentRows } from "../js/actor/equipment.js";
 import { getActiveStates, getAvailableStates } from "../js/actor/states.js";
+import { parseNumberInput } from "../js/Tools.js";
 
 const SUB_TABS = ["attributes", "equipment", "states"];
 
@@ -436,8 +437,8 @@ export default defineComponent({
     onLevelChange(item: StatsActorRow) {
       if (!requirePartyReady(t("features.modifyLevel"))) return;
 
-      const level = Number(item.level);
-      if (Number.isFinite(level) && level >= 1) {
+      const level = parseNumberInput(item.level);
+      if (level !== null && Number.isInteger(level) && level >= 1) {
         item._actor.changeLevel(level, false);
       }
       this.initializeVariables();
@@ -446,8 +447,8 @@ export default defineComponent({
     onExpChange(item: StatsActorRow) {
       if (!requirePartyReady(t("features.modifyExp"))) return;
 
-      const exp = Number(item.exp);
-      if (Number.isFinite(exp) && exp >= 0) {
+      const exp = parseNumberInput(item.exp);
+      if (exp !== null && Number.isInteger(exp) && exp >= 0) {
         item._actor.changeExp(exp, false);
       }
       this.initializeVariables();
@@ -456,8 +457,8 @@ export default defineComponent({
     onParamChange(item: StatsActorRow, paramIndex: number) {
       if (!requirePartyReady(t("features.modifyParam"))) return;
 
-      const newVal = Number(item.param[paramIndex]);
-      if (!Number.isFinite(newVal)) {
+      const newVal = parseNumberInput(item.param[paramIndex]);
+      if (newVal === null) {
         this.initializeVariables();
         return;
       }
@@ -469,7 +470,15 @@ export default defineComponent({
       const equipBonus = item._actor
         .equips()
         .reduce((sum, eq) => sum + (eq ? eq.params[paramIndex] : 0), 0);
-      item._actor._paramPlus[paramIndex] = newVal - base - equipBonus - growth;
+      // 引擎显示的是 (base + paramPlus) * paramBuffRate；不除掉 Buff 倍率，
+      // 有增益/减益时输入 100 会变成 125 / 75，和用户输入不一致。
+      const buffRate =
+        typeof item._actor.paramBuffRate === "function"
+          ? Number(item._actor.paramBuffRate(paramIndex))
+          : 1;
+      const rate = Number.isFinite(buffRate) && buffRate > 0 ? buffRate : 1;
+      item._actor._paramPlus[paramIndex] =
+        newVal / rate - base - equipBonus - growth;
       this.initializeVariables();
     },
 
