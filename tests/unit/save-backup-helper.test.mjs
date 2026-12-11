@@ -596,6 +596,7 @@ test("SaveBackupCheat.updateGlobalInfoAfterRestore：MV / MZ 分支", async () =
   globalThis.Utils.RPGMAKER_NAME = "MZ";
   let mzInfo;
   globalThis.DataManager = {
+    _globalId: 7,
     _globalInfo: [],
     saveGlobalInfo: () => Promise.reject(new Error("write failed")),
   };
@@ -615,7 +616,29 @@ test("SaveBackupCheat.updateGlobalInfoAfterRestore：MV / MZ 分支", async () =
   assert.equal(mzInfo[1].title, "My Game");
   assert.equal(mzInfo[1].playtime, "00:00:30");
   assert.deepEqual(mzInfo[1].characters, []);
+  assert.equal(mzInfo[1].globalId, 7);
   assert.equal(warnings.length, 1);
+});
+
+test("SaveBackupCheat.updateGlobalInfoAfterRestore：MZ 缺索引时先 loadGlobalInfo", () => {
+  globalThis.Utils.RPGMAKER_NAME = "MZ";
+  globalThis.$dataSystem = { gameTitle: "My Game" };
+
+  const all = [];
+  globalThis.DataManager = {
+    _globalId: 11,
+    _globalInfo: null,
+    loadGlobalInfo() {
+      this._globalInfo = all;
+      return all;
+    },
+    saveGlobalInfo() {},
+  };
+
+  SaveBackupCheat.updateGlobalInfoAfterRestore(2, 99, saveText(2, 120));
+
+  assert.equal(globalThis.DataManager._globalInfo[2].globalId, 11);
+  assert.equal(globalThis.DataManager._globalInfo[2].title, "My Game");
 });
 
 test("SaveBackupCheat.copySaveFileToLocal：复制引擎存档到快照目录", () => {

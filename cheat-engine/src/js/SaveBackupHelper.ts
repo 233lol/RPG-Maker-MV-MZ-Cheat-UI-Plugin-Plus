@@ -1003,7 +1003,21 @@ export class SaveBackupCheat {
 
       // MZ：DataManager._globalInfo 是数组，savefileInfo(slot) 取条目
       if (this.isMZ()) {
-        const all = DataManager._globalInfo;
+        let all = DataManager._globalInfo;
+
+        // 面板可能在全局索引加载前调用；MZ 的 loadGlobalInfo() 会填充
+        // DataManager._globalInfo 并返回数组。
+        if (
+          !Array.isArray(all) &&
+          typeof DataManager.loadGlobalInfo === "function"
+        ) {
+          try {
+            all = DataManager.loadGlobalInfo() || DataManager._globalInfo;
+          } catch (error: any) {
+            console.warn("[cheat plugin] 读取 MZ global 存档索引失败", error);
+            return;
+          }
+        }
 
         if (!Array.isArray(all)) {
           return;
@@ -1014,6 +1028,9 @@ export class SaveBackupCheat {
         const source = all[sourceSlot] || {};
         const next = { ...source };
 
+        // 源槽位被删除 / 快照来自别处时 globalId 为空，MZ 的
+        // isThisGameFile() 会把还原后的存档当成别的游戏，读档列表里不显示。
+        next.globalId = next.globalId ?? DataManager._globalId;
         next.title = next.title || $dataSystem?.gameTitle || "";
         next.characters = next.characters || [];
         next.faces = next.faces || [];
