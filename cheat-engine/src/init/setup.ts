@@ -18,6 +18,7 @@ import {
 } from "../js/Appearance.js";
 import { t } from "../js/strings.js";
 import { initializeHoldSpeedBoost } from "../js/HoldSpeedBoost.js";
+import { initializeMouseControls } from "../js/MouseControls.js";
 
 // 生产构建会把所有模块合并进 init/setup.js。e2e 测试直接 import 这个入口，
 // 通过下面的再导出访问内部模块，确保和游戏窗口里运行的是同一份模块实例
@@ -203,5 +204,6 @@ app.use(
 );
 
 initializeHoldSpeedBoost();
+initializeMouseControls();
 
 app.mount("#app");

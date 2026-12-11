@@ -85,6 +85,7 @@ export default {
   general: {
     noClip: "穿墙",
     mouseTeleport: "鼠标点击传送",
+    mouseControls: "鼠标点击移动",
     gold: "钱",
     goldLock: "锁定金钱",
     goldUnlock: "解除金钱锁定",

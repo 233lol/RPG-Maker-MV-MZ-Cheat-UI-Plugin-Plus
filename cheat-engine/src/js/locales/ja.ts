@@ -86,6 +86,7 @@ export default {
   general: {
     noClip: "壁抜け",
     mouseTeleport: "マウスクリックテレポート",
+    mouseControls: "クリックで移動",
     gold: "所持金",
     goldLock: "所持金を固定",
     goldUnlock: "所持金の固定を解除",

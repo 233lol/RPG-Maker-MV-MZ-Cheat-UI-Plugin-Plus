@@ -86,6 +86,7 @@ export default {
   general: {
     noClip: "No Clip",
     mouseTeleport: "Mouse Teleport",
+    mouseControls: "Click to move",
     gold: "Gold",
     goldLock: "Lock gold",
     goldUnlock: "Unlock gold",

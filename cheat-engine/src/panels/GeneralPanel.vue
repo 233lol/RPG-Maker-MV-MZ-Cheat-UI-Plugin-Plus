@@ -30,6 +30,15 @@
           @change="onMouseTeleportChange"
         >
         </v-checkbox>
+        <v-checkbox
+          v-model="mouseControls"
+          class="flex-grow-0"
+          density="compact"
+          hide-details
+          :label="t('general.mouseControls')"
+          @change="onMouseControlsChange"
+        >
+        </v-checkbox>
       </div>
     </section-card>
 
@@ -418,6 +427,10 @@ import {
   isHoldSpeedBoostEnabled,
   setHoldSpeedBoostEnabled,
 } from "../js/HoldSpeedBoost.js";
+import {
+  isMouseControlsEnabled,
+  setMouseControlsEnabled,
+} from "../js/MouseControls.js";
 import interpretCodes from "../js/eventCodes.js";
 import { writeGold } from "../js/game-system/stats.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -465,6 +478,7 @@ export default defineComponent({
     return {
       noClip: false,
       mouseTeleport: false,
+      mouseControls: false,
       gold: 0,
       goldLock: false,
       speed: 0,
@@ -542,6 +556,7 @@ export default defineComponent({
       // 4 是引擎自己的默认移动速度（Game_CharacterBase.initialize）。
       this.noClip = $gamePlayer ? $gamePlayer._through : false;
       this.mouseTeleport = MouseTeleport.isMouseTeleportEnabled();
+      this.mouseControls = isMouseControlsEnabled();
       this.speed = $gamePlayer ? $gamePlayer.moveSpeed() : 4;
       this.fixSpeed = SpeedCheat.isFixed();
       const goldLock = LockService.getGoldLock();
@@ -572,6 +587,11 @@ export default defineComponent({
 
     onMouseTeleportChange() {
       MouseTeleport.setMouseTeleportEnabled(this.mouseTeleport, true);
+      this.initializeVariables();
+    },
+
+    onMouseControlsChange() {
+      setMouseControlsEnabled(this.mouseControls);
       this.initializeVariables();
     },
 
