@@ -158,6 +158,7 @@ export default {
   battle: {
     title: "戦闘",
     disableRandomEncounter: "ランダムエンカウントを無効化",
+    oneHitKill: "一撃必殺",
     encounter: "エンカウント",
     victory: "勝利",
     defeat: "敗北",
@@ -1007,6 +1008,8 @@ export default {
     defeat: "強制敗北...",
     escape: "強制逃走...",
     abort: "戦闘を強制終了しました",
+    oneHitKillEnabled: "一撃必殺：有効",
+    oneHitKillDisabled: "一撃必殺：無効",
   },
 
   time: {

@@ -192,6 +192,8 @@ function resetStatics() {
 
   BattleCheat.disableRandomEncounter = false;
   BattleCheat.canEncounterBackups = undefined;
+  BattleCheat.oneHitKill = false;
+  BattleCheat.executeHpDamageBackup = undefined;
 
   MessageCheat.__initialized = false;
   MessageCheat.skip = false;
@@ -944,6 +946,75 @@ function makeBattleWorld() {
 
   return { enemies, party };
 }
+
+test("BattleCheat：一击必杀只抬高玩家对敌人的正伤害", () => {
+  class Game_Action {
+    constructor(subject) {
+      this._subject = subject;
+    }
+
+    subject() {
+      return this._subject;
+    }
+
+    executeHpDamage(target, value) {
+      target.hp = Math.max(0, target.hp - value);
+    }
+  }
+
+  class Game_Actor {}
+  class Game_Enemy {}
+
+  const originals = {
+    Game_Action: globalThis.Game_Action,
+    Game_Actor: globalThis.Game_Actor,
+    Game_Enemy: globalThis.Game_Enemy,
+  };
+
+  globalThis.Game_Action = Game_Action;
+  globalThis.Game_Actor = Game_Actor;
+  globalThis.Game_Enemy = Game_Enemy;
+
+  try {
+    BattleCheat.setOneHitKill(true);
+    assert.equal(BattleCheat.isOneHitKillEnabled(), true);
+
+    const enemy = new Game_Enemy();
+    enemy.hp = 50;
+    new Game_Action(new Game_Actor()).executeHpDamage(enemy, 5);
+    assert.equal(enemy.hp, 0, "玩家攻击敌人时伤害抬到当前 HP");
+
+    const ally = new Game_Actor();
+    ally.hp = 50;
+    new Game_Action(new Game_Enemy()).executeHpDamage(ally, 5);
+    assert.equal(ally.hp, 45, "敌人攻击玩家不受影响");
+
+    const zeroEnemy = new Game_Enemy();
+    zeroEnemy.hp = 50;
+    new Game_Action(new Game_Actor()).executeHpDamage(zeroEnemy, 0);
+    assert.equal(zeroEnemy.hp, 50, "0 伤害不触发");
+
+    BattleCheat.setOneHitKill(false);
+    const restoredEnemy = new Game_Enemy();
+    restoredEnemy.hp = 50;
+    new Game_Action(new Game_Actor()).executeHpDamage(restoredEnemy, 5);
+    assert.equal(restoredEnemy.hp, 45, "关闭后恢复原方法");
+  } finally {
+    for (const [name, value] of Object.entries(originals)) {
+      if (value === undefined) {
+        delete globalThis[name];
+      } else {
+        globalThis[name] = value;
+      }
+    }
+  }
+});
+
+test("BattleCheat：没有 Game_Action 时一击必杀安全返回", () => {
+  delete globalThis.Game_Action;
+  assert.equal(BattleCheat.applyOneHitKillPatch(), false);
+  assert.equal(BattleCheat.setOneHitKill(true), true);
+});
 
 test("BattleCheat：恢复 / 填充 / 设置全队与敌人的 HP、MP、TP", () => {
   makeBattleWorld();

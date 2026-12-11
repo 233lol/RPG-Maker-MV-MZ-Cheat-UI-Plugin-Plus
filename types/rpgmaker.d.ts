@@ -55,6 +55,8 @@ declare var $dataTilesets: any;
 declare var $plugins: any;
 
 declare var Game_Actor: any;
+declare var Game_Action: any;
+declare var Game_Enemy: any;
 declare var Game_Party: any;
 declare var Game_System: any;
 declare var Game_Player: any;

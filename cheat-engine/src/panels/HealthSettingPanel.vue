@@ -20,6 +20,15 @@
         @change="onDisableRandomEncounterChange"
       >
       </v-checkbox>
+      <v-checkbox
+        v-model="oneHitKill"
+        hide-details
+        density="compact"
+        class="mt-0"
+        :label="t('battle.oneHitKill')"
+        @change="onOneHitKillChange"
+      >
+      </v-checkbox>
       <div class="cheat-action-grid mt-1">
         <v-btn
           color="primary"
@@ -201,6 +210,7 @@ export default defineComponent({
   data() {
     return {
       disableRandomEncounter: false,
+      oneHitKill: false,
       enemy: [] as any[],
       party: [] as any[],
       partyStateRows: [] as PartyStateRow[],
@@ -220,6 +230,7 @@ export default defineComponent({
         this.party = [];
         this.partyStateRows = [];
         this.disableRandomEncounter = BattleCheat.isDisableRandomEncounter();
+        this.oneHitKill = BattleCheat.isOneHitKillEnabled();
         return;
       }
 
@@ -246,6 +257,7 @@ export default defineComponent({
         };
       });
       this.disableRandomEncounter = BattleCheat.isDisableRandomEncounter();
+      this.oneHitKill = BattleCheat.isOneHitKillEnabled();
     },
 
     recoverAllEnemy() {
@@ -300,6 +312,11 @@ export default defineComponent({
 
     onDisableRandomEncounterChange() {
       BattleCheat.toggleDisableRandomEncounter();
+      this.initializeVariables();
+    },
+
+    onOneHitKillChange() {
+      BattleCheat.setOneHitKill(!!this.oneHitKill);
       this.initializeVariables();
     },
 

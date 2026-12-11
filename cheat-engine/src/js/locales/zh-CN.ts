@@ -157,6 +157,7 @@ export default {
   battle: {
     title: "战斗",
     disableRandomEncounter: "禁用随机遇敌",
+    oneHitKill: "一击必杀",
     encounter: "遇敌",
     victory: "胜利",
     defeat: "失败",
@@ -970,6 +971,8 @@ export default {
     defeat: "强制失败...",
     escape: "强制逃跑...",
     abort: "强制结束战斗",
+    oneHitKillEnabled: "一击必杀：已开启",
+    oneHitKillDisabled: "一击必杀：已关闭",
   },
 
   time: {

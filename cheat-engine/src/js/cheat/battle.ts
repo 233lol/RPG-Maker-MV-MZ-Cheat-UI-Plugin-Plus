@@ -8,6 +8,8 @@ export class BattleCheat {
   declare static canEncounterBackups: WeakMap<any, any>;
   declare static disableRandomEncounter: boolean;
   declare static gameStateHooksInstalled: boolean;
+  declare static oneHitKill: boolean;
+  declare static executeHpDamageBackup: any;
 
   static recover(member) {
     member.setHp(member.mhp);
@@ -87,6 +89,74 @@ export class BattleCheat {
     if (!requireGameReady(t("features.encounterBattle"))) return;
 
     $gamePlayer._encounterCount = 0;
+  }
+
+  static setOneHitKill(enabled?: boolean) {
+    const next =
+      enabled === undefined ? !this.isOneHitKillEnabled() : !!enabled;
+
+    this.oneHitKill = next;
+    this.applyOneHitKillPatch();
+
+    if (next) {
+      Alert.success(t("alerts.oneHitKillEnabled"));
+    } else {
+      Alert.info(t("alerts.oneHitKillDisabled"));
+    }
+
+    return next;
+  }
+
+  static toggleOneHitKill() {
+    return this.setOneHitKill(!this.isOneHitKillEnabled());
+  }
+
+  static isOneHitKillEnabled() {
+    return !!this.oneHitKill;
+  }
+
+  // 只接管 Game_Action.executeHpDamage：玩家角色攻击敌人且伤害为正时，
+  // 把伤害抬到目标当前 HP，保留引擎的伤害数字 / 动画流程。
+  static applyOneHitKillPatch() {
+    if (typeof Game_Action === "undefined" || !Game_Action.prototype) {
+      return false;
+    }
+
+    if (!this.executeHpDamageBackup) {
+      this.executeHpDamageBackup = Game_Action.prototype.executeHpDamage;
+    }
+
+    if (!this.isOneHitKillEnabled()) {
+      if (this.executeHpDamageBackup) {
+        Game_Action.prototype.executeHpDamage = this.executeHpDamageBackup;
+      }
+      return true;
+    }
+
+    const original = this.executeHpDamageBackup;
+
+    Game_Action.prototype.executeHpDamage = function (target, value) {
+      const subject =
+        typeof this.subject === "function" ? this.subject() : null;
+      const isActorAttack =
+        typeof Game_Actor !== "undefined" && subject instanceof Game_Actor;
+      const isEnemyTarget =
+        typeof Game_Enemy !== "undefined" && target instanceof Game_Enemy;
+
+      if (
+        isActorAttack &&
+        isEnemyTarget &&
+        target &&
+        typeof target.hp === "number" &&
+        Number(value) > 0
+      ) {
+        value = Math.max(Number(value), target.hp);
+      }
+
+      return original.call(this, target, value);
+    };
+
+    return true;
   }
 
   static victory() {

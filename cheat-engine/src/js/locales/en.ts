@@ -158,6 +158,7 @@ export default {
   battle: {
     title: "Battle",
     disableRandomEncounter: "Disable random encounters",
+    oneHitKill: "One-hit kill",
     encounter: "Encounter",
     victory: "Victory",
     defeat: "Defeat",
@@ -997,6 +998,8 @@ export default {
     defeat: "Forced defeat...",
     escape: "Forced escape...",
     abort: "Forced the battle to end",
+    oneHitKillEnabled: "One-hit kill: enabled",
+    oneHitKillDisabled: "One-hit kill: disabled",
   },
 
   time: {
