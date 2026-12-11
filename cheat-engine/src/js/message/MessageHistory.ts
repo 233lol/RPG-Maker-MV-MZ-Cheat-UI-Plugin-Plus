@@ -74,7 +74,9 @@ export function createMessageHistory(
   });
 
   function memoryLimit() {
-    return Math.max(MAX_MESSAGE_LOG_ENTRIES, preferences.retention);
+    // 内存与磁盘使用同一个「保留条数」：否则用户把保留条数改成 100
+    // 后，界面仍显示最多 1000 条，重启却只剩 100 条，看起来像丢消息。
+    return preferences.retention;
   }
 
   function bumpVersion() {

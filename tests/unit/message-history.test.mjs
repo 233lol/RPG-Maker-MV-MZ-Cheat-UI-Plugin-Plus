@@ -221,6 +221,20 @@ test("上限：最多保留 1000 条", () => {
   assert.equal(history.list()[0].text, "line 5");
 });
 
+test("上限：保留条数设置同时约束内存列表", () => {
+  const { queue, history } = makeHistory({
+    preferences: { retention: 100 },
+  });
+
+  for (let i = 0; i < 150; i++) {
+    queue._texts = [];
+    queue.add("line " + i);
+  }
+
+  assert.equal(history.size(), 100);
+  assert.equal(history.list()[0].text, "line 50");
+});
+
 test("搜索与导出", () => {
   const { queue, history } = makeHistory();
 
