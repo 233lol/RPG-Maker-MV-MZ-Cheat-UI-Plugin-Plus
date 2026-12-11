@@ -10,24 +10,31 @@ export function normalizeKeyword(keyword: unknown): string {
     .toLowerCase();
 }
 
+// 空格分隔多个关键词：每个词都必须出现在任意字段里，顺序不限。
+function splitKeywords(keyword: unknown): string[] {
+  const text = normalizeKeyword(keyword);
+
+  return text ? text.split(/\s+/).filter(Boolean) : [];
+}
+
 /**
- * 关键词为空时视为全部命中；任一字段包含关键词即命中。
+ * 关键词为空时视为全部命中；多关键词时每个词都要命中任意一个字段。
  */
 export function matchesKeyword(
   keyword: unknown,
   ...values: unknown[]
 ): boolean {
-  const needle = normalizeKeyword(keyword);
+  const words = splitKeywords(keyword);
 
-  if (!needle) {
+  if (words.length === 0) {
     return true;
   }
 
-  return values.some((value) =>
-    String(value ?? "")
-      .toLowerCase()
-      .includes(needle),
-  );
+  const haystack = values
+    .map((value) => String(value ?? "").toLowerCase())
+    .join(" ");
+
+  return words.every((word) => haystack.includes(word));
 }
 
 /**
@@ -42,17 +49,17 @@ export function filterByKeyword<T>(
   pick: (item: T) => unknown[],
 ): T[] {
   const list = (Array.isArray(items) ? items : []) as T[];
-  const needle = normalizeKeyword(keyword);
+  const words = splitKeywords(keyword);
 
-  if (!needle) {
+  if (words.length === 0) {
     return list;
   }
 
-  return list.filter((item) =>
-    pick(item).some((value) =>
-      String(value ?? "")
-        .toLowerCase()
-        .includes(needle),
-    ),
-  );
+  return list.filter((item) => {
+    const haystack = pick(item)
+      .map((value) => String(value ?? "").toLowerCase())
+      .join(" ");
+
+    return words.every((word) => haystack.includes(word));
+  });
 }

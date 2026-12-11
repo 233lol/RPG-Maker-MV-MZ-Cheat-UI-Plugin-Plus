@@ -29,6 +29,13 @@ test("matchesKeyword：字段为 null / undefined 时不会抛错", () => {
   assert.equal(matchesKeyword("x", null, undefined, ""), false);
 });
 
+test("matchesKeyword：多个关键词顺序不限、可跨字段命中", () => {
+  assert.equal(matchesKeyword("iron sword", "Iron Sword", "desc"), true);
+  assert.equal(matchesKeyword("sword iron", "Iron Sword", "desc"), true);
+  assert.equal(matchesKeyword("iron shield", "Iron Sword", "shield"), true);
+  assert.equal(matchesKeyword("iron potion", "Iron Sword", "shield"), false);
+});
+
 test("filterByKeyword：无关键词时原样返回，有关键词时按 pick 过滤", () => {
   const items = [
     { name: "Potion", desc: "heal" },
@@ -54,6 +61,15 @@ test("filterByKeyword：无关键词时原样返回，有关键词时按 pick �
   assert.deepEqual(
     filterByKeyword(items, "nothing", (item) => [item.name, item.desc]),
     [],
+  );
+
+  assert.deepEqual(
+    filterByKeyword(items, "potion heal", (item) => [item.name, item.desc]),
+    [items[0]],
+  );
+  assert.deepEqual(
+    filterByKeyword(items, "heal potion", (item) => [item.name, item.desc]),
+    [items[0]],
   );
 });
 
