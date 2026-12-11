@@ -131,7 +131,7 @@
     }}</v-alert>
 
     <div class="message-log__history" ref="history" @scroll="onHistoryScroll">
-      <div v-for="row in rows" :key="row.id" class="message-log__row">
+      <div v-for="row in displayRows" :key="row.id" class="message-log__row">
         <message-portrait
           v-if="row.faceName || row.speaker || row.pictureName"
           :face-name="row.faceName"
@@ -142,7 +142,7 @@
         </message-portrait>
         <div class="message-log__body">
           <div class="text-caption text-medium-emphasis">
-            {{ formatLine(row) }}
+            {{ row.lineText }}
           </div>
           <div
             v-if="row.type === 'choice'"
@@ -150,7 +150,7 @@
           >
             {{ t("messageLog.choice") }}
           </div>
-          <div class="message-log__copy" :style="textStyle(row.textStyle)">
+          <div class="message-log__copy" :style="row.style">
             <div
               v-if="row.speaker"
               class="font-weight-bold message-log__speaker"
@@ -277,6 +277,16 @@ export default defineComponent({
   },
 
   computed: {
+    // 每行的时间 / 地图文本与样式只计算一次：列表刷新或语言 / 字号变化时
+    // 重算，而不是每次渲染都对 1000 行重复 formatDateTime + JSON.parse。
+    displayRows(): any[] {
+      return this.rows.map((row) => ({
+        ...row,
+        lineText: this.formatLine(row),
+        style: this.textStyle(row.textStyle),
+      }));
+    },
+
     sizeModes() {
       return [
         { title: t("messageLog.sizeDefault"), value: "default" },

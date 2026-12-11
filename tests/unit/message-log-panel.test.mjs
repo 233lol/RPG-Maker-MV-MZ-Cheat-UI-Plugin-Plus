@@ -105,6 +105,11 @@ test("MessageLogPanel：刷新、搜索与行文本", () => {
   assert.equal(line.includes("#3"), true);
 
   assert.equal(panel.textStyle("").fontSize, "16px");
+
+  const display = MessageLogPanel.computed.displayRows.call(panel);
+  assert.equal(display.length, 1);
+  assert.equal(display[0].lineText, line);
+  assert.equal(display[0].style.fontSize, "16px");
 });
 
 test("MessageLogPanel：历史版本不变时轮询不重复取列表", () => {
