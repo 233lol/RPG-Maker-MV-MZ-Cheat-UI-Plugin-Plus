@@ -353,6 +353,16 @@ export const mapEventCanvasMethods = {
     this.$nextTick(() => this.renderMap());
   },
 
+  onMarkerScaleChange(value) {
+    const scale = [0.75, 1, 1.25, 1.5].includes(Number(value))
+      ? Number(value)
+      : 1;
+
+    this.mapLayers = writeMapLayers({ markerScale: scale });
+    this.needsRedraw = true;
+    this.$nextTick(() => this.renderMap());
+  },
+
   saveMinimap(patch) {
     this.minimap = writeMinimapSettings(patch);
   },

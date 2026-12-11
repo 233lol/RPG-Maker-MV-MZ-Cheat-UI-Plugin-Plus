@@ -40,6 +40,12 @@ test("normalizeMapLayers：只接受布尔值并补齐默认值", () => {
   assert.equal("unknown" in normalized, false);
 });
 
+test("normalizeMapLayers：标记大小只接受预设档位", () => {
+  assert.equal(normalizeMapLayers({ markerScale: 1.25 }).markerScale, 1.25);
+  assert.equal(normalizeMapLayers({ markerScale: 2 }).markerScale, 1);
+  assert.equal(normalizeMapLayers({ markerScale: "1.5" }).markerScale, 1);
+});
+
 test("read / write / reset / subscribe：地图图层持久化", () => {
   const store = createStore();
   const seen = [];

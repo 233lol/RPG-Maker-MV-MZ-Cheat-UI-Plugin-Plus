@@ -3,7 +3,21 @@ import { getCheatSettingsPath } from "../SettingsPath.js";
 
 const STORAGE_KEY = "data";
 
-export const MAP_LAYER_DEFAULTS = Object.freeze({
+export interface MapLayers {
+  background: boolean;
+  grid: boolean;
+  shadows: boolean;
+  upperTiles: boolean;
+  npcs: boolean;
+  enemies: boolean;
+  treasures: boolean;
+  events: boolean;
+  player: boolean;
+  labels: boolean;
+  markerScale: number;
+}
+
+export const MAP_LAYER_DEFAULTS: Readonly<MapLayers> = Object.freeze({
   background: true,
   grid: false,
   shadows: true,
@@ -14,10 +28,13 @@ export const MAP_LAYER_DEFAULTS = Object.freeze({
   events: true,
   player: true,
   labels: false,
+  markerScale: 1,
 });
 
+const MARKER_SCALES = [0.75, 1, 1.25, 1.5];
+
 let defaultStorage: KeyValueStorage | null = null;
-const listeners = new Set<(layers: typeof MAP_LAYER_DEFAULTS) => void>();
+const listeners = new Set<(layers: MapLayers) => void>();
 
 function getDefaultStorage() {
   if (!defaultStorage) {
@@ -29,22 +46,31 @@ function getDefaultStorage() {
   return defaultStorage;
 }
 
-export function normalizeMapLayers(value: unknown): typeof MAP_LAYER_DEFAULTS {
+export function normalizeMapLayers(value: unknown): MapLayers {
   const source: Record<string, unknown> =
     value && typeof value === "object" && !Array.isArray(value)
       ? (value as Record<string, unknown>)
       : {};
 
-  const result: Record<string, boolean> = {};
+  const result: Record<string, boolean | number> = {};
 
   for (const [key, fallback] of Object.entries(MAP_LAYER_DEFAULTS)) {
+    if (key === "markerScale") {
+      const number = source[key];
+      result[key] =
+        typeof number === "number" && MARKER_SCALES.includes(number)
+          ? number
+          : (fallback as number);
+      continue;
+    }
+
     result[key] =
       typeof source[key] === "boolean"
         ? (source[key] as boolean)
         : (fallback as boolean);
   }
 
-  return result as typeof MAP_LAYER_DEFAULTS;
+  return result as unknown as MapLayers;
 }
 
 export function readMapLayers(
@@ -52,7 +78,7 @@ export function readMapLayers(
     getItem: (key: string) => string | null;
     setItem: (key: string, value: string) => void;
   } = getDefaultStorage(),
-): typeof MAP_LAYER_DEFAULTS {
+): MapLayers {
   try {
     const raw = store.getItem(STORAGE_KEY);
 
@@ -68,12 +94,12 @@ export function readMapLayers(
 }
 
 export function writeMapLayers(
-  patch: Partial<typeof MAP_LAYER_DEFAULTS>,
+  patch: Partial<MapLayers>,
   store: {
     getItem: (key: string) => string | null;
     setItem: (key: string, value: string) => void;
   } = getDefaultStorage(),
-): typeof MAP_LAYER_DEFAULTS {
+): MapLayers {
   const next = normalizeMapLayers({ ...readMapLayers(store), ...patch });
 
   try {
@@ -98,12 +124,12 @@ export function resetMapLayers(
     getItem: (key: string) => string | null;
     setItem: (key: string, value: string) => void;
   } = getDefaultStorage(),
-): typeof MAP_LAYER_DEFAULTS {
+): MapLayers {
   return writeMapLayers(MAP_LAYER_DEFAULTS, store);
 }
 
 export function subscribeMapLayers(
-  listener: (layers: typeof MAP_LAYER_DEFAULTS) => void,
+  listener: (layers: MapLayers) => void,
 ): () => void {
   if (typeof listener !== "function") {
     return () => {};

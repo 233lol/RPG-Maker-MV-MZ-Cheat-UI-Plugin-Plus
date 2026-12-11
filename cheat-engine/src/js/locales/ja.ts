@@ -641,6 +641,7 @@ export default {
     fit: "マップ全体を表示",
     follow: "プレイヤーを追従",
     layers: "マップレイヤー",
+    markerScale: "マーカーサイズ",
     layer: {
       background: "マップ背景",
       grid: "グリッド",

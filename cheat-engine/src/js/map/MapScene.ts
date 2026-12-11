@@ -46,7 +46,14 @@ export function drawPlayerArrow(
 export function drawMarker(
   ctx: any,
   marker: any,
-  view: { ox: number; oy: number; unit: number; width: number; height: number },
+  view: {
+    ox: number;
+    oy: number;
+    unit: number;
+    width: number;
+    height: number;
+    markerScale?: number;
+  },
   labels: boolean,
 ): void {
   const point = tileCenter(marker, view);
@@ -61,7 +68,8 @@ export function drawMarker(
     return;
   }
 
-  const size = Math.max(4, Math.min(9, view.unit * 0.5));
+  const scale = Number(view.markerScale) || 1;
+  const size = Math.max(4, Math.min(14, view.unit * 0.5 * scale || 4));
   const glyph = marker.glyph || MARKER_GLYPHS[marker.kind] || "?";
 
   ctx.save();
@@ -157,6 +165,7 @@ export function drawMapScene(
       height: number;
       mapWidth: number;
       mapHeight: number;
+      markerScale?: number;
     };
     layers?: any;
     markers?: any[];

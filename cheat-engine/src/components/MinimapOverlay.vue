@@ -245,6 +245,7 @@ export default defineComponent({
           oy: origin.oy,
           mapWidth,
           mapHeight,
+          markerScale: Number(layers.markerScale) || 1,
         },
         layers,
         markers: this.settings.showMarkers ? readMapMarkers(game) : [],

@@ -632,6 +632,7 @@ export default {
     fit: "Fit whole map",
     follow: "Follow player",
     layers: "Map layers",
+    markerScale: "Marker size",
     layer: {
       background: "Map background",
       grid: "Grid",

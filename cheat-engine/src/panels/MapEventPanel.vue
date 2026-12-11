@@ -105,6 +105,18 @@
                   >
                   </v-checkbox>
                 </v-list-item>
+                <v-divider></v-divider>
+                <v-list-item>
+                  <v-select
+                    :model-value="mapLayers.markerScale"
+                    :items="markerScaleItems"
+                    :label="t('mapEvent.markerScale')"
+                    density="compact"
+                    hide-details
+                    @update:model-value="onMarkerScaleChange"
+                  >
+                  </v-select>
+                </v-list-item>
               </v-list>
             </v-menu>
             <search-field
@@ -759,6 +771,7 @@ export default defineComponent({
         oy: origin.oy,
         mapWidth,
         mapHeight,
+        markerScale: Number(this.mapLayers.markerScale) || 1,
         camera: clamped,
       };
     },
@@ -797,6 +810,13 @@ export default defineComponent({
       return layers.map(([key, label]) => ({
         key,
         labelKey: `mapEvent.layer.${label}`,
+      }));
+    },
+
+    markerScaleItems() {
+      return [0.75, 1, 1.25, 1.5].map((value) => ({
+        title: `${Math.round(value * 100)}%`,
+        value,
       }));
     },
 

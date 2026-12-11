@@ -613,6 +613,7 @@ export default {
     fit: "显示全图",
     follow: "跟随角色",
     layers: "地图图层",
+    markerScale: "标记大小",
     layer: {
       background: "地图背景",
       grid: "网格",
