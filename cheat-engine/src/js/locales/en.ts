@@ -732,6 +732,17 @@ export default {
     commonEventSubtitle: "Common event #{id}",
     battleEventSubtitle: "Battle event #{id}",
     referenceWriteFailed: "Failed to write the switch or variable",
+    runCommands: "Run commands",
+    runHint:
+      "Runs through the game's own event interpreter and may change story or start battles.",
+    runConfirmTitle: "Run these event commands?",
+    runConfirmText:
+      "This runs the selected commands in the current game. It may change the story, consume items or start a battle. Reading the command tree runs nothing. Save first if unsure.",
+    runStarted: "Event commands started",
+    runOtherMap: "This event belongs to another map. Travel there first.",
+    runBusy: "Another event is already running. Wait for it to finish.",
+    runBattle: "Battle troop events cannot run outside a battle.",
+    runFailed: "These event commands could not be run",
     triggerKind: {
       none: "None",
       autorun: "Autorun",

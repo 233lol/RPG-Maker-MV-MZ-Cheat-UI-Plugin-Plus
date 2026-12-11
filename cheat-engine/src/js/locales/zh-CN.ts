@@ -709,6 +709,16 @@ export default {
     commonEventSubtitle: "公共事件 #{id}",
     battleEventSubtitle: "敌群事件 #{id}",
     referenceWriteFailed: "写入开关 / 变量失败",
+    runCommands: "执行指令",
+    runHint: "会通过游戏自己的事件解释器运行，可能改变剧情 / 触发战斗。",
+    runConfirmTitle: "执行这些事件指令？",
+    runConfirmText:
+      "这会在当前游戏中运行选中的指令，可能改变剧情、消耗道具或触发战斗。查看指令树本身不会运行任何内容。建议先存档。",
+    runStarted: "已开始执行事件指令",
+    runOtherMap: "事件属于其他地图，请先前往那张地图再执行",
+    runBusy: "当前已有事件在运行，请等它结束后再试",
+    runBattle: "敌群事件不能在战斗外直接执行",
+    runFailed: "无法执行这些事件指令",
     triggerKind: {
       none: "无",
       autorun: "自动执行",

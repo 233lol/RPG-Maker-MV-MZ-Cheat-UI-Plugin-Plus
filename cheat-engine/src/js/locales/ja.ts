@@ -741,6 +741,17 @@ export default {
     commonEventSubtitle: "コモンイベント #{id}",
     battleEventSubtitle: "敵グループイベント #{id}",
     referenceWriteFailed: "スイッチ / 変数の書き込みに失敗しました",
+    runCommands: "コマンドを実行",
+    runHint:
+      "ゲーム自身のイベントインタープリターで実行します。ストーリーや戦闘に影響する場合があります。",
+    runConfirmTitle: "このイベントコマンドを実行しますか？",
+    runConfirmText:
+      "選択したコマンドを現在のゲームで実行します。ストーリーの変更、アイテム消費、戦闘開始などが起こる可能性があります。コマンドツリーの表示だけでは何も実行されません。必要なら先にセーブしてください。",
+    runStarted: "イベントコマンドを開始しました",
+    runOtherMap: "別のマップのイベントです。先にそのマップへ移動してください。",
+    runBusy: "別のイベントが実行中です。終了してから再试してください。",
+    runBattle: "敵グループのイベントは戦闘外では実行できません。",
+    runFailed: "イベントコマンドを実行できませんでした",
     triggerKind: {
       none: "なし",
       autorun: "自動実行",

@@ -266,6 +266,20 @@
           </template>
 
           <template v-else>
+            <div class="d-flex align-center flex-wrap ga-2 mb-2">
+              <v-btn
+                size="x-small"
+                color="warning"
+                variant="tonal"
+                :disabled="!canRunSelected"
+                @click="confirmRun = true"
+              >
+                {{ t("eventAnalyzer.runCommands") }}
+              </v-btn>
+              <span class="text-caption text-medium-emphasis">{{
+                t("eventAnalyzer.runHint")
+              }}</span>
+            </div>
             <div class="event-analyzer__commands">
               <div
                 v-for="row in treeRows"
@@ -290,6 +304,26 @@
         </div>
       </div>
     </div>
+
+    <v-dialog v-model="confirmRun" max-width="440">
+      <v-card>
+        <v-card-title class="text-title-medium">{{
+          t("eventAnalyzer.runConfirmTitle")
+        }}</v-card-title>
+        <v-card-text>
+          {{ t("eventAnalyzer.runConfirmText") }}
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="confirmRun = false">{{
+            t("common.cancel")
+          }}</v-btn>
+          <v-btn color="warning" variant="tonal" @click="runCommands">{{
+            t("eventAnalyzer.runCommands")
+          }}</v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-card>
 </template>
 
@@ -304,6 +338,7 @@ import { filterByKeyword } from "../js/SearchFilter.js";
 import { t } from "../js/strings.js";
 import { EventDatabase } from "../js/event-analyzer/EventDatabase.js";
 import { SequenceTracer } from "../js/event-analyzer/SequenceTracer.js";
+import { runEventCommands } from "../js/event-analyzer/EventRunner.js";
 import {
   battleConditionLines,
   extractReferences,
@@ -401,6 +436,8 @@ type EventAnalyzerData = {
   referenceRows: EventReferenceRow[];
   conditionLines: string[];
   commandCount: number;
+  selectedCommandList: any[];
+  confirmRun: boolean;
   triggerLabel: string;
   error: string;
   db: EventDatabase | null;
@@ -441,6 +478,8 @@ export default defineComponent({
       referenceRows: [] as any[],
       conditionLines: [] as any[],
       commandCount: 0,
+      selectedCommandList: [] as any[],
+      confirmRun: false,
       triggerLabel: "",
       error: "",
       db: null as any,
@@ -494,6 +533,32 @@ export default defineComponent({
         this.referenceSearch,
         (row) => [row.label, row.source, row.type, row.id],
       );
+    },
+
+    canRunSelected() {
+      if (!this.hasSelection || this.selectedKind === "battle") {
+        return false;
+      }
+
+      if (!Array.isArray(this.selectedCommandList)) {
+        return false;
+      }
+
+      if (this.selectedCommandList.length === 0) {
+        return false;
+      }
+
+      if (this.selectedKind !== "map") {
+        return true;
+      }
+
+      const game = gameWindow();
+      const currentMapId =
+        game && game.$gameMap && typeof game.$gameMap.mapId === "function"
+          ? Number(game.$gameMap.mapId())
+          : 0;
+
+      return currentMapId === Number(this.selectedMapId);
     },
   },
 
@@ -719,6 +784,8 @@ export default defineComponent({
         }));
 
         const page = event.pages && event.pages[this.selectedPageIndex];
+        this.selectedCommandList =
+          page && Array.isArray(page.list) ? page.list : [];
         const trace = this.tracer.traceMapEvent(
           this.selectedMapId,
           this.selectedEventId,
@@ -748,6 +815,7 @@ export default defineComponent({
       });
       this.pageOptions = [];
 
+      this.selectedCommandList = Array.isArray(record.list) ? record.list : [];
       const trace = this.tracer.traceCommonEvent(record.id);
       this.applyTrace(trace, null, record.list);
       this.triggerLabel = t(
@@ -774,6 +842,7 @@ export default defineComponent({
         value: index,
       }));
 
+      this.selectedCommandList = [];
       const page = record.pages && record.pages[this.selectedPageIndex];
       const trace = this.tracer.traceBattleEvent(
         record.id,
@@ -860,6 +929,37 @@ export default defineComponent({
       }
 
       row.value = readReferenceValue(row, game);
+    },
+
+    runCommands() {
+      this.confirmRun = false;
+
+      const game = gameWindow();
+      const result = runEventCommands(
+        game,
+        this.selectedKind,
+        this.selectedCommandList,
+        {
+          mapId: this.selectedMapId,
+          eventId: this.selectedEventId,
+        },
+      );
+
+      if (result.ok) {
+        Alert.success(t("eventAnalyzer.runStarted"));
+        return;
+      }
+
+      const key =
+        result.reason === "other-map"
+          ? "eventAnalyzer.runOtherMap"
+          : result.reason === "busy"
+            ? "eventAnalyzer.runBusy"
+            : result.reason === "battle"
+              ? "eventAnalyzer.runBattle"
+              : "eventAnalyzer.runFailed";
+
+      Alert.warn(t(key));
     },
   },
 });
