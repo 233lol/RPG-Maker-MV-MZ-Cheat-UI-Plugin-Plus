@@ -62,6 +62,11 @@ test("save / load：只保留最后 N 条", () => {
   assert.deepEqual(storage.load(10), []);
 
   storage.save([row(1, "a"), row(2, "b"), row(3, "c")], 2);
+  assert.equal(
+    fs.readFileSync(path.join(tempDir, "basic.json"), "utf-8").includes("\n"),
+    false,
+    "消息记录应以紧凑 JSON 写入",
+  );
   const loaded = storage.load(10);
 
   assert.deepEqual(

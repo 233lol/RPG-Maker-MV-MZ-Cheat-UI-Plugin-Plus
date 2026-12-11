@@ -84,12 +84,20 @@ export function createMessageHistory(
   }
 
   function insert(row: MessageLogRow) {
-    const index = entries.findIndex((entry) => entry.id > row.id);
+    const last = entries[entries.length - 1];
 
-    if (index < 0) {
+    // 正常消息按 id 递增追加；先看末尾，避免每条消息都 findIndex 扫描
+    // 最多 1000 条历史。
+    if (!last || last.id < row.id) {
       entries.push(row);
     } else {
-      entries.splice(index, 0, row);
+      const index = entries.findIndex((entry) => entry.id > row.id);
+
+      if (index < 0) {
+        entries.push(row);
+      } else {
+        entries.splice(index, 0, row);
+      }
     }
 
     enforceMemoryLimit();

@@ -135,7 +135,9 @@ export class MessageLogStorage {
     try {
       const { fs, path } = this.__dependencies();
       const keep = Math.max(1, Math.trunc(limit) || 1);
-      const payload = JSON.stringify(rows.slice(-keep), null, 2);
+      // 紧凑 JSON：消息记录最多 5000 条，缩进格式化会让写入体积接近翻倍，
+      // 而每次新消息都会触发一次整文件落盘。
+      const payload = JSON.stringify(rows.slice(-keep));
       const dir = path.dirname(this.filePath);
 
       fs.mkdirSync(dir, { recursive: true });
