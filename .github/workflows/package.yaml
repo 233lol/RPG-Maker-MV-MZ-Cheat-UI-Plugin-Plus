@@ -85,3 +85,23 @@ jobs:
             mv-${{ env.SHORT_SHA }}.zip
             mz-${{ env.SHORT_SHA }}.zip
           compression-level: 0
+
+  # package.json 声明 node >= 22，主任务用 26 打包；这里在最低支持版本上
+  # 运行单测 / 类型检查 / 生产构建，避免误用只有新版本才提供的 API。
+  minimum-node:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        name: Install pnpm
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 22
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - name: unit tests + coverage check
+        run: pnpm run test:coverage:check
+      - name: typecheck
+        run: pnpm run typecheck
+      - name: production build
+        run: pnpm run build:cheat
