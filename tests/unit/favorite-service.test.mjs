@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  FavoriteService,
   favoriteKey,
   normalizeFavoriteKeys,
   sortRowsByFavorite,
@@ -60,4 +61,56 @@ test("sortRowsByFavorite：收藏置顶且保持组内原顺序", () => {
     [2, 4, 1, 3],
   );
   assert.deepEqual(sortRowsByFavorite([]), []);
+});
+
+test("FavoriteService：设置 / 查询 / 切换收藏", () => {
+  assert.deepEqual(FavoriteService.setKeys(["switch:1", "bad"]), ["switch:1"]);
+  assert.deepEqual(FavoriteService.getKeys(), ["switch:1"]);
+  assert.equal(FavoriteService.has("switch", 1), true);
+  assert.equal(FavoriteService.has("switch", 2), false);
+  assert.equal(FavoriteService.has("variable", 1), false);
+
+  assert.equal(FavoriteService.toggle("switch", 2), true);
+  assert.deepEqual(FavoriteService.getKeys(), ["switch:1", "switch:2"]);
+
+  assert.equal(FavoriteService.toggle("switch", 1), false);
+  assert.deepEqual(FavoriteService.getKeys(), ["switch:2"]);
+
+  FavoriteService.setKeys(null);
+  assert.deepEqual(FavoriteService.getKeys(), []);
+});
+
+test("FavoriteService：读取 / 写入失败时降级", () => {
+  const originalStorage = FavoriteService.storage;
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+
+  try {
+    FavoriteService.storage = {
+      getItem() {
+        throw new Error("read failed");
+      },
+    };
+    assert.deepEqual(FavoriteService.readStorage(), []);
+
+    FavoriteService.storage = {
+      getItem() {
+        return "{bad";
+      },
+    };
+    assert.deepEqual(FavoriteService.readStorage(), []);
+
+    FavoriteService.storage = {
+      setItem() {
+        throw new Error("write failed");
+      },
+    };
+    assert.doesNotThrow(() => FavoriteService.writeStorage());
+  } finally {
+    FavoriteService.storage = originalStorage;
+    console.warn = originalWarn;
+  }
+
+  assert.equal(warnings.length, 3);
 });

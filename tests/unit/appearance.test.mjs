@@ -170,6 +170,100 @@ test("applyGameFontToDom：读取游戏字体并在关闭时清理", () => {
   }
 });
 
+test("AppearancePanel：透明度 / 强调色 / 重置 / 无 DOM 时安全返回", () => {
+  const panel = {
+    ...AppearancePanel.methods,
+    ...AppearancePanel.data.call({}),
+  };
+
+  assert.doesNotThrow(() => panel.onOpacityInput(50));
+  panel.onOpacityEnd(50);
+  assert.equal(getAppearance().opacity, 0.5);
+
+  panel.setAccent("#4caf50");
+  assert.equal(getAppearance().accent, "#4caf50");
+
+  panel.reset();
+  assert.equal(getAppearance().opacity, DEFAULT_APPEARANCE.opacity);
+  assert.equal(getAppearance().accent, DEFAULT_APPEARANCE.accent);
+
+  assert.doesNotThrow(() => panel.syncSize());
+  assert.doesNotThrow(() => panel.applySize());
+
+  const properties = [];
+  globalThis.document = {
+    documentElement: {
+      style: {
+        setProperty(name, value) {
+          properties.push([name, value]);
+        },
+      },
+    },
+    querySelector: () => ({
+      getBoundingClientRect: () => ({ width: 0, height: 0 }),
+    }),
+  };
+
+  try {
+    panel.onOpacityInput(50);
+    assert.deepEqual(properties.at(-1), ["--cheat-window-opacity", "0.5"]);
+    panel.syncSize();
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test("AppearancePanel：游戏字体 / 侧栏 / 窗口尺寸", () => {
+  const panel = {
+    ...AppearancePanel.methods,
+    ...AppearancePanel.data.call({}),
+  };
+  const events = [];
+
+  globalThis.document = {
+    querySelector: () => ({
+      getBoundingClientRect: () => ({ width: 800.4, height: 600.6 }),
+    }),
+  };
+  globalThis.window = {
+    dispatchEvent(event) {
+      events.push(event);
+    },
+  };
+  globalThis.CustomEvent = class {
+    constructor(type, init) {
+      this.type = type;
+      this.detail = init && init.detail;
+    }
+  };
+
+  try {
+    panel.onGameFontChange(true);
+    assert.equal(getAppearance().gameFont, true);
+
+    panel.onSidebarChange(false);
+    assert.equal(getAppearance().sidebarVisible, false);
+
+    panel.syncSize();
+    assert.equal(panel.windowWidth, 800);
+    assert.equal(panel.windowHeight, 601);
+
+    panel.windowWidth = 0;
+    panel.windowHeight = 0;
+    panel.applySize();
+    assert.equal(panel.windowWidth, 480);
+    assert.equal(panel.windowHeight, 320);
+    assert.deepEqual(events.at(-1).detail, { width: 480, height: 320 });
+
+    panel.syncFromAppearance();
+    assert.equal(panel.gameFont, true);
+    assert.equal(panel.sidebarVisible, false);
+  } finally {
+    delete globalThis.CustomEvent;
+    delete globalThis.window;
+  }
+});
+
 test("AppearancePanel.onLocaleChange：空值 / 相同语言直接返回", () => {
   const panel = {
     ...AppearancePanel.methods,

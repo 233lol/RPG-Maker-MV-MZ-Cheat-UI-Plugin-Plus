@@ -99,6 +99,66 @@ test("createItemDatabasePanel：工厂组件初始化数据并转换表格行", 
   assert.deepEqual(emptyPanel.items, []);
 });
 
+test("createItemDatabasePanel：价格 / 效果 / 参数摘要", () => {
+  globalThis.$dataStates = [null, { name: "Poison" }];
+
+  const Panel = createItemDatabasePanel({
+    name: "ItemSettingPanel",
+    stateKey: "item",
+    getItems: () => [],
+    descTitleKey: "items.desc",
+  });
+  const panel = makePanel(Panel, { items: [], stateKey: "" });
+
+  const row = panel.convertToTableData({
+    name: "Potion",
+    description: "Test",
+    price: 120,
+    effects: [
+      { code: 11, value1: 50 },
+      { code: 21, dataId: 1 },
+      { code: 31, value1: -2 },
+      { code: 99 },
+      { code: 22, dataId: 9 },
+    ],
+    params: [0, 10, 0, 5, 0, 0, 0, -1],
+  });
+
+  assert.equal(row.price, 120);
+  assert.equal(row.effects, "HP +50 · State + Poison · Buff -2");
+  assert.equal(row.params, "MMP +10 · DEF +5 · LUK -1");
+
+  assert.deepEqual(
+    panel.convertToTableData({ name: "Empty", effects: null, params: "bad" }),
+    { name: "Empty", desc: undefined, price: 0, effects: "", params: "" },
+  );
+
+  const extraParams = [0, 0, 0, 0, 0, 0, 0, 0, 2];
+  assert.equal(
+    panel.convertToTableData({
+      effects: [{ code: 22, dataId: 9 }],
+      params: extraParams,
+    }).effects,
+    "State - #9",
+  );
+  assert.equal(
+    panel.convertToTableData({ params: extraParams }).params,
+    "P8 +2",
+  );
+
+  delete globalThis.$dataStates;
+  assert.equal(
+    panel.convertToTableData({ effects: [{ code: 21, dataId: 3 }] }).effects,
+    "State + #3",
+  );
+  assert.equal(
+    panel.convertToTableData({ effects: [{ code: 41 }] }).effects,
+    "Special",
+  );
+
+  delete globalThis.$dataStates;
+});
+
 test("createItemDatabasePanel：render 把状态与表格属性转发给 ItemTableTab", () => {
   const items = [{ name: "Potion", description: "Heals 50 HP" }];
   const headers = [

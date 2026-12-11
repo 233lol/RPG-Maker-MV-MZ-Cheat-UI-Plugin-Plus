@@ -56,6 +56,39 @@
       </v-checkbox>
     </section-card>
 
+    <section-card :title="t('appearance.windowSize')" icon="mdi-crop-free">
+      <div class="d-flex flex-wrap align-center ga-2">
+        <v-text-field
+          v-model.number="windowWidth"
+          type="number"
+          :min="480"
+          :max="4000"
+          :label="t('appearance.width')"
+          hide-details
+          style="max-width: 110px"
+          @keydown.stop
+        >
+        </v-text-field>
+        <v-text-field
+          v-model.number="windowHeight"
+          type="number"
+          :min="320"
+          :max="3000"
+          :label="t('appearance.height')"
+          hide-details
+          style="max-width: 110px"
+          @keydown.stop
+        >
+        </v-text-field>
+        <v-btn size="small" color="primary" variant="tonal" @click="applySize">
+          {{ t("appearance.applySize") }}
+        </v-btn>
+        <v-btn size="small" variant="text" @click="syncSize">
+          {{ t("common.restoreDefault") }}
+        </v-btn>
+      </div>
+    </section-card>
+
     <section-card :title="t('appearance.language')" icon="mdi-translate">
       <div class="d-flex align-center flex-wrap" style="gap: 8px">
         <v-menu location="bottom" :attach="'#app'" :min-width="0">
@@ -148,6 +181,8 @@ export default defineComponent({
       accent: appearance.accent,
       accentColors: ACCENT_COLORS,
       appearance: appearance,
+      windowWidth: 775,
+      windowHeight: 550,
       locale: getLocale(),
       localeOptions: getAvailableLocales(),
     };
@@ -155,6 +190,10 @@ export default defineComponent({
 
   created() {
     this.syncFromAppearance();
+  },
+
+  mounted() {
+    this.syncSize();
   },
 
   methods: {
@@ -203,6 +242,47 @@ export default defineComponent({
     onSidebarChange(visible: any) {
       setAppearance({ sidebarVisible: !!visible });
       this.syncFromAppearance();
+    },
+
+    syncSize() {
+      try {
+        const root =
+          typeof document !== "undefined" && document
+            ? document.querySelector(".cheat-window")
+            : null;
+        const rect = root ? root.getBoundingClientRect() : null;
+
+        if (rect && rect.width > 0 && rect.height > 0) {
+          this.windowWidth = Math.round(rect.width);
+          this.windowHeight = Math.round(rect.height);
+        }
+      } catch (error: any) {
+        // 非浏览器环境忽略
+      }
+    },
+
+    applySize() {
+      const width = Math.max(
+        480,
+        Math.min(4000, Number(this.windowWidth) || 0),
+      );
+      const height = Math.max(
+        320,
+        Math.min(3000, Number(this.windowHeight) || 0),
+      );
+
+      this.windowWidth = width;
+      this.windowHeight = height;
+
+      try {
+        window.dispatchEvent(
+          new CustomEvent("cheat-window-resize", {
+            detail: { width, height },
+          }),
+        );
+      } catch (error: any) {
+        // 非浏览器环境忽略
+      }
     },
 
     setAccent(color: string) {

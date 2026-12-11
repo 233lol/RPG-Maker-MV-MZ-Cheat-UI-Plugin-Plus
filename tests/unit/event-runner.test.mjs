@@ -59,6 +59,9 @@ test("runEventCommands：公共事件不带事件 ID", () => {
 
   assert.equal(runEventCommands(game, "common", list).ok, true);
   assert.equal(setups[0].eventId, undefined);
+
+  assert.equal(runEventCommands(game, "map", list).ok, true);
+  assert.equal(setups[1].eventId, 0);
 });
 
 test("runEventCommands：其他地图 / 战斗 / 忙碌 / 空列表都拒绝", () => {

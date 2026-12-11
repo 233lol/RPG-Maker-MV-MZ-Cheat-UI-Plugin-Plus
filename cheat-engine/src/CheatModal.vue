@@ -254,6 +254,8 @@ export default defineComponent({
         this.sidebarVisible = appearance.sidebarVisible !== false;
       },
     );
+
+    window.addEventListener("cheat-window-resize", this.onExternalWindowResize);
   },
 
   watch: {
@@ -473,6 +475,11 @@ export default defineComponent({
       (this as any).__unsubscribeAppearance = null;
     }
 
+    window.removeEventListener(
+      "cheat-window-resize",
+      this.onExternalWindowResize,
+    );
+
     if ((this as any).__sizeSyncTimer) {
       window.clearTimeout((this as any).__sizeSyncTimer);
       (this as any).__sizeSyncTimer = null;
@@ -493,6 +500,18 @@ export default defineComponent({
     toggleSidebar() {
       setAppearance({ sidebarVisible: !this.sidebarVisible });
       this.sidebarVisible = getAppearance().sidebarVisible;
+    },
+
+    onExternalWindowResize(event: any) {
+      const detail = event && event.detail ? event.detail : {};
+      const width = Number(detail.width);
+      const height = Number(detail.height);
+
+      if (!Number.isFinite(width) || !Number.isFinite(height)) {
+        return;
+      }
+
+      this.updateGeometry({ width, height });
     },
 
     getRootElement() {

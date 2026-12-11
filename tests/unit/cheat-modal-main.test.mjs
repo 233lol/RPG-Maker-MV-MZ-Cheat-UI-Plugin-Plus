@@ -1101,7 +1101,7 @@ test("CheatModal.beforeUnmount：清理尺寸同步定时器 / 观察者 / resiz
   assert.equal(modal.__pendingSize, null);
   assert.equal(disconnected, 1);
   assert.equal(modal.__resizeObserver, null);
-  assert.deepEqual(removed, ["resize"]);
+  assert.deepEqual(removed, ["cheat-window-resize", "resize"]);
 });
 
 test("CheatModal.trapFocus：没有可聚焦元素 / 焦点在外部 / 首尾循环", () => {
