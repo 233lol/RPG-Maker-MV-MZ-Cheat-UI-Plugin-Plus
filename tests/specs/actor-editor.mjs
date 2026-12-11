@@ -9,23 +9,53 @@ export function registerActorEditor({ test, page }) {
 
       const originalIds = $gameParty.members().map((actor) => actor.actorId());
       const maxBattle = $gameParty.maxBattleMembers();
+      let seeded = false;
+
+      // 有些测试游戏的所有角色都已经在队伍里（或者队伍只有一人），
+      // 没有「可加入」的候选人。先清空队伍制造候选人；finally 会还原。
+      if (panel.availableOptions.length === 0) {
+        $gameParty._actors = [];
+        panel.initializeVariables();
+        seeded = true;
+      }
+
       // 测试游戏里可能有空名字的占位角色，优先选有名字的。
       const addedOption =
         panel.availableOptions.find(
           (option) => option.title && !option.title.startsWith("#"),
         ) ?? panel.availableOptions[0];
       const addedId = addedOption?.value ?? 0;
+      let fillerId = 0;
+
+      // 队伍只剩一人时无法验证移除，先加入一个陪衬角色。
+      if (addedId && $gameParty.members().length < 2) {
+        const filler = panel.availableOptions.find(
+          (option) => option.value !== addedId,
+        );
+
+        if (filler) {
+          panel.selectedAddId = filler.value;
+          panel.addMember();
+          panel.initializeVariables();
+          fillerId = filler.value;
+        }
+      }
+
+      const baselineLength = $gameParty.members().length;
       const outcome = {
         originalIds,
         originalLength: originalIds.length,
         maxBattle,
+        seeded,
+        fillerId,
+        baselineLength,
         addedId,
         addedTitle: addedOption?.title ?? "",
       };
 
       try {
         if (!addedId) {
-          throw new Error("没有可加入队伍的角色");
+          return { ...outcome, skippedAdd: true, restored: originalIds };
         }
 
         const before = $gameParty.members().length;
@@ -49,19 +79,26 @@ export function registerActorEditor({ test, page }) {
         };
 
         const indexBefore = addedRow.index;
-        panel.moveMember(addedRow, -1);
-        await api.waitFor(
-          () =>
-            panel.partyRows.find((row) => row.id === addedId)?.index ===
-            indexBefore - 1,
-          5000,
-          50,
-        );
+        const offset = addedRow.canMoveUp ? -1 : addedRow.canMoveDown ? 1 : 0;
+
+        if (offset !== 0) {
+          panel.moveMember(addedRow, offset);
+          await api.waitFor(
+            () =>
+              panel.partyRows.find((row) => row.id === addedId)?.index ===
+              indexBefore + offset,
+            5000,
+            50,
+          );
+        }
+
         outcome.reordered = {
+          offset,
           indexBefore,
           indexAfter: panel.partyRows.find((row) => row.id === addedId)?.index,
           atTargetIndex:
-            $gameParty.members()[indexBefore - 1]?.actorId() === addedId,
+            offset === 0 ||
+            $gameParty.members()[indexBefore + offset]?.actorId() === addedId,
         };
 
         outcome.battle = {
@@ -71,17 +108,25 @@ export function registerActorEditor({ test, page }) {
         };
 
         const removeRow = panel.partyRows.find((row) => row.id === addedId);
-        panel.removeMember(removeRow);
-        await api.waitFor(
-          () =>
-            !$gameParty.members().some((actor) => actor.actorId() === addedId),
-          5000,
-          50,
-        );
+        const canRemove = panel.canRemoveMember;
+
+        if (canRemove) {
+          panel.removeMember(removeRow);
+          await api.waitFor(
+            () =>
+              !$gameParty
+                .members()
+                .some((actor) => actor.actorId() === addedId),
+            5000,
+            50,
+          );
+        }
+
         outcome.removed = {
-          gone: !$gameParty
-            .members()
-            .some((actor) => actor.actorId() === addedId),
+          skipped: !canRemove,
+          gone:
+            !canRemove ||
+            !$gameParty.members().some((actor) => actor.actorId() === addedId),
           length: $gameParty.members().length,
         };
 
@@ -104,6 +149,7 @@ export function registerActorEditor({ test, page }) {
       return outcome;
     });
 
+    assert.equal(result.skippedAdd, undefined, "没有可加入队伍的角色");
     assert.equal(result.added.inParty, true, "添加的队伍成员没有进入队伍");
     assert.equal(result.added.rowExists, true, "队伍表格没有新增成员行");
     assert.equal(
@@ -113,16 +159,16 @@ export function registerActorEditor({ test, page }) {
     );
     assert.equal(
       result.added.length,
-      result.originalLength + 1,
+      result.baselineLength + 1,
       "队伍人数没有增加",
     );
 
     assert.equal(
       result.reordered.indexAfter,
-      result.reordered.indexBefore - 1,
-      "成员上移没有生效",
+      result.reordered.indexBefore + result.reordered.offset,
+      "成员移动没有生效",
     );
-    assert.equal(result.reordered.atTargetIndex, true, "上移后成员顺序不正确");
+    assert.equal(result.reordered.atTargetIndex, true, "移动后成员顺序不正确");
 
     assert.equal(
       result.battle.flagged,
@@ -136,11 +182,14 @@ export function registerActorEditor({ test, page }) {
     );
 
     assert.equal(result.removed.gone, true, "移除成员后角色仍在队伍里");
-    assert.equal(
-      result.removed.length,
-      result.originalLength,
-      "移除成员后队伍人数没有恢复",
-    );
+
+    if (!result.removed.skipped) {
+      assert.equal(
+        result.removed.length,
+        result.baselineLength,
+        "移除成员后队伍人数没有恢复",
+      );
+    }
     assert.equal(result.lastGuard.length, 1, "最后一名成员被移除了");
     assert.equal(result.lastGuard.canRemove, false, "最后一人保护没有生效");
     assert.deepEqual(

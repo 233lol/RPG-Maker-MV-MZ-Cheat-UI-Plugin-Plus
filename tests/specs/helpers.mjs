@@ -16,7 +16,16 @@ export function installTestApi() {
       if (node.component) {
         const instance = node.component;
         if (instance.type && instance.type.name === name) {
-          return instance;
+          // keep-alive 缓存下来的旧面板仍在 vnode 图里，但它的根元素已经
+          // 脱离文档；只接受当前真正挂载在页面上的实例，避免切换同名面板
+          // （例如三个数据库编辑器）时拿到上一个面板。
+          const proxy = instance.proxy;
+          const el = proxy && proxy.$el;
+          const detached = el && el.nodeType === 1 && el.isConnected === false;
+
+          if (!detached) {
+            return instance;
+          }
         }
         const found = walk(instance.subTree, depth + 1);
         if (found) return found;
@@ -68,6 +77,10 @@ export function installTestApi() {
       if (!main) throw new Error("MainComponent 尚未挂载");
 
       main.openCheatModal(navName);
+
+      // 切换导航后 Vue 的渲染是异步的：同一个组件名被多个导航项复用时
+      // （例如敌人 / 技能 / 职业数据库），立即查找会拿到上一个面板。
+      await new Promise((resolve) => setTimeout(resolve, 0));
 
       const panel = await this.waitFor(
         () => this.panel(componentName),

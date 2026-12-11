@@ -76,7 +76,7 @@
               </div>
             </div>
             <tcg-card-tooltip
-              v-if="kind !== 'class'"
+              v-if="kind === 'skill'"
               :kind="kind"
               :record-id="state.selectedId"
               :label="draft.name"

@@ -235,3 +235,67 @@ test("独立窗口：监听挂在游戏窗口的 document 上", () => {
   gameWindow.listeners.get("pointerdown:true")(makeEvent(makeCanvas()));
   assert.equal(calls.length, 3);
 });
+
+test("坐标换算抛错时记录警告，不影响引擎继续处理点击", () => {
+  const calls = makeGame();
+  globalThis.window = makeWindow();
+  MouseTeleport.setMouseTeleportEnabled(true);
+  const handler = globalThis.window.listeners.get("pointerdown:true");
+  const original = globalThis.$gameMap.canvasToMapX;
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+
+  globalThis.$gameMap.canvasToMapX = () => {
+    throw new Error("broken map");
+  };
+
+  try {
+    const event = makeEvent(makeCanvas());
+    handler(event);
+
+    assert.deepEqual(calls, []);
+    assert.equal(event.prevented, false);
+    assert.equal(event.stopped, false);
+    assert.equal(warnings.length, 1);
+  } finally {
+    globalThis.$gameMap.canvasToMapX = original;
+    console.warn = originalWarn;
+  }
+});
+
+test("目标文档不可用 / 画布尺寸为 0 时安全降级", () => {
+  const calls = makeGame();
+  globalThis.window = makeWindow();
+  globalThis.window.document = null;
+
+  assert.doesNotThrow(() => MouseTeleport.setMouseTeleportEnabled(true));
+  assert.equal(globalThis.window.listeners.size, 0);
+  MouseTeleport.setMouseTeleportEnabled(false);
+
+  // 恢复文档，使用零尺寸画布：比例回退为 1。
+  globalThis.window = makeWindow();
+  delete globalThis.Graphics;
+  MouseTeleport.setMouseTeleportEnabled(true);
+  const handler = globalThis.window.listeners.get("pointerdown:true");
+  const canvas = {
+    tagName: "CANVAS",
+    closest: () => null,
+    width: 480,
+    height: 480,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
+  };
+
+  handler(
+    makeEvent(canvas, {
+      clientX: 96,
+      clientY: 144,
+    }),
+  );
+
+  assert.deepEqual(calls, [
+    ["setPosition", 2, 3],
+    ["center", 2, 3],
+    ["makeEncounterCount"],
+  ]);
+});

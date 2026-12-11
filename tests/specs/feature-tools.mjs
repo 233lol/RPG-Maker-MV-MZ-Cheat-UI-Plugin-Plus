@@ -471,6 +471,45 @@ export function registerFeatureTools({ test, page }) {
       const original = { x: $gamePlayer.x, y: $gamePlayer.y };
       const rect = canvas.getBoundingClientRect();
 
+      // MZ 会把小于屏幕的地图居中，画布边缘可能落在负坐标区域。
+      // 扫一遍画布，挑一个能换算到地图内、且与当前位置不同的点。
+      const pickTarget = () => {
+        for (const fx of [0.5, 0.25, 0.75, 0.1, 0.9]) {
+          for (const fy of [0.75, 0.5, 0.9, 0.25, 0.1]) {
+            const clientX = rect.left + rect.width * fx;
+            const clientY = rect.top + rect.height * fy;
+            const mapX = Number(
+              $gameMap.canvasToMapX(Graphics.pageToCanvasX(clientX)),
+            );
+            const mapY = Number(
+              $gameMap.canvasToMapY(Graphics.pageToCanvasY(clientY)),
+            );
+
+            if (
+              !Number.isInteger(mapX) ||
+              !Number.isInteger(mapY) ||
+              mapX < 0 ||
+              mapY < 0 ||
+              mapX >= $gameMap.width() ||
+              mapY >= $gameMap.height() ||
+              (mapX === original.x && mapY === original.y)
+            ) {
+              continue;
+            }
+
+            return { clientX, clientY, mapX, mapY };
+          }
+        }
+
+        return null;
+      };
+
+      const target = pickTarget();
+
+      if (!target) {
+        throw new Error("画布上没有可点击的地图格");
+      }
+
       try {
         panel.mouseTeleport = true;
         panel.onMouseTeleportChange();
@@ -479,8 +518,8 @@ export function registerFeatureTools({ test, page }) {
           bubbles: true,
           cancelable: true,
           button: 0,
-          clientX: rect.left + rect.width * 0.25,
-          clientY: rect.top + rect.height * 0.25,
+          clientX: target.clientX,
+          clientY: target.clientY,
         });
 
         canvas.dispatchEvent(event);
@@ -489,6 +528,7 @@ export function registerFeatureTools({ test, page }) {
           enabled: panel.mouseTeleport,
           prevented: event.defaultPrevented,
           original,
+          target: { x: target.mapX, y: target.mapY },
           moved: { x: $gamePlayer.x, y: $gamePlayer.y },
         };
       } finally {
@@ -500,6 +540,7 @@ export function registerFeatureTools({ test, page }) {
 
     assert.equal(result.enabled, true);
     assert.equal(result.prevented, true);
+    assert.deepEqual(result.moved, result.target);
     assert.notDeepEqual(
       [result.moved.x, result.moved.y],
       [result.original.x, result.original.y],

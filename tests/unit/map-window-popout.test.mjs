@@ -94,6 +94,64 @@ test("open：window.open 抛错时提示并清空引用", () => {
   assert.equal(alerts.at(-1).level, "error");
 });
 
+test("open：window.open 返回空时按失败处理", () => {
+  const alerts = captureAlerts();
+
+  globalThis.window = {
+    location: { href: "http://localhost/index.html" },
+    open() {
+      return null;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+
+  assert.equal(MapWindowPopout.open(), false);
+  assert.equal(MapWindowPopout.isMapWindowOpen(), false);
+  assert.equal(alerts.at(-1).level, "error");
+});
+
+test("close 后轮询会清空指向已关闭窗口的引用", () => {
+  const originalSetTimeout = globalThis.setTimeout;
+  const timers = [];
+
+  globalThis.setTimeout = (callback) => {
+    timers.push(callback);
+    return timers.length;
+  };
+
+  const win = {
+    closed: false,
+    focus() {},
+    close() {
+      this.closed = true;
+    },
+  };
+
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+
+  try {
+    assert.equal(MapWindowPopout.open(), true);
+    assert.equal(timers.length, 1);
+
+    // 模拟窗口在外部被关闭：轮询发现后清空引用，不再重复安排。
+    win.closed = true;
+    timers[0]();
+    assert.equal(MapWindowPopout.isMapWindowOpen(), false);
+    assert.equal(timers.length, 1);
+
+    // 关闭已经失效的窗口返回 false。
+    assert.equal(MapWindowPopout.close(), false);
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
+
 test("closeForGameShutdown：关闭地图窗口且不影响作弊主窗口", () => {
   const calls = [];
   const win = {

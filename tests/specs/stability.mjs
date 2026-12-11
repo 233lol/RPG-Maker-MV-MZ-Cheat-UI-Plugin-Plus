@@ -200,7 +200,7 @@ export function registerStability({ test, page }) {
           },
         ];
         actor.skillSearch = "broken";
-        actor.onlyLearned = false;
+        actor.skillFilter = "all";
 
         const filtered = panel.getFilteredSkills(actor);
         const extracted = panel.extractSkillData({ id: 1, name: "x" });
@@ -1165,7 +1165,7 @@ export function registerStability({ test, page }) {
       let removed = null;
 
       try {
-        actor.onlyLearned = false;
+        actor.skillFilter = "all";
         actor.skillSearch = "";
 
         if (candidate) {
@@ -1190,7 +1190,7 @@ export function registerStability({ test, page }) {
 
         actor.pagination.itemsPerPage = -1;
         actor.pagination.page = 1;
-        actor.onlyLearned = false;
+        actor.skillFilter = "all";
         actor.skillSearch = "";
         const allTotal = panel.totalCountFor(actor);
         const allBounds = getPageBounds(
@@ -1208,14 +1208,14 @@ export function registerStability({ test, page }) {
         actor.pagination.itemsPerPage = 5;
         actor.pagination.page = 1;
 
-        actor.onlyLearned = true;
+        actor.skillFilter = "learned";
         const learnedFiltered = panel.getFilteredSkills(actor);
         const learnedIds = gameActor.skills().map((skill) => skill.id);
-        const onlyLearnedOk = learnedFiltered.every((entry) =>
-          learnedIds.includes(entry.id),
+        const onlyLearnedOk = learnedFiltered.every(
+          (entry) => entry.isLearned && learnedIds.includes(entry.id),
         );
 
-        actor.onlyLearned = false;
+        actor.skillFilter = "all";
         actor.skillSearch = "";
 
         return {
@@ -1231,7 +1231,7 @@ export function registerStability({ test, page }) {
           total: panel.totalCountFor(actor),
         };
       } finally {
-        actor.onlyLearned = false;
+        actor.skillFilter = "all";
         actor.skillSearch = "";
         actor.pagination.itemsPerPage = 5;
         actor.pagination.page = 1;

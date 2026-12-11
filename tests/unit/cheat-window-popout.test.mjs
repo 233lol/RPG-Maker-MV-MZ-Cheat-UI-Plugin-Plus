@@ -126,6 +126,22 @@ test("open：window.open 抛错时提示并清空引用", () => {
   assert.equal(alerts.at(-1).level, "error");
 });
 
+test("open：window.open 返回空时提示并清空引用", () => {
+  const alerts = captureAlerts();
+
+  globalThis.window = {
+    location: { href: "http://localhost/index.html" },
+    open() {
+      return null;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+
+  assert.equal(CheatWindowPopout.open(), false);
+  assert.equal(CheatWindowPopout.isPopoutOpen(), false);
+  assert.equal(alerts.at(-1).level, "error");
+});
+
 test("close：没有子窗口时安全返回", () => {
   assert.equal(CheatWindowPopout.close(), false);
 });

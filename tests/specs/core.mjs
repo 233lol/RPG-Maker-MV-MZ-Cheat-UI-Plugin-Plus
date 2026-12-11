@@ -18,6 +18,11 @@ const PANELS = [
   { nav: "save-backup-panel", component: "SaveBackupPanel" },
   { nav: "teleport-panel", component: "TeleportPanel" },
   { nav: "map-event-panel", component: "MapEventPanel" },
+  { nav: "event-analyzer-panel", component: "EventAnalyzerPanel" },
+  { nav: "message-log-panel", component: "MessageLogPanel" },
+  { nav: "enemy-database-panel", component: "DatabaseEditorPanel" },
+  { nav: "skill-database-panel", component: "DatabaseEditorPanel" },
+  { nav: "class-database-panel", component: "DatabaseEditorPanel" },
   { nav: "utility-panel", component: "UtilityPanel" },
   { nav: "game-options-panel", component: "GameOptionsPanel" },
   { nav: "appearance-panel", component: "AppearancePanel" },
@@ -251,7 +256,7 @@ export function registerCore({ test, page, type, state }) {
     assert.equal(result.show, false);
   });
 
-  test("21 个面板全部能挂载并读取游戏数据", async () => {
+  test(`${PANELS.length} 个面板全部能挂载并读取游戏数据`, async () => {
     const result = await page.evaluate(async (panels) => {
       const api = window.__cheatTest;
       const output = {};
@@ -281,6 +286,14 @@ export function registerCore({ test, page, type, state }) {
             : undefined,
           loaded: proxy.initialLoaded,
           mapId: proxy.currentMapId,
+          rows: Array.isArray(proxy.rows) ? proxy.rows.length : undefined,
+          treeRows: Array.isArray(proxy.treeRows)
+            ? proxy.treeRows.length
+            : undefined,
+          browseRows: Array.isArray(proxy.browseRows)
+            ? proxy.browseRows.length
+            : undefined,
+          databaseKind: proxy.databaseKind,
         };
 
         if (component === "GlobalVariablePanel") {
@@ -294,7 +307,29 @@ export function registerCore({ test, page, type, state }) {
           metrics.mapId = proxy.currentMapId;
         }
 
-        output[component] = {
+        if (component === "EventAnalyzerPanel") {
+          await api.waitFor(
+            () => proxy.db && proxy.availableMaps.length > 0,
+            10000,
+            100,
+          );
+          metrics.maps = proxy.availableMaps.length;
+        }
+
+        if (component === "DatabaseEditorPanel") {
+          await api.waitFor(
+            () => proxy.state && proxy.rows.length > 0,
+            10000,
+            100,
+          );
+          metrics.rows = proxy.rows.length;
+        }
+
+        if (component === "MessageLogPanel") {
+          await api.waitFor(() => Array.isArray(proxy.rows), 5000, 50);
+        }
+
+        output[nav] = {
           nav,
           mounted: !!proxy,
           componentName: proxy.$options?.name,
@@ -319,38 +354,60 @@ export function registerCore({ test, page, type, state }) {
     }, PANELS);
 
     for (const { nav, component } of PANELS) {
-      const panel = result.panels[component];
+      const panel = result.panels[nav];
       assert.ok(panel, `${component} 没有返回信息`);
       assert.equal(panel.mounted, true, `${component} 没有挂载`);
       assert.equal(panel.nav, nav);
       assert.equal(panel.current, nav, `${component} 对应的导航项没有激活`);
     }
 
-    const metrics = (name) => result.panels[name].metrics;
+    const metrics = (nav) => result.panels[nav].metrics;
 
     assert.equal(
-      metrics("GameSystemPanel").ready,
+      metrics("game-system-panel").ready,
       true,
       "游戏统计面板没有就绪",
     );
-    assert.ok(metrics("StatsSettingPanel").actors >= 1, "属性面板没有角色");
-    assert.ok(metrics("PartyPanel").partyMembers >= 1, "队伍面板没有队伍成员");
-    assert.ok(metrics("ItemSettingPanel").items > 1, "道具列表为空");
-    assert.ok(metrics("WeaponSettingPanel").items > 1, "武器列表为空");
-    assert.ok(metrics("ArmorSettingPanel").items > 1, "防具列表为空");
-    assert.ok(metrics("SkillSettingPanel").actors >= 1, "技能面板没有角色");
-    assert.ok(metrics("SkillSettingPanel").allSkills > 0, "技能列表为空");
-    assert.ok(metrics("VariableSettingPanel").variables > 0, "变量列表为空");
-    assert.ok(metrics("SwitchSettingPanel").switches > 0, "开关列表为空");
-    assert.ok(metrics("TeleportPanel").maps > 0, "传送地图列表为空");
-    assert.ok(metrics("ShortcutPanel").shortcuts > 0, "快捷键列表为空");
+    assert.ok(metrics("stats-setting-panel").actors >= 1, "属性面板没有角色");
+    assert.ok(metrics("party-panel").partyMembers >= 1, "队伍面板没有队伍成员");
+    assert.ok(metrics("item-setting-panel").items > 1, "道具列表为空");
+    assert.ok(metrics("weapon-setting-panel").items > 1, "武器列表为空");
+    assert.ok(metrics("armor-setting-panel").items > 1, "防具列表为空");
+    assert.ok(metrics("skill-setting-panel").actors >= 1, "技能面板没有角色");
+    assert.ok(metrics("skill-setting-panel").allSkills > 0, "技能列表为空");
+    assert.ok(metrics("variable-setting-panel").variables > 0, "变量列表为空");
+    assert.ok(metrics("switch-setting-panel").switches > 0, "开关列表为空");
+    assert.ok(metrics("teleport-panel").maps > 0, "传送地图列表为空");
+    assert.ok(metrics("shortcut-panel").shortcuts > 0, "快捷键列表为空");
     assert.ok(
-      metrics("GlobalVariablePanel").loaded,
+      metrics("global-variable-panel").loaded,
       "全局变量面板没有完成初始化",
     );
-    assert.ok(metrics("GlobalVariablePanel").entries > 0, "全局变量列表为空");
+    assert.ok(metrics("global-variable-panel").entries > 0, "全局变量列表为空");
+    assert.ok(
+      metrics("event-analyzer-panel").maps > 0,
+      "事件分析器没有地图列表",
+    );
+    assert.ok(metrics("enemy-database-panel").rows > 0, "敌人数据库为空");
+    assert.ok(metrics("skill-database-panel").rows > 0, "技能数据库为空");
+    assert.ok(metrics("class-database-panel").rows > 0, "职业数据库为空");
     assert.equal(
-      metrics("MapEventPanel").mapId,
+      metrics("enemy-database-panel").databaseKind,
+      "enemy",
+      "敌人数据库面板类型不正确",
+    );
+    assert.equal(
+      metrics("skill-database-panel").databaseKind,
+      "skill",
+      "技能数据库面板类型不正确",
+    );
+    assert.equal(
+      metrics("class-database-panel").databaseKind,
+      "class",
+      "职业数据库面板类型不正确",
+    );
+    assert.equal(
+      metrics("map-event-panel").mapId,
       state.game.mapId,
       "地图事件面板的当前地图 ID 不正确",
     );

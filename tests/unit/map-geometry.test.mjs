@@ -150,4 +150,24 @@ test("normalizeTeleportTarget / mapExists / isInsideMapBounds：统一传送校�
     false,
   );
   assert.equal(isInsideMapBounds(null, 100, 100), true);
+  assert.equal(
+    isInsideMapBounds(
+      {
+        isValid() {
+          throw new Error("broken");
+        },
+      },
+      1,
+      1,
+    ),
+    false,
+  );
+  assert.equal(
+    isInsideMapBounds({ width: Number.NaN, height: 8 }, 999, 999),
+    true,
+  );
+  assert.equal(
+    isInsideMapBounds({ width: "bad", height: "bad" }, 999, 999),
+    true,
+  );
 });

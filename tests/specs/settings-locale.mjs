@@ -14,20 +14,15 @@ export function registerSettingsLocale({ test, page }) {
       const mapIdBefore =
         typeof $gameMap !== "undefined" && $gameMap ? $gameMap.mapId() : 0;
 
-      const panel = await api.openPanel("general-panel", "GeneralPanel");
+      const panel = await api.openPanel("appearance-panel", "AppearancePanel");
       const textBefore = strings.t("common.add");
 
       panel.onLocaleChange(target);
       await api.waitFor(() => strings.getLocale() === target, 5000, 50);
 
-      const textAfter = strings.t("common.add");
-      const htmlLangAfter = document.documentElement.lang;
-      const sameScene = SceneManager._scene === sceneBefore;
-      const mapIdAfter =
-        typeof $gameMap !== "undefined" && $gameMap ? $gameMap.mapId() : 0;
-
-      // 语言切换是原地响应式更新：面板实例保持不变，Vue 重新执行渲染后
+      // 语言切换是原地响应式更新：切到常用面板后，Vue 重新执行渲染，
       // 界面上的文案应该变成新语言，不再重建整个作弊窗口。
+      const general = await api.openPanel("general-panel", "GeneralPanel");
       const renderedText = await api.waitFor(
         () => {
           const modalText = document.querySelector("#cheat-modal")?.innerText;
@@ -38,10 +33,15 @@ export function registerSettingsLocale({ test, page }) {
         5000,
         50,
       );
-      const samePanel = api.panel("GeneralPanel") === panel;
+      const textAfter = strings.t("common.add");
+      const htmlLangAfter = document.documentElement.lang;
+      const sameScene = SceneManager._scene === sceneBefore;
+      const mapIdAfter =
+        typeof $gameMap !== "undefined" && $gameMap ? $gameMap.mapId() : 0;
 
       panel.onLocaleChange(original);
       await api.waitFor(() => strings.getLocale() === original, 5000, 50);
+      const samePanel = api.panel("GeneralPanel") === general;
 
       return {
         original,
