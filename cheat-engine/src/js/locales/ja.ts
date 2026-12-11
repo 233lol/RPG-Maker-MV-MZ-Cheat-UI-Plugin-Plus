@@ -199,6 +199,8 @@ export default {
     noEquipment: "このアクターには装備スロットがありません",
     currentStates: "現在の状態",
     noStates: "状態異常なし",
+    lockState: "この状態を固定",
+    unlockState: "状態の固定を解除",
     addState: "状態を追加",
     statePlaceholder: "状態を選択",
     modifyLevel: "アクターのレベルを変更",

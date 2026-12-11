@@ -198,6 +198,8 @@ export default {
     noEquipment: "该角色没有可用的装备槽",
     currentStates: "当前状态",
     noStates: "没有状态",
+    lockState: "锁定这个状态",
+    unlockState: "解除状态锁定",
     addState: "添加状态",
     statePlaceholder: "选择状态",
     modifyLevel: "修改角色等级",

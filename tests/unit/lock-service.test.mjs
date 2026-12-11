@@ -25,6 +25,7 @@ function resetLocks() {
   LockService.setVariableLocks({});
   LockService.setItemLocks({});
   LockService.setGoldLock(null);
+  LockService.setActorStateLocks({});
   delete globalThis.$gameSwitches;
   delete globalThis.$gameVariables;
   delete globalThis.$gameParty;
@@ -610,4 +611,60 @@ test("LockService：没有 $gameParty 时金币锁定安全返回", () => {
   delete globalThis.$gameParty;
   LockService.setGoldLock({ lockEnabled: true, lockValue: 99 });
   assert.equal(LockService.applyGoldLock(), false);
+});
+
+test("LockService：角色状态锁定添加缺失状态并参与定时器", () => {
+  const added = [];
+  const actor = {
+    state: 0,
+    isStateAffected(id) {
+      return this.state === id;
+    },
+    addState(id) {
+      this.state = id;
+      added.push(id);
+    },
+  };
+  globalThis.$gameActors = { actor: () => actor };
+
+  const locks = LockService.setActorStateLocks({
+    "2:5": true,
+    "0:5": true,
+    "2:0": true,
+    bad: true,
+  });
+
+  assert.deepEqual(locks, { "2:5": true });
+  assert.equal(LockService.hasActorStateLock(2, 5), true);
+  assert.equal(LockService.hasActorStateLock(2, 6), false);
+  assert.equal(LockService.hasAnyLock(), true);
+  assert.equal(timers.size, 1);
+  assert.deepEqual(added, [5]);
+
+  assert.equal(LockService.applyActorStateLocks(), false);
+
+  actor.state = 0;
+  assert.equal(LockService.applyActorStateLocks(), true);
+  assert.deepEqual(added, [5, 5]);
+
+  assert.equal(LockService.toggleActorStateLock(2, 5), false);
+  assert.deepEqual(LockService.getActorStateLocks(), {});
+  assert.equal(LockService.hasAnyLock(), false);
+
+  assert.equal(LockService.toggleActorStateLock(2, 5), true);
+  assert.deepEqual(LockService.getActorStateLocks(), { "2:5": true });
+
+  delete globalThis.$gameActors;
+  assert.equal(LockService.applyActorStateLocks(), false);
+
+  globalThis.$gameActors = { actor: () => null };
+  LockService.setActorStateLocks({ "3:4": true });
+  assert.equal(LockService.applyActorStateLocks(), false);
+
+  globalThis.$gameActors = { actor: () => ({}) };
+  assert.equal(LockService.applyActorStateLocks(), false);
+
+  assert.equal(LockService.toggleActorStateLock(0, 1), false);
+  assert.equal(LockService.toggleActorStateLock(1, 0), false);
+  delete globalThis.$gameActors;
 });

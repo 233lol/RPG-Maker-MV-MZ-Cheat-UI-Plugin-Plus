@@ -199,6 +199,8 @@ export default {
     noEquipment: "This actor has no equipment slots",
     currentStates: "Current states",
     noStates: "No active states",
+    lockState: "Lock this state",
+    unlockState: "Unlock this state",
     addState: "Add state",
     statePlaceholder: "Select a state",
     modifyLevel: "change actor level",

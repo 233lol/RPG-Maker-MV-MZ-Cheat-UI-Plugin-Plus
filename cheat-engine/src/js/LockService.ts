@@ -25,6 +25,50 @@ type ItemLockEntry = { lockEnabled: true; lockValue: number };
 
 type GoldLockEntry = { lockEnabled: true; lockValue: number };
 
+type ActorStateLockMap = Record<string, true>;
+
+function sanitizeActorStateLocks(raw: any): ActorStateLockMap {
+  const result: ActorStateLockMap = {};
+
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return result;
+  }
+
+  for (const key of Object.keys(raw)) {
+    const [actorText, stateText] = key.split(":");
+    const actorId = Number(actorText);
+    const stateId = Number(stateText);
+
+    if (
+      Number.isInteger(actorId) &&
+      actorId > 0 &&
+      Number.isInteger(stateId) &&
+      stateId > 0 &&
+      raw[key]
+    ) {
+      result[`${actorId}:${stateId}`] = true;
+    }
+  }
+
+  return result;
+}
+
+function actorStateKey(actorId: unknown, stateId: unknown): string {
+  const actor = Number(actorId);
+  const state = Number(stateId);
+
+  if (
+    !Number.isInteger(actor) ||
+    actor <= 0 ||
+    !Number.isInteger(state) ||
+    state <= 0
+  ) {
+    return "";
+  }
+
+  return `${actor}:${state}`;
+}
+
 function sanitizeGoldLock(raw: any): GoldLockEntry | null {
   if (!raw || typeof raw !== "object" || !raw.lockEnabled) {
     return null;
@@ -225,10 +269,12 @@ export class LockService {
   declare static variableStorage: KeyValueStorage;
   declare static itemStorage: KeyValueStorage;
   declare static goldStorage: KeyValueStorage;
+  declare static actorStateStorage: KeyValueStorage;
   declare static switchLocks: Record<number, LockEntry>;
   declare static variableLocks: Record<number, LockEntry>;
   declare static itemLocks: Record<string, ItemLockEntry>;
   declare static goldLock: GoldLockEntry | null;
+  declare static actorStateLocks: ActorStateLockMap;
   declare static timer: number | null;
 
   static ensureLoaded() {
@@ -249,10 +295,16 @@ export class LockService {
     this.goldStorage = new KeyValueStorage(
       getCheatSettingsPath("gold-lock.json"),
     );
+    this.actorStateStorage = new KeyValueStorage(
+      getCheatSettingsPath("actor-state-locks.json"),
+    );
     this.switchLocks = sanitizeLocks(this.readStorage(this.switchStorage));
     this.variableLocks = sanitizeLocks(this.readStorage(this.variableStorage));
     this.itemLocks = sanitizeItemLocks(this.readStorage(this.itemStorage));
     this.goldLock = sanitizeGoldLock(this.readStorage(this.goldStorage));
+    this.actorStateLocks = sanitizeActorStateLocks(
+      this.readStorage(this.actorStateStorage),
+    );
     this.schedule();
 
     return this;
@@ -299,6 +351,60 @@ export class LockService {
   static getGoldLock(): GoldLockEntry | null {
     this.ensureLoaded();
     return this.goldLock ? { ...this.goldLock } : null;
+  }
+
+  static getActorStateLocks(): ActorStateLockMap {
+    this.ensureLoaded();
+    return { ...this.actorStateLocks };
+  }
+
+  static hasActorStateLock(actorId: unknown, stateId: unknown): boolean {
+    this.ensureLoaded();
+
+    const key = actorStateKey(actorId, stateId);
+
+    return !!key && !!this.actorStateLocks[key];
+  }
+
+  static setActorStateLocks(locks: any): ActorStateLockMap {
+    this.ensureLoaded();
+    this.actorStateLocks = sanitizeActorStateLocks(locks);
+
+    try {
+      this.actorStateStorage.setItem(
+        "data",
+        JSON.stringify(this.actorStateLocks),
+      );
+    } catch (error: any) {
+      console.warn("[cheat plugin] 写入角色状态锁定设置失败", error);
+    }
+
+    this.schedule();
+    this.applyActorStateLocks();
+
+    return this.getActorStateLocks();
+  }
+
+  static toggleActorStateLock(actorId: unknown, stateId: unknown): boolean {
+    this.ensureLoaded();
+
+    const key = actorStateKey(actorId, stateId);
+
+    if (!key) {
+      return false;
+    }
+
+    const next = { ...this.actorStateLocks };
+
+    if (next[key]) {
+      delete next[key];
+    } else {
+      next[key] = true;
+    }
+
+    this.setActorStateLocks(next);
+
+    return !!this.actorStateLocks[key];
   }
 
   static setGoldLock(lock: any): GoldLockEntry | null {
@@ -358,7 +464,8 @@ export class LockService {
       Object.values(this.switchLocks).some((lock) => lock.lockEnabled) ||
       Object.values(this.variableLocks).some((lock) => lock.lockEnabled) ||
       Object.values(this.itemLocks).some((lock) => lock.lockEnabled) ||
-      !!this.goldLock
+      !!this.goldLock ||
+      Object.keys(this.actorStateLocks).length > 0
     );
   }
 
@@ -414,6 +521,47 @@ export class LockService {
     this.applyVariableLocks();
     this.applyItemLocks();
     this.applyGoldLock();
+    this.applyActorStateLocks();
+  }
+
+  static applyActorStateLocks(): boolean {
+    this.ensureLoaded();
+
+    if (typeof $gameActors === "undefined" || !$gameActors) {
+      return false;
+    }
+
+    let changed = false;
+
+    for (const key of Object.keys(this.actorStateLocks)) {
+      const [actorText, stateText] = key.split(":");
+      const actorId = Number(actorText);
+      const stateId = Number(stateText);
+
+      try {
+        const actor =
+          typeof $gameActors.actor === "function"
+            ? $gameActors.actor(actorId)
+            : null;
+
+        if (
+          !actor ||
+          typeof actor.isStateAffected !== "function" ||
+          typeof actor.addState !== "function"
+        ) {
+          continue;
+        }
+
+        if (!actor.isStateAffected(stateId)) {
+          actor.addState(stateId);
+          changed = true;
+        }
+      } catch (error: any) {
+        // 单个角色异常不影响其它锁定
+      }
+    }
+
+    return changed;
   }
 
   static applyGoldLock(): boolean {

@@ -25,6 +25,7 @@ import {
   getSwapTargetIndex,
 } from "../../cheat-engine/www/cheat/js/actor/party.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
+import { LockService } from "../../cheat-engine/www/cheat/js/LockService.js";
 
 globalThis.Game_Actor = class Game_Actor {};
 
@@ -490,8 +491,61 @@ test("StatsSettingPanel.extractActorData：包含身份、装备与状态", () =
   assert.deepEqual(data.equipment[0].options[0], { title: "无", value: 0 });
   assert.equal(data.equipment[0].equipId, 1);
   assert.deepEqual(data.activeStates, [
-    { id: 1, name: "Poison", iconIndex: 0 },
+    { id: 1, name: "Poison", iconIndex: 0, locked: false },
   ]);
+});
+
+test("StatsSettingPanel.onToggleStateLock：锁定缺失状态并刷新", () => {
+  const actor = makeStatsActor();
+  const calls = [];
+  actor.isStateAffected = () => false;
+  actor.addState = (id) => calls.push(["add", id]);
+
+  const panel = makeStatsPanel({
+    initializeVariables() {
+      calls.push(["refresh"]);
+    },
+  });
+  const game = {
+    $gamePlayer: {},
+    $gameParty: { members: () => [actor] },
+  };
+  const original = {
+    $gamePlayer: globalThis.$gamePlayer,
+    $gameParty: globalThis.$gameParty,
+    $gameActors: globalThis.$gameActors,
+    $dataStates: globalThis.$dataStates,
+  };
+
+  globalThis.$gamePlayer = game.$gamePlayer;
+  globalThis.$gameParty = game.$gameParty;
+  globalThis.$gameActors = { actor: () => actor };
+  globalThis.$dataStates = [null, { id: 1, name: "Poison" }];
+
+  LockService.setActorStateLocks({});
+
+  try {
+    panel.onToggleStateLock({ id: 1, _actor: actor }, 1);
+    assert.deepEqual(calls, [["add", 1], ["refresh"]]);
+    assert.equal(LockService.hasActorStateLock(1, 1), true);
+
+    calls.length = 0;
+    actor.isStateAffected = () => true;
+    panel.onToggleStateLock({ id: 1, _actor: actor }, 1);
+    assert.deepEqual(calls, [["refresh"]]);
+    assert.equal(LockService.hasActorStateLock(1, 1), false);
+
+    calls.length = 0;
+    panel.onToggleStateLock({ id: 1, _actor: actor }, 0);
+    assert.deepEqual(calls, []);
+
+    delete globalThis.$gamePlayer;
+    panel.onToggleStateLock({ id: 1, _actor: actor }, 1);
+    assert.deepEqual(calls, []);
+  } finally {
+    LockService.setActorStateLocks({});
+    Object.assign(globalThis, original);
+  }
 });
 
 test("StatsSettingPanel：身份 / 职业 / 装备 / 状态修改会写回引擎并刷新", () => {

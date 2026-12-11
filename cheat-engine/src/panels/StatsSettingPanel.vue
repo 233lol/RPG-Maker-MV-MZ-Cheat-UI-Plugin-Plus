@@ -178,15 +178,40 @@
               icon="mdi-flash-outline"
             >
               <div v-if="actor.activeStates.length > 0">
-                <v-chip
+                <span
                   v-for="state in actor.activeStates"
                   :key="state.id"
-                  class="mr-1 mb-1"
-                  closable
-                  @click:close="onRemoveState(actor, state.id)"
+                  class="d-inline-flex align-center mr-1 mb-1"
                 >
-                  {{ state.name }}
-                </v-chip>
+                  <v-chip
+                    class="mr-1"
+                    :closable="!state.locked"
+                    @click:close="onRemoveState(actor, state.id)"
+                  >
+                    {{ state.name }}
+                  </v-chip>
+                  <v-btn
+                    icon
+                    size="x-small"
+                    variant="text"
+                    :color="state.locked ? 'warning' : 'grey'"
+                    :title="
+                      state.locked
+                        ? t('stats.unlockState')
+                        : t('stats.lockState')
+                    "
+                    :aria-label="
+                      state.locked
+                        ? t('stats.unlockState')
+                        : t('stats.lockState')
+                    "
+                    @click="onToggleStateLock(actor, state.id)"
+                  >
+                    <v-icon size="small">{{
+                      state.locked ? "mdi-lock" : "mdi-lock-open-variant"
+                    }}</v-icon>
+                  </v-btn>
+                </span>
               </div>
               <empty-hint
                 v-else
@@ -234,6 +259,7 @@ import SectionCard from "../components/SectionCard.vue";
 import EmptyHint from "../components/EmptyHint.vue";
 import { GeneralCheat } from "../js/CheatHelper.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
+import { LockService } from "../js/LockService.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { panelStateMixin } from "../js/PanelState.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
@@ -263,7 +289,12 @@ type StatsActorRow = {
     equipId: number;
     options: Array<{ title: string; value: number }>;
   }>;
-  activeStates: Array<{ id: number; name: string; iconIndex: number }>;
+  activeStates: Array<{
+    id: number;
+    name: string;
+    iconIndex: number;
+    locked?: boolean;
+  }>;
   availableStateOptions: Array<{ title: string; value: number }>;
   stateToAdd: number | null;
 };
@@ -354,7 +385,10 @@ export default defineComponent({
         activeStates: getActiveStates(
           actor,
           typeof $dataStates !== "undefined" ? $dataStates : [],
-        ),
+        ).map((state) => ({
+          ...state,
+          locked: LockService.hasActorStateLock(actor._actorId, state.id),
+        })),
         availableStateOptions: getAvailableStates(
           actor,
           typeof $dataStates !== "undefined" ? $dataStates : [],
@@ -544,6 +578,19 @@ export default defineComponent({
       }
 
       item._actor.removeState(id);
+      this.initializeVariables();
+    },
+
+    onToggleStateLock(item: StatsActorRow, stateId: number) {
+      if (!requirePartyReady(t("features.modifyState"))) return;
+
+      const id = Number(stateId) || 0;
+
+      if (id <= 0) {
+        return;
+      }
+
+      LockService.toggleActorStateLock(item.id, id);
       this.initializeVariables();
     },
   },
