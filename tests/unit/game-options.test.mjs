@@ -2,9 +2,11 @@ import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  discoverGameOptions,
   isGameOptionsAvailable,
   readGameOptions,
   saveGameOptions,
+  writeDiscoveredGameOption,
   writeGameOption,
 } from "../../cheat-engine/www/cheat/js/GameOptions.js";
 import GameOptionsPanel from "../../cheat-engine/www/cheat/panels/GameOptionsPanel.js";
@@ -136,6 +138,61 @@ test("写入后 readGameOptions 反映新值", () => {
     meVolume: 100,
     seVolume: 10,
   });
+});
+
+test("discoverGameOptions：只收集原始类型并跳过标准 / 内部字段", () => {
+  globalThis.ConfigManager = {
+    alwaysDash: false,
+    bgmVolume: 100,
+    pluginDash: true,
+    pluginCount: 3,
+    pluginLabel: "Fast",
+    _private: 1,
+    $internal: 2,
+    pluginObject: {},
+    pluginArray: [],
+    pluginFunction() {},
+    pluginNaN: Number.NaN,
+  };
+
+  const options = discoverGameOptions();
+
+  assert.deepEqual(
+    options.map((option) => [option.key, option.kind, option.value]),
+    [
+      ["pluginDash", "boolean", true],
+      ["pluginCount", "number", 3],
+      ["pluginLabel", "string", "Fast"],
+    ],
+  );
+
+  assert.deepEqual(discoverGameOptions(null), []);
+});
+
+test("writeDiscoveredGameOption：按当前类型写回，拒绝危险 / 标准字段", () => {
+  globalThis.ConfigManager = {
+    alwaysDash: false,
+    pluginDash: false,
+    pluginCount: 3,
+    pluginLabel: "Fast",
+    pluginObject: {},
+  };
+
+  assert.equal(writeDiscoveredGameOption("pluginDash", 1), true);
+  assert.equal(globalThis.ConfigManager.pluginDash, true);
+
+  assert.equal(writeDiscoveredGameOption("pluginCount", "12.5"), true);
+  assert.equal(globalThis.ConfigManager.pluginCount, 12.5);
+  assert.equal(writeDiscoveredGameOption("pluginCount", "bad"), true);
+  assert.equal(globalThis.ConfigManager.pluginCount, 12.5);
+
+  assert.equal(writeDiscoveredGameOption("pluginLabel", 42), true);
+  assert.equal(globalThis.ConfigManager.pluginLabel, "42");
+
+  assert.equal(writeDiscoveredGameOption("alwaysDash", true), false);
+  assert.equal(writeDiscoveredGameOption("_private", 1), false);
+  assert.equal(writeDiscoveredGameOption("pluginObject", {}), false);
+  assert.equal(writeDiscoveredGameOption("missing", 1), false);
 });
 
 test("GameOptionsPanel：初始化 / 开关 / 音量 / 恢复默认", () => {

@@ -71,6 +71,43 @@
           </v-col>
         </v-row>
       </section-card>
+
+      <section-card
+        v-if="discoveredOptions.length > 0"
+        :title="t('gameOptions.pluginOptions')"
+        icon="mdi-puzzle-outline"
+      >
+        <div class="text-caption text-medium-emphasis mb-2">
+          {{ t("gameOptions.pluginOptionsHint") }}
+        </div>
+        <div
+          v-for="option in discoveredOptions"
+          :key="option.key"
+          class="d-flex align-center flex-wrap ga-2 mb-2"
+        >
+          <span class="text-body-small" style="min-width: 140px">{{
+            option.key
+          }}</span>
+          <v-checkbox
+            v-if="option.kind === 'boolean'"
+            v-model="option.value"
+            density="compact"
+            hide-details
+            @update:model-value="onDiscoveredChange(option, $event)"
+          >
+          </v-checkbox>
+          <v-text-field
+            v-else
+            v-model="option.value"
+            :type="option.kind === 'number' ? 'number' : 'text'"
+            hide-details
+            style="max-width: 220px"
+            @keydown.stop
+            @change="onDiscoveredChange(option, option.value)"
+          >
+          </v-text-field>
+        </div>
+      </section-card>
     </template>
   </v-card>
 </template>
@@ -81,6 +118,7 @@ import PanelHeader from "../components/PanelHeader.vue";
 import SectionCard from "../components/SectionCard.vue";
 import { Alert } from "../js/AlertHelper.js";
 import {
+  discoverGameOptions,
   isGameOptionsAvailable,
   readGameOptions,
   saveGameOptions,
@@ -107,6 +145,7 @@ export default defineComponent({
   data() {
     return {
       available: false,
+      discoveredOptions: [] as any[],
       alwaysDash: false,
       commandRemember: false,
       volumes: {
@@ -127,6 +166,7 @@ export default defineComponent({
 
     initializeVariables() {
       this.available = isGameOptionsAvailable();
+      this.discoveredOptions = discoverGameOptions();
       const options = readGameOptions();
 
       this.alwaysDash = options.alwaysDash;
@@ -154,6 +194,16 @@ export default defineComponent({
 
       saveGameOptions();
       this.volumes[key] = readGameOptions()[key];
+    },
+
+    onDiscoveredChange(option: any, value: any) {
+      if (!option || !writeGameOption(option.key, value)) {
+        this.initializeVariables();
+        return;
+      }
+
+      saveGameOptions();
+      this.initializeVariables();
     },
 
     resetToDefaults() {

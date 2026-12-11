@@ -884,6 +884,9 @@ export default {
     unavailable: "游戏尚未加载完成，选项暂不可用。",
     behavior: "行为",
     volume: "音量",
+    pluginOptions: "游戏 / 插件选项",
+    pluginOptionsHint:
+      "从 ConfigManager 自动发现的布尔、数字和文本选项；复杂对象不会显示。",
     alwaysDash: "总是奔跑",
     commandRemember: "记住指令位置",
     bgmVolume: "BGM 音量",

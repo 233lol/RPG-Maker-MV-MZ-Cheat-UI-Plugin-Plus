@@ -922,6 +922,9 @@ export default {
     unavailable: "ゲームがまだ読み込み中のため、オプションを変更できません。",
     behavior: "動作",
     volume: "音量",
+    pluginOptions: "ゲーム / プラグインオプション",
+    pluginOptionsHint:
+      "ConfigManager から自動検出した真偽値・数値・テキストのオプションです。複雑なオブジェクトは表示しません。",
     alwaysDash: "常時ダッシュ",
     commandRemember: "コマンド記憶",
     bgmVolume: "BGM 音量",

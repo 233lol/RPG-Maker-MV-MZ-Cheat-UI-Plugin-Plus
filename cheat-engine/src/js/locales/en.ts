@@ -912,6 +912,9 @@ export default {
     unavailable: "The game is not fully loaded yet; options are unavailable.",
     behavior: "Behavior",
     volume: "Volume",
+    pluginOptions: "Game / plugin options",
+    pluginOptionsHint:
+      "Boolean, numeric and text options discovered on ConfigManager. Complex objects are not shown.",
     alwaysDash: "Always Dash",
     commandRemember: "Remember Commands",
     bgmVolume: "BGM volume",
