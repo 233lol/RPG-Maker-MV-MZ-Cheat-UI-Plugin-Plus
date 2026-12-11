@@ -246,7 +246,11 @@ export default {
 
   skill: {
     onlyLearned: "只显示已学习技能",
-    searchPlaceholder: "搜索技能...",
+    filter: "技能筛选",
+    filterAll: "全部技能",
+    filterAvailable: "未学习",
+    filterLearned: "已学习",
+    searchPlaceholder: "搜索技能名 / 描述 / ID...",
     noMatch: "没有匹配的技能",
     learned: "已学",
     name: "名称",

@@ -1037,6 +1037,12 @@ body > .v-overlay__content {
   min-width: 126px;
 }
 
+.skill-filter-select {
+  max-width: 144px;
+  min-width: 126px;
+  flex: 0 0 144px;
+}
+
 .message-log__font-size,
 .message-log__retention {
   max-width: 96px;

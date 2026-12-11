@@ -22,14 +22,17 @@
             @update:model-value="clampActorPage(actor)"
           >
           </search-field>
-          <v-checkbox
-            v-model="actor.onlyLearned"
-            density="compact"
+          <v-select
+            v-model="actor.skillFilter"
+            :items="filterOptions"
+            item-title="title"
+            item-value="value"
+            :label="t('skill.filter')"
             hide-details
-            :label="t('skill.onlyLearned')"
+            class="skill-filter-select"
             @update:model-value="clampActorPage(actor)"
           >
-          </v-checkbox>
+          </v-select>
         </div>
 
         <v-data-table
@@ -164,6 +167,14 @@ export default defineComponent({
         },
       ];
     },
+
+    filterOptions() {
+      return [
+        { title: t("skill.filterAll"), value: "all" },
+        { title: t("skill.filterAvailable"), value: "available" },
+        { title: t("skill.filterLearned"), value: "learned" },
+      ];
+    },
   },
 
   methods: {
@@ -174,7 +185,7 @@ export default defineComponent({
         selectedTab: this.selectedTab,
         actors: this.actors.map((actor) => ({
           id: actor.id,
-          onlyLearned: actor.onlyLearned,
+          skillFilter: actor.skillFilter,
           skillSearch: actor.skillSearch,
           pagination: actor.pagination,
         })),
@@ -194,8 +205,11 @@ export default defineComponent({
           continue;
         }
 
-        if (typeof saved.onlyLearned === "boolean") {
-          actor.onlyLearned = saved.onlyLearned;
+        if (typeof saved.skillFilter === "string") {
+          actor.skillFilter = saved.skillFilter;
+        } else if (saved.onlyLearned === true) {
+          // 旧版只有「只看已学」开关，迁移成新的筛选值。
+          actor.skillFilter = "learned";
         }
 
         if (typeof saved.skillSearch === "string") {
@@ -229,7 +243,7 @@ export default defineComponent({
         id: actor._actorId,
         name: String(actor._name ?? actor.name?.() ?? ""),
         level: actor.level,
-        onlyLearned: false,
+        skillFilter: "all",
         skillSearch: "",
         learnedSkillIds: learnedSkillIds,
         pagination: { page: 1, itemsPerPage: 5 },
@@ -257,7 +271,7 @@ export default defineComponent({
         this.actors.map((actor) => [
           actor.id,
           {
-            onlyLearned: actor.onlyLearned,
+            skillFilter: actor.skillFilter,
             skillSearch: actor.skillSearch,
             pagination: actor.pagination,
           },
@@ -270,7 +284,7 @@ export default defineComponent({
         const previous = previousById.get(data.id);
 
         if (previous) {
-          data.onlyLearned = previous.onlyLearned;
+          data.skillFilter = previous.skillFilter;
           data.skillSearch = previous.skillSearch;
           data.pagination = previous.pagination;
         }
@@ -285,7 +299,9 @@ export default defineComponent({
 
     getFilteredSkills(actor: any): any[] {
       const search = (actor.skillSearch || "").toLowerCase().trim();
-      const onlyLearned = !!actor.onlyLearned;
+      const skillFilter = actor.skillFilter || "all";
+      const onlyLearned = skillFilter === "learned";
+      const onlyAvailable = skillFilter === "available";
       const learnedKey = Array.isArray(actor.learnedSkillIds)
         ? actor.learnedSkillIds.join(",")
         : "";
@@ -297,7 +313,7 @@ export default defineComponent({
         cached.actor === actor &&
         cached.allSkills === allSkills &&
         cached.search === search &&
-        cached.onlyLearned === onlyLearned &&
+        cached.skillFilter === skillFilter &&
         cached.learnedKey === learnedKey
       ) {
         return cached.result;
@@ -312,11 +328,14 @@ export default defineComponent({
           };
         })
         .filter((skill) => {
-          // Only learned filter
+          // Learned / Available filters
           if (onlyLearned && !skill.isLearned) {
             return false;
           }
-          // Search filter
+          if (onlyAvailable && skill.isLearned) {
+            return false;
+          }
+          // Search filter: 名称、描述或 ID
           if (
             search &&
             !String(skill.name ?? "")
@@ -324,7 +343,8 @@ export default defineComponent({
               .includes(search) &&
             !String(skill.description ?? "")
               .toLowerCase()
-              .includes(search)
+              .includes(search) &&
+            !String(skill.id).includes(search)
           ) {
             return false;
           }
@@ -335,7 +355,7 @@ export default defineComponent({
         actor,
         allSkills,
         search,
-        onlyLearned,
+        skillFilter,
         learnedKey,
         result,
       });

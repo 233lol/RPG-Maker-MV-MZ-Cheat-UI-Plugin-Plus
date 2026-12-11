@@ -247,7 +247,11 @@ export default {
 
   skill: {
     onlyLearned: "習得済みスキルのみ表示",
-    searchPlaceholder: "スキルを検索...",
+    filter: "スキル絞り込み",
+    filterAll: "すべて",
+    filterAvailable: "未習得",
+    filterLearned: "習得済み",
+    searchPlaceholder: "スキル名 / 説明 / ID を検索...",
     noMatch: "一致するスキルがありません",
     learned: "習得",
     name: "名前",

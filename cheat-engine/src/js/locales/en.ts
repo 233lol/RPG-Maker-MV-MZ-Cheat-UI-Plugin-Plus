@@ -247,7 +247,11 @@ export default {
 
   skill: {
     onlyLearned: "Only show learned skills",
-    searchPlaceholder: "Search skills...",
+    filter: "Skill filter",
+    filterAll: "All skills",
+    filterAvailable: "Not learned",
+    filterLearned: "Learned",
+    searchPlaceholder: "Search skill name / description / ID...",
     noMatch: "No matching skills",
     learned: "Learned",
     name: "Name",

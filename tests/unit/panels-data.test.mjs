@@ -971,7 +971,7 @@ test("SkillSettingPanel.getFilteredSkills：只学 / 搜索 / 缓存失效", () 
   const actor = {
     id: 1,
     learnedSkillIds: [1, 3],
-    onlyLearned: false,
+    skillFilter: "all",
     skillSearch: "",
   };
 
@@ -987,17 +987,29 @@ test("SkillSettingPanel.getFilteredSkills：只学 / 搜索 / 缓存失效", () 
 
   assert.equal(panel.getFilteredSkills(actor), first, "条件不变时复用结果");
 
-  actor.onlyLearned = true;
+  actor.skillFilter = "learned";
   assert.deepEqual(
     panel.getFilteredSkills(actor).map((skill) => skill.id),
     [1, 3],
   );
 
-  actor.onlyLearned = false;
+  actor.skillFilter = "available";
+  assert.deepEqual(
+    panel.getFilteredSkills(actor).map((skill) => skill.id),
+    [2],
+  );
+
+  actor.skillFilter = "all";
   actor.skillSearch = "FIRE";
   assert.deepEqual(
     panel.getFilteredSkills(actor).map((skill) => skill.id),
     [1],
+  );
+
+  actor.skillSearch = "3";
+  assert.deepEqual(
+    panel.getFilteredSkills(actor).map((skill) => skill.id),
+    [3],
   );
 
   actor.skillSearch = "freeze";
@@ -1018,7 +1030,7 @@ test("SkillSettingPanel：分页与页码收敛", () => {
   const actor = {
     id: 1,
     learnedSkillIds: [],
-    onlyLearned: false,
+    skillFilter: "all",
     skillSearch: "",
     pagination: { page: 1, itemsPerPage: 5 },
   };
@@ -1089,13 +1101,13 @@ test("SkillSettingPanel：面板状态保存 / 恢复每个角色的筛选与分
     actors: [
       {
         id: 1,
-        onlyLearned: false,
+        skillFilter: "all",
         skillSearch: "",
         pagination: { page: 1, itemsPerPage: 5 },
       },
       {
         id: 2,
-        onlyLearned: true,
+        skillFilter: "learned",
         skillSearch: "ice",
         pagination: { page: 2, itemsPerPage: 10 },
       },
@@ -1107,13 +1119,13 @@ test("SkillSettingPanel：面板状态保存 / 恢复每个角色的筛选与分
     actors: [
       {
         id: 1,
-        onlyLearned: false,
+        skillFilter: "all",
         skillSearch: "",
         pagination: { page: 1, itemsPerPage: 5 },
       },
       {
         id: 2,
-        onlyLearned: true,
+        skillFilter: "learned",
         skillSearch: "ice",
         pagination: { page: 2, itemsPerPage: 10 },
       },
@@ -1123,14 +1135,14 @@ test("SkillSettingPanel：面板状态保存 / 恢复每个角色的筛选与分
   panel.applyPanelState({
     selectedTab: 2,
     actors: [
-      { id: 1, onlyLearned: true, skillSearch: "fire" },
+      { id: 1, skillFilter: "learned", skillSearch: "fire" },
       { id: 2, pagination: { page: 3 } },
-      { id: 99, onlyLearned: true },
+      { id: 99, skillFilter: "learned" },
     ],
   });
 
   assert.equal(panel.selectedTab, 2);
-  assert.equal(panel.actors[0].onlyLearned, true);
+  assert.equal(panel.actors[0].skillFilter, "learned");
   assert.equal(panel.actors[0].skillSearch, "fire");
   assert.deepEqual(panel.actors[0].pagination, { page: 1, itemsPerPage: 5 });
   assert.deepEqual(panel.actors[1].pagination, { page: 3, itemsPerPage: 10 });
@@ -1139,13 +1151,13 @@ test("SkillSettingPanel：面板状态保存 / 恢复每个角色的筛选与分
   assert.deepEqual(panel.actors, [
     {
       id: 1,
-      onlyLearned: true,
+      skillFilter: "learned",
       skillSearch: "fire",
       pagination: { page: 1, itemsPerPage: 5 },
     },
     {
       id: 2,
-      onlyLearned: true,
+      skillFilter: "learned",
       skillSearch: "ice",
       pagination: { page: 3, itemsPerPage: 10 },
     },
@@ -1155,7 +1167,7 @@ test("SkillSettingPanel：面板状态保存 / 恢复每个角色的筛选与分
 test("SkillSettingPanel.initializeVariables：过滤空技能并保留已有筛选状态", () => {
   const existing = {
     id: 1,
-    onlyLearned: true,
+    skillFilter: "learned",
     skillSearch: "fire",
     pagination: { page: 2, itemsPerPage: 10 },
   };
@@ -1184,7 +1196,7 @@ test("SkillSettingPanel.initializeVariables：过滤空技能并保留已有筛�
 
   assert.equal(panel.allSkills.length, 1);
   assert.equal(panel.actors.length, 1);
-  assert.equal(panel.actors[0].onlyLearned, true);
+  assert.equal(panel.actors[0].skillFilter, "learned");
   assert.equal(panel.actors[0].skillSearch, "fire");
   assert.deepEqual(panel.actors[0].pagination, {
     page: 2,
