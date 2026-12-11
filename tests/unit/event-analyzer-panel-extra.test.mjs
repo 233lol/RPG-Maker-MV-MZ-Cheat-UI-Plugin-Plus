@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import EventAnalyzerPanel, {
   countNodes,
 } from "../../cheat-engine/www/cheat/panels/EventAnalyzerPanel.js";
+import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 
 function makeGame() {
   return {
@@ -567,4 +568,162 @@ test("EventAnalyzerPanel：refreshContext 成功路径", () => {
     globalThis.$gameMap = originalMap;
     globalThis.$gameSystem = originalSystem;
   }
+});
+
+test("runWholePage / runFromNode / sourceListForRow：节点级执行入口", () => {
+  const panel = makePanel({
+    selectedCommandList: [{ code: 1 }, { code: 2 }],
+    pendingRunRow: null,
+    confirmRun: false,
+    db: {
+      getCommonEvent: () => ({ list: [{ code: 3 }, { code: 4 }] }),
+    },
+  });
+
+  panel.runWholePage();
+  assert.equal(panel.confirmRun, true);
+  assert.equal(panel.pendingRunRow, null);
+
+  const row = { eventKey: "common:5", commandIndex: 1 };
+  panel.runFromNode(row);
+  assert.equal(panel.confirmRun, true);
+  assert.equal(panel.pendingRunRow, row);
+
+  assert.deepEqual(panel.sourceListForRow(row), [{ code: 3 }, { code: 4 }]);
+  assert.deepEqual(panel.sourceListForRow(null), [{ code: 1 }, { code: 2 }]);
+
+  panel.db = { getCommonEvent: () => null };
+  assert.deepEqual(panel.sourceListForRow(row), []);
+  panel.db = null;
+  assert.deepEqual(panel.sourceListForRow(row), [{ code: 1 }, { code: 2 }]);
+
+  panel.runFromNode({ commandIndex: null });
+  assert.equal(panel.pendingRunRow, row);
+});
+
+test("runCommands：从节点开始执行并截取指令列表", () => {
+  const setups = [];
+  const originalWindow = globalThis.window;
+  const originalHandler = Alert.handler;
+  const messages = [];
+
+  globalThis.window = {
+    $gameMap: {
+      mapId: () => 1,
+      _interpreter: {
+        isRunning: () => false,
+        setup(list, eventId) {
+          setups.push({ list, eventId });
+        },
+      },
+    },
+  };
+  Alert.handler = (level, message) => messages.push([level, message]);
+
+  try {
+    const panel = makePanel({
+      selectedKind: "common",
+      selectedMapId: 1,
+      selectedEventId: 2,
+      selectedCommandList: [{ code: 1 }, { code: 2 }],
+      confirmRun: true,
+      pendingRunRow: null,
+      db: {
+        getCommonEvent: () => ({ list: [{ code: 3 }, { code: 4 }] }),
+      },
+    });
+
+    panel.runFromNode({ eventKey: "common:1", commandIndex: 1 });
+    panel.runCommands();
+
+    assert.deepEqual(setups[0].list, [{ code: 4 }]);
+    assert.equal(panel.confirmRun, false);
+    assert.equal(panel.pendingRunRow, null);
+    assert.equal(messages.length, 1);
+
+    // 整页执行
+    panel.pendingRunRow = null;
+    panel.runWholePage();
+    panel.runCommands();
+    assert.deepEqual(setups[1].list, [{ code: 1 }, { code: 2 }]);
+
+    // 其他地图 / 战斗 / 忙碌返回不同提示
+    panel.selectedKind = "map";
+    panel.selectedMapId = 2;
+    panel.runWholePage();
+    panel.runCommands();
+    assert.equal(messages.at(-1)[0], "warn");
+
+    panel.selectedKind = "battle";
+    panel.selectedMapId = 1;
+    panel.runWholePage();
+    panel.runCommands();
+    assert.equal(messages.at(-1)[0], "warn");
+
+    panel.selectedKind = "common";
+    globalThis.window.$gameMap._interpreter.isRunning = () => true;
+    panel.runWholePage();
+    panel.runCommands();
+    assert.equal(messages.at(-1)[0], "warn");
+  } finally {
+    globalThis.window = originalWindow;
+    Alert.handler = originalHandler;
+  }
+});
+
+test("preloadAllMaps：预载地图并支持停止", async () => {
+  const loaded = [];
+  let stopAfter = 1;
+  const panel = makePanel({
+    entryMode: "facing",
+    preload: { running: false, stop: false, done: 0, total: 0 },
+    db: {
+      getAllMapInfos: () => [
+        { id: 1, name: "A" },
+        { id: 2, name: "B" },
+      ],
+      loadMap: async (id) => {
+        loaded.push(id);
+        stopAfter -= 1;
+
+        if (stopAfter === 0) {
+          panel.preload.stop = true;
+        }
+
+        return true;
+      },
+    },
+  });
+
+  await panel.preloadAllMaps();
+  assert.deepEqual(loaded, [1]);
+  assert.equal(panel.preload.running, false);
+  assert.equal(panel.preload.done, 1);
+
+  const noDb = makePanel({
+    preload: { running: false, stop: false, done: 0, total: 0 },
+    db: null,
+  });
+  await noDb.preloadAllMaps();
+  assert.equal(noDb.preload.done, 0);
+
+  let refreshed = 0;
+  const errorPanel = makePanel({
+    entryMode: "browse",
+    rootType: "map",
+    preload: { running: false, stop: false, done: 0, total: 0 },
+    refreshBrowse: async () => {
+      refreshed += 1;
+    },
+    db: {
+      getAllMapInfos: () => [{ id: 1 }],
+      loadMap: async () => {
+        throw new Error("read failed");
+      },
+    },
+  });
+  await errorPanel.preloadAllMaps();
+  assert.equal(errorPanel.error, "read failed");
+  assert.equal(errorPanel.preload.running, false);
+  assert.equal(refreshed, 1);
 });

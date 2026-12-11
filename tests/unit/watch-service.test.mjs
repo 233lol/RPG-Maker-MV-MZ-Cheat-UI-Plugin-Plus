@@ -66,6 +66,10 @@ test("WatchService：设置 / 查询 / 移除 / 清空", () => {
   WatchService.toggle("switch", 3);
   WatchService.clear();
   assert.deepEqual(WatchService.getEntries(), []);
+
+  WatchService.remove("bad", 1);
+  WatchService.remove("switch", 0);
+  assert.deepEqual(WatchService.getEntries(), []);
 });
 
 test("WatchService：读取 / 写入失败时降级", () => {

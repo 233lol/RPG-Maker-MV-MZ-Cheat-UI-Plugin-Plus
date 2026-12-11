@@ -761,6 +761,8 @@ export default {
     preloadStop: "停止预载",
     preloadProgress: "已预载 {done} / {total} 张地图",
     runCommands: "执行指令",
+    runEnable: "显示行内执行按钮",
+    runFromHere: "从这里开始执行",
     runHint: "会通过游戏自己的事件解释器运行，可能改变剧情 / 触发战斗。",
     runConfirmTitle: "执行这些事件指令？",
     runConfirmText:

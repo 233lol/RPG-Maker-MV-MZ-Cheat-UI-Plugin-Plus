@@ -103,4 +103,8 @@ test("runEventCommands：缺少游戏 / 解释器时安全返回", () => {
     runEventCommands({ $gameMap: { mapId: () => 1 } }, "map", [{}]),
     { ok: false, reason: "no-interpreter" },
   );
+  assert.deepEqual(runEventCommands({}, "common", [{}]), {
+    ok: false,
+    reason: "no-interpreter",
+  });
 });

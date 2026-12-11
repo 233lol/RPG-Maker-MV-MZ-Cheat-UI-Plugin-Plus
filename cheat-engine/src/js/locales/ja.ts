@@ -794,6 +794,8 @@ export default {
     preloadStop: "先読みを停止",
     preloadProgress: "{done} / {total} マップを先読み済み",
     runCommands: "コマンドを実行",
+    runEnable: "コマンドごとの実行ボタンを表示",
+    runFromHere: "このコマンドから実行",
     runHint:
       "ゲーム自身のイベントインタープリターで実行します。ストーリーや戦闘に影響する場合があります。",
     runConfirmTitle: "このイベントコマンドを実行しますか？",

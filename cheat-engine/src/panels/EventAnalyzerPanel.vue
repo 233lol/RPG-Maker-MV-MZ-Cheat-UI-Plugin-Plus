@@ -323,10 +323,17 @@
                 color="warning"
                 variant="tonal"
                 :disabled="!canRunSelected"
-                @click="confirmRun = true"
+                @click="runWholePage"
               >
                 {{ t("eventAnalyzer.runCommands") }}
               </v-btn>
+              <v-checkbox
+                v-model="runEnabled"
+                density="compact"
+                hide-details
+                :label="t('eventAnalyzer.runEnable')"
+              >
+              </v-checkbox>
               <span class="text-caption text-medium-emphasis">{{
                 t("eventAnalyzer.runHint")
               }}</span>
@@ -340,6 +347,18 @@
               >
                 <v-icon size="x-small" class="mr-1">{{ row.icon }}</v-icon>
                 <span>{{ row.label }}</span>
+                <v-btn
+                  v-if="runEnabled && row.commandIndex != null"
+                  icon
+                  size="x-small"
+                  variant="text"
+                  class="ml-1"
+                  :title="t('eventAnalyzer.runFromHere')"
+                  :aria-label="t('eventAnalyzer.runFromHere')"
+                  @click.stop="runFromNode(row)"
+                >
+                  <v-icon size="x-small">mdi-play</v-icon>
+                </v-btn>
               </div>
               <p
                 v-if="treeRows.length === 0"
@@ -456,6 +475,9 @@ interface TreeRow {
   depth: number;
   icon: string;
   label: string;
+  commandIndex?: number;
+  eventKey?: string;
+  node?: any;
 }
 
 interface PageOption {
@@ -490,6 +512,8 @@ type EventAnalyzerData = {
   commandCount: number;
   selectedCommandList: any[];
   confirmRun: boolean;
+  runEnabled: boolean;
+  pendingRunRow: TreeRow | null;
   preload: {
     running: boolean;
     stop: boolean;
@@ -538,6 +562,8 @@ export default defineComponent({
       commandCount: 0,
       selectedCommandList: [] as any[],
       confirmRun: false,
+      runEnabled: false,
+      pendingRunRow: null as any,
       preload: {
         running: false,
         stop: false,
@@ -1038,19 +1064,56 @@ export default defineComponent({
       }
     },
 
+    runWholePage() {
+      this.pendingRunRow = null;
+      this.confirmRun = true;
+    },
+
+    runFromNode(row: TreeRow) {
+      if (!row || row.commandIndex == null) {
+        return;
+      }
+
+      this.pendingRunRow = row;
+      this.confirmRun = true;
+    },
+
+    sourceListForRow(row: TreeRow | null): any[] {
+      if (!row) {
+        return this.selectedCommandList;
+      }
+
+      const key = String(row.eventKey || "");
+
+      if (key.startsWith("common:") && this.db) {
+        const id = Number(key.split(":")[1]) || 0;
+        const common = this.db.getCommonEvent(id);
+
+        return common && Array.isArray(common.list) ? common.list : [];
+      }
+
+      return this.selectedCommandList;
+    },
+
     runCommands() {
       this.confirmRun = false;
 
+      const row = this.pendingRunRow;
+      const list = this.sourceListForRow(row);
+      const start = row && row.commandIndex != null ? row.commandIndex : 0;
+      const commands = Array.isArray(list) ? list.slice(start) : [];
+      const kind =
+        row && String(row.eventKey || "").startsWith("common:")
+          ? "common"
+          : this.selectedKind;
+
+      this.pendingRunRow = null;
+
       const game = gameWindow();
-      const result = runEventCommands(
-        game,
-        this.selectedKind,
-        this.selectedCommandList,
-        {
-          mapId: this.selectedMapId,
-          eventId: this.selectedEventId,
-        },
-      );
+      const result = runEventCommands(game, kind, commands, {
+        mapId: this.selectedMapId,
+        eventId: this.selectedEventId,
+      });
 
       if (result.ok) {
         Alert.success(t("eventAnalyzer.runStarted"));
@@ -1078,85 +1141,70 @@ export function flattenNodes(
 ): TreeRow[] {
   const rows: any[] = [];
 
+  const row = (icon: string, label: string, node: any, level = depth) => ({
+    id: nextId.value++,
+    depth: level,
+    icon,
+    label,
+    commandIndex: node ? node.commandIndex : undefined,
+    eventKey: node ? node.eventKey : undefined,
+    node,
+  });
+
   for (const node of nodes || []) {
     if (!node) {
       continue;
     }
 
     if (node.kind === "command") {
-      rows.push({
-        id: nextId.value++,
-        depth,
-        icon: getCommandIcon(node.code),
-        label: node.label || getCommandLabel(node.code),
-      });
+      rows.push(
+        row(
+          getCommandIcon(node.code),
+          node.label || getCommandLabel(node.code),
+          node,
+        ),
+      );
     } else if (node.kind === "branch") {
-      rows.push({
-        id: nextId.value++,
-        depth,
-        icon: "mdi-source-branch",
-        label: "IF: " + node.condition,
-      });
+      rows.push(row("mdi-source-branch", "IF: " + node.condition, node));
       rows.push(...flattenNodes(node.trueNodes, depth + 1, nextId));
 
       if (node.falseNodes && node.falseNodes.length) {
-        rows.push({
-          id: nextId.value++,
-          depth,
-          icon: "mdi-source-branch",
-          label: "ELSE",
-        });
+        rows.push(row("mdi-source-branch", "ELSE", node));
         rows.push(...flattenNodes(node.falseNodes, depth + 1, nextId));
       }
     } else if (node.kind === "loop") {
-      rows.push({
-        id: nextId.value++,
-        depth,
-        icon: "mdi-repeat",
-        label: "LOOP",
-      });
+      rows.push(row("mdi-repeat", "LOOP", node));
       rows.push(...flattenNodes(node.bodyNodes, depth + 1, nextId));
     } else if (node.kind === "choices") {
-      rows.push({
-        id: nextId.value++,
-        depth,
-        icon: "mdi-format-list-bulleted",
-        label: "CHOICES: " + (node.choiceTexts || []).join(" / "),
-      });
+      rows.push(
+        row(
+          "mdi-format-list-bulleted",
+          "CHOICES: " + (node.choiceTexts || []).join(" / "),
+          node,
+        ),
+      );
 
       for (const branch of node.branches || []) {
-        rows.push({
-          id: nextId.value++,
-          depth: depth + 1,
-          icon: "mdi-menu-right",
-          label: "WHEN: " + branch.label,
-        });
+        rows.push(
+          row("mdi-menu-right", "WHEN: " + branch.label, node, depth + 1),
+        );
         rows.push(...flattenNodes(branch.nodes, depth + 2, nextId));
       }
     } else if (node.kind === "battle" || node.kind === "battle-ref") {
-      rows.push({
-        id: nextId.value++,
-        depth,
-        icon: "mdi-sword-cross",
-        label: node.label || "BATTLE",
-      });
+      rows.push(row("mdi-sword-cross", node.label || "BATTLE", node));
 
       for (const section of node.sections || []) {
-        rows.push({
-          id: nextId.value++,
-          depth: depth + 1,
-          icon: "mdi-chevron-right",
-          label: section.label,
-        });
+        rows.push(row("mdi-chevron-right", section.label, node, depth + 1));
         rows.push(...flattenNodes(section.nodes, depth + 2, nextId));
       }
     } else if (node.kind === "event-ref" || node.kind === "cycle-ref") {
-      rows.push({
-        id: nextId.value++,
-        depth,
-        icon: node.kind === "cycle-ref" ? "mdi-sync-alert" : "mdi-link-variant",
-        label: node.label || "Common Event",
-      });
+      rows.push(
+        row(
+          node.kind === "cycle-ref" ? "mdi-sync-alert" : "mdi-link-variant",
+          node.label || "Common Event",
+          node,
+        ),
+      );
       rows.push(...flattenNodes(node.nodes, depth + 1, nextId));
     }
   }

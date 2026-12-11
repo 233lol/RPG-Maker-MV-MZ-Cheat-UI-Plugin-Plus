@@ -785,6 +785,8 @@ export default {
     preloadStop: "Stop preloading",
     preloadProgress: "Preloaded {done} / {total} maps",
     runCommands: "Run commands",
+    runEnable: "Show per-command run buttons",
+    runFromHere: "Run from this command",
     runHint:
       "Runs through the game's own event interpreter and may change story or start battles.",
     runConfirmTitle: "Run these event commands?",
