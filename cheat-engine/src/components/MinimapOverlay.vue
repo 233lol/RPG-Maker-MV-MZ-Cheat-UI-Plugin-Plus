@@ -14,7 +14,8 @@
 </template>
 
 <script lang="ts">
-import { defineComponent } from "../libs/vue.js";
+import { defineComponent, markRaw } from "../libs/vue.js";
+import { KEY_VALUE_STORAGE } from "../js/KeyValueStorage.js";
 import { getMapArtwork } from "../js/map/MapArtwork.js";
 import { cameraOrigin, clampCamera, fitUnit } from "../js/map/MapGeometry.js";
 import { readMapLayers } from "../js/map/MapLayers.js";
@@ -51,6 +52,14 @@ export default defineComponent({
       settings: readMinimapSettings(),
       timer: null as number | null,
       unsubscribe: null as (() => void) | null,
+      // 重绘缓存：玩家站着不动时没必要每 400ms 重画整张地图。
+      drawTick: 0,
+      lastDrawKey: "",
+      lastCanvas: null as any,
+      lastDataMap: null as any,
+      lastSavedPointsRaw: null as string | null,
+      lastSavedPointsMapId: 0,
+      cachedSavedPoints: [] as any[],
     };
   },
 
@@ -140,6 +149,66 @@ export default defineComponent({
       const player = game.$gamePlayer || { x: mapWidth / 2, y: mapHeight / 2 };
       const width = canvas.width;
       const height = canvas.height;
+      const layers = readMapLayers();
+
+      let mapId = 0;
+      try {
+        const gameMap = game.$gameMap;
+        mapId =
+          gameMap && typeof gameMap.mapId === "function"
+            ? Number(gameMap.mapId()) || 0
+            : 0;
+      } catch (error: any) {
+        mapId = 0;
+      }
+
+      const savedRaw = this.settings.showMarkers
+        ? KEY_VALUE_STORAGE.getItem("cheat.locations")
+        : null;
+      const drawKey = JSON.stringify([
+        mapId,
+        Math.round(Number(player.x) || 0),
+        Math.round(Number(player.y) || 0),
+        width,
+        height,
+        this.settings,
+        layers,
+        savedRaw,
+      ]);
+
+      this.drawTick = (this.drawTick || 0) + 1;
+
+      // 玩家没动、地图 / 设置 / 存档点都没变时跳过重绘。显示标记时仍每
+      // 5 个周期重画一次，保证移动的 NPC / 敌人不会长期停留在旧位置。
+      if (
+        this.lastCanvas === canvas &&
+        this.lastDataMap === dataMap &&
+        this.lastDrawKey === drawKey &&
+        (!this.settings.showMarkers || this.drawTick % 5 !== 0)
+      ) {
+        return;
+      }
+
+      this.lastCanvas = markRaw(canvas);
+      this.lastDataMap = markRaw(dataMap);
+      this.lastDrawKey = drawKey;
+
+      let savedPoints: any[] = [];
+
+      if (this.settings.showMarkers) {
+        if (
+          this.lastSavedPointsRaw === savedRaw &&
+          this.lastSavedPointsMapId === mapId
+        ) {
+          savedPoints = this.cachedSavedPoints;
+        } else {
+          savedPoints = markRaw(readSavedPoints(game, savedRaw));
+          this.lastSavedPointsRaw = savedRaw;
+          this.lastSavedPointsMapId = mapId;
+          this.cachedSavedPoints = savedPoints;
+        }
+      }
+
       const full = this.settings.mode === "full";
       const unit = full
         ? fitUnit(mapWidth, mapHeight, width, height)
@@ -158,7 +227,6 @@ export default defineComponent({
         height,
       );
       const origin = cameraOrigin(camera, unit, width, height);
-      const layers = readMapLayers();
       const artwork = getMapArtwork(game);
       const base = artwork
         ? artwork.render(null, 0, {
@@ -180,7 +248,7 @@ export default defineComponent({
         },
         layers,
         markers: this.settings.showMarkers ? readMapMarkers(game) : [],
-        savedPoints: this.settings.showMarkers ? readSavedPoints(game) : [],
+        savedPoints,
         player: { x: player.x, y: player.y },
         showMarkers: this.settings.showMarkers,
       });

@@ -137,6 +137,16 @@ test("MinimapOverlay.draw：缺少画布 / 数据时安全返回，有数据时�
     panel.draw();
     assert.equal(ctx.calls.length > 0, true);
 
+    // 玩家没动时跳过重绘
+    const calls = ctx.calls.length;
+    panel.draw();
+    assert.equal(ctx.calls.length, calls);
+
+    // 玩家移动后立刻重绘
+    game.$gamePlayer.x = 4;
+    panel.draw();
+    assert.equal(ctx.calls.length > calls, true);
+
     // 没有地图数据
     globalThis.window = { $dataMap: null };
     assert.doesNotThrow(() => panel.draw());
