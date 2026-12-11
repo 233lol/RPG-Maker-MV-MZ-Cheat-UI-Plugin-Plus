@@ -551,7 +551,7 @@ test("EventAnalyzerPanel：refreshContext 成功路径", () => {
   globalThis.$gameSystem = game.$gameSystem;
 
   try {
-    const panel = makePanel();
+    const panel = makePanel({ entryMode: "nearby" });
     panel.refreshContext();
     assert.equal(panel.nearbyEvents.length, 1);
     assert.equal(panel.facingEvent, null);

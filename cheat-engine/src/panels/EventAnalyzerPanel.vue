@@ -578,6 +578,11 @@ export default defineComponent({
     },
 
     refreshContext() {
+      // browse 模式不显示附近列表；每秒还去扫描整张地图的事件纯属浪费。
+      if (this.entryMode !== "facing" && this.entryMode !== "nearby") {
+        return;
+      }
+
       const game = gameWindow();
 
       if (!game || !isGameReady()) {
