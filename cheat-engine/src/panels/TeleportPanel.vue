@@ -131,6 +131,11 @@ import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
 import { t } from "../js/strings.js";
+import {
+  isInsideMapBounds,
+  mapExists,
+  normalizeTeleportTarget,
+} from "../js/map/TeleportTarget.js";
 
 export default defineComponent({
   name: "TeleportPanel",
@@ -302,26 +307,20 @@ export default defineComponent({
     },
 
     teleportLocation(mapId: any, x: any, y: any) {
-      const targetMapId = Number(mapId);
+      const target = normalizeTeleportTarget(mapId, x, y);
 
-      if (
-        !Number.isInteger(targetMapId) ||
-        targetMapId <= 0 ||
-        !Number.isInteger(x) ||
-        !Number.isInteger(y) ||
-        x < 0 ||
-        y < 0
-      ) {
+      if (!target) {
         Alert.warn(t("teleport.invalidCoord"));
         return false;
       }
 
-      if (
-        typeof $dataMapInfos === "undefined" ||
-        !$dataMapInfos ||
-        !$dataMapInfos[targetMapId]
-      ) {
-        Alert.warn(t("teleport.mapNotExist", { id: targetMapId }));
+      if (typeof $dataMapInfos === "undefined" || !$dataMapInfos) {
+        Alert.warn(t("teleport.mapNotExist", { id: target.mapId }));
+        return false;
+      }
+
+      if (!mapExists($dataMapInfos, target.mapId)) {
+        Alert.warn(t("teleport.mapNotExist", { id: target.mapId }));
         return false;
       }
 
@@ -335,27 +334,22 @@ export default defineComponent({
       if (
         typeof $gameMap !== "undefined" &&
         $gameMap &&
-        $gameMap.mapId() === targetMapId
+        $gameMap.mapId() === target.mapId
       ) {
-        const valid =
-          typeof $gameMap.isValid === "function"
-            ? $gameMap.isValid(x, y)
-            : x < $gameMap.width() && y < $gameMap.height();
-
-        if (!valid) {
-          Alert.warn(t("teleport.outOfRange", { x, y }));
+        if (!isInsideMapBounds($gameMap, target.x, target.y)) {
+          Alert.warn(t("teleport.outOfRange", { x: target.x, y: target.y }));
           return false;
         }
       }
 
       $gamePlayer.reserveTransfer(
-        targetMapId,
-        x,
-        y,
+        target.mapId,
+        target.x,
+        target.y,
         $gamePlayer.direction(),
         0,
       );
-      $gamePlayer.setPosition(x, y);
+      $gamePlayer.setPosition(target.x, target.y);
       this.updateCurrentPosition();
       return true;
     },

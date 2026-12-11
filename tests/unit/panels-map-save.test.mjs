@@ -548,12 +548,18 @@ test("SaveRecallPanel.teleportLocation：校验坐标与游戏就绪状态", () 
     },
   };
   globalThis.$gameParty = {};
-  globalThis.$gameMap = {};
+  globalThis.$dataMapInfos = [null, { id: 1, name: "World" }];
+  globalThis.$gameMap = {
+    mapId: () => 1,
+    isValid: (x, y) => x >= 0 && y >= 0 && x < 10 && y < 10,
+  };
   globalThis.$gameSystem = {};
 
   const panel = makePanel(SaveRecallPanel);
 
   panel.teleportLocation(1, Number.NaN, 2);
+  panel.teleportLocation(99, 1, 1);
+  panel.teleportLocation(1, 99, 1);
   assert.equal(globalThis.$gamePlayer.transfer, undefined);
 
   panel.teleportLocation(1, 2, 3);

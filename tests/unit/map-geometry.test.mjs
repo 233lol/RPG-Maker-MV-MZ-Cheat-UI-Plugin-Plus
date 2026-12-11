@@ -10,6 +10,11 @@ import {
   fitUnit,
   pointerToTile,
 } from "../../cheat-engine/www/cheat/js/map/MapGeometry.js";
+import {
+  isInsideMapBounds,
+  mapExists,
+  normalizeTeleportTarget,
+} from "../../cheat-engine/www/cheat/js/map/TeleportTarget.js";
 
 test("clamp / fitUnit / baseUnit：边界与自适应格子", () => {
   assert.equal(clamp(5, 0, 10), 5);
@@ -115,4 +120,34 @@ test("几何默认值：非法输入回退到安全值", () => {
     ),
     null,
   );
+});
+
+test("normalizeTeleportTarget / mapExists / isInsideMapBounds：统一传送校验", () => {
+  assert.deepEqual(normalizeTeleportTarget("2", "3", 4), {
+    mapId: 2,
+    x: 3,
+    y: 4,
+  });
+  assert.equal(normalizeTeleportTarget(0, 1, 1), null);
+  assert.equal(normalizeTeleportTarget(1, -1, 1), null);
+  assert.equal(normalizeTeleportTarget(1, 1.5, 1), null);
+  assert.equal(normalizeTeleportTarget("bad", 1, 1), null);
+
+  const maps = [null, { id: 1 }];
+  assert.equal(mapExists(maps, 1), true);
+  assert.equal(mapExists(maps, 2), false);
+  assert.equal(mapExists(null, 1), false);
+
+  assert.equal(isInsideMapBounds({ width: 10, height: 8 }, 9, 7), true);
+  assert.equal(isInsideMapBounds({ width: 10, height: 8 }, 10, 7), false);
+  assert.equal(isInsideMapBounds({ width: 10, height: 8 }, 0, -1), false);
+  assert.equal(
+    isInsideMapBounds({ isValid: (x, y) => x < 5 && y < 5 }, 4, 4),
+    true,
+  );
+  assert.equal(
+    isInsideMapBounds({ isValid: (x, y) => x < 5 && y < 5 }, 5, 4),
+    false,
+  );
+  assert.equal(isInsideMapBounds(null, 100, 100), true);
 });

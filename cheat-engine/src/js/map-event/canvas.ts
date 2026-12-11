@@ -9,6 +9,7 @@ import {
 } from "../map/MapMarkers.js";
 import { writeMinimapSettings } from "../map/MinimapSettings.js";
 import { drawMapScene } from "../map/MapScene.js";
+import { isInsideMapBounds } from "../map/TeleportTarget.js";
 
 /**
  * 画布渲染 / 点击传送 / 缩放跟随等地图交互方法。
@@ -727,11 +728,24 @@ export const mapEventCanvasMethods = {
   },
 
   teleportPlayerTo(targetX, targetY) {
+    const x = Number(targetX);
+    const y = Number(targetY);
+
+    if (!Number.isInteger(x) || !Number.isInteger(y)) {
+      return;
+    }
+
+    // 保存点可能来自旧版本 / 手工修改的 cheat.locations，不能直接 setPosition。
+    if (this.mapData && !isInsideMapBounds(this.mapData, x, y)) {
+      console.warn(`Teleport target (${x}, ${y}) is outside map bounds`);
+      return;
+    }
+
     try {
       if ($gamePlayer) {
         // Use direct positioning for instant teleport
-        $gamePlayer.setPosition(targetX, targetY);
-        $gamePlayer.center(targetX, targetY);
+        $gamePlayer.setPosition(x, y);
+        $gamePlayer.center(x, y);
         $gamePlayer.makeEncounterCount();
       }
     } catch (error: any) {

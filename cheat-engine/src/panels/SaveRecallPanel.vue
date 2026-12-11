@@ -132,6 +132,12 @@ import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
 import { t } from "../js/strings.js";
+import { Alert } from "../js/AlertHelper.js";
+import {
+  isInsideMapBounds,
+  mapExists,
+  normalizeTeleportTarget,
+} from "../js/map/TeleportTarget.js";
 
 export default defineComponent({
   name: "SaveRecallPanel",
@@ -354,11 +360,40 @@ export default defineComponent({
     teleportLocation(mapId: any, x: any, y: any) {
       if (!requireGameReady(t("saveRecall.teleportFeature"))) return;
 
-      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+      const target = normalizeTeleportTarget(mapId, x, y);
+
+      if (!target) {
+        Alert.warn(t("teleport.invalidCoord"));
         return;
       }
-      $gamePlayer.reserveTransfer(mapId, x, y, $gamePlayer.direction(), 0);
-      $gamePlayer.setPosition(x, y);
+
+      if (
+        typeof $dataMapInfos === "undefined" ||
+        !$dataMapInfos ||
+        !mapExists($dataMapInfos, target.mapId)
+      ) {
+        Alert.warn(t("teleport.mapNotExist", { id: target.mapId }));
+        return;
+      }
+
+      if (
+        typeof $gameMap !== "undefined" &&
+        $gameMap &&
+        $gameMap.mapId() === target.mapId &&
+        !isInsideMapBounds($gameMap, target.x, target.y)
+      ) {
+        Alert.warn(t("teleport.outOfRange", { x: target.x, y: target.y }));
+        return;
+      }
+
+      $gamePlayer.reserveTransfer(
+        target.mapId,
+        target.x,
+        target.y,
+        $gamePlayer.direction(),
+        0,
+      );
+      $gamePlayer.setPosition(target.x, target.y);
     },
   },
 });
