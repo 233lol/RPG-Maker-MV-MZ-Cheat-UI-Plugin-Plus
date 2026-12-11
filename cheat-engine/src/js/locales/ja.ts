@@ -73,6 +73,7 @@ export default {
     mapEvent: "マップイベント",
     messageLog: "メッセージログ",
     eventAnalyzer: "イベントアナライザー",
+    watch: "ウォッチ",
     utility: "便利ツール",
     gameOptions: "ゲームオプション",
     appearance: "外観",
@@ -784,6 +785,11 @@ export default {
     commonEventSubtitle: "コモンイベント #{id}",
     battleEventSubtitle: "敵グループイベント #{id}",
     referenceWriteFailed: "スイッチ / 変数の書き込みに失敗しました",
+    watch: "ウォッチに追加",
+    unwatch: "ウォッチから削除",
+    preloadMaps: "全マップを先読み",
+    preloadStop: "先読みを停止",
+    preloadProgress: "{done} / {total} マップを先読み済み",
     runCommands: "コマンドを実行",
     runHint:
       "ゲーム自身のイベントインタープリターで実行します。ストーリーや戦闘に影響する場合があります。",
@@ -804,6 +810,22 @@ export default {
       playerTouch: "プレイヤー接触",
       battle: "戦闘イベント",
     },
+  },
+
+  watch: {
+    title: "ウォッチリスト",
+    add: "ウォッチを追加",
+    type: "種類",
+    id: "ID",
+    name: "名前",
+    value: "現在値",
+    refresh: "更新",
+    remove: "ウォッチから削除",
+    clear: "ウォッチリストを空にする",
+    empty:
+      "ウォッチ項目がありません。イベントアナライザーの参照一覧で目のアイコンを押すか、上で ID を指定して追加してください。",
+    typeSwitch: "スイッチ",
+    typeVariable: "変数",
   },
 
   shortcutAction: {

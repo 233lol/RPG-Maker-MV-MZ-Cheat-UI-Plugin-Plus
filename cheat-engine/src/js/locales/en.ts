@@ -73,6 +73,7 @@ export default {
     mapEvent: "Map Events",
     messageLog: "Message Log",
     eventAnalyzer: "Event Analyzer",
+    watch: "Watch",
     utility: "Utilities",
     gameOptions: "Game Options",
     appearance: "Appearance",
@@ -775,6 +776,11 @@ export default {
     commonEventSubtitle: "Common event #{id}",
     battleEventSubtitle: "Battle event #{id}",
     referenceWriteFailed: "Failed to write the switch or variable",
+    watch: "Add to watch list",
+    unwatch: "Remove from watch list",
+    preloadMaps: "Preload all maps",
+    preloadStop: "Stop preloading",
+    preloadProgress: "Preloaded {done} / {total} maps",
     runCommands: "Run commands",
     runHint:
       "Runs through the game's own event interpreter and may change story or start battles.",
@@ -795,6 +801,22 @@ export default {
       playerTouch: "Player touch",
       battle: "Battle event",
     },
+  },
+
+  watch: {
+    title: "Watch list",
+    add: "Add watch",
+    type: "Type",
+    id: "ID",
+    name: "Name",
+    value: "Value",
+    refresh: "Refresh",
+    remove: "Remove from watch list",
+    clear: "Clear watch list",
+    empty:
+      "No watched values yet. Use the eye icon in the Event Analyzer references list, or add one by ID above.",
+    typeSwitch: "Switch",
+    typeVariable: "Variable",
   },
 
   shortcutAction: {

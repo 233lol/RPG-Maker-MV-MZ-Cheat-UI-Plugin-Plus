@@ -124,6 +124,36 @@
             clearable
           >
           </search-field>
+          <div class="d-flex align-center flex-wrap ga-2 mb-2">
+            <v-btn
+              size="x-small"
+              variant="tonal"
+              color="primary"
+              :disabled="preload.running"
+              @click="preloadAllMaps"
+            >
+              {{ t("eventAnalyzer.preloadMaps") }}
+            </v-btn>
+            <v-btn
+              v-if="preload.running"
+              size="x-small"
+              variant="text"
+              color="warning"
+              @click="preload.stop = true"
+            >
+              {{ t("eventAnalyzer.preloadStop") }}
+            </v-btn>
+            <span class="text-caption text-medium-emphasis">
+              {{
+                preload.running
+                  ? t("eventAnalyzer.preloadProgress", {
+                      done: preload.done,
+                      total: preload.total,
+                    })
+                  : ""
+              }}
+            </span>
+          </div>
           <div
             v-if="loadingMaps"
             class="text-body-small text-medium-emphasis pa-2"
@@ -238,6 +268,27 @@
                   <span>{{ row.label }}</span>
                   <small>{{ row.source }}</small>
                 </div>
+                <v-btn
+                  icon
+                  size="x-small"
+                  variant="text"
+                  :color="row.watched ? 'warning' : 'grey'"
+                  :title="
+                    row.watched
+                      ? t('eventAnalyzer.unwatch')
+                      : t('eventAnalyzer.watch')
+                  "
+                  :aria-label="
+                    row.watched
+                      ? t('eventAnalyzer.unwatch')
+                      : t('eventAnalyzer.watch')
+                  "
+                  @click.stop="toggleWatch(row)"
+                >
+                  <v-icon size="small">{{
+                    row.watched ? "mdi-eye" : "mdi-eye-outline"
+                  }}</v-icon>
+                </v-btn>
                 <v-checkbox
                   v-if="row.type !== 'variable'"
                   :model-value="!!row.value"
@@ -339,6 +390,7 @@ import { t } from "../js/strings.js";
 import { EventDatabase } from "../js/event-analyzer/EventDatabase.js";
 import { SequenceTracer } from "../js/event-analyzer/SequenceTracer.js";
 import { runEventCommands } from "../js/event-analyzer/EventRunner.js";
+import { WatchService } from "../js/WatchService.js";
 import {
   battleConditionLines,
   extractReferences,
@@ -438,6 +490,12 @@ type EventAnalyzerData = {
   commandCount: number;
   selectedCommandList: any[];
   confirmRun: boolean;
+  preload: {
+    running: boolean;
+    stop: boolean;
+    done: number;
+    total: number;
+  };
   triggerLabel: string;
   error: string;
   db: EventDatabase | null;
@@ -480,6 +538,12 @@ export default defineComponent({
       commandCount: 0,
       selectedCommandList: [] as any[],
       confirmRun: false,
+      preload: {
+        running: false,
+        stop: false,
+        done: 0,
+        total: 0,
+      },
       triggerLabel: "",
       error: "",
       db: null as any,
@@ -890,6 +954,7 @@ export default defineComponent({
       this.referenceRows = references.map((row) => ({
         ...row,
         value: readReferenceValue(row, gameWindow()),
+        watched: WatchService.has(row.type, row.id),
       }));
     },
 
@@ -929,6 +994,48 @@ export default defineComponent({
       }
 
       row.value = readReferenceValue(row, game);
+    },
+
+    toggleWatch(row: EventReferenceRow) {
+      if (!row || (row.type !== "switch" && row.type !== "variable")) {
+        return;
+      }
+
+      row.watched = WatchService.toggle(row.type, row.id);
+    },
+
+    async preloadAllMaps() {
+      if (!this.db || this.preload.running) {
+        return;
+      }
+
+      const maps = this.db.getAllMapInfos();
+
+      this.preload.running = true;
+      this.preload.stop = false;
+      this.preload.done = 0;
+      this.preload.total = maps.length;
+
+      try {
+        for (const map of maps) {
+          if (this.preload.stop) {
+            break;
+          }
+
+          await this.db.loadMap(map.id);
+          this.preload.done += 1;
+          await new Promise((resolve) => setTimeout(resolve, 0));
+        }
+      } catch (error: any) {
+        this.error = String(error && error.message ? error.message : error);
+      } finally {
+        this.preload.running = false;
+        this.preload.stop = false;
+
+        if (this.entryMode === "browse" && this.rootType === "map") {
+          await this.refreshBrowse();
+        }
+      }
     },
 
     runCommands() {

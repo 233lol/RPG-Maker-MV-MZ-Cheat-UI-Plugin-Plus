@@ -1,0 +1,104 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  WatchService,
+  normalizeWatchEntries,
+  toggleWatchEntry,
+  watchKey,
+} from "../../cheat-engine/www/cheat/js/WatchService.js";
+
+test("watchKey：只接受开关 / 变量和正整数 ID", () => {
+  assert.equal(watchKey("switch", 3), "switch:3");
+  assert.equal(watchKey("VARIABLE", "12"), "variable:12");
+  assert.equal(watchKey("switch", 0), "");
+  assert.equal(watchKey("other", 1), "");
+  assert.equal(watchKey("switch", "x"), "");
+});
+
+test("normalizeWatchEntries：去重 / 截断 / 过滤非法值", () => {
+  assert.deepEqual(
+    normalizeWatchEntries([
+      { type: "switch", id: 1 },
+      { type: "switch", id: 1 },
+      { type: "variable", id: 2 },
+      { type: "bad", id: 3 },
+      { type: "switch", id: 0 },
+      null,
+    ]),
+    [
+      { type: "switch", id: 1 },
+      { type: "variable", id: 2 },
+    ],
+  );
+  assert.deepEqual(normalizeWatchEntries(null), []);
+});
+
+test("toggleWatchEntry：添加 / 移除且不修改原数组", () => {
+  const original = [{ type: "switch", id: 1 }];
+
+  assert.deepEqual(toggleWatchEntry(original, "variable", 2), [
+    { type: "switch", id: 1 },
+    { type: "variable", id: 2 },
+  ]);
+  assert.deepEqual(toggleWatchEntry(original, "switch", 1), []);
+  assert.deepEqual(toggleWatchEntry(original, "switch", 0), original);
+  assert.deepEqual(original, [{ type: "switch", id: 1 }]);
+});
+
+test("WatchService：设置 / 查询 / 移除 / 清空", () => {
+  WatchService.clear();
+  assert.equal(WatchService.has("switch", 1), false);
+
+  assert.equal(WatchService.toggle("switch", 1), true);
+  assert.equal(WatchService.toggle("variable", 2), true);
+  assert.deepEqual(WatchService.getEntries(), [
+    { type: "switch", id: 1 },
+    { type: "variable", id: 2 },
+  ]);
+
+  assert.equal(WatchService.toggle("switch", 1), false);
+  assert.deepEqual(WatchService.getEntries(), [{ type: "variable", id: 2 }]);
+
+  WatchService.remove("variable", 2);
+  assert.deepEqual(WatchService.getEntries(), []);
+
+  WatchService.toggle("switch", 3);
+  WatchService.clear();
+  assert.deepEqual(WatchService.getEntries(), []);
+});
+
+test("WatchService：读取 / 写入失败时降级", () => {
+  const originalStorage = WatchService.storage;
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+
+  try {
+    WatchService.storage = {
+      getItem() {
+        throw new Error("read failed");
+      },
+    };
+    assert.deepEqual(WatchService.readStorage(), []);
+
+    WatchService.storage = {
+      getItem() {
+        return JSON.stringify([{ type: "switch", id: 9 }]);
+      },
+    };
+    assert.deepEqual(WatchService.readStorage(), [{ type: "switch", id: 9 }]);
+
+    WatchService.storage = {
+      setItem() {
+        throw new Error("write failed");
+      },
+    };
+    assert.doesNotThrow(() => WatchService.writeStorage());
+  } finally {
+    WatchService.storage = originalStorage;
+    console.warn = originalWarn;
+  }
+
+  assert.equal(warnings.length, 2);
+});

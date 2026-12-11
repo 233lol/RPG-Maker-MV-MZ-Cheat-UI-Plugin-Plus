@@ -72,6 +72,7 @@ export default {
     mapEvent: "地图事件",
     messageLog: "消息记录",
     eventAnalyzer: "事件分析器",
+    watch: "监视",
     utility: "实用工具",
     gameOptions: "游戏选项",
     appearance: "外观",
@@ -751,6 +752,11 @@ export default {
     commonEventSubtitle: "公共事件 #{id}",
     battleEventSubtitle: "敌群事件 #{id}",
     referenceWriteFailed: "写入开关 / 变量失败",
+    watch: "加入监视",
+    unwatch: "移出监视",
+    preloadMaps: "预载全部地图",
+    preloadStop: "停止预载",
+    preloadProgress: "已预载 {done} / {total} 张地图",
     runCommands: "执行指令",
     runHint: "会通过游戏自己的事件解释器运行，可能改变剧情 / 触发战斗。",
     runConfirmTitle: "执行这些事件指令？",
@@ -770,6 +776,22 @@ export default {
       playerTouch: "玩家接触",
       battle: "战斗事件",
     },
+  },
+
+  watch: {
+    title: "监视列表",
+    add: "添加监视",
+    type: "类型",
+    id: "ID",
+    name: "名称",
+    value: "当前值",
+    refresh: "刷新",
+    remove: "移出监视",
+    clear: "清空监视列表",
+    empty:
+      "还没有监视项。在事件分析器的开关 / 变量列表点击眼睛图标，或在上面按 ID 添加。",
+    typeSwitch: "开关",
+    typeVariable: "变量",
   },
 
   shortcutAction: {

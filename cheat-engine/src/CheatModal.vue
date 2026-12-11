@@ -220,6 +220,7 @@ export default defineComponent({
     EventAnalyzerPanel: asyncPanel(
       () => import("./panels/EventAnalyzerPanel.vue"),
     ),
+    WatcherPanel: asyncPanel(() => import("./panels/WatcherPanel.vue")),
     UtilityPanel: asyncPanel(() => import("./panels/UtilityPanel.vue")),
     GameOptionsPanel: asyncPanel(() => import("./panels/GameOptionsPanel.vue")),
     AppearancePanel: asyncPanel(() => import("./panels/AppearancePanel.vue")),
@@ -381,6 +382,11 @@ export default defineComponent({
           name: t("nav.eventAnalyzer"),
           icon: "mdi-transit-connection-variant",
           component: "event-analyzer-panel",
+        },
+        {
+          name: t("nav.watch"),
+          icon: "mdi-eye-outline",
+          component: "watcher-panel",
         },
         {
           name: t("nav.utility"),
