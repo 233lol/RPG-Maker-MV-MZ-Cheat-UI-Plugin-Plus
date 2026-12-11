@@ -45,6 +45,42 @@ test("KeyValueStorage：读写 JSON 文件并原子落盘", async () => {
   }
 });
 
+test("KeyValueStorage：setItems 合并写入，getItemFresh 绕过缓存读盘", async () => {
+  const dir = tempDir();
+  const file = path.join(dir, "batch.json");
+
+  try {
+    setNwjs(true);
+
+    const { KeyValueStorage } =
+      await import("../../cheat-engine/www/cheat/js/KeyValueStorage.js");
+    const first = new KeyValueStorage(file);
+    const second = new KeyValueStorage(file);
+
+    first.setItem("old", "1");
+    second.setItems({ "panel:a": '{"v":1}', "panel:b": '{"v":2}' });
+
+    assert.deepEqual(readJson(file), {
+      old: "1",
+      "panel:a": '{"v":1}',
+      "panel:b": '{"v":2}',
+    });
+
+    // 模拟另一个窗口直接写盘：first 的缓存仍是旧值，getItemFresh 必须读到新值。
+    fs.writeFileSync(
+      file,
+      JSON.stringify({ old: "1", "panel:a": '{"v":9}' }),
+      "utf8",
+    );
+
+    assert.equal(first.getItem("panel:a"), '{"v":1}');
+    assert.equal(first.getItemFresh("panel:a"), '{"v":9}');
+  } finally {
+    setNwjs(false);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("KeyValueStorage：nw.js 下只写文件，不读写 localStorage", async () => {
   const dir = tempDir();
   const file = path.join(dir, "nwjs.json");

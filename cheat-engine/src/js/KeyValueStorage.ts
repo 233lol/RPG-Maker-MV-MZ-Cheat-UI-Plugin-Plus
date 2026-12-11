@@ -82,6 +82,16 @@ export class KeyValueStorage {
     return this.__getItemFromFile(key);
   }
 
+  // 绕过模块级缓存重新读盘。主窗口和独立窗口各自有一份 fileCache，
+  // 需要感知另一个窗口刚写入的设置时用它。
+  getItemFresh(key: string): string | null {
+    if (!isNwjs()) {
+      return this.getItem(key);
+    }
+
+    return this.__readFileFromDisk()[key];
+  }
+
   setItem(key: string, value: string): void {
     if (!isNwjs()) {
       if (
@@ -94,6 +104,27 @@ export class KeyValueStorage {
     }
 
     this.__setItemToFile(key, value);
+  }
+
+  // 一次读盘 + 一次原子写入多个 key。多窗口 / 多面板同时落盘时，
+  // 避免每个 key 都整文件读写一遍，也减少互相覆盖的窗口期。
+  setItems(values: Record<string, string>): void {
+    if (!values || typeof values !== "object") {
+      return;
+    }
+
+    if (!isNwjs()) {
+      for (const [key, value] of Object.entries(values)) {
+        this.setItem(key, value);
+      }
+      return;
+    }
+
+    const data = this.__readFileFromDisk();
+    const next = { ...data, ...values };
+
+    writeJsonAtomic(this.filePath, next);
+    fileCache.set(this.filePath, next);
   }
 
   // 构造时可能还没有 Utils（模块在引擎初始化前被 import），

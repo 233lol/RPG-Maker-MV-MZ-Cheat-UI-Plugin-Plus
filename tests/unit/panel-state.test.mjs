@@ -51,6 +51,45 @@ test("PanelState：保存后可以读回，并清理防抖定时器", () => {
   }
 });
 
+test("PanelState：两个窗口只写各自的面板 key，不互相覆盖", async () => {
+  const values = new Map();
+
+  globalThis.window = {
+    addEventListener() {},
+    removeEventListener() {},
+  };
+  globalThis.localStorage = {
+    getItem: (key) => (values.has(key) ? values.get(key) : null),
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+  };
+
+  try {
+    const base = "../../cheat-engine/www/cheat/js/PanelState.js?cross-window=";
+    const first = await import(`${base}a`);
+    const second = await import(`${base}b`);
+
+    first.savePanelState("map-event", { search: "from-first" });
+    first.flushPanelState();
+
+    second.savePanelState("global-variables", { search: "from-second" });
+    second.flushPanelState();
+
+    assert.deepEqual(first.loadPanelState("global-variables", { search: "" }), {
+      search: "from-second",
+    });
+    assert.deepEqual(first.loadPanelState("map-event", { search: "" }), {
+      search: "from-first",
+    });
+    assert.deepEqual(second.loadPanelState("map-event", { search: "" }), {
+      search: "from-first",
+    });
+  } finally {
+    delete globalThis.window;
+    delete globalThis.localStorage;
+  }
+});
+
 test("GameDataState：订阅、通知与取消订阅", () => {
   const reasons = [];
   const versions = [];

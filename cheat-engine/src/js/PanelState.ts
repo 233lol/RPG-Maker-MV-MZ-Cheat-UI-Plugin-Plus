@@ -1,8 +1,13 @@
 /**
  * 面板筛选 / 分页状态的持久化。
  *
- * 所有面板共用一个 `panel-state.json`，按面板 id 存一段 JSON：
- *   { "item-table-weapon": { "search": "剑", "pagination": { ... } } }
+ * 每个面板在 `panel-state.json` 里占一个独立 key（`panel:<id>`）：
+ *   { "panel:item-table-weapon": "{\"search\":\"剑\",...}" }
+ *
+ * 以前所有面板共用 `panels` 一个 key，主窗口和独立窗口会各自缓存整份
+ * 状态并整体写回，后写的窗口会把另一个窗口刚保存的面板状态覆盖掉。
+ * 改成按面板写 key 后，两个窗口只更新自己改过的面板；旧版本的 `panels`
+ * 数据仍会在读取时迁移过来。
  *
  * 值在写入前按面板提供的默认值做一次类型收敛，避免旧版本 / 手工改坏的
  * 字段把 v-model 变成错误类型。写入做 300ms 防抖，拖动分页时不会每帧写盘。
@@ -11,11 +16,14 @@ import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
 
 const STORAGE_KEY = "panels";
+const PANEL_KEY_PREFIX = "panel:";
 const WRITE_DELAY_MS = 300;
 
 let storage: KeyValueStorage | null = null;
 let cache: Record<string, any> | null = null;
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
+let legacyDataLoaded = false;
+const pendingPanelIds = new Set<string>();
 
 function getStorage(): KeyValueStorage {
   if (!storage) {
@@ -31,8 +39,9 @@ function readAll(): Record<string, any> {
   }
 
   try {
-    const raw = getStorage().getItem(STORAGE_KEY);
+    const raw = getStorage().getItemFresh(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : {};
+    legacyDataLoaded = !!raw;
 
     cache =
       parsed && typeof parsed === "object" && !Array.isArray(parsed)
@@ -44,6 +53,45 @@ function readAll(): Record<string, any> {
   }
 
   return cache || {};
+}
+
+// 读取按面板拆分的 key；损坏 / 非对象时返回 found:false，让调用方回退到
+// 旧版 `panels` 数据。这里用 getItemFresh：另一个窗口刚写入的状态必须可见。
+function readPanelStateFromStorage(panelId: string): {
+  found: boolean;
+  value?: any;
+} {
+  if (!panelId) {
+    return { found: false };
+  }
+
+  let raw: string | null;
+
+  try {
+    raw = getStorage().getItemFresh(`${PANEL_KEY_PREFIX}${panelId}`);
+  } catch (error: any) {
+    // 存储本身不可读：readAll() 已经记录过读取失败，这里不再重复警告。
+    return { found: false };
+  }
+
+  if (!raw) {
+    return { found: false };
+  }
+
+  try {
+    const parsed = JSON.parse(raw);
+
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      return { found: true, value: parsed };
+    }
+  } catch (error: any) {
+    console.warn(
+      `[cheat plugin] 读取面板状态 ${panelId} 失败，回退到旧格式`,
+      error,
+    );
+  }
+
+  return { found: false };
 }
 
 function sanitizeValue(value: any, fallback: any): any {
@@ -104,13 +152,24 @@ export function flushPanelState(): void {
     writeTimer = null;
   }
 
-  if (!cache) {
+  if (!cache || pendingPanelIds.size === 0) {
     return;
   }
 
   try {
-    getStorage().setItem(STORAGE_KEY, JSON.stringify(cache));
+    const values: Record<string, string> = {};
+
+    for (const panelId of pendingPanelIds) {
+      values[`${PANEL_KEY_PREFIX}${panelId}`] = JSON.stringify(
+        cache[panelId] ?? {},
+      );
+    }
+
+    // 一次读盘 + 一次原子写入所有待保存面板，避免多个面板各写一遍整文件。
+    getStorage().setItems(values);
+    pendingPanelIds.clear();
   } catch (error: any) {
+    // 保留 pendingPanelIds，下次 flush 可以重试
     console.warn("[cheat plugin] 写入面板状态失败", error);
   }
 }
@@ -130,11 +189,29 @@ export function loadPanelState(
   panelId: string,
   defaults: Record<string, unknown> = {},
 ): Record<string, unknown> {
+  if (!panelId) {
+    return cloneJson(defaults);
+  }
+
   const all = readAll();
+  const stored = readPanelStateFromStorage(panelId);
+
+  if (stored.found) {
+    // 同步到本窗口缓存，避免之后整份写回时又用旧值覆盖它。
+    all[panelId] = cloneJson(stored.value);
+    return sanitizeValue(stored.value, defaults);
+  }
+
   const saved = all[panelId];
 
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
     return cloneJson(defaults);
+  }
+
+  // 旧版本的 `panels` 数据：读一次后按新格式懒迁移，下次 flush 写回。
+  if (legacyDataLoaded) {
+    pendingPanelIds.add(panelId);
+    scheduleWrite();
   }
 
   return sanitizeValue(saved, defaults);
@@ -153,6 +230,7 @@ export function savePanelState(
 
   const all = readAll();
   all[panelId] = cloneJson(state);
+  pendingPanelIds.add(panelId);
   scheduleWrite();
 }
 
