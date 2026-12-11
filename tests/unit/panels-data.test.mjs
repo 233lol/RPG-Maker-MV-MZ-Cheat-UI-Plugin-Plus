@@ -416,6 +416,37 @@ test("VariableSettingPanel：名字表 / 读写 / 复杂值判断与预览", () 
   assert.equal(panel.formatValueForSearch(circular), "[object object]");
 });
 
+test("VariableSettingPanel.filteredTableItems：没有搜索词时不序列化复杂值", () => {
+  let calls = 0;
+  const panel = makeVariablePanel({
+    tableItems: [
+      { id: 2, name: "Party", value: { members: ["A"] } },
+      { id: 3, name: "Gold", value: 100 },
+    ],
+    formatValueForSearch(value) {
+      calls++;
+      return JSON.stringify(value);
+    },
+  });
+
+  assert.deepEqual(
+    VariableSettingPanel.computed.filteredTableItems
+      .call(panel)
+      .map((item) => item.id),
+    [2, 3],
+  );
+  assert.equal(calls, 0);
+
+  panel.search = " party ";
+  assert.deepEqual(
+    VariableSettingPanel.computed.filteredTableItems
+      .call(panel)
+      .map((item) => item.id),
+    [2],
+  );
+  assert.equal(calls, 2);
+});
+
 test("VariableSettingPanel.filteredTableItems：按名称 / 值搜索并隐藏无名项", () => {
   const panel = makeVariablePanel({
     tableItems: [

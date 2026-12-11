@@ -221,16 +221,30 @@ export default defineComponent({
     },
 
     filteredTableItems(): any[] {
-      return this.tableItems.filter(
-        (item) =>
-          matchesLockFilter(this.lockFilter, item.lockEnabled) &&
-          !(this.excludeNameless && !item.name) &&
-          matchesKeyword(
-            this.search,
-            item.name,
-            this.formatValueForSearch(item.value),
-          ),
-      );
+      const search = this.search;
+      const hasSearch = String(search ?? "").trim().length > 0;
+
+      return this.tableItems.filter((item) => {
+        if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
+          return false;
+        }
+
+        if (this.excludeNameless && !item.name) {
+          return false;
+        }
+
+        if (!hasSearch) {
+          return true;
+        }
+
+        // 复杂变量要 JSON.stringify 才能搜索。没有搜索词时不要为每一行
+        // 都序列化一遍，否则面板一刷新就白白遍历所有对象变量。
+        return matchesKeyword(
+          search,
+          item.name,
+          this.formatValueForSearch(item.value),
+        );
+      });
     },
   },
 
