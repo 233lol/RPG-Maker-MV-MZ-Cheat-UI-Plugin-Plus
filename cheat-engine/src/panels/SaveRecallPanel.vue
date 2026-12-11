@@ -46,6 +46,19 @@
           </v-tooltip>
         </template>
       </v-text-field>
+      <v-combobox
+        v-model="locationTagsInput"
+        :items="tagOptions"
+        item-title="title"
+        item-value="value"
+        :label="t('saveRecall.tags')"
+        multiple
+        chips
+        closable-chips
+        hide-details
+        class="mt-2"
+        @keydown.stop
+      ></v-combobox>
     </section-card>
 
     <section-card
@@ -68,6 +81,17 @@
       >
         <template #item.coord="{ item }">
           {{ item.coord.x }}, {{ item.coord.y }}
+        </template>
+        <template #item.tags="{ item }">
+          <v-chip
+            v-for="tag in item.tags"
+            :key="tag"
+            size="x-small"
+            variant="tonal"
+            class="mr-1"
+          >
+            {{ tagLabel(tag) }}
+          </v-chip>
         </template>
         <template #item.actions="{ item }">
           <v-tooltip location="bottom">
@@ -155,6 +179,7 @@ export default defineComponent({
   data() {
     return {
       locationAliasInput: "",
+      locationTagsInput: [] as string[],
 
       locations: [] as any[],
 
@@ -179,6 +204,11 @@ export default defineComponent({
         {
           title: t("saveRecall.aliasHeader"),
           key: "name",
+        },
+        {
+          title: t("saveRecall.tagsHeader"),
+          key: "tags",
+          sortable: false,
         },
         {
           title: t("saveRecall.mapNameHeader"),
@@ -209,6 +239,9 @@ export default defineComponent({
               ? String($dataMapInfos[location.mapId].name ?? "NULL")
               : "NULL",
           mapId: location.mapId,
+          tags: Array.isArray(location.tags)
+            ? location.tags.filter((tag: any) => typeof tag === "string")
+            : [],
           coord: {
             x: location.x,
             y: location.y,
@@ -222,7 +255,19 @@ export default defineComponent({
       return filterByKeyword(items, this.search, (item) => [
         item.name,
         item.mapName,
+        ...(item.tags || []),
       ]);
+    },
+
+    tagOptions() {
+      return [
+        { title: t("saveRecall.tagShop"), value: "shop" },
+        { title: t("saveRecall.tagBoss"), value: "boss" },
+        { title: t("saveRecall.tagCheckpoint"), value: "checkpoint" },
+        { title: t("saveRecall.tagNpc"), value: "npc" },
+        { title: t("saveRecall.tagFarming"), value: "farming" },
+        { title: t("saveRecall.tagDanger"), value: "danger" },
+      ];
     },
   },
 
@@ -328,6 +373,39 @@ export default defineComponent({
       }
     },
 
+    tagLabel(tag: string) {
+      const labels: Record<string, string> = {
+        shop: t("saveRecall.tagShop"),
+        boss: t("saveRecall.tagBoss"),
+        checkpoint: t("saveRecall.tagCheckpoint"),
+        npc: t("saveRecall.tagNpc"),
+        farming: t("saveRecall.tagFarming"),
+        danger: t("saveRecall.tagDanger"),
+      };
+
+      return labels[String(tag || "").toLowerCase()] || String(tag || "");
+    },
+
+    normalizeTags(tags: unknown): string[] {
+      if (!Array.isArray(tags)) {
+        return [];
+      }
+
+      const seen = new Set<string>();
+
+      return tags.reduce((result: string[], value) => {
+        const tag = String(value ?? "").trim();
+
+        if (!tag || seen.has(tag)) {
+          return result;
+        }
+
+        seen.add(tag);
+        result.push(tag);
+        return result;
+      }, []);
+    },
+
     onLocationAliasKeyDown(e: any) {
       if (e.code === "Enter") {
         this.onAddLocation();
@@ -345,10 +423,12 @@ export default defineComponent({
 
       this.locations.push({
         name: locationAlias,
+        tags: this.normalizeTags(this.locationTagsInput),
         mapId: $gameMap.mapId(),
         x: $gamePlayer.x,
         y: $gamePlayer.y,
       });
+      this.locationTagsInput = [];
       this.saveLocations();
     },
 

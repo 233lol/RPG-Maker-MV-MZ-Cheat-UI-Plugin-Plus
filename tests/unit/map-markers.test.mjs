@@ -151,6 +151,9 @@ test("parseSavedPoints：过滤地图与无效坐标", () => {
   assert.equal(points.length, 1);
   assert.equal(points[0].name, "A");
   assert.deepEqual(points[0].flags, ["shop"]);
+  assert.equal(points[0].tag, "shop");
+  assert.equal(points[0].glyph, "$");
+  assert.equal(points[0].color, "#f59e0b");
   assert.deepEqual(parseSavedPoints("", 1), []);
   assert.deepEqual(parseSavedPoints("{bad", 1), []);
   assert.deepEqual(parseSavedPoints("{}", 1), []);

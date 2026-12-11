@@ -21,6 +21,44 @@ export const MAP_MARKER_LABELS = Object.freeze({
   event: "Event",
 });
 
+export const SAVED_TAG_COLORS = Object.freeze({
+  shop: "#f59e0b",
+  boss: "#ef4444",
+  checkpoint: "#22c55e",
+  npc: "#38bdf8",
+  farming: "#84cc16",
+  danger: "#dc2626",
+});
+
+export const SAVED_TAG_GLYPHS = Object.freeze({
+  shop: "$",
+  boss: "B",
+  checkpoint: "C",
+  npc: "N",
+  farming: "F",
+  danger: "!",
+});
+
+export function savedPointTag(tags: unknown): string {
+  if (!Array.isArray(tags)) {
+    return "";
+  }
+
+  for (const tag of tags) {
+    if (typeof tag !== "string") {
+      continue;
+    }
+
+    const key = tag.trim().toLowerCase();
+
+    if (Object.prototype.hasOwnProperty.call(SAVED_TAG_COLORS, key)) {
+      return key;
+    }
+  }
+
+  return "";
+}
+
 // 标记搜索需要同时匹配英文类型名和当前界面语言。例如中文界面下
 // 输入「敌人」应能找到 enemy 标记，而不是只能输入英文 "enemy"。
 const MAP_MARKER_LABEL_KEYS: Record<string, TranslationKey> = {
@@ -230,17 +268,24 @@ export function parseSavedPoints(raw: unknown, mapId: number): any[] {
           Number.isFinite(Number(point.x)) &&
           Number.isFinite(Number(point.y)),
       )
-      .map((point, index) => ({
-        id: "saved-" + index,
-        name: String(point.name || ""),
-        x: Number(point.x),
-        y: Number(point.y),
-        flags: Array.isArray(point.flags)
+      .map((point, index) => {
+        const flags = Array.isArray(point.flags)
           ? point.flags.filter((tag) => typeof tag === "string")
-          : [],
-        kind: "saved",
-        color: MAP_MARKER_COLORS.saved,
-      }));
+          : [];
+        const tag = savedPointTag(flags);
+
+        return {
+          id: "saved-" + index,
+          name: String(point.name || ""),
+          x: Number(point.x),
+          y: Number(point.y),
+          flags,
+          tag,
+          glyph: tag ? SAVED_TAG_GLYPHS[tag] : "",
+          kind: "saved",
+          color: tag ? SAVED_TAG_COLORS[tag] : MAP_MARKER_COLORS.saved,
+        };
+      });
   } catch (error: any) {
     return [];
   }

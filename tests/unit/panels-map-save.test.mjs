@@ -473,7 +473,9 @@ test("SaveRecallPanel：保存 / 删除位置并持久化", () => {
   });
 
   panel.addLocation("Inn");
-  assert.deepEqual(panel.locations, [{ name: "Inn", mapId: 7, x: 4, y: 5 }]);
+  assert.deepEqual(panel.locations, [
+    { name: "Inn", tags: [], mapId: 7, x: 4, y: 5 },
+  ]);
   assert.equal(saved, 1);
 
   panel.removeLocation(0);
@@ -1579,7 +1581,7 @@ test("SaveRecallPanel.data / computed 展开默认值", () => {
     SaveRecallPanel.computed.tableHeaders
       .call(data)
       .map((header) => header.key),
-    ["name", "mapName", "coord", "actions"],
+    ["name", "tags", "mapName", "coord", "actions"],
   );
   assert.equal(SaveRecallPanel.computed.panelStateId.call({}), "save-recall");
 });
@@ -1630,6 +1632,7 @@ test("SaveRecallPanel.tableItems：名称 / 地图缺失 / 未知地图", () => 
     name: "Inn",
     mapName: "World",
     mapId: 1,
+    tags: [],
     coord: { x: 2, y: 3 },
   });
   assert.equal(rows[1].name, "");
