@@ -268,27 +268,50 @@ class GlobalShortcut {
    * read raw shortcut settings
    *
    */
+  // 损坏的 shortcuts.json 先改名留档，避免直接写默认值把用户配置覆盖掉。
+  quarantineCorruptSettings(fs: any, error: any): void {
+    try {
+      const backupPath = `${this.shortcutSettingsFile}.corrupt-${Date.now()}`;
+      fs.renameSync(this.shortcutSettingsFile, backupPath);
+      console.warn(
+        `[cheat plugin] 快捷键设置损坏，已备份到 ${backupPath}`,
+        error,
+      );
+    } catch (renameError: any) {
+      console.warn("[cheat plugin] 快捷键设置损坏且无法备份", renameError);
+    }
+  }
+
   readRawShortcutSettings() {
     // if nwjs environment, read shortcut settings from file
     if (Utils.isNwjs()) {
       const fs = require("fs");
+      let raw: string | null = null;
 
       try {
-        // read settings file
-        return JSON.parse(fs.readFileSync(this.shortcutSettingsFile, "utf-8"));
+        raw = fs.readFileSync(this.shortcutSettingsFile, "utf-8");
       } catch (err) {
-        try {
-          // create default settings file
-          this.writeRawShortcutSettings(defaultShortcutSettings);
+        // 文件不存在 / 读不了：下面按默认配置重建
+      }
 
-          // read created file
-          return JSON.parse(
-            fs.readFileSync(this.shortcutSettingsFile, "utf-8"),
-          );
-        } catch (fileWriteErr) {
-          Alert.warn(t("shortcut.settingsInitFailed"), err);
-          return defaultShortcutSettings;
+      if (raw !== null) {
+        try {
+          return JSON.parse(raw);
+        } catch (err) {
+          // JSON 损坏：先隔离原文件，再重建默认配置
+          this.quarantineCorruptSettings(fs, err);
         }
+      }
+
+      try {
+        // create default settings file
+        this.writeRawShortcutSettings(defaultShortcutSettings);
+
+        // read created file
+        return JSON.parse(fs.readFileSync(this.shortcutSettingsFile, "utf-8"));
+      } catch (fileWriteErr) {
+        Alert.warn(t("shortcut.settingsInitFailed"), fileWriteErr);
+        return defaultShortcutSettings;
       }
     }
 

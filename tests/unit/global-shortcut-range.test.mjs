@@ -428,6 +428,17 @@ test("GlobalShortcut NW.js 模式读取 / 重建 / 写盘失败回退", () => {
     const read = GLOBAL_SHORTCUT.readRawShortcutSettings();
     assert.equal(read.quickSave.shortcut, "ctrl y");
 
+    // JSON 损坏时先隔离原文件，再重建默认设置
+    fs.writeFileSync(file, "{ not valid json", "utf8");
+    const rebuilt = GLOBAL_SHORTCUT.readRawShortcutSettings();
+    assert.equal(typeof rebuilt.quickSave.shortcut, "string");
+    assert.ok(
+      fs
+        .readdirSync(tempDir)
+        .some((name) => name.startsWith("shortcuts.json.corrupt-")),
+      "损坏的快捷键设置应保留为 .corrupt-* 备份",
+    );
+
     // 文件损坏且无法重建时回退到默认设置
     GLOBAL_SHORTCUT.shortcutSettingsFile = path.join(
       tempDir,
