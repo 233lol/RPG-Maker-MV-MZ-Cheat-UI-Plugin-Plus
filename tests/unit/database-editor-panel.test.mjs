@@ -112,8 +112,10 @@ function makePanel(kind = "enemy", overrides = {}) {
     pending: null,
     profileOpen: false,
     profile: null,
+    narrowLayout: false,
     __externalDirty: false,
     __unsubscribe: null,
+    __layoutObserver: null,
     ...DatabaseEditorPanel.methods,
     ...overrides,
   };
@@ -140,7 +142,9 @@ test("DatabaseEditorPanel：data 默认值与 kind 计算属性", () => {
     pending: null,
     profileOpen: false,
     profile: null,
+    narrowLayout: false,
     __unsubscribe: null,
+    __layoutObserver: null,
     __externalDirty: false,
   });
 
@@ -350,6 +354,49 @@ test("DatabaseEditorPanel：初始化失败与外部数据变化", () => {
       delete globalThis.window;
     } else {
       globalThis.window = previousWindow;
+    }
+  }
+});
+
+test("DatabaseEditorPanel.mounted：按面板自身宽度切换上下布局", () => {
+  const original = globalThis.ResizeObserver;
+  const observers = [];
+
+  globalThis.ResizeObserver = class {
+    constructor(callback) {
+      this.callback = callback;
+      this.disconnected = false;
+      observers.push(this);
+    }
+
+    observe() {}
+
+    disconnect() {
+      this.disconnected = true;
+    }
+  };
+
+  try {
+    const panel = makePanel("enemy");
+    panel.$el = { clientWidth: 520 };
+    DatabaseEditorPanel.mounted.call(panel);
+    assert.equal(panel.narrowLayout, true);
+    assert.equal(observers.length, 1);
+
+    observers[0].callback([{ contentRect: { width: 960 } }]);
+    assert.equal(panel.narrowLayout, false);
+
+    observers[0].callback([{ contentRect: { width: 0 } }]);
+    assert.equal(panel.narrowLayout, false);
+
+    DatabaseEditorPanel.beforeUnmount.call(panel);
+    assert.equal(observers[0].disconnected, true);
+    assert.equal(panel.__layoutObserver, null);
+  } finally {
+    if (original === undefined) {
+      delete globalThis.ResizeObserver;
+    } else {
+      globalThis.ResizeObserver = original;
     }
   }
 });

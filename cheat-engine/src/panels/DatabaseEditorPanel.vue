@@ -20,7 +20,11 @@
     >
     </empty-hint>
 
-    <div v-else class="database-editor__layout">
+    <div
+      v-else
+      class="database-editor__layout"
+      :class="{ 'is-stacked': narrowLayout }"
+    >
       <aside class="database-editor__rail">
         <search-field
           v-model="search"
@@ -641,6 +645,9 @@ const ICONS: Record<DatabaseKind, string> = {
   class: "mdi-school",
 };
 
+// 低于该宽度时改成上下布局，避免右侧详情被左侧列表挤得过窄。
+const STACKED_MAX_WIDTH = 780;
+
 type DatabaseTab = { title: string; value: string };
 
 type DatabaseEditorData = {
@@ -654,7 +661,9 @@ type DatabaseEditorData = {
   pending: any;
   profileOpen: boolean;
   profile: any;
+  narrowLayout: boolean;
   __unsubscribe: (() => void) | null;
+  __layoutObserver: ResizeObserver | null;
   __externalDirty: boolean;
 };
 
@@ -692,7 +701,9 @@ export default defineComponent({
       pending: null as any,
       profileOpen: false,
       profile: null as any,
+      narrowLayout: false,
       __unsubscribe: null,
+      __layoutObserver: null,
       __externalDirty: false,
     };
   },
@@ -852,6 +863,33 @@ export default defineComponent({
     });
   },
 
+  mounted() {
+    const element = this.$el as HTMLElement | null;
+
+    if (!element) {
+      return;
+    }
+
+    this.narrowLayout =
+      element.clientWidth > 0 && element.clientWidth < STACKED_MAX_WIDTH;
+
+    // 面板可能被嵌在可调整大小的作弊窗口里，媒体查询看的是整个游戏视口，
+    // 无法反映面板自身的宽度；这里直接观察面板尺寸。
+    if (typeof ResizeObserver === "undefined") {
+      return;
+    }
+
+    this.__layoutObserver = new ResizeObserver((entries) => {
+      const width =
+        entries[0] && entries[0].contentRect
+          ? entries[0].contentRect.width
+          : element.clientWidth;
+
+      this.narrowLayout = width > 0 && width < STACKED_MAX_WIDTH;
+    });
+    this.__layoutObserver.observe(element);
+  },
+
   deactivated() {
     this.profileOpen = false;
     this.cancelConfirmation();
@@ -868,6 +906,11 @@ export default defineComponent({
     if (this.__unsubscribe) {
       this.__unsubscribe();
       this.__unsubscribe = null;
+    }
+
+    if (this.__layoutObserver) {
+      this.__layoutObserver.disconnect();
+      this.__layoutObserver = null;
     }
   },
 

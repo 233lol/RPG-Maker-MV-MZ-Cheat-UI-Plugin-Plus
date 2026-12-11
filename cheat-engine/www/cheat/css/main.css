@@ -2814,18 +2814,44 @@ body > .v-overlay__content {
   text-transform: uppercase;
 }
 
-@media (max-width: 820px) {
-  .database-editor__layout {
-    flex-direction: column;
-    height: auto;
-  }
+/* 面板被嵌在可调整大小的作弊窗口里，宽度与游戏视口无关；由面板的
+   ResizeObserver 在宽度不足时切到上下布局，让详情拿到整行宽度。 */
+.database-editor__layout.is-stacked {
+  flex-direction: column;
+  height: auto;
+}
 
-  .database-editor__rail {
-    flex-basis: auto;
-    max-height: 220px;
-    padding-right: 0;
-    padding-bottom: 8px;
-    border-right: 0;
-    border-bottom: 1px solid var(--cheat-divider);
-  }
+.database-editor__layout.is-stacked .database-editor__rail {
+  flex-basis: auto;
+  max-height: 250px;
+  padding-right: 0;
+  padding-bottom: 8px;
+  border-right: 0;
+  border-bottom: 1px solid var(--cheat-divider);
+}
+
+.database-editor__layout.is-stacked .database-editor__list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  align-content: start;
+  gap: 4px;
+  max-height: 190px;
+}
+
+.database-editor__layout.is-stacked .database-editor__choice {
+  flex-direction: row;
+  align-items: baseline;
+  gap: 6px;
+  margin: 0;
+  padding: 4px 8px;
+}
+
+.database-editor__layout.is-stacked .database-editor__choice-name {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.database-editor__layout.is-stacked .database-editor__choice small {
+  flex: 0 0 auto;
+  margin-top: 0;
 }
