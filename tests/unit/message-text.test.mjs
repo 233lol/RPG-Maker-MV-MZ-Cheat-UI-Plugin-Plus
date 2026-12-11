@@ -83,6 +83,46 @@ test("decodeMessage：Termina 图标标题能解析出唯一角色名", () => {
   assert.equal(decoded.text, "Hello");
 });
 
+test("decodeMessage：常见插件转义码", () => {
+  const game = makeGame();
+  const decoded = decodeMessage(
+    game,
+    "\\ActorName[2] \\Var[2] \\PartyName[1] \\Currency \\Face[Custom,3]\\Icon[7]Hi",
+  );
+
+  assert.equal(decoded.text, "Theresa 42 Harold G [icon 7]Hi");
+  assert.deepEqual(decoded.face, { faceName: "Custom", faceIndex: 3 });
+});
+
+test("decodeMessage：插件转义码缺少数据时保留原文", () => {
+  const decoded = decodeMessage(
+    {
+      $dataActors: [],
+      $gameActors: { _data: [] },
+      $gameParty: { _actors: [] },
+    },
+    "\\ActorName[9] \\Var[9] \\PartyName[9] \\Currency \\Face[OnlyName]",
+  );
+
+  assert.equal(decoded.text, "\\ActorName[9] \\Var[9] \\PartyName[9] G ");
+  assert.deepEqual(decoded.face, { faceName: "OnlyName", faceIndex: 0 });
+});
+
+test("decodeMessage：插件转义码读取静态角色与货币", () => {
+  const decoded = decodeMessage(
+    {
+      $dataActors: [null, { name: "Static" }],
+      $gameActors: { _data: [] },
+      $gameParty: { _actors: [] },
+      $gameVariables: { value: () => 0 },
+      $dataSystem: { currencyUnit: "¥" },
+    },
+    "\\ActorName[1]\\Var[1]\\Currency",
+  );
+
+  assert.equal(decoded.text, "Static0¥");
+});
+
 test("decodeMessage：未知控制符保留为文本，不执行脚本", () => {
   const game = makeGame();
   const decoded = decodeMessage(game, "\\X[999] \\{ \\} \\$ text");

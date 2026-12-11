@@ -25,13 +25,38 @@ import { t } from "../js/strings.js";
 const FACE_SIZE = 144;
 const FACE_COLUMNS = 4;
 
-export function faceSourceRect(index: number): {
+export function faceSourceRect(
+  index: number,
+  sheetWidth: number = FACE_SIZE * FACE_COLUMNS,
+  sheetHeight: number = FACE_SIZE * 2,
+): {
   sx: number;
   sy: number;
   sw: number;
   sh: number;
 } {
   const safe = Math.max(0, Math.trunc(Number(index) || 0));
+  const width = Math.max(0, Math.trunc(Number(sheetWidth) || 0));
+  const height = Math.max(0, Math.trunc(Number(sheetHeight) || 0));
+
+  // 标准脸图是 4x2、每格 144px；KC 等插件的合成脸图尺寸可能不同，
+  // 仍然按 4x2 网格切分，避免把整张合成图当成单张头像显示。
+  if (width > 0 && height > 0 && Math.abs(width / height - 2) < 0.05) {
+    const cellWidth = width / FACE_COLUMNS;
+    const cellHeight = height / 2;
+
+    return {
+      sx: (safe % FACE_COLUMNS) * cellWidth,
+      sy: Math.floor(safe / FACE_COLUMNS) * cellHeight,
+      sw: cellWidth,
+      sh: cellHeight,
+    };
+  }
+
+  // 非 4x2 的自定义立绘 / 单张脸图：整张图作为一个头像。
+  if (width > 0 && height > 0) {
+    return { sx: 0, sy: 0, sw: width, sh: height };
+  }
 
   return {
     sx: (safe % FACE_COLUMNS) * FACE_SIZE,
@@ -195,13 +220,18 @@ export default defineComponent({
       try {
         if (this.faceName) {
           const bitmap = ImageManager.loadFace(this.faceName);
-          const source = faceSourceRect(this.faceIndex);
+          const sourceFor = (target: any) =>
+            faceSourceRect(
+              this.faceIndex,
+              Number(target && target.width) || FACE_SIZE * FACE_COLUMNS,
+              Number(target && target.height) || FACE_SIZE * 2,
+            );
 
-          if (paint(bitmap, source)) {
+          if (paint(bitmap, sourceFor(bitmap))) {
             this.ready = true;
           } else if (bitmap && typeof bitmap.addLoadListener === "function") {
             bitmap.addLoadListener(() => {
-              if (paint(bitmap, source)) {
+              if (paint(bitmap, sourceFor(bitmap))) {
                 this.ready = true;
               }
             });

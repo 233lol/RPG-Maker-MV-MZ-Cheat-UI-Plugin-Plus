@@ -93,6 +93,7 @@ export function decodeMessage(
 
   // Window_Message already converted escapes; remaining backslashes are literal.
   let text = rendered ? String(raw).replace(/\\/g, literal) : prepare(raw);
+  let face: { faceName: string; faceIndex: number } | null = null;
 
   if (!rendered) {
     for (let i = 0; i < 4; i++) {
@@ -121,6 +122,41 @@ export function decodeMessage(
     );
     text = text.replace(/\x1bG\b/gi, () =>
       game.$dataSystem ? String(game.$dataSystem.currencyUnit || "") : "G",
+    );
+
+    // 常见插件扩展：\ActorName[n] / \Var[n] / \PartyName[n] 等。
+    text = text.replace(
+      /\x1b(?:ActorName|Actor|ACTORNAME|ACTOR)\[(\d+)\]/gi,
+      (match, id) => actorName(game, Number(id)) || match,
+    );
+    text = text.replace(
+      /\x1b(?:Variable|Var|VARIABLE)\[(\d+)\]/gi,
+      (match, id) => {
+        const vars = game.$gameVariables;
+
+        return vars && typeof vars.value === "function"
+          ? prepare(vars.value(Number(id)))
+          : match;
+      },
+    );
+    text = text.replace(
+      /\x1b(?:PartyName|Party|PARTYNAME)\[(\d+)\]/gi,
+      (match, index) => actorName(game, partyId(game, Number(index))) || match,
+    );
+    text = text.replace(/\x1b(?:Currency|CURRENCY)\b/gi, () =>
+      game.$dataSystem ? String(game.$dataSystem.currencyUnit || "") : "G",
+    );
+
+    // 插件自定义脸图：\Face[name,index] / \FACE[name,index]
+    text = text.replace(
+      /\x1b(?:Face|FACE)\[([^,\]]+)(?:,(\d+))?\]/gi,
+      (_match, name, index) => {
+        face = {
+          faceName: String(name || "").trim(),
+          faceIndex: Math.max(0, Math.min(7, Number(index) || 0)),
+        };
+        return "";
+      },
     );
   }
 
@@ -171,7 +207,6 @@ export function decodeMessage(
     },
   );
 
-  let face: { faceName: string; faceIndex: number } | null = null;
   text = text.replace(/\x1b([AP])F\[(\d+)\]/gi, (_match, kind, id) => {
     face = faceOf(
       actorRecord(
@@ -185,7 +220,7 @@ export function decodeMessage(
   const clean = (value: string) =>
     value
       .replace(/\x1b(?:C|FS|FN|OC|OW|PX|PY|S|W)\[[^\]]*\]/gi, "")
-      .replace(/\x1bI\[(\d+)\]/gi, "[icon $1]")
+      .replace(/\x1b(?:I|Icon|ICON)\[(\d+)\]/gi, "[icon $1]")
       .replace(/\x1b[{}$.|!><^]/g, "")
       .replace(/<\/?(?:WordWrap|br)>/gi, (tag) => (/br/i.test(tag) ? "\n" : ""))
       .replace(/\x1b/g, "\\")

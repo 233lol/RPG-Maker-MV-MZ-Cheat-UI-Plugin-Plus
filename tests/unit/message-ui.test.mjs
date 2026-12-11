@@ -126,6 +126,27 @@ test("图标 / 头像：源矩形与等比缩放", () => {
   assert.deepEqual(faceSourceRect(0), { sx: 0, sy: 0, sw: 144, sh: 144 });
   assert.deepEqual(faceSourceRect(5), { sx: 144, sy: 144, sw: 144, sh: 144 });
 
+  // 非标准尺寸的 4x2 合成脸图按实际格子切分
+  assert.deepEqual(faceSourceRect(5, 800, 400), {
+    sx: 200,
+    sy: 200,
+    sw: 200,
+    sh: 200,
+  });
+  // 单张自定义立绘不再按 4x2 切
+  assert.deepEqual(faceSourceRect(3, 300, 300), {
+    sx: 0,
+    sy: 0,
+    sw: 300,
+    sh: 300,
+  });
+  assert.deepEqual(faceSourceRect(1, 0, 0), {
+    sx: 144,
+    sy: 0,
+    sw: 144,
+    sh: 144,
+  });
+
   assert.deepEqual(containRect(0, 0, 56), { dx: 0, dy: 0, dw: 56, dh: 56 });
   assert.deepEqual(containRect(100, 50, 50), {
     dx: 0,
@@ -323,6 +344,43 @@ test("MessagePortrait.draw：头像按脸部矩形绘制并标记 ready", () => 
 
     MessagePortrait.beforeUnmount.call(panel);
     assert.equal(panel._request, null);
+  } finally {
+    globalThis.ImageManager = originalImageManager;
+  }
+});
+
+test("MessagePortrait.draw：自定义 4x2 合成脸图按实际格子绘制", () => {
+  const originalImageManager = globalThis.ImageManager;
+  const image = { tag: "composite" };
+  const { canvas, ctx } = createCanvas(56, 56);
+
+  globalThis.ImageManager = {
+    loadFace() {
+      return {
+        isReady: () => true,
+        canvas: image,
+        width: 800,
+        height: 400,
+      };
+    },
+  };
+
+  try {
+    const panel = {
+      faceName: "Composite",
+      faceIndex: 5,
+      pictureName: "",
+      ready: false,
+      size: 56,
+      $refs: { canvas },
+    };
+
+    MessagePortrait.methods.draw.call(panel);
+
+    assert.equal(panel.ready, true);
+    assert.deepEqual(drawCalls(ctx), [
+      ["drawImage", image, 200, 200, 200, 200, 0, 0, 56, 56],
+    ]);
   } finally {
     globalThis.ImageManager = originalImageManager;
   }
