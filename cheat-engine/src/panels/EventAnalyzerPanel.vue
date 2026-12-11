@@ -300,6 +300,7 @@ import PanelHeader from "../components/PanelHeader.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { isGameReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
+import { filterByKeyword } from "../js/SearchFilter.js";
 import { t } from "../js/strings.js";
 import { EventDatabase } from "../js/event-analyzer/EventDatabase.js";
 import { SequenceTracer } from "../js/event-analyzer/SequenceTracer.js";
@@ -474,33 +475,24 @@ export default defineComponent({
     },
 
     filteredNearbyEvents() {
-      const query = String(this.nearbySearch || "").toLowerCase();
-
-      return this.nearbyEvents.filter(
-        (row) =>
-          !query || (row.name + " #" + row.id).toLowerCase().includes(query),
+      return filterByKeyword<any>(
+        this.nearbyEvents,
+        this.nearbySearch,
+        (row) => [`${row.name} #${row.id}`],
       );
     },
 
     filteredBrowseRows() {
-      const query = String(this.eventSearch || "").toLowerCase();
-
-      return this.browseRows.filter(
-        (row) =>
-          !query || (row.name + " #" + row.id).toLowerCase().includes(query),
-      );
+      return filterByKeyword<any>(this.browseRows, this.eventSearch, (row) => [
+        `${row.name} #${row.id}`,
+      ]);
     },
 
     filteredReferenceRows() {
-      const query = String(this.referenceSearch || "").toLowerCase();
-
-      return this.referenceRows.filter(
-        (row) =>
-          !query ||
-          [row.label, row.source, row.type, row.id]
-            .join(" ")
-            .toLowerCase()
-            .includes(query),
+      return filterByKeyword<any>(
+        this.referenceRows,
+        this.referenceSearch,
+        (row) => [row.label, row.source, row.type, row.id],
       );
     },
   },

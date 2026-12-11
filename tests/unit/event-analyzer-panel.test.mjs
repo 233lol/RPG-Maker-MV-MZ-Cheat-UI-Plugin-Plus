@@ -158,14 +158,20 @@ test("EventAnalyzerPanel：模式 / 类型 / 页签 / 搜索过滤", () => {
   assert.equal(panel.rootTypes.length, 3);
   assert.equal(panel.tabs.length, 3);
 
-  panel.nearbySearch = "slime";
+  panel.nearbySearch = "  slime  ";
   assert.equal(panel.filteredNearbyEvents.length, 1);
+  panel.nearbySearch = "slime 2";
+  assert.equal(panel.filteredNearbyEvents.length, 0);
 
-  panel.eventSearch = "chest";
+  panel.eventSearch = "chest 2";
   assert.equal(panel.filteredBrowseRows.length, 1);
+  panel.eventSearch = "chest 3";
+  assert.equal(panel.filteredBrowseRows.length, 0);
 
-  panel.referenceSearch = "door";
+  panel.referenceSearch = "door page";
   assert.equal(panel.filteredReferenceRows.length, 1);
+  panel.referenceSearch = "door command";
+  assert.equal(panel.filteredReferenceRows.length, 0);
 });
 
 test("EventAnalyzerPanel：触发方式文案", () => {
