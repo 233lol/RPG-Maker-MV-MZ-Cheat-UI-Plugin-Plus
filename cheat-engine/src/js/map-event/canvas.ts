@@ -165,14 +165,17 @@ export const mapEventCanvasMethods = {
 
     const key = `${mapId}|${this.mapSearch || ""}`;
     const now = Date.now();
+    const cache = this as any;
 
     // 渲染和下拉框构建会在同一帧里各调用一次；短时间内复用结果，
     // 避免重复扫描全部事件。标记本身仍会按面板刷新间隔更新。
+    // 缓存放在非响应式实例字段上：markerOptions 是 computed，在 getter
+    // 里改写 data 会让 computed 依赖自身而反复求值。
     if (
-      this.markerCacheKey === key &&
-      now - Number(this.markerCacheTime || 0) < 200
+      cache.__markerCacheKey === key &&
+      now - Number(cache.__markerCacheTime || 0) < 200
     ) {
-      return this.markerCacheRows || [];
+      return cache.__markerCacheRows || [];
     }
 
     const rows = filterMarkers(
@@ -182,9 +185,9 @@ export const mapEventCanvasMethods = {
       this.mapSearch,
     );
 
-    this.markerCacheKey = key;
-    this.markerCacheTime = now;
-    this.markerCacheRows = rows;
+    cache.__markerCacheKey = key;
+    cache.__markerCacheTime = now;
+    cache.__markerCacheRows = rows;
 
     return rows;
   },
