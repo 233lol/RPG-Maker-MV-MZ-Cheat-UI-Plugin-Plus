@@ -25,6 +25,7 @@
         <search-field
           v-model="search"
           :label="t('databaseEditor.search')"
+          field-class="flex-grow-0"
           clearable
         >
         </search-field>

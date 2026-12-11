@@ -1869,6 +1869,8 @@ body > .v-overlay__content {
     flex-basis: 70px;
     width: 70px;
     height: 70px;
+  }
+}
 
 .tcg-card-layer {
   --tcg-card-width: 356px;
