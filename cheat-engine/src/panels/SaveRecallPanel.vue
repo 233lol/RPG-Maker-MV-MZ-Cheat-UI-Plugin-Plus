@@ -114,6 +114,21 @@
           <v-tooltip location="bottom">
             <template #activator="{ props }">
               <v-btn
+                color="primary"
+                variant="text"
+                size="x-small"
+                icon
+                v-bind="props"
+                @click="copyLocation(item)"
+              >
+                <v-icon size="small">mdi-content-copy</v-icon>
+              </v-btn>
+            </template>
+            <span>{{ t("saveRecall.copy") }}</span>
+          </v-tooltip>
+          <v-tooltip location="bottom">
+            <template #activator="{ props }">
+              <v-btn
                 color="error"
                 variant="text"
                 size="x-small"
@@ -434,6 +449,25 @@ export default defineComponent({
 
     removeLocation(index: any) {
       this.locations.splice(index, 1);
+      this.saveLocations();
+    },
+
+    copyLocation(item: any) {
+      if (!item) {
+        return;
+      }
+
+      const source = this.locations[item.locationIndex];
+
+      if (!source) {
+        return;
+      }
+
+      this.locations.push({
+        ...source,
+        name: `${String(source.name || t("saveRecall.untitled"))} (copy)`,
+        tags: Array.isArray(source.tags) ? source.tags.slice() : [],
+      });
       this.saveLocations();
     },
 

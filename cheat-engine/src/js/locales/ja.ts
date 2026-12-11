@@ -405,6 +405,8 @@ export default {
     coordHeader: "座標",
     actionsHeader: "操作",
     teleport: "テレポート",
+    copy: "コピー",
+    untitled: "名称未設定の位置",
     delete: "削除",
     saveFeature: "現在位置を保存",
     teleportFeature: "保存した位置へテレポート",

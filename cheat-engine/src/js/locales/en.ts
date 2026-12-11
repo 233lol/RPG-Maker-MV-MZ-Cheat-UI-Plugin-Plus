@@ -404,6 +404,8 @@ export default {
     coordHeader: "Coordinates",
     actionsHeader: "Actions",
     teleport: "Teleport",
+    copy: "Copy",
+    untitled: "Untitled location",
     delete: "Delete",
     saveFeature: "save current location",
     teleportFeature: "teleport to saved location",

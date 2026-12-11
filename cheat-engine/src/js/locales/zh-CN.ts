@@ -401,6 +401,8 @@ export default {
     coordHeader: "坐标",
     actionsHeader: "操作",
     teleport: "传送",
+    copy: "复制",
+    untitled: "未命名位置",
     delete: "删除",
     saveFeature: "保存当前位置",
     teleportFeature: "传送到保存位置",

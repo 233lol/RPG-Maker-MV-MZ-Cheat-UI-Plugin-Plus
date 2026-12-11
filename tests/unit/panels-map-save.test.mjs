@@ -488,6 +488,34 @@ test("SaveRecallPanel：保存 / 删除位置并持久化", () => {
   assert.equal(saved, 2, "游戏未就绪时不保存");
 });
 
+test("SaveRecallPanel.copyLocation：复制位置并保留标签", () => {
+  let saved = 0;
+  const panel = makePanel(SaveRecallPanel, {
+    locations: [{ name: "Inn", tags: ["shop", "npc"], mapId: 2, x: 3, y: 4 }],
+    saveLocations() {
+      saved++;
+    },
+  });
+
+  panel.copyLocation({ locationIndex: 0 });
+
+  assert.equal(panel.locations.length, 2);
+  assert.deepEqual(panel.locations[1], {
+    name: "Inn (copy)",
+    tags: ["shop", "npc"],
+    mapId: 2,
+    x: 3,
+    y: 4,
+  });
+  assert.notEqual(panel.locations[1].tags, panel.locations[0].tags);
+  assert.equal(saved, 1);
+
+  panel.copyLocation({ locationIndex: 99 });
+  assert.equal(panel.locations.length, 2);
+  panel.copyLocation(null);
+  assert.equal(panel.locations.length, 2);
+});
+
 test("SaveRecallPanel.loadLocations：合法数据恢复，损坏数据隔离备份", () => {
   const stored = new Map();
   KEY_VALUE_STORAGE.getItem = (key) => stored.get(key) ?? null;
