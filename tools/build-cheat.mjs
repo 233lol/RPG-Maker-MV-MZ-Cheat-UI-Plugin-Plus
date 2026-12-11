@@ -382,15 +382,18 @@ function bundleExternalPlugin(libsBaseDir) {
 
 /**
  * esbuild 的 code splitting 会为每个共享模块单独生成 chunks/chunk-*.js。
- * 面板一多，零碎共享文件就会膨胀；这里把共享 chunk 合并成一个
- * chunks/shared.js，同时保留每个面板自己的 chunk 按需加载。
+ * 只有从 init/setup.js 静态可达的共享 chunk 才会在启动时加载；地图、物品表格、
+ * 搜索框等只在打开对应面板时加载。这里把共享 chunk 拆成：
+ * - chunks/shared.js：setup 启动需要的共享模块（合并成一个文件）；
+ * - chunks/shared-lazy-N.js：仅面板需要的共享模块（保持独立，按需加载）。
  *
- * 合并方式：给共享 chunk 的导出名加唯一前缀，再用 esbuild 重新打包成一个
- * 模块，最后把 setup / 面板 chunk 里的 import 改到 shared.js。
+ * 合并 eager 模块时给导出名加前缀；懒加载文件引用 eager 模块时改写成
+ * shared.js 的前缀导出，避免同一个模块在多个文件里各有一份实例。
  */
-async function mergeSharedChunks(buildResult) {
+async function splitSharedChunks(buildResult) {
   /** @param {{ path: string }} file */
   const relative = (file) => toPosix(path.relative(outDir, file.path));
+  const metaRelative = (file) => toPosix(path.relative(root, file.path));
   const isSharedChunk = (file) =>
     /^chunks\/chunk-[^/]+\.js$/.test(relative(file));
   const sharedChunks = buildResult.outputFiles.filter(isSharedChunk);
@@ -398,26 +401,64 @@ async function mergeSharedChunks(buildResult) {
     (file) => !isSharedChunk(file),
   );
 
-  if (sharedChunks.length <= 1) {
+  if (sharedChunks.length === 0) {
     return buildResult.outputFiles;
+  }
+
+  // 从 init/setup.js 出发沿静态 import 遍历，得出游戏启动时会加载的 chunk。
+  const outputs = buildResult.metafile?.outputs || {};
+  const eagerMetaPaths = new Set();
+  const stack = [
+    toPosix(path.relative(root, path.join(outDir, "init", "setup.js"))),
+  ];
+
+  while (stack.length > 0) {
+    const current = stack.pop();
+
+    if (eagerMetaPaths.has(current)) {
+      continue;
+    }
+
+    eagerMetaPaths.add(current);
+
+    for (const imported of outputs[current]?.imports || []) {
+      if (imported.external || imported.kind !== "import-statement") {
+        continue;
+      }
+
+      stack.push(imported.path);
+    }
+  }
+
+  const eagerChunks = sharedChunks.filter((file) =>
+    eagerMetaPaths.has(metaRelative(file)),
+  );
+  const lazyChunks = sharedChunks.filter(
+    (file) => !eagerMetaPaths.has(metaRelative(file)),
+  );
+
+  // metafile 缺失 / 入口没有静态共享 chunk 时退回「全部合并」，避免输出
+  // 无法稳定命名的原生 chunk-<hash>.js。
+  if (eagerChunks.length === 0) {
+    eagerChunks.push(...lazyChunks);
+    lazyChunks.length = 0;
   }
 
   const tempDir = mkdtempSync(path.join(os.tmpdir(), "cheat-shared-"));
 
   try {
     /** @type {Map<string, string>} */
-    const prefixes = new Map();
+    const eagerPrefixes = new Map();
     const entryLines = [];
 
-    sharedChunks.forEach((file, index) => {
+    eagerChunks.forEach((file, index) => {
       const name = path.basename(file.path);
       writeFileSync(path.join(tempDir, name), file.contents);
 
-      const meta =
-        buildResult.metafile?.outputs[toPosix(path.relative(root, file.path))];
+      const meta = outputs[metaRelative(file)];
       const exportNames = meta?.exports || [];
       const prefix = `s${index}_`;
-      prefixes.set(path.resolve(file.path), prefix);
+      eagerPrefixes.set(path.resolve(file.path), prefix);
 
       if (exportNames.length === 0) {
         entryLines.push(`import "./${name}";`);
@@ -454,84 +495,132 @@ async function mergeSharedChunks(buildResult) {
     });
 
     const sharedText = merged.outputFiles[0].text;
-    const sharedChunkPaths = new Set(
-      sharedChunks.map((file) => path.resolve(file.path)),
-    );
-    const files = [];
+    const sharedOutputPath = path.join(outDir, "chunks", "shared.js");
+    /** @type {Map<string, string>} */
+    const lazyRenamed = new Map();
 
-    for (const file of otherFiles) {
-      const relativePath = relative(file);
-      const sharedRelative = toPosix(
-        path.posix.relative(
-          path.posix.dirname(relativePath),
-          "chunks/shared.js",
-        ),
+    lazyChunks.forEach((file, index) => {
+      lazyRenamed.set(
+        path.resolve(file.path),
+        path.join(outDir, "chunks", `shared-lazy-${index}.js`),
       );
-      const sharedSpecifier = sharedRelative.startsWith(".")
-        ? sharedRelative
-        : `./${sharedRelative}`;
+    });
 
+    const specifier = (fromFile, targetFile) => {
+      const value = toPosix(path.relative(path.dirname(fromFile), targetFile));
+
+      return value.startsWith(".") ? value : `./${value}`;
+    };
+
+    const sharedSpecifier = (fromFile) => specifier(fromFile, sharedOutputPath);
+
+    const rewrite = (file) => {
+      /** @type {Map<string, string>} */
+      const eagerByPath = new Map(
+        eagerChunks.map((chunk) => [
+          path.resolve(chunk.path),
+          eagerPrefixes.get(path.resolve(chunk.path)),
+        ]),
+      );
       let text = Buffer.from(file.contents).toString("utf8");
 
-      // 只处理命名 import；当前 esbuild 产物对共享 chunk 都是这种形式。
+      // 命名 import：eager 模块加前缀后指向 shared.js；lazy 模块改到稳定文件名。
       text = text.replace(
         /(\bimport\s*\{)([^}]*)(\}\s*from\s*["'])([^"']+)(["'])/g,
         (match, head, clause, middle, target, tail) => {
           const resolved = path.resolve(path.dirname(file.path), target);
 
-          if (!sharedChunkPaths.has(resolved)) {
-            return match;
+          if (eagerByPath.has(resolved)) {
+            const prefix = eagerByPath.get(resolved);
+            const names = clause
+              .split(",")
+              .map((part) => part.trim())
+              .filter(Boolean)
+              .map((part) => {
+                const imported = part.match(/^([^ ]+)(?:\s+as\s+(.+))?$/);
+
+                if (!imported) {
+                  throw new Error(
+                    `[build-cheat] 无法解析 ${relative(file)} 的共享 import: ${part}`,
+                  );
+                }
+
+                return `${prefix}${imported[1]} as ${imported[2] || imported[1]}`;
+              });
+
+            return `${head}${names.join(",")}${middle}${sharedSpecifier(
+              file.path,
+            )}${tail}`;
           }
 
-          const prefix = prefixes.get(resolved);
-          const names = clause
-            .split(",")
-            .map((part) => part.trim())
-            .filter(Boolean)
-            .map((part) => {
-              const imported = part.match(/^([^ ]+)(?:\s+as\s+(.+))?$/);
+          const lazyTarget = lazyRenamed.get(resolved);
 
-              if (!imported) {
-                throw new Error(
-                  `[build-cheat] 无法解析 ${relativePath} 的共享 import: ${part}`,
-                );
-              }
+          if (lazyTarget) {
+            return `${head}${clause}${middle}${specifier(
+              file.path,
+              lazyTarget,
+            )}${tail}`;
+          }
 
-              return `${prefix}${imported[1]} as ${imported[2] || imported[1]}`;
-            });
-
-          return `${head}${names.join(",")}${middle}${sharedSpecifier}${tail}`;
+          return match;
         },
       );
 
-      // 无导出的共享 chunk 以副作用 import 形式出现，改指向合并后的 shared.js。
+      // 副作用 import（无导出 chunk）
       text = text.replace(
         /(\bimport\s*["'])([^"']+)(["'])/g,
         (match, head, target, tail) => {
           const resolved = path.resolve(path.dirname(file.path), target);
 
-          return sharedChunkPaths.has(resolved)
-            ? `${head}${sharedSpecifier}${tail}`
+          if (eagerByPath.has(resolved)) {
+            return `${head}${sharedSpecifier(file.path)}${tail}`;
+          }
+
+          const lazyTarget = lazyRenamed.get(resolved);
+
+          return lazyTarget
+            ? `${head}${specifier(file.path, lazyTarget)}${tail}`
             : match;
         },
       );
 
+      // 动态 import 也可能引用共享 chunk；目前产物未出现，出现时直接报错，
+      // 避免留下指向已被合并 / 改名的文件。
       if (
         /(\bfrom\s*|\bimport\s*\()\s*["'][^"']*chunk-[^"']*["']/.test(text) ||
         /\bimport\s*["'][^"']*chunk-[^"']*["']/.test(text)
       ) {
         throw new Error(
-          `[build-cheat] ${relativePath} 仍引用未合并的共享 chunk`,
+          `[build-cheat] ${relative(file)} 仍引用未处理的共享 chunk`,
         );
       }
 
-      files.push({ path: file.path, contents: Buffer.from(text) });
+      return Buffer.from(text);
+    };
+
+    const files = [];
+
+    for (const file of lazyChunks) {
+      files.push({
+        path: lazyRenamed.get(path.resolve(file.path)),
+        contents: rewrite(file),
+      });
+    }
+
+    for (const file of otherFiles) {
+      files.push({ path: file.path, contents: rewrite(file) });
     }
 
     files.push({
-      path: path.join(outDir, "chunks", "shared.js"),
+      path: sharedOutputPath,
       contents: Buffer.from(sharedText),
     });
+
+    const finalPaths = new Set(files.map((file) => path.resolve(file.path)));
+
+    if (finalPaths.size !== files.length) {
+      throw new Error("[build-cheat] 拆分共享 chunk 后出现重复输出文件");
+    }
 
     return files;
   } finally {
@@ -679,7 +768,7 @@ async function bundleProduction() {
     plugins: [bundleExternalPlugin(path.join(outDir, "init"))],
   });
 
-  const files = renameHashedChunks(await mergeSharedChunks(result));
+  const files = renameHashedChunks(await splitSharedChunks(result));
 
   // import.js / OpenerGlobals.js 保持独立；version.js 不参与 bundle。
   files.push(

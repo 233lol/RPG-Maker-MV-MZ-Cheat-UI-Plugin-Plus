@@ -122,7 +122,7 @@ pnpm run lint          # ESLint
 pnpm run format        # Prettier 自动格式化
 pnpm run format:check  # 只检查格式（CI 使用）
 pnpm run typecheck     # 类型检查：tsc（.ts）+ vue-tsc（.vue）+ src/js 严格空值检查
-pnpm run build:cheat   # 生产构建：转译 src，按面板拆分 chunk 并合并共享模块
+pnpm run build:cheat   # 生产构建：转译 src，按启动 / 面板拆分共享模块与 chunk
 pnpm run test:unit     # node --test 单测（纯函数 / 设置迁移 / 启动入口），不需要游戏 / nwjs-sdk
 pnpm run test:coverage # 查看覆盖率报告（Node.js >= 22.8）
 pnpm run test:coverage:check # 覆盖率门槛（CI 使用）
