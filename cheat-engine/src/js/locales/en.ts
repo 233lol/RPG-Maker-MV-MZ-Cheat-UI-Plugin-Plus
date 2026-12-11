@@ -404,6 +404,12 @@ export default {
     limitDefault: "search limit reached",
   },
 
+  mapPreview: {
+    loading: "Loading map preview...",
+    unavailable: "Map preview unavailable",
+    fallback: "Tiles unavailable; showing the map grid",
+  },
+
   saveRecall: {
     saveCurrent: "Save current location",
     mapLabel: "Map",
@@ -422,6 +428,8 @@ export default {
     coordHeader: "Coordinates",
     actionsHeader: "Actions",
     teleport: "Teleport",
+    preview: "Preview",
+    previewTitle: "Preview: {name}",
     copy: "Copy",
     untitled: "Untitled location",
     delete: "Delete",
@@ -597,6 +605,8 @@ export default {
     fullPathHeader: "Full path",
     actionsHeader: "Actions",
     teleport: "Teleport",
+    preview: "Preview destination",
+    previewTitle: "Destination preview: {name}",
     invalidCoord: "Teleport coordinates must be non-negative integers",
     mapNotExist: "Map {id} does not exist",
     playerNotReady: "Player data is not ready, cannot teleport",

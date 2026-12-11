@@ -488,6 +488,44 @@ test("SaveRecallPanel：保存 / 删除位置并持久化", () => {
   assert.equal(saved, 2, "游戏未就绪时不保存");
 });
 
+test("SaveRecallPanel.showLocationPreview：记录预览坐标", () => {
+  const panel = makePanel(SaveRecallPanel, { previewLocation: null });
+
+  panel.showLocationPreview({
+    name: "Inn",
+    mapId: 2,
+    coord: { x: 3, y: 4 },
+  });
+
+  assert.deepEqual(panel.previewLocation, {
+    name: "Inn",
+    mapId: 2,
+    x: 3,
+    y: 4,
+  });
+
+  panel.showLocationPreview(null);
+  assert.deepEqual(panel.previewLocation, {
+    name: "Inn",
+    mapId: 2,
+    x: 3,
+    y: 4,
+  });
+});
+
+test("TeleportPanel.previewDestination：记录目的地", () => {
+  const panel = makePanel(TeleportPanel, { previewMap: null });
+
+  panel.previewDestination({ id: 3, name: "Town" });
+  assert.deepEqual(panel.previewMap, { id: 3, name: "Town" });
+
+  panel.previewDestination({ id: 4, fullPathJoin: "World / Cave" });
+  assert.deepEqual(panel.previewMap, { id: 4, name: "World / Cave" });
+
+  panel.previewDestination(null);
+  assert.deepEqual(panel.previewMap, { id: 4, name: "World / Cave" });
+});
+
 test("SaveRecallPanel.copyLocation：复制位置并保留标签", () => {
   let saved = 0;
   const panel = makePanel(SaveRecallPanel, {

@@ -74,6 +74,18 @@
       </v-checkbox>
     </div>
 
+    <section-card
+      v-if="previewMap"
+      :title="t('teleport.previewTitle', { name: previewMap.name })"
+      icon="mdi-map-search-outline"
+    >
+      <map-preview
+        :map-id="previewMap.id"
+        :x="Number(inputX) || 0"
+        :y="Number(inputY) || 0"
+      ></map-preview>
+    </section-card>
+
     <v-data-table
       v-if="tableHeaders"
       density="compact"
@@ -88,6 +100,21 @@
         {{ item.fullPathJoin }}
       </template>
       <template #item.actions="{ item }">
+        <v-tooltip location="bottom">
+          <template #activator="{ props }">
+            <v-btn
+              color="primary"
+              variant="text"
+              size="x-small"
+              icon
+              v-bind="props"
+              @click="previewDestination(item)"
+            >
+              <v-icon size="small">mdi-map-search-outline</v-icon>
+            </v-btn>
+          </template>
+          <span>{{ t("teleport.preview") }}</span>
+        </v-tooltip>
         <v-tooltip location="bottom">
           <template #activator="{ props }">
             <v-btn
@@ -122,6 +149,7 @@
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
 import PaginationFooter from "../components/PaginationFooter.vue";
+import MapPreview from "../components/MapPreview.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import SearchField from "../components/SearchField.vue";
 import PanelHeader from "../components/PanelHeader.vue";
@@ -143,6 +171,7 @@ export default defineComponent({
   mixins: [tablePanelMixin, gameDataWatcherMixin],
 
   components: {
+    MapPreview,
     PaginationFooter,
     PanelHeader,
     RefreshButton,
@@ -154,6 +183,7 @@ export default defineComponent({
     return {
       inputX: "0",
       inputY: "0",
+      previewMap: null as any,
 
       currentX: 0,
       currentY: 0,
@@ -304,6 +334,17 @@ export default defineComponent({
       }
 
       path.reverse();
+    },
+
+    previewDestination(item: any) {
+      if (!item) {
+        return;
+      }
+
+      this.previewMap = {
+        id: Number(item.id) || 0,
+        name: String(item.name || item.fullPathJoin || ""),
+      };
     },
 
     teleportLocation(mapId: any, x: any, y: any) {

@@ -197,6 +197,11 @@ export class EventDatabase {
     return true;
   }
 
+  /** 读取整张地图数据（预览用），不写入事件索引。 */
+  loadMapData(mapId: number): Promise<any | null> {
+    return this._fetchMapData(mapId);
+  }
+
   _fetchMapData(mapId: number): Promise<any | null> {
     if (this.readMapFile) {
       try {

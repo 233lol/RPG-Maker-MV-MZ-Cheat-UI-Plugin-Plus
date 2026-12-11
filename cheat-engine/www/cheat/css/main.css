@@ -1049,6 +1049,35 @@ body > .v-overlay__content {
   flex: 0 0 150px;
 }
 
+.map-preview {
+  position: relative;
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  border: 1px solid var(--cheat-divider);
+  border-radius: var(--cheat-radius-md, 6px);
+  overflow: hidden;
+  background: #101923;
+}
+
+.map-preview__canvas {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 260px;
+}
+
+.map-preview__hint {
+  position: absolute;
+  inset: auto 6px 6px;
+  padding: 3px 6px;
+  border-radius: 4px;
+  background: rgba(0, 0, 0, 0.65);
+  color: #cbd5e1;
+  font-size: 11px;
+  line-height: 1.3;
+}
+
 .message-log__font-size,
 .message-log__retention {
   max-width: 96px;

@@ -62,6 +62,18 @@
     </section-card>
 
     <section-card
+      v-if="previewLocation"
+      :title="t('saveRecall.previewTitle', { name: previewLocation.name })"
+      icon="mdi-map-search-outline"
+    >
+      <map-preview
+        :map-id="previewLocation.mapId"
+        :x="previewLocation.x"
+        :y="previewLocation.y"
+      ></map-preview>
+    </section-card>
+
+    <section-card
       :title="t('saveRecall.searchSaved')"
       icon="mdi-map-search-outline"
       flush
@@ -119,6 +131,21 @@
                 size="x-small"
                 icon
                 v-bind="props"
+                @click="showLocationPreview(item)"
+              >
+                <v-icon size="small">mdi-map-search-outline</v-icon>
+              </v-btn>
+            </template>
+            <span>{{ t("saveRecall.preview") }}</span>
+          </v-tooltip>
+          <v-tooltip location="bottom">
+            <template #activator="{ props }">
+              <v-btn
+                color="primary"
+                variant="text"
+                size="x-small"
+                icon
+                v-bind="props"
                 @click="copyLocation(item)"
               >
                 <v-icon size="small">mdi-content-copy</v-icon>
@@ -161,6 +188,7 @@
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
 import PaginationFooter from "../components/PaginationFooter.vue";
+import MapPreview from "../components/MapPreview.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SectionCard from "../components/SectionCard.vue";
@@ -184,6 +212,7 @@ export default defineComponent({
   mixins: [tablePanelMixin, gameDataWatcherMixin],
 
   components: {
+    MapPreview,
     PaginationFooter,
     PanelHeader,
     RefreshButton,
@@ -195,6 +224,7 @@ export default defineComponent({
     return {
       locationAliasInput: "",
       locationTagsInput: [] as string[],
+      previewLocation: null as any,
 
       locations: [] as any[],
 
@@ -452,11 +482,23 @@ export default defineComponent({
       this.saveLocations();
     },
 
-    copyLocation(item: any) {
+    showLocationPreview(item: any) {
       if (!item) {
         return;
       }
 
+      this.previewLocation = {
+        name: item.name || t("saveRecall.untitled"),
+        mapId: item.mapId,
+        x: item.coord.x,
+        y: item.coord.y,
+      };
+    },
+
+    copyLocation(item: any) {
+      if (!item) {
+        return;
+      }
       const source = this.locations[item.locationIndex];
 
       if (!source) {

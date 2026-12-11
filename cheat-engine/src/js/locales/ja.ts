@@ -405,6 +405,12 @@ export default {
     limitDefault: "検索の上限に達しました",
   },
 
+  mapPreview: {
+    loading: "マッププレビューを読み込み中...",
+    unavailable: "マッププレビューを表示できません",
+    fallback: "素材がないためグリッドを表示しています",
+  },
+
   saveRecall: {
     saveCurrent: "現在位置を保存",
     mapLabel: "マップ",
@@ -423,6 +429,8 @@ export default {
     coordHeader: "座標",
     actionsHeader: "操作",
     teleport: "テレポート",
+    preview: "プレビュー",
+    previewTitle: "プレビュー：{name}",
     copy: "コピー",
     untitled: "名称未設定の位置",
     delete: "削除",
@@ -606,6 +614,8 @@ export default {
     fullPathHeader: "フルパス",
     actionsHeader: "操作",
     teleport: "テレポート",
+    preview: "目的地をプレビュー",
+    previewTitle: "目的地プレビュー：{name}",
     invalidCoord: "テレポート座標は 0 以上の整数である必要があります",
     mapNotExist: "マップ {id} は存在しません",
     playerNotReady: "プレイヤーデータが未初期化のため、テレポートできません",

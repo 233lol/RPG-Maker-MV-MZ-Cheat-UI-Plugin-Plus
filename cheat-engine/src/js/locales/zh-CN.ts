@@ -400,6 +400,12 @@ export default {
     limitDefault: "已达到搜索上限",
   },
 
+  mapPreview: {
+    loading: "正在加载地图预览...",
+    unavailable: "地图预览不可用",
+    fallback: "素材不可用，显示地图网格",
+  },
+
   saveRecall: {
     saveCurrent: "保存当前位置",
     mapLabel: "地图",
@@ -418,6 +424,8 @@ export default {
     coordHeader: "坐标",
     actionsHeader: "操作",
     teleport: "传送",
+    preview: "预览",
+    previewTitle: "预览：{name}",
     copy: "复制",
     untitled: "未命名位置",
     delete: "删除",
@@ -578,6 +586,8 @@ export default {
     fullPathHeader: "完整路径",
     actionsHeader: "操作",
     teleport: "传送",
+    preview: "预览目的地",
+    previewTitle: "目的地预览：{name}",
     invalidCoord: "传送坐标必须是正整数",
     mapNotExist: "地图 {id} 不存在",
     playerNotReady: "玩家数据尚未初始化，无法传送",
