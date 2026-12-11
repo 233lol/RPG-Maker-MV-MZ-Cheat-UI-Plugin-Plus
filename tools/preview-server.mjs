@@ -71,6 +71,18 @@ export function parseArgs(argv) {
   return options;
 }
 
+// 预览只需要这两棵目录；允许整个仓库（尤其是 --host 0.0.0.0 时）会把
+// .git/config、node_modules、测试游戏和源码一起暴露给局域网。
+const ALLOWED_PREFIXES = ["/preview/", "/cheat-engine/www/cheat/"];
+
+function isAllowedPath(decoded) {
+  if (decoded === "/preview") {
+    return true;
+  }
+
+  return ALLOWED_PREFIXES.some((prefix) => decoded.startsWith(prefix));
+}
+
 /**
  * 把请求路径解析成「文件」或「目录补斜杠重定向」。
  *
@@ -92,6 +104,10 @@ export function resolveRequestPath(urlPath, root = ROOT) {
 
   if (!decoded.startsWith("/")) {
     decoded = `/${decoded}`;
+  }
+
+  if (!isAllowedPath(decoded)) {
+    return null;
   }
 
   const candidate = path.resolve(root, `.${decoded}`);

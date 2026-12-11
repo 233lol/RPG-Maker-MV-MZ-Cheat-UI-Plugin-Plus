@@ -60,6 +60,19 @@ test("preview-server.resolveRequestPath：目录补斜杠、文件与越界路�
   assert.equal(resolveRequestPath("/%E0%A4%A", repoRoot), null);
   // 根目录没有 index.html
   assert.equal(resolveRequestPath("/", repoRoot), null);
+
+  // 只允许 preview/ 与打包后的 cheat/，仓库其它文件不对外提供
+  assert.equal(resolveRequestPath("/package.json", repoRoot), null);
+  assert.equal(resolveRequestPath("/.git/config", repoRoot), null);
+  assert.equal(
+    resolveRequestPath("/cheat-engine/src/MainComponent.vue", repoRoot),
+    null,
+  );
+  const lib = resolveRequestPath(
+    "/cheat-engine/www/cheat/libs/vue.js",
+    repoRoot,
+  );
+  assert.ok(lib && "filePath" in lib);
 });
 
 test("preview-server：/preview 重定向到 /preview/ 后资源可加载", async () => {
@@ -90,6 +103,9 @@ test("preview-server：/preview 重定向到 /preview/ 后资源可加载", asyn
 
     const missing = await fetch(`${origin}/preview/nope.css`);
     assert.equal(missing.status, 404);
+
+    const outside = await fetch(`${origin}/package.json`);
+    assert.equal(outside.status, 404);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }
