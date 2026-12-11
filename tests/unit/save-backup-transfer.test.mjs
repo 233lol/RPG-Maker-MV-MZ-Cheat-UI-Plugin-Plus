@@ -168,6 +168,7 @@ test("importFromJson：导入有效快照并跳过坏条目", () => {
     assert.equal(entries[0].label, "导入的存档");
     assert.equal(entries[0].mapId, 3);
     assert.equal(entries[0].playtimeFrames, 1200);
+    assert.equal(entries[0].imported, true);
     assert.match(entries[0].id, /^manual-s2-/);
 
     assert.equal(SaveBackupCheat.readPayload(entries[0]), saveText(3, 1200));

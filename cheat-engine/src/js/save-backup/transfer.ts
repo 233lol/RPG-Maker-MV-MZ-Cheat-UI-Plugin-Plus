@@ -190,6 +190,9 @@ export class SaveBackupTransfer {
           playtime: String(item.meta.playtime || ""),
           gameVersion: String(item.meta.gameVersion || ""),
           importedAt: Date.now(),
+          // 导入快照不能证明「当前存档已经留过自动快照」，还原前的去重
+          // 必须忽略它，否则可能跳过覆盖前的安全备份。
+          imported: true,
         };
 
         // 保留自动快照的存档次数，导入后仍能参与去重

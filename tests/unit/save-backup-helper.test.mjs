@@ -495,6 +495,12 @@ test("SaveBackupCheat.findNewestAutoSnapshot / backupCurrentSave：三态结果"
     assert.equal(deduped.reason, "deduped");
     assert.equal(deduped.snapshot.id, auto.id);
 
+    // 导入快照即使 saveCount 相同，也不能跳过还原前的安全备份。
+    auto.imported = true;
+    SaveBackupCheat.writeIndex([auto]);
+    const importedHit = SaveBackupCheat.backupCurrentSave(1);
+    assert.equal(importedHit.status, "created");
+
     SaveBackupCheat.getSaveCount = () => 6;
     const created = SaveBackupCheat.backupCurrentSave(1);
     assert.equal(created.status, "created");

@@ -951,7 +951,14 @@ export class SaveBackupCheat {
     const newest = this.findNewestAutoSnapshot(slot);
 
     // saveCount 为 0 时无法判断是否同一次存档，不去重，宁可多留一份。
-    if (saveCount > 0 && newest && Number(newest.saveCount) === saveCount) {
+    // 导入快照可能来自另一局 / 另一个游戏，即使 saveCount 相同也不能当作
+    // 「当前存档已经留过档」，否则还原前会跳过覆盖前的安全备份。
+    if (
+      saveCount > 0 &&
+      newest &&
+      !newest.imported &&
+      Number(newest.saveCount) === saveCount
+    ) {
       return { status: "skipped", reason: "deduped", snapshot: newest };
     }
 
