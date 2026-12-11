@@ -49,6 +49,17 @@
       >
       </search-field>
       <v-select
+        v-model="preferences.fontMode"
+        :items="fontModes"
+        item-title="title"
+        item-value="value"
+        :label="t('messageLog.logFont')"
+        hide-details
+        class="message-log__size-mode"
+        @update:model-value="onFontModeChange"
+      >
+      </v-select>
+      <v-select
         v-model="preferences.sizeMode"
         :items="sizeModes"
         item-title="title"
@@ -293,6 +304,13 @@ export default defineComponent({
         { title: t("messageLog.sizeCustom"), value: "custom" },
       ];
     },
+
+    fontModes() {
+      return [
+        { title: t("messageLog.fontGame"), value: "game" },
+        { title: t("messageLog.fontPlugin"), value: "plugin" },
+      ];
+    },
   },
 
   watch: {
@@ -347,6 +365,11 @@ export default defineComponent({
 
     onSizeModeChange(value: any) {
       this.preferences.sizeMode = value;
+      this.savePreferences();
+    },
+
+    onFontModeChange(value: any) {
+      this.preferences.fontMode = value === "plugin" ? "plugin" : "game";
       this.savePreferences();
     },
 
