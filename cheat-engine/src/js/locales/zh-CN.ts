@@ -94,6 +94,7 @@ export default {
     gameSpeed: "游戏速度",
     allScenes: "全部场景",
     inBattle: "战斗中",
+    holdSpeedBoost: "按住左 Ctrl 临时加速",
     quickActions: "快速操作",
     backToTitle: "返回标题",
     saveScene: "保存页面",

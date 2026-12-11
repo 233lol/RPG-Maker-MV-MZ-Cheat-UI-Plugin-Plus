@@ -95,6 +95,7 @@ export default {
     gameSpeed: "Game Speed",
     allScenes: "All Scenes",
     inBattle: "In Battle",
+    holdSpeedBoost: "Hold Left Ctrl to speed up",
     quickActions: "Quick Actions",
     backToTitle: "Back to Title",
     saveScene: "Save Screen",

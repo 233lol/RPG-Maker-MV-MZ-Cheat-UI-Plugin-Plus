@@ -95,6 +95,7 @@ export default {
     gameSpeed: "ゲーム速度",
     allScenes: "全シーン",
     inBattle: "戦闘中",
+    holdSpeedBoost: "左 Ctrl 長押しで加速",
     quickActions: "クイック操作",
     backToTitle: "タイトルへ戻る",
     saveScene: "セーブ画面",

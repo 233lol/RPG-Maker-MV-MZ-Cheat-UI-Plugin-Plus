@@ -1,0 +1,219 @@
+// 按住左 Ctrl 临时加速。
+//
+// 默认开启；按下约 200ms 后才进入加速，避免和 Ctrl 组合快捷键冲突。
+// 松开 Ctrl 或窗口失焦时恢复加速前的倍率与场景范围。
+import { KeyValueStorage } from "./KeyValueStorage.js";
+import { getCheatSettingsPath } from "./SettingsPath.js";
+import { GameSpeedCheat } from "./cheat/game-speed.js";
+
+const STORAGE_KEY = "data";
+const HOLD_DELAY_MS = 200;
+const BOOST_RATE = 2;
+
+let enabled = true;
+let loaded = false;
+let storage: KeyValueStorage | null = null;
+let applied = false;
+let holdTimer: ReturnType<typeof setTimeout> | null = null;
+let baseline: { rate: number; sceneOption: any } | null = null;
+let listeningDocument: Document | null = null;
+
+function getStorage(): KeyValueStorage {
+  if (!storage) {
+    storage = new KeyValueStorage(
+      getCheatSettingsPath("hold-speed-boost.json"),
+    );
+  }
+
+  return storage;
+}
+
+function readSetting(): boolean {
+  if (loaded) {
+    return enabled;
+  }
+
+  loaded = true;
+
+  try {
+    const raw = getStorage().getItem(STORAGE_KEY);
+
+    if (!raw) {
+      return enabled;
+    }
+
+    const parsed = JSON.parse(raw);
+
+    if (parsed && typeof parsed.enabled === "boolean") {
+      enabled = parsed.enabled;
+    }
+  } catch (error: any) {
+    console.warn("[cheat plugin] 读取 Ctrl 加速设置失败，使用默认值", error);
+  }
+
+  return enabled;
+}
+
+function writeSetting(): void {
+  try {
+    getStorage().setItem(STORAGE_KEY, JSON.stringify({ enabled }));
+  } catch (error: any) {
+    console.warn("[cheat plugin] 保存 Ctrl 加速设置失败", error);
+  }
+}
+
+export function boostRate(rate: number): number {
+  const current = Number(rate);
+
+  if (!Number.isFinite(current) || current <= 0) {
+    return BOOST_RATE;
+  }
+
+  return Math.max(current, BOOST_RATE);
+}
+
+function isEditableTarget(target: any): boolean {
+  if (!target || typeof target.closest !== "function") {
+    return false;
+  }
+
+  try {
+    return !!target.closest(
+      "input, textarea, select, [contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only']",
+    );
+  } catch (error: any) {
+    return false;
+  }
+}
+
+function startBoost(): void {
+  if (!enabled || applied) {
+    return;
+  }
+
+  baseline = {
+    rate: GameSpeedCheat.getRate(),
+    sceneOption: GameSpeedCheat.getSceneOption(),
+  };
+  applied = true;
+  GameSpeedCheat.setGameSpeed(boostRate(baseline.rate), baseline.sceneOption);
+}
+
+function restoreBoost(): void {
+  if (holdTimer) {
+    clearTimeout(holdTimer);
+    holdTimer = null;
+  }
+
+  if (!applied || !baseline) {
+    applied = false;
+    baseline = null;
+    return;
+  }
+
+  const previous = baseline;
+
+  applied = false;
+  baseline = null;
+  GameSpeedCheat.setGameSpeed(previous.rate, previous.sceneOption);
+}
+
+function onKeyDown(event: any): void {
+  if (!enabled || event.key !== "Control") {
+    return;
+  }
+
+  // 只处理左 Ctrl，避免影响右手 Ctrl 组合键。
+  if (event.location !== undefined && event.location !== 1) {
+    return;
+  }
+
+  if (isEditableTarget(event.target)) {
+    return;
+  }
+
+  if (holdTimer || applied) {
+    return;
+  }
+
+  holdTimer = setTimeout(() => {
+    holdTimer = null;
+    startBoost();
+  }, HOLD_DELAY_MS);
+}
+
+function onKeyUp(event: any): void {
+  if (event.key !== "Control") {
+    return;
+  }
+
+  restoreBoost();
+}
+
+function onBlur(): void {
+  restoreBoost();
+}
+
+function attach(): void {
+  if (typeof document === "undefined" || !document) {
+    return;
+  }
+
+  if (listeningDocument === document) {
+    return;
+  }
+
+  detach();
+  listeningDocument = document;
+  document.addEventListener("keydown", onKeyDown, true);
+  document.addEventListener("keyup", onKeyUp, true);
+  window.addEventListener("blur", onBlur);
+}
+
+function detach(): void {
+  if (!listeningDocument) {
+    return;
+  }
+
+  try {
+    listeningDocument.removeEventListener("keydown", onKeyDown, true);
+    listeningDocument.removeEventListener("keyup", onKeyUp, true);
+    window.removeEventListener("blur", onBlur);
+  } catch (error: any) {
+    // 窗口已销毁
+  }
+
+  listeningDocument = null;
+}
+
+export function initializeHoldSpeedBoost(): void {
+  if (readSetting() && enabled) {
+    attach();
+  } else {
+    detach();
+  }
+}
+
+export function isHoldSpeedBoostEnabled(): boolean {
+  return readSetting();
+}
+
+export function setHoldSpeedBoostEnabled(value: any): boolean {
+  readSetting();
+  enabled = !!value;
+  writeSetting();
+
+  if (enabled) {
+    attach();
+  } else {
+    restoreBoost();
+    detach();
+  }
+
+  return enabled;
+}
+
+export function stopHoldSpeedBoost(): void {
+  restoreBoost();
+  detach();
+}

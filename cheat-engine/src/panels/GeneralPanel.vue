@@ -179,6 +179,14 @@
             @change="onApplyBattleForGameSpeedChange"
           >
           </v-checkbox>
+          <v-checkbox
+            v-model="holdSpeedBoost"
+            hide-details
+            density="compact"
+            :label="t('general.holdSpeedBoost')"
+            @change="onHoldSpeedBoostChange"
+          >
+          </v-checkbox>
         </div>
       </div>
     </section-card>
@@ -406,6 +414,10 @@ import { Alert } from "../js/AlertHelper.js";
 import { generalPanelToolsMethods } from "../js/general-panel-tools.js";
 import * as MouseTeleport from "../js/MouseTeleport.js";
 import { LockService } from "../js/LockService.js";
+import {
+  isHoldSpeedBoostEnabled,
+  setHoldSpeedBoostEnabled,
+} from "../js/HoldSpeedBoost.js";
 import interpretCodes from "../js/eventCodes.js";
 import { writeGold } from "../js/game-system/stats.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -468,6 +480,7 @@ export default defineComponent({
       stepGameSpeed: 0.1,
       applyAllForGameSpeed: false,
       applyBattleForGameSpeed: false,
+      holdSpeedBoost: true,
 
       showEventInspectDialog: false,
       inspectedEventId: null as any,
@@ -548,6 +561,8 @@ export default defineComponent({
       ) {
         this.applyBattleForGameSpeed = true;
       }
+
+      this.holdSpeedBoost = isHoldSpeedBoostEnabled();
     },
 
     onNoClipChange() {
@@ -870,6 +885,11 @@ export default defineComponent({
       }
 
       this.onGameSpeedChange();
+    },
+
+    onHoldSpeedBoostChange() {
+      setHoldSpeedBoostEnabled(this.holdSpeedBoost);
+      this.initializeVariables();
     },
 
     openVersionLink(e: Event) {
