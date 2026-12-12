@@ -14,6 +14,21 @@ import {
 
 export { isInValueInRange } from "./shortcut-config.js";
 
+// Node 单测 / 浏览器预览不一定注入 RPG Maker 的 Utils。模块加载时会立刻
+// 构造 GLOBAL_SHORTCUT，不能在这里直接访问未定义的全局变量。
+function isNwjsRuntime(): boolean {
+  try {
+    return (
+      typeof Utils !== "undefined" &&
+      !!Utils &&
+      typeof (Utils as any).isNwjs === "function" &&
+      (Utils as any).isNwjs()
+    );
+  } catch (error: any) {
+    return false;
+  }
+}
+
 class ShortcutConfig {
   declare id: string;
   declare nameKey: TranslationKey | "";
@@ -335,7 +350,7 @@ export class GlobalShortcut {
 
     invalidShortcutSettingsBackedUp = true;
 
-    if (!Utils.isNwjs()) {
+    if (!isNwjsRuntime()) {
       return;
     }
 
@@ -358,7 +373,7 @@ export class GlobalShortcut {
 
   readRawShortcutSettings() {
     // if nwjs environment, read shortcut settings from file
-    if (Utils.isNwjs()) {
+    if (isNwjsRuntime()) {
       const fs = require("fs");
       let raw: string | null = null;
 
@@ -421,7 +436,7 @@ export class GlobalShortcut {
   }
 
   writeRawShortcutSettings(shortcutSettings) {
-    if (Utils.isNwjs()) {
+    if (isNwjsRuntime()) {
       writeJsonAtomic(this.shortcutSettingsFile, shortcutSettings);
     }
   }
@@ -433,7 +448,7 @@ export class GlobalShortcut {
   }
 
   restoreDefaultSettings() {
-    if (Utils.isNwjs()) {
+    if (isNwjsRuntime()) {
       // 不再先 unlink 再重建：直接原子覆盖成默认值，避免中途崩溃丢配置。
       writeJsonAtomic(this.shortcutSettingsFile, defaultShortcutSettings);
       this.initialize();
@@ -526,6 +541,168 @@ export class GlobalShortcut {
 
     this.writeShortcutSettings();
     notifySettingsChanged("shortcuts");
+  }
+
+  // -------------------------------------------------------------------------
+  // 便携设置：导出 / 导入快捷键绑定。
+  //
+  // 导出只包含公开配置里的 id，避免把未来版本或手写进去的未知条目带走；
+  // 导入先清空全部绑定再按文件顺序注册，这样文件内部的键位互换不会被当前
+  // 游戏里的旧绑定挡住。
+  // -------------------------------------------------------------------------
+  exportPortableBindings(): Record<string, any> {
+    const result: Record<string, any> = {};
+
+    for (const id of Object.keys(this.shortcutConfig)) {
+      const setting = this.shortcutSettings[id];
+
+      if (!setting || !setting.shortcut) {
+        continue;
+      }
+
+      const entry: any = { shortcut: setting.shortcut.asString() };
+
+      if (setting.param && typeof setting.param === "object") {
+        const param: Record<string, any> = {};
+
+        for (const [paramId, value] of Object.entries(setting.param)) {
+          if (
+            typeof value === "boolean" ||
+            (typeof value === "number" && Number.isFinite(value)) ||
+            typeof value === "string"
+          ) {
+            param[paramId] = value;
+          }
+        }
+
+        entry.param = param;
+      }
+
+      result[id] = entry;
+    }
+
+    return result;
+  }
+
+  applyPortableBindings(bindings: unknown): {
+    applied: number;
+    skipped: number;
+    invalid: string[];
+  } {
+    const result = { applied: 0, skipped: 0, invalid: [] as string[] };
+
+    if (!bindings || typeof bindings !== "object" || Array.isArray(bindings)) {
+      return result;
+    }
+
+    const valid: Array<{ id: string; key: any; param: Record<string, any> }> =
+      [];
+
+    for (const [id, raw] of Object.entries(bindings)) {
+      const config = this.shortcutConfig[id];
+
+      if (!config || !raw || typeof raw !== "object" || Array.isArray(raw)) {
+        result.skipped += 1;
+        result.invalid.push(id);
+        continue;
+      }
+
+      const shortcutText =
+        typeof (raw as any).shortcut === "string" ? (raw as any).shortcut : "";
+
+      let key: any;
+
+      try {
+        key = Key.fromString(shortcutText);
+      } catch (error: any) {
+        result.skipped += 1;
+        result.invalid.push(id);
+        continue;
+      }
+
+      const param =
+        (raw as any).param &&
+        typeof (raw as any).param === "object" &&
+        !Array.isArray((raw as any).param)
+          ? ((raw as any).param as Record<string, any>)
+          : {};
+
+      valid.push({ id, key, param });
+    }
+
+    // 第一步：清空所有已知动作的按键注册。
+    for (const id of Object.keys(this.shortcutConfig)) {
+      const setting = this.shortcutSettings[id];
+
+      if (!setting) {
+        continue;
+      }
+
+      const previous = setting.shortcut;
+
+      if (previous && !previous.isEmpty()) {
+        if (this.shortcutMap.getValue(previous) === this.shortcutConfig[id]) {
+          this.shortcutMap.remove(previous);
+        }
+      }
+
+      setting.shortcut = Key.createEmpty();
+    }
+
+    // 第二步：按配置文件顺序注册；文件里重复的键位保留先出现的动作。
+    for (const entry of valid) {
+      const config = this.shortcutConfig[entry.id];
+      const setting = this.shortcutSettings[entry.id];
+
+      if (!config || !setting) {
+        continue;
+      }
+
+      if (!entry.key.isEmpty()) {
+        if (this.shortcutMap.getValue(entry.key)) {
+          result.skipped += 1;
+          result.invalid.push(entry.id);
+          continue;
+        }
+
+        this.shortcutMap.register(
+          entry.key,
+          config,
+          config.getEnterAction(setting),
+          config.getRepeatAction(setting),
+          config.getLeaveAction(setting),
+        );
+      }
+
+      setting.shortcut = entry.key;
+
+      for (const [paramId, paramConfig] of Object.entries(config.param || {})) {
+        if (!Object.prototype.hasOwnProperty.call(entry.param, paramId)) {
+          continue;
+        }
+
+        const raw = entry.param[paramId];
+        const anyParam = paramConfig as any;
+
+        if (anyParam && typeof anyParam.isInvalidValue === "function") {
+          if (anyParam.isInvalidValue(raw)) {
+            continue;
+          }
+
+          setting.param[paramId] =
+            typeof anyParam.convertValue === "function"
+              ? anyParam.convertValue(raw)
+              : raw;
+        }
+      }
+
+      result.applied += 1;
+    }
+
+    this.writeShortcutSettings();
+    notifySettingsChanged("shortcuts");
+
+    return result;
   }
 }
 

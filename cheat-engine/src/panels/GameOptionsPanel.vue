@@ -109,6 +109,124 @@
         </div>
       </section-card>
     </template>
+
+    <section-card
+      :title="t('portableSettings.title')"
+      icon="mdi-swap-horizontal"
+    >
+      <div class="d-flex flex-wrap align-center ga-2">
+        <v-btn
+          size="small"
+          color="primary"
+          variant="tonal"
+          prepend-icon="mdi-export"
+          @click="exportPortableSettings"
+        >
+          {{ t("portableSettings.export") }}
+        </v-btn>
+        <v-btn
+          size="small"
+          variant="tonal"
+          prepend-icon="mdi-import"
+          @click="pickPortableSettings"
+        >
+          {{ t("portableSettings.import") }}
+        </v-btn>
+        <span class="text-caption text-medium-emphasis">{{
+          t("portableSettings.hint")
+        }}</span>
+      </div>
+      <input
+        ref="portableFileInput"
+        type="file"
+        accept=".json,application/json"
+        class="d-none"
+        @change="onPortableFileChange"
+      />
+    </section-card>
+
+    <v-dialog v-model="portableDialog" max-width="760" scrollable>
+      <v-card>
+        <v-card-title>{{ t("portableSettings.importTitle") }}</v-card-title>
+        <v-card-text>
+          <v-alert
+            v-if="portableErrors.length > 0"
+            type="error"
+            variant="tonal"
+            density="compact"
+            class="mb-2"
+          >
+            <div class="text-caption font-weight-bold">
+              {{ t("portableSettings.errors") }}
+            </div>
+            <div v-for="(message, index) in portableErrors" :key="index">
+              {{ message }}
+            </div>
+          </v-alert>
+          <v-alert
+            v-if="portableWarnings.length > 0"
+            type="warning"
+            variant="tonal"
+            density="compact"
+            class="mb-2"
+          >
+            <div class="text-caption font-weight-bold">
+              {{ t("portableSettings.warnings") }}
+            </div>
+            <div v-for="(message, index) in portableWarnings" :key="index">
+              {{ message }}
+            </div>
+          </v-alert>
+
+          <template v-if="portableProfile && portablePreview">
+            <div class="text-caption text-medium-emphasis mb-2">
+              {{ t("portableSettings.previewSummary", portablePreview.counts) }}
+            </div>
+            <div
+              v-if="portablePreviewEmpty"
+              class="text-body-small text-medium-emphasis"
+            >
+              {{ t("portableSettings.noChanges") }}
+            </div>
+            <template v-else>
+              <div v-for="group in portableGroups" :key="group.id" class="mb-3">
+                <v-checkbox
+                  v-model="portableApply[group.id]"
+                  :label="group.label"
+                  density="compact"
+                  hide-details
+                  :disabled="group.rows.length === 0"
+                ></v-checkbox>
+                <div
+                  v-for="row in group.rows"
+                  :key="group.id + ':' + row.key"
+                  class="d-flex align-center flex-wrap ga-2 text-body-small portable-settings__row"
+                >
+                  <span class="portable-settings__label">{{ row.label }}</span>
+                  <span class="text-medium-emphasis">{{ row.before }}</span>
+                  <v-icon size="x-small">mdi-arrow-right</v-icon>
+                  <span>{{ row.after }}</span>
+                </div>
+              </div>
+            </template>
+          </template>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="portableDialog = false">
+            {{ t("portableSettings.cancel") }}
+          </v-btn>
+          <v-btn
+            color="primary"
+            variant="tonal"
+            :disabled="!canApplyPortable"
+            @click="applyPortableSettings"
+          >
+            {{ t("portableSettings.apply") }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-card>
 </template>
 
@@ -124,6 +242,14 @@ import {
   saveGameOptions,
   writeGameOption,
 } from "../js/GameOptions.js";
+import {
+  applyPortableProfile,
+  exportPortableProfileFile,
+  previewPortableProfile,
+  readPortableProfileFile,
+} from "../js/PortableSettings.js";
+import type { PortablePreview } from "../js/PortableSettings.js";
+import type { PortableProfile } from "../js/portable-settings/profile.js";
 import { t } from "../js/strings.js";
 import type { TranslationKey } from "../js/strings.js";
 import { defineComponent } from "../libs/vue.js";
@@ -154,6 +280,16 @@ export default defineComponent({
         meVolume: 100,
         seVolume: 100,
       } as GameVolumes,
+      portableDialog: false,
+      portableProfile: null as PortableProfile | null,
+      portablePreview: null as PortablePreview | null,
+      portableErrors: [] as string[],
+      portableWarnings: [] as string[],
+      portableApply: {
+        appearance: true,
+        shortcuts: true,
+        gameOptions: true,
+      },
     };
   },
 
@@ -220,6 +356,61 @@ export default defineComponent({
       saveGameOptions();
       Alert.success(t("gameOptions.resetDone"));
     },
+
+    exportPortableSettings() {
+      if (exportPortableProfileFile()) {
+        Alert.success(t("portableSettings.exportDone"));
+      } else {
+        Alert.warn(t("portableSettings.exportFailed"));
+      }
+    },
+
+    pickPortableSettings() {
+      const input = this.$refs.portableFileInput as
+        HTMLInputElement | undefined;
+
+      if (input && typeof input.click === "function") {
+        input.click();
+      }
+    },
+
+    async onPortableFileChange(event: any) {
+      const input = event && event.target ? event.target : null;
+      const file =
+        input && input.files && input.files.length > 0 ? input.files[0] : null;
+
+      if (input) {
+        input.value = "";
+      }
+
+      const result = await readPortableProfileFile(file);
+
+      this.portableErrors = result.errors.slice();
+      this.portableWarnings = result.warnings.slice();
+      this.portableProfile = result.profile;
+      this.portablePreview = result.profile
+        ? previewPortableProfile(result.profile)
+        : null;
+      this.portableApply = {
+        appearance: true,
+        shortcuts: true,
+        gameOptions: true,
+      };
+      this.portableDialog = true;
+    },
+
+    applyPortableSettings() {
+      if (!this.portableProfile || !this.canApplyPortable) {
+        return;
+      }
+
+      applyPortableProfile(this.portableProfile, this.portableApply);
+      Alert.success(t("portableSettings.applyDone"));
+      this.portableDialog = false;
+      this.portableProfile = null;
+      this.portablePreview = null;
+      this.initializeVariables();
+    },
   },
 
   computed: {
@@ -230,6 +421,46 @@ export default defineComponent({
         { key: "meVolume", labelKey: "gameOptions.meVolume" },
         { key: "seVolume", labelKey: "gameOptions.seVolume" },
       ];
+    },
+
+    portableGroups(): Array<{
+      id: "appearance" | "shortcuts" | "gameOptions";
+      label: string;
+      rows: PortablePreview["appearance"];
+    }> {
+      const preview = this.portablePreview;
+
+      return [
+        {
+          id: "appearance",
+          label: t("portableSettings.groupAppearance"),
+          rows: preview ? preview.appearance : [],
+        },
+        {
+          id: "shortcuts",
+          label: t("portableSettings.groupShortcuts"),
+          rows: preview ? preview.shortcuts : [],
+        },
+        {
+          id: "gameOptions",
+          label: t("portableSettings.groupGameOptions"),
+          rows: preview ? preview.gameOptions : [],
+        },
+      ];
+    },
+
+    portablePreviewEmpty(): boolean {
+      return this.portableGroups.every((group) => group.rows.length === 0);
+    },
+
+    canApplyPortable(): boolean {
+      if (!this.portableProfile) {
+        return false;
+      }
+
+      return this.portableGroups.some(
+        (group) => group.rows.length > 0 && this.portableApply[group.id],
+      );
     },
   },
 });
