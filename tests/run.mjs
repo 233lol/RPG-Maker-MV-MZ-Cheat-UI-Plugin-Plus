@@ -25,6 +25,7 @@ import { registerFeatureTools } from "./specs/feature-tools.mjs";
 import { registerDatabaseEditor } from "./specs/database-editor.mjs";
 import { registerMessageLog } from "./specs/message-log.mjs";
 import { registerEventAnalyzer } from "./specs/event-analyzer.mjs";
+import { registerNewFeatures } from "./specs/new-features.mjs";
 import { registerCrossWindow } from "./specs/cross-window.mjs";
 import { registerPackaging } from "./specs/packaging.mjs";
 
@@ -145,6 +146,7 @@ async function main() {
       registerDatabaseEditor({ test: runner.test, page: game, type, state });
       registerMessageLog({ test: runner.test, page: game, type, state });
       registerEventAnalyzer({ test: runner.test, page: game, type, state });
+      registerNewFeatures({ test: runner.test, page: game, type, state });
       registerCrossWindow({ test: runner.test, page: game, type, state });
 
       const result = await runner.run();
