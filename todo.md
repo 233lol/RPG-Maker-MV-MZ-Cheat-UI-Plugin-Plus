@@ -5,18 +5,7 @@
 
 ## P1 — 正确性 / 用户可见
 
-- [ ] **跨窗口同步其余缓存型设置**
-  - `HoldSpeedBoost` / `MouseControls` 的 `enabled` 只在各自窗口模块内存里；一个窗口切换后，另一个窗口的 UI / 行为可能仍是旧值（文件已写入）。
-  - `MessageLogPreferences`、`WatchService`、`FavoriteService` 等 `KeyValueStorage` 缓存也有同样问题。
-  - `Appearance` / `Locale` 目前按窗口独立，是否需要同步需先确认交互预期。
-  - 现有 `CrossWindowState` 只有 `shortcuts` / `locks` / `minimap` / `map-layers` / `engine-state`；建议把上述类型接入 `notifySettingsChanged` + 重新读取。
-- [ ] **游戏倍速的跨窗口 UI 同步**：`GeneralPanel` 在 `initializeVariables` 时读 `GameSpeedCheat.getRate()`，游戏窗口改倍速后已打开的 popout 面板不会刷新。
-- [ ] **`HoldSpeedBoost.onKeyUp` 未判断 `event.location`**：按住左 Ctrl 加速时，按一下右 Ctrl 再松开会让加速提前结束。
-- [ ] **`DatabaseOverrides.install()` 与自动快照 reset 钩子的包装顺序**：`installAutoSnapshotResetHooks` 的「只装一次」标记会被外层 DB 包装绕过，形成 `SB2 → DB → SB1`；功能基本无害，但可收敛成单一包装器。
-- [ ] **MZ `updateGlobalInfoAfterRestore` 的 global 索引 fallback**：MZ `DataManager.loadGlobalInfo()` 返回 `undefined`，`|| DataManager._globalInfo` 在没有缓存时仍为 null，当前 fallback 实际不会生效。
-- [ ] **`MessageHistory.dispose()` / 窗口关闭时的异步写**：常驻写盘已改异步，`beforeunload` 会同步 flush；若 `dispose` 在异步写进行中被调用，确认不会留下未完成的旧 token 写入（当前 token 只阻止覆盖，不等待完成）。
-- [ ] **快照导入长时间持有索引锁**：`importFromJson` 整个循环都在 `withIndexLock` 内，导入大量快照时另一个窗口的自动快照可能等到 `withIndexLock` 超时（2s 忙等）。可考虑先生成唯一 ID / 写 payload，最后再短暂锁索引。
-- [ ] **快捷键坏条目的原文件不保留**：单条损坏现在只跳过该条，但下一次写盘会用默认值覆盖原坏条目；如需保留现场，可在首次发现坏条目时备份原 `shortcuts.json`。
+- [ ] **`Appearance` / `Locale` 是否需要跨窗口同步**：目前按窗口独立，需先确认交互预期再决定是否接入 `CrossWindowState`。
 
 ## P2 — 性能
 
@@ -64,3 +53,11 @@
 - 快照回填失败冷却 / meta 标记 / 导入 autoKeep。
 - 消息记录异步写、快照复用存档文本、雷达 ImageData、列表/统计去重、事件地图异步读取。
 - popout 启动时同步无敌 / 一击必杀 / 随机遇敌 / 鼠标传送状态。
+- Ctrl 加速 / 鼠标控制 / 消息记录偏好 / 监视列表 / 收藏的跨窗口同步。
+- 游戏倍速设置的跨窗口面板刷新。
+- 右 Ctrl 松开不再中断左 Ctrl 加速。
+- 数据库补丁不再让自动快照重置钩子重复包装。
+- MZ 索引未加载时从 `global.rmmzsave` 回退读取。
+- 消息记录 `dispose` 前同步落盘。
+- 快照导入缩短索引锁持有时间。
+- 快捷键坏条目首次发现时备份原文件。
