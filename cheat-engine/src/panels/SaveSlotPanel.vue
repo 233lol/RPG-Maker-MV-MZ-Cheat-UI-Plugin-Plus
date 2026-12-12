@@ -103,6 +103,8 @@ interface SaveSlotData {
 
 interface SaveSlotPrivate {
   __unsubscribeLocale: (() => void) | null;
+  __localeDirty: boolean;
+  __panelActive: boolean;
 }
 
 export default defineComponent({
@@ -122,11 +124,31 @@ export default defineComponent({
   },
 
   created() {
+    this.__panelActive = false;
+    this.__localeDirty = false;
     this.initializeVariables();
-    // 槽位里的「空槽位 / 无记录 / 无时长记录」是缓存字符串，切语言后重建一次。
+    // 槽位里的「空槽位 / 无记录 / 无时长记录」是缓存字符串，切语言后需要重建。
+    // 面板被 keep-alive 隐藏时只标记脏，等 activated 再读盘。
     this.__unsubscribeLocale = subscribeLocaleChange(() => {
-      this.initializeVariables();
+      if (this.__panelActive) {
+        this.initializeVariables();
+      } else {
+        this.__localeDirty = true;
+      }
     });
+  },
+
+  activated() {
+    this.__panelActive = true;
+
+    if (this.__localeDirty) {
+      this.__localeDirty = false;
+      this.initializeVariables();
+    }
+  },
+
+  deactivated() {
+    this.__panelActive = false;
   },
 
   beforeUnmount() {
