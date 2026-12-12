@@ -265,14 +265,20 @@ export class CommandParser {
     const commandIndex = this.i;
     const cmd = this.commands[this.i];
     const choiceIndent = cmd.indent;
-    const choiceTexts = cmd.parameters[0] || [];
-    const cancelType = cmd.parameters[1];
+    const choiceTexts = (cmd.parameters && cmd.parameters[0]) || [];
+    const cancelType = cmd.parameters ? cmd.parameters[1] : -1;
     this.i++;
 
     const branches: any[] = [];
 
     while (this.i < this.commands.length) {
       const c = this.commands[this.i];
+
+      // 事件指令里混入 null（手改 / 损坏数据）时按块结束处理，
+      // 不能读 c.code 让整个事件解析抛错。
+      if (!c) {
+        break;
+      }
 
       if (c.code === 404 && c.indent === choiceIndent) {
         this.i++;

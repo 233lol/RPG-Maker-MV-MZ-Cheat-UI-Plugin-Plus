@@ -122,6 +122,20 @@ test("CommandParser：未知代码与孤立块结束不会卡死", () => {
   assert.equal(nodes[0].label, "Command 999");
 });
 
+test("CommandParser：选项块中的空指令不会中断解析", () => {
+  const nodes = parse([
+    { code: 102, indent: 0, parameters: [["Yes", "No"], -1] },
+    { code: 402, indent: 0, parameters: [0] },
+    null,
+    { code: 404, indent: 0, parameters: [] },
+    { code: 101, indent: 0, parameters: [] },
+  ]);
+
+  assert.equal(nodes[0].kind, "choices");
+  assert.equal(nodes[0].branches.length, 1);
+  assert.equal(nodes.length, 1);
+});
+
 test("CommandParser：空字符串 / 选项缺失文本回退", () => {
   assert.deepEqual(parse([]), []);
   assert.deepEqual(parse(null), []);
