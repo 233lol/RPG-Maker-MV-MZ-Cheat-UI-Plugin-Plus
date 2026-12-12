@@ -98,13 +98,26 @@ test("readMapMarkers：跳过擦除 / 隐藏事件并保留名字与坐标", () 
   assert.equal(markers[0].name, "Chest");
   assert.equal(markers[0].x, 3);
   assert.equal(markers[1].name, "Slime");
+  assert.equal(markers[1].characterName, "Enemy1");
   assert.equal(MAP_MARKER_COLORS.enemy, "#fb7185");
   assert.equal(readMapMarkers(null).length, 0);
 });
 
 test("readPartyMarkers：队伍与跟随者", () => {
-  const leader = { actorId: () => 1, name: () => "Harold" };
-  const followerActor = { actorId: () => 2, name: () => "Theresa" };
+  const leader = {
+    actorId: () => 1,
+    name: () => "Harold",
+    characterName: () => "Actor1",
+    characterIndex: () => 0,
+    characterHue: () => 0,
+  };
+  const followerActor = {
+    actorId: () => 2,
+    name: () => "Theresa",
+    characterName: () => "Actor2",
+    characterIndex: () => 1,
+    characterHue: () => 2,
+  };
   const player = {
     x: 1,
     y: 2,
@@ -133,8 +146,11 @@ test("readPartyMarkers：队伍与跟随者", () => {
   assert.equal(markers.length, 2);
   assert.equal(markers[0].name, "Harold");
   assert.equal(markers[0].isPlayer, true);
+  assert.equal(markers[0].characterName, "Actor1");
   assert.equal(markers[1].name, "Theresa");
   assert.equal(markers[1].x, 3);
+  assert.equal(markers[1].characterName, "Actor2");
+  assert.equal(markers[1].characterHue, 2);
   assert.equal(readPartyMarkers(null).length, 0);
 });
 

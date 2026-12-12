@@ -31,6 +31,7 @@
 import { defineComponent, markRaw } from "../libs/vue.js";
 import { KEY_VALUE_STORAGE } from "../js/KeyValueStorage.js";
 import { getMapArtwork } from "../js/map/MapArtwork.js";
+import { characterSprite } from "../js/map/MapCharacters.js";
 import { cameraOrigin, clampCamera, fitUnit } from "../js/map/MapGeometry.js";
 import { readMapLayers } from "../js/map/MapLayers.js";
 import { readMapMarkers, readSavedPoints } from "../js/map/MapMarkers.js";
@@ -375,6 +376,7 @@ export default defineComponent({
         savedPoints,
         player: { x: player.x, y: player.y },
         showMarkers: this.settings.showMarkers,
+        spriteImage: (marker: any) => characterSprite(game, marker),
       });
     },
   },

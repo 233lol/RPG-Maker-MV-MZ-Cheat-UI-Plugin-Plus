@@ -841,6 +841,7 @@ export default defineComponent({
         ["events", "events"],
         ["player", "player"],
         ["labels", "labels"],
+        ["sprites", "sprites"],
       ] as const;
 
       return layers.map(([key, label]) => ({

@@ -139,6 +139,73 @@ test("drawMapScene：关闭背景 / 网格后不画素材，隐藏标记图层",
   );
 });
 
+test("drawMapScene：真实行走图优先于分类图钉", () => {
+  const ctx = createContext();
+  const sprite = {
+    image: { width: 144, height: 192 },
+    sx: 0,
+    sy: 0,
+    sw: 12,
+    sh: 24,
+  };
+
+  drawMapScene(ctx, {
+    base: null,
+    view,
+    layers: { ...MAP_LAYER_DEFAULTS, labels: true },
+    markers: [
+      {
+        id: "event-1",
+        name: "Maid",
+        x: 1,
+        y: 1,
+        kind: "npc",
+        characterName: "People1",
+        opacity: 255,
+      },
+    ],
+    spriteImage: (marker) =>
+      marker.characterName === "People1" ? sprite : null,
+  });
+
+  const draw = ctx.calls.find((call) => call[0] === "drawImage");
+  assert.ok(draw);
+  assert.equal(draw.length, 10);
+  assert.equal(draw[1], sprite.image);
+  assert.equal(
+    ctx.calls.some((call) => call[0] === "fillText" && call[1] === "Maid"),
+    true,
+  );
+
+  // 关闭 sprites 后回到图钉
+  const pinCtx = createContext();
+  drawMapScene(pinCtx, {
+    view,
+    layers: { ...MAP_LAYER_DEFAULTS, sprites: false },
+    markers: [
+      {
+        id: "event-1",
+        name: "Maid",
+        x: 1,
+        y: 1,
+        kind: "npc",
+        characterName: "People1",
+        opacity: 255,
+      },
+    ],
+    spriteImage: () => sprite,
+  });
+
+  assert.equal(
+    pinCtx.calls.some((call) => call[0] === "drawImage"),
+    false,
+  );
+  assert.equal(
+    pinCtx.calls.some((call) => call[0] === "quadraticCurveTo"),
+    true,
+  );
+});
+
 test("drawMarker / drawPlayerArrow / drawSelection：多余标记跳过", () => {
   const ctx = createContext();
   const point = tileCenter({ x: 100, y: 100 }, view);

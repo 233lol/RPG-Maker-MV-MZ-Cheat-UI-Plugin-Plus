@@ -18,6 +18,7 @@ export interface MapLayers {
   events: boolean;
   player: boolean;
   labels: boolean;
+  sprites: boolean;
   markerScale: number;
 }
 
@@ -32,6 +33,7 @@ export const MAP_LAYER_DEFAULTS: Readonly<MapLayers> = Object.freeze({
   events: true,
   player: true,
   labels: false,
+  sprites: true,
   markerScale: 1,
 });
 

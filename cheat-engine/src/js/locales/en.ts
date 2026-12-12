@@ -1113,6 +1113,7 @@ export default {
       events: "Other events",
       player: "Player marker",
       labels: "Event names",
+      sprites: "Actual character sprites",
     },
     searchMarkers: "Search NPCs / enemies / treasure / events",
     markerJump: "Jump to marker",

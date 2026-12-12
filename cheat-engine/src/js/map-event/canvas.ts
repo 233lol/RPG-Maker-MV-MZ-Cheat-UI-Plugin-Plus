@@ -1,4 +1,5 @@
 import { getMapArtwork } from "../map/MapArtwork.js";
+import { characterSprite } from "../map/MapCharacters.js";
 import { baseUnit, clamp, fitUnit, pointerToTile } from "../map/MapGeometry.js";
 import { writeMapLayers } from "../map/MapLayers.js";
 import {
@@ -80,6 +81,7 @@ export const mapEventCanvasMethods = {
           }
         : null,
       time: Date.now(),
+      spriteImage: (marker: any) => characterSprite(game, marker),
     });
 
     return true;

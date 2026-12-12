@@ -1,4 +1,6 @@
 import { markerVisible } from "./MapMarkers.js";
+import { drawCharacterSprite } from "./MapCharacters.js";
+import type { CharacterSprite } from "./MapCharacters.js";
 
 export const MARKER_GLYPHS = Object.freeze({
   actor: "P",
@@ -55,6 +57,8 @@ export function drawMarker(
     markerScale?: number;
   },
   labels: boolean,
+  spriteImage?: (marker: any) => CharacterSprite | null,
+  drawSprites = false,
 ): void {
   const point = tileCenter(marker, view);
   const margin = 16;
@@ -69,6 +73,17 @@ export function drawMarker(
   }
 
   const scale = Number(view.markerScale) || 1;
+
+  if (drawSprites && spriteImage && !marker.isPlayer) {
+    const sprite = spriteImage(marker);
+
+    if (sprite) {
+      drawCharacterSprite(ctx, sprite, point, view.unit * scale);
+      drawMarkerLabel(ctx, marker, point, view.unit, scale, labels);
+      return;
+    }
+  }
+
   const size = Math.max(4, Math.min(14, view.unit * 0.5 * scale || 4));
   const glyph = marker.glyph || MARKER_GLYPHS[marker.kind] || "?";
 
@@ -102,6 +117,29 @@ export function drawMarker(
     ctx.fillText(String(marker.name || ""), 0, size + 7);
   }
 
+  ctx.restore();
+}
+
+function drawMarkerLabel(
+  ctx: any,
+  marker: any,
+  point: { x: number; y: number },
+  unit: number,
+  scale: number,
+  labels: boolean,
+): void {
+  if (!labels) {
+    return;
+  }
+
+  const offset = Math.max(6, unit * 0.55 * scale);
+
+  ctx.save();
+  ctx.fillStyle = "#f8fafc";
+  ctx.font = "11px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillText(String(marker.name || ""), point.x, point.y + offset);
   ctx.restore();
 }
 
@@ -175,6 +213,7 @@ export function drawMapScene(
     time?: number;
     reducedMotion?: boolean;
     showMarkers?: boolean;
+    spriteImage?: (marker: any) => CharacterSprite | null;
   },
 ): void {
   const view = options.view;
@@ -206,7 +245,14 @@ export function drawMapScene(
     );
 
   for (const marker of markers) {
-    drawMarker(ctx, marker, view, !!layers.labels);
+    drawMarker(
+      ctx,
+      marker,
+      view,
+      !!layers.labels,
+      options.spriteImage,
+      layers.sprites !== false,
+    );
   }
 
   if (layers.player !== false && options.player) {

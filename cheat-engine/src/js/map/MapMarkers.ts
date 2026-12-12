@@ -109,6 +109,42 @@ function characterNameOf(event: any, data: any, page: any): string {
   );
 }
 
+function finite(value: unknown, fallback: number): number {
+  const number = Number(value);
+
+  return Number.isFinite(number) ? number : fallback;
+}
+
+function characterSpriteInfo(event: any, data: any, page: any) {
+  const name = characterNameOf(event, data, page);
+
+  if (!name) {
+    return {};
+  }
+
+  const image =
+    (page && page.image) ||
+    (data && data.pages && data.pages[0] && data.pages[0].image) ||
+    {};
+  let index = image.characterIndex;
+
+  try {
+    if (typeof event.characterIndex === "function") {
+      index = event.characterIndex();
+    }
+  } catch (error: any) {
+    // 保持页面数据里的 index
+  }
+
+  return {
+    characterName: name,
+    characterHue: finite(event._characterHue, finite(image.characterHue, 0)),
+    characterIndex: finite(index, 0),
+    direction: finite(event._direction, 2),
+    pattern: finite(event._pattern, 1),
+  };
+}
+
 export function classifyEvent(
   _game: any,
   event: any,
@@ -170,6 +206,7 @@ export function readMapMarkers(game: any): any[] {
         y: position.y,
         kind,
         color: MAP_MARKER_COLORS[kind],
+        ...characterSpriteInfo(event, data, page),
         transparent:
           typeof event.isTransparent === "function"
             ? event.isTransparent()
@@ -228,6 +265,19 @@ export function readPartyMarkers(game: any): any[] {
       kind: "actor",
       color: MAP_MARKER_COLORS.actor,
       isPlayer: character === player,
+      characterName: String(
+        typeof actor.characterName === "function" ? actor.characterName() : "",
+      ),
+      characterHue: finite(
+        typeof actor.characterHue === "function" ? actor.characterHue() : 0,
+        0,
+      ),
+      characterIndex: finite(
+        typeof actor.characterIndex === "function" ? actor.characterIndex() : 0,
+        0,
+      ),
+      direction: finite(character._direction, 2),
+      pattern: finite(character._pattern, 1),
     });
   };
 
