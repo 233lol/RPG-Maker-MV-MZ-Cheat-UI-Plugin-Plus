@@ -456,24 +456,30 @@ test("GlobalShortcut NW.js 模式读取 / 重建 / 写盘失败回退", () => {
   }
 });
 
-test("GlobalShortcut.readShortcutSettings 解析失败时回退默认值", () => {
+test("GlobalShortcut.readShortcutSettings 单条损坏时回退该条默认值", () => {
   const originalRead = GLOBAL_SHORTCUT.readRawShortcutSettings;
   const originalWarn = console.warn;
-  const alerts = captureAlerts();
-  console.warn = () => {};
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
 
   try {
     GLOBAL_SHORTCUT.readRawShortcutSettings = () => ({
       quickSave: { shortcut: 123 },
+      quickLoad: { shortcut: "ctrl i" },
     });
-    GLOBAL_SHORTCUT.readShortcutSettings();
+    GLOBAL_SHORTCUT.initialize();
   } finally {
     GLOBAL_SHORTCUT.readRawShortcutSettings = originalRead;
     console.warn = originalWarn;
   }
 
+  // 损坏条目回退到默认值，其它自定义绑定保留
   assert.equal(GLOBAL_SHORTCUT.getShortcut("quickSave").asString(), "ctrl s");
-  assert.equal(alerts.at(-1).level, "warn");
+  assert.equal(GLOBAL_SHORTCUT.getShortcut("quickLoad").asString(), "ctrl i");
+  assert.ok(
+    warnings.some((args) => String(args[0]).includes("quickSave")),
+    "应记录损坏条目的警告",
+  );
 });
 
 test("GlobalShortcut.openDevTool：NW.js 下打开开发者工具，浏览器下静默跳过", () => {

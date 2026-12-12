@@ -78,14 +78,38 @@ class ShortcutConfig {
 /**
  * parse string written keymap to Key object
  *
- * src: string written keymap
- * dest: object which Key objects be stored
+ * 单个条目损坏时只丢弃这一条，交给 migrateShortcutSettings() 补默认值：
+ * 旧实现整体回退默认值，用户随后改任意快捷键就会把其它仍然有效的自定义
+ * 绑定全部覆盖掉。
  */
 function parseStringToKeyObject(src: any) {
-  const ret = cloneObject(src);
+  const ret: Record<string, any> = {};
+
+  if (!src || typeof src !== "object" || Array.isArray(src)) {
+    return ret;
+  }
 
   for (const key of Object.keys(src)) {
-    ret[key].shortcut = Key.fromString(src[key].shortcut);
+    const raw = src[key];
+
+    if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+      console.warn(`[cheat plugin] 忽略格式错误的快捷键配置: ${key}`);
+      continue;
+    }
+
+    const entry = cloneObject(raw);
+
+    try {
+      entry.shortcut = Key.fromString(entry.shortcut);
+    } catch (error: any) {
+      console.warn(
+        `[cheat plugin] 忽略无效的快捷键配置 ${key}，将使用默认值`,
+        error,
+      );
+      continue;
+    }
+
+    ret[key] = entry;
   }
 
   return ret;
@@ -101,7 +125,7 @@ function parseKeyObjectToString(src) {
   return ret;
 }
 
-class GlobalShortcut {
+export class GlobalShortcut {
   declare shortcutSettingsFile: string;
   declare shortcutSettings: Record<string, any>;
   declare shortcutConfig: Record<string, ShortcutConfig>;
