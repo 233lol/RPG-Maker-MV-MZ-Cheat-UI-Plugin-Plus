@@ -4,9 +4,14 @@
 // cheat-engine/www/cheat/version.js 一起发布。
 import fs from "node:fs";
 import path from "node:path";
+import { fileURLToPath } from "node:url";
 
-const FILE = "cheat-engine/src/version.ts";
-const PACKAGE_FILE = "package.json";
+const rootDir = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "..",
+);
+const FILE = path.join(rootDir, "cheat-engine", "src", "version.ts");
+const PACKAGE_FILE = path.join(rootDir, "package.json");
 const hash = process.argv[2];
 
 if (!hash) {
