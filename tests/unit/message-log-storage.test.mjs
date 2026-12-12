@@ -131,3 +131,20 @@ test("写入失败不会抛出", () => {
 
   assert.doesNotThrow(() => broken.save([row(1, "a")], 10));
 });
+
+test("async save：不阻塞写入，旧写入不会覆盖新快照", async () => {
+  const storage = storageFor("async.json");
+
+  await storage.save([row(1, "a"), row(2, "b")], 10, { async: true });
+  assert.deepEqual(
+    storage.load(10).map((item) => item.text),
+    ["a", "b"],
+  );
+
+  const older = storage.save([row(1, "old")], 10, { async: true });
+  const newer = storage.save([row(2, "new")], 10, { async: true });
+
+  await Promise.all([older, newer]);
+
+  assert.equal(storage.load(10)[0].text, "new");
+});

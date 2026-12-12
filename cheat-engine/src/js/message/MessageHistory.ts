@@ -132,14 +132,14 @@ export function createMessageHistory(
     }, PERSIST_DELAY_MS);
   }
 
-  function persistNow() {
+  function persistNow(sync = false) {
     cancelPersistTimer();
 
     if (!preferences.persist || !storage) {
       return;
     }
 
-    storage.save(entries, preferences.retention);
+    storage.save(entries, preferences.retention, { async: !sync });
   }
 
   function loadPersisted() {
@@ -380,7 +380,7 @@ export function createMessageHistory(
 
     try {
       if (game && typeof game.addEventListener === "function") {
-        game.addEventListener("beforeunload", persistNow);
+        game.addEventListener("beforeunload", () => persistNow(true));
       }
     } catch (error: any) {
       // 非浏览器环境忽略
@@ -562,7 +562,7 @@ export function createMessageHistory(
     clear,
     configure,
     exportText,
-    flush: persistNow,
+    flush: () => persistNow(true),
     size: () => entries.length,
     version: () => version,
     getPreferences: () => Object.assign({}, preferences),

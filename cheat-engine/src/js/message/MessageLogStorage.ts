@@ -67,6 +67,7 @@ export class MessageLogStorage {
   declare getFs: () => any;
   declare getPath: () => any;
   declare now: () => number;
+  declare writeToken: number;
 
   constructor(
     filePath: string,
@@ -88,6 +89,7 @@ export class MessageLogStorage {
         return require("path");
       });
     this.now = dependencies.now || (() => Date.now());
+    this.writeToken = 0;
   }
 
   __dependencies(): { fs: any; path: any } {
@@ -131,7 +133,7 @@ export class MessageLogStorage {
     }
   }
 
-  save(rows: MessageLogRow[], limit: number) {
+  save(rows: MessageLogRow[], limit: number, options: any = {}) {
     try {
       const { fs, path } = this.__dependencies();
       const keep = Math.max(1, Math.trunc(limit) || 1);
@@ -142,11 +144,57 @@ export class MessageLogStorage {
 
       fs.mkdirSync(dir, { recursive: true });
 
-      const tmpFile = `${this.filePath}.${process.pid}.${this.now()}.tmp`;
-      fs.writeFileSync(tmpFile, payload, "utf-8");
-      fs.renameSync(tmpFile, this.filePath);
+      const token = ++this.writeToken;
+      const tmpFile = `${this.filePath}.${process.pid}.${this.now()}.${token}.tmp`;
+
+      if (!options || !options.async) {
+        fs.writeFileSync(tmpFile, payload, "utf-8");
+        fs.renameSync(tmpFile, this.filePath);
+        return null;
+      }
+
+      // 常驻游玩时的落盘不阻塞主线程；beforeunload 仍走同步路径。
+      return new Promise<void>((resolve) => {
+        fs.writeFile(tmpFile, payload, "utf-8", (writeError: any) => {
+          if (writeError) {
+            console.warn("[cheat plugin] 写入消息记录文件失败", writeError);
+            try {
+              fs.unlinkSync(tmpFile);
+            } catch (error: any) {
+              // ignore
+            }
+            resolve();
+            return;
+          }
+
+          if (token !== this.writeToken) {
+            // 已经有更新的写入（同步 flush 或更新的防抖写）；不要用旧快照覆盖它。
+            try {
+              fs.unlinkSync(tmpFile);
+            } catch (error: any) {
+              // ignore
+            }
+            resolve();
+            return;
+          }
+
+          fs.rename(tmpFile, this.filePath, (renameError: any) => {
+            if (renameError) {
+              console.warn("[cheat plugin] 写入消息记录文件失败", renameError);
+              try {
+                fs.unlinkSync(tmpFile);
+              } catch (error: any) {
+                // ignore
+              }
+            }
+
+            resolve();
+          });
+        });
+      });
     } catch (error: any) {
       console.warn("[cheat plugin] 写入消息记录文件失败", error);
+      return null;
     }
   }
 
