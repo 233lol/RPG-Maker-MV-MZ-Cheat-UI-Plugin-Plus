@@ -1076,6 +1076,46 @@ export class SaveBackupCheat {
     return autos.length > 0 ? autos[0] : null;
   }
 
+  // MZ 的全局索引在 save/global.rmmzsave 里（pako 压缩的数组）。
+  // DataManager.loadGlobalInfo() 是异步的，无法在同步的还原流程里等待，
+  // 这里直接读文件补一份；文件不存在按空索引处理。
+  static readMZGlobalInfo(this: any) {
+    try {
+      const storage = getStorageManager();
+      const filePath =
+        storage && typeof storage.filePath === "function"
+          ? storage.filePath("global")
+          : "";
+
+      if (!filePath) {
+        return null;
+      }
+
+      const fs = this.requireFs();
+
+      if (!fs.existsSync(filePath)) {
+        return [];
+      }
+
+      const text = this.decodeEngineSaveText(
+        fs.readFileSync(filePath, { encoding: "utf8" }),
+      );
+
+      if (!text) {
+        return null;
+      }
+
+      const parsed = JSON.parse(text);
+      return Array.isArray(parsed) ? parsed : null;
+    } catch (error: any) {
+      console.warn(
+        "[cheat plugin] 直接从 global 文件读取 MZ 存档索引失败",
+        error,
+      );
+      return null;
+    }
+  }
+
   // 还原只是替换了磁盘上的 fileN 存档，游戏的读档列表读的是 global 索引。
   // 不更新索引会出现两种问题：
   //   1. 还原到空槽位后，读档列表里看不到这个新存档；
@@ -1097,23 +1137,19 @@ export class SaveBackupCheat {
       if (this.isMZ()) {
         let all = DataManager._globalInfo;
 
-        // 面板可能在全局索引加载前调用；MZ 的 loadGlobalInfo() 会填充
-        // DataManager._globalInfo 并返回数组。
-        if (
-          !Array.isArray(all) &&
-          typeof DataManager.loadGlobalInfo === "function"
-        ) {
-          try {
-            all = DataManager.loadGlobalInfo() || DataManager._globalInfo;
-          } catch (error: any) {
-            console.warn("[cheat plugin] 读取 MZ global 存档索引失败", error);
-            return;
-          }
+        // 面板可能在全局索引加载前调用。MZ 的 loadGlobalInfo() 是异步的
+        // 并且不返回数组（返回 undefined），`loadGlobalInfo() || _globalInfo`
+        // 实际拿不到东西。这里直接解码 save/global.rmmzsave，并把结果写回
+        // DataManager._globalInfo，后面 saveGlobalInfo() 才会保存合并后的数组。
+        if (!Array.isArray(all)) {
+          all = this.readMZGlobalInfo();
         }
 
         if (!Array.isArray(all)) {
           return;
         }
+
+        DataManager._globalInfo = all;
 
         // 源槽位的存档可能已被删除；这时不能退回目标槽位被覆盖前的
         // 旧记录，否则角色 / 头像会继承与还原内容无关的元数据。

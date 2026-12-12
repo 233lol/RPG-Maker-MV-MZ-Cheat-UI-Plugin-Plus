@@ -626,25 +626,36 @@ test("SaveBackupCheat.updateGlobalInfoAfterRestore：MV / MZ 分支", async () =
   assert.equal(warnings.length, 1);
 });
 
-test("SaveBackupCheat.updateGlobalInfoAfterRestore：MZ 缺索引时先 loadGlobalInfo", () => {
-  globalThis.Utils.RPGMAKER_NAME = "MZ";
-  globalThis.$dataSystem = { gameTitle: "My Game" };
+test("SaveBackupCheat.updateGlobalInfoAfterRestore：MZ 缺索引时直接读取 global 文件", () => {
+  withTempCwd((dir) => {
+    globalThis.Utils.RPGMAKER_NAME = "MZ";
+    globalThis.$dataSystem = { gameTitle: "My Game" };
 
-  const all = [];
-  globalThis.DataManager = {
-    _globalId: 11,
-    _globalInfo: null,
-    loadGlobalInfo() {
-      this._globalInfo = all;
-      return all;
-    },
-    saveGlobalInfo() {},
-  };
+    const saveDir = path.join(dir, "save");
+    fs.mkdirSync(saveDir, { recursive: true });
+    const globalFile = path.join(saveDir, "global.rmmzsave");
+    fs.writeFileSync(globalFile, JSON.stringify([null]), "utf8");
 
-  SaveBackupCheat.updateGlobalInfoAfterRestore(2, 99, saveText(2, 120));
+    let saved = null;
+    globalThis.DataManager = {
+      _globalId: 11,
+      _globalInfo: null,
+      saveGlobalInfo() {
+        saved = this._globalInfo;
+      },
+    };
+    globalThis.StorageManager = {
+      filePath(name) {
+        return name === "global" ? globalFile : "";
+      },
+    };
 
-  assert.equal(globalThis.DataManager._globalInfo[2].globalId, 11);
-  assert.equal(globalThis.DataManager._globalInfo[2].title, "My Game");
+    SaveBackupCheat.updateGlobalInfoAfterRestore(2, 99, saveText(2, 120));
+
+    assert.equal(globalThis.DataManager._globalInfo[2].globalId, 11);
+    assert.equal(globalThis.DataManager._globalInfo[2].title, "My Game");
+    assert.equal(saved, globalThis.DataManager._globalInfo);
+  });
 });
 
 test("SaveBackupCheat.copySaveFileToLocal：复制引擎存档到快照目录", () => {
