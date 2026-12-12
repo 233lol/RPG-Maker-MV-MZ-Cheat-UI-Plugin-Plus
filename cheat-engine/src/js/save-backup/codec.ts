@@ -178,13 +178,20 @@ export class SaveBackupCodec {
 
       // 极端兜底：UTF-8 安全的 base64（仅供本插件读写）
       const bytes = new TextEncoder().encode(text);
-      let binary = "";
+      // 逐字节 `binary +=` 在几 MB 存档上是 O(n²)（字符串反复扩容）。
+      // 按块 fromCharCode 再 join，线性完成。
+      const chunks: string[] = [];
+      const CHUNK = 0x8000;
 
-      for (let i = 0; i < bytes.length; i++) {
-        binary += String.fromCharCode(bytes[i] ?? 0);
+      for (let i = 0; i < bytes.length; i += CHUNK) {
+        chunks.push(
+          String.fromCharCode(
+            ...bytes.subarray(i, Math.min(i + CHUNK, bytes.length)),
+          ),
+        );
       }
 
-      return btoa(binary);
+      return btoa(chunks.join(""));
     } catch (error: any) {
       console.warn("[cheat plugin] 压缩快照数据失败", error);
       return null;

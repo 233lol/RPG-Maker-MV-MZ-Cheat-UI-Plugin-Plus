@@ -127,6 +127,15 @@ test("encodePayloadText：pako / lzstring / base64 三种编码", () => {
   assert.equal(Buffer.from(base64, "base64").toString("utf8"), "你好");
 });
 
+test("encodePayloadText：大文本的 base64 兜底可正确往返", () => {
+  resetCodec();
+
+  const text = JSON.stringify({ data: "存档".repeat(20000) });
+  const base64 = SaveBackupCodec.encodePayloadText(text, "base64");
+
+  assert.equal(SaveBackupCodec.decodePayloadText(base64, "base64"), text);
+});
+
 test("decodePayloadText：明文 JSON 直接返回", () => {
   resetCodec();
 
