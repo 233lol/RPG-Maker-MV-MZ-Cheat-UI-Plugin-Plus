@@ -21,7 +21,7 @@ src := $(call rwildcard,cheat-engine/src/,*) $(call rwildcard,cheat-engine/www/c
 # 默认生产构建；`make dev` 会以 VUE=dev 覆盖，仅在打包期间使用开发构建
 VUE ?= prod
 
-.PHONY: all clean vendor dev prod check ui-vendor force-version installer test-installer $(type)
+.PHONY: all clean vendor dev prod check ui-vendor force-version installer installer-all test-installer $(type)
 
 all: $(type)
 
@@ -45,6 +45,11 @@ prod:
 installer: $(verfn) ui-vendor $(vuetifycss) $(mdicss) $(mdifonts)
 	node tools/build-cheat.mjs $(if $(filter dev,$(VUE)),dev)
 	node tools/build-installer.mjs
+
+# 一次生成 Windows / Linux / macOS（amd64 + arm64）的安装器。
+installer-all: $(verfn) ui-vendor $(vuetifycss) $(mdicss) $(mdifonts)
+	node tools/build-cheat.mjs $(if $(filter dev,$(VUE)),dev)
+	node tools/build-installer.mjs --all
 
 test-installer: $(verfn) ui-vendor $(vuetifycss) $(mdicss) $(mdifonts)
 	node tools/build-cheat.mjs $(if $(filter dev,$(VUE)),dev)

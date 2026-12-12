@@ -87,9 +87,7 @@ jobs:
       - name: installer tests
         run: node tools/build-installer.mjs --test
       - name: build installers
-        run: |
-          node tools/build-installer.mjs --target windows --arch amd64 --out cheat-installer.exe
-          node tools/build-installer.mjs --target linux --arch amd64 --out cheat-installer-linux-amd64
+        run: node tools/build-installer.mjs --all
       - name: Upload artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -97,8 +95,7 @@ jobs:
           path: |
             mv-${{ env.SHORT_SHA }}.zip
             mz-${{ env.SHORT_SHA }}.zip
-            cheat-installer.exe
-            cheat-installer-linux-amd64
+            cheat-installer-*
           compression-level: 0
 
   # package.json 声明 node >= 22，主任务用 26 打包；这里在最低支持版本上

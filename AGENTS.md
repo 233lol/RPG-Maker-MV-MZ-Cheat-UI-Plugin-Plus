@@ -13,6 +13,7 @@ pnpm run build:cheat     # transpile cheat-engine/src -> cheat-engine/www/cheat
 pnpm preview             # browser UI preview with mock data (no game / NW.js required)
 pnpm preview --prod      # same preview against the production build (vendor + app)
 make installer           # build the standalone Go installer (Go 1.22+, embeds the production build)
+make installer-all       # build the installer for Windows/Linux/macOS (amd64 + arm64)
 make test-installer      # run the Go installer unit/integration tests
 ```
 

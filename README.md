@@ -162,21 +162,46 @@ MV 游戏的可执行文件所在目录下是 `www/`，而 MZ 游戏直接以 `j
 
 ### Go 一键安装器
 
-`make installer` 会生成 `cheat-installer.exe`（Windows）或 `cheat-installer`（Linux / macOS），
-内置当前生产版的 `cheat/` 文件。把程序放到游戏根目录（包含 `Game.exe` 的目录）后**双击运行**
-即可，不需要手动解压或选择目录：
+`make installer` 会生成当前平台的安装器（Windows 为 `cheat-installer.exe`，Linux / macOS 为
+`cheat-installer`），内置当前生产版的 `cheat/` 文件。把程序放到游戏根目录（包含 `Game.exe`
+的目录）后**双击运行**即可，不需要手动解压或选择目录：
 
 ```shell
-# Windows：生成 cheat-installer.exe
+# 只生成当前平台
 make installer
+
+# 一次生成 Windows / Linux / macOS（amd64 + arm64）的安装器
+make installer-all
 
 # 只跑安装器测试（需要 Go 1.22+）
 make test-installer
 
 # 也可以用 pnpm 脚本（会自动补齐生产构建）
 pnpm run build:installer
+pnpm run build:installer:all
 pnpm run test:installer
 ```
+
+`make installer-all` 会生成：
+
+| 产物 | 平台 |
+|---|---|
+| `cheat-installer-windows-amd64.exe` | Windows x64 |
+| `cheat-installer-windows-arm64.exe` | Windows ARM64 |
+| `cheat-installer-linux-amd64` | Linux x64 |
+| `cheat-installer-linux-arm64` | Linux ARM64 |
+| `cheat-installer-darwin-amd64` | macOS Intel |
+| `cheat-installer-darwin-arm64` | macOS Apple Silicon |
+
+构建使用 `CGO_ENABLED=0` 的静态二进制，交叉编译不需要目标平台工具链。也可以手动指定目标：
+
+```shell
+node tools/build-installer.mjs --targets linux/amd64,darwin/arm64
+node tools/build-installer.mjs --target windows --arch amd64 --out cheat-installer.exe
+```
+
+macOS 首次运行未签名程序时，可能需要在「系统设置 > 隐私与安全性」中允许，或执行
+`xattr -d com.apple.quarantine ./cheat-installer-darwin-arm64`。
 
 安装器会：
 

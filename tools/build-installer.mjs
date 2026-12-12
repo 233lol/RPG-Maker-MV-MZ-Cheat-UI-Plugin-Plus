@@ -6,7 +6,9 @@
 // Usage:
 //   node tools/build-installer.mjs                       # build for this platform
 //   node tools/build-installer.mjs --test                # generate payload + go test
+//   node tools/build-installer.mjs --all                 # Windows/Linux/macOS (amd64 + arm64)
 //   node tools/build-installer.mjs --target windows      # cross-compile Windows
+//   node tools/build-installer.mjs --targets linux/amd64,darwin/arm64
 //   node tools/build-installer.mjs --target linux --arch arm64 --out cheat-installer-linux-arm64
 import { execFileSync } from "node:child_process";
 import {
@@ -36,6 +38,17 @@ const REQUIRED_ARTIFACTS = [
   "css/main.css",
   "css/vuetify.css",
   "css/materialdesignicons.css",
+];
+
+// Desktop targets for RPG Maker MV/MZ games. CGO is disabled, so these are
+// static binaries that do not need a toolchain on the target machine.
+const ALL_TARGETS = [
+  { goos: "windows", goarch: "amd64" },
+  { goos: "windows", goarch: "arm64" },
+  { goos: "linux", goarch: "amd64" },
+  { goos: "linux", goarch: "arm64" },
+  { goos: "darwin", goarch: "amd64" },
+  { goos: "darwin", goarch: "arm64" },
 ];
 
 /** @param {string} name */
@@ -106,6 +119,87 @@ function runGo(goArgs, env = {}) {
   }
 }
 
+function hostTarget() {
+  let goos = process.env.GOOS;
+  let goarch = process.env.GOARCH;
+
+  if (!goos) {
+    goos =
+      process.platform === "win32"
+        ? "windows"
+        : process.platform === "darwin"
+          ? "darwin"
+          : process.platform;
+  }
+
+  if (!goarch) {
+    goarch =
+      process.arch === "x64"
+        ? "amd64"
+        : process.arch === "ia32"
+          ? "386"
+          : process.arch;
+  }
+
+  return { goos, goarch };
+}
+
+/** @param {string} value */
+function parseTargets(value) {
+  return value.split(",").map((part) => {
+    const [goos, goarch, extra] = part.trim().split("/");
+
+    if (!goos || !goarch || extra) {
+      fail(`非法目标 "${part}"，格式应为 os/arch（例如 linux/arm64）`);
+    }
+
+    return { goos, goarch };
+  });
+}
+
+function selectTargets() {
+  if (args.includes("--all")) {
+    return { targets: ALL_TARGETS.slice(), named: true };
+  }
+
+  const list = option("--targets");
+
+  if (list) {
+    return { targets: parseTargets(list), named: true };
+  }
+
+  const host = hostTarget();
+
+  return {
+    targets: [
+      {
+        goos: option("--target") || host.goos,
+        goarch: option("--arch") || host.goarch,
+      },
+    ],
+    named: false,
+  };
+}
+
+/**
+ * @param {{ goos: string, goarch: string }} target
+ * @param {boolean} named
+ */
+function outputPath(target, named) {
+  const explicit = option("--out");
+
+  if (explicit) {
+    return path.resolve(root, explicit);
+  }
+
+  const extension = target.goos === "windows" ? ".exe" : "";
+  const name = named
+    ? `cheat-installer-${target.goos}-${target.goarch}${extension}`
+    : `cheat-installer${extension}`;
+
+  return path.join(root, name);
+}
+
 ensureCheatBuild();
 buildPayload();
 
@@ -116,29 +210,40 @@ if (args.includes("--test")) {
 }
 
 const { version, commit } = readVersion();
-const target =
-  option("--target") ||
-  process.env.GOOS ||
-  (process.platform === "win32" ? "windows" : process.platform);
-const arch = option("--arch") || process.env.GOARCH;
-const defaultName = `cheat-installer${target === "windows" ? ".exe" : ""}`;
-const outPath = path.resolve(root, option("--out") || defaultName);
-const ldflags = `-s -w -X main.version=${version} -X main.commit=${commit}`;
-const buildEnv = {
-  ...process.env,
-  GOOS: target,
-  CGO_ENABLED: "0",
-};
+const { targets, named } = selectTargets();
 
-if (arch) {
-  buildEnv.GOARCH = arch;
+if (option("--out") && targets.length > 1) {
+  fail("--out 只能用于单个目标；多目标请使用默认文件名");
 }
 
-runGo(
-  ["build", "-trimpath", "-ldflags", ldflags, "-o", outPath, "."],
-  buildEnv,
-);
-console.log(
-  `[installer] built ${path.relative(root, outPath)} ` +
-    `(${(statSync(outPath).size / 1024 / 1024).toFixed(1)} MiB, ${target}/${arch || "host"})`,
-);
+const uniqueTargets = [];
+const seen = new Set();
+
+for (const target of targets) {
+  const key = `${target.goos}/${target.goarch}`;
+  if (!seen.has(key)) {
+    seen.add(key);
+    uniqueTargets.push(target);
+  }
+}
+
+const ldflags = `-s -w -X main.version=${version} -X main.commit=${commit}`;
+
+for (const target of uniqueTargets) {
+  const outPath = outputPath(target, named);
+
+  runGo(["build", "-trimpath", "-ldflags", ldflags, "-o", outPath, "."], {
+    GOOS: target.goos,
+    GOARCH: target.goarch,
+    CGO_ENABLED: "0",
+  });
+  console.log(
+    `[installer] built ${path.relative(root, outPath)} ` +
+      `(${(statSync(outPath).size / 1024 / 1024).toFixed(1)} MiB, ` +
+      `${target.goos}/${target.goarch})`,
+  );
+}
+
+if (uniqueTargets.length > 1) {
+  console.log(`[installer] built ${uniqueTargets.length} targets`);
+}
