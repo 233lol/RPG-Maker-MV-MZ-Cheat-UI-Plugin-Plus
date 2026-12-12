@@ -820,7 +820,7 @@ export class SaveBackupCheat {
       throw new Error(t("saveBackup.saveSlotUnreadable", { slot }));
     }
 
-    const saveMeta = this.parseSaveMeta(slot);
+    const saveMeta = this.parseSaveMeta(slot, text);
     const entries = this.readIndex();
     const codec = this.getSnapshotCodec();
     const meta: Record<string, any> = {

@@ -68,6 +68,16 @@ export class SaveBackupFormat {
     const value = String(text ?? "");
 
     try {
+      const buffer = (globalThis as any).Buffer;
+
+      if (buffer && typeof buffer.byteLength === "function") {
+        return buffer.byteLength(value, "utf8");
+      }
+    } catch (error: any) {
+      // 继续用 TextEncoder
+    }
+
+    try {
       if (typeof TextEncoder !== "undefined") {
         return new TextEncoder().encode(value).length;
       }

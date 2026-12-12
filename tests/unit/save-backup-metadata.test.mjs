@@ -275,3 +275,25 @@ test("parseSaveMeta：存档损坏时只保留存档头信息，不抛错", () =
     console.warn = originalWarn;
   }
 });
+
+test("parseSaveMeta：传入已读取的存档文本时不再二次读盘", () => {
+  const text = JSON.stringify({
+    system: { _framesOnSave: 1200 },
+    player: { map: { _mapId: 9 } },
+  });
+
+  SaveBackupCheat.isLocalMode = () => false;
+
+  let readCalls = 0;
+  SaveBackupCheat.readSaveText = () => {
+    readCalls++;
+    return text;
+  };
+
+  const meta = SaveBackupCheat.parseSaveMeta(1, text);
+
+  assert.equal(readCalls, 0);
+  assert.equal(meta.mapId, 9);
+  assert.equal(meta.playtimeFrames, 1200);
+  assert.equal(meta.dataSize, text.length);
+});

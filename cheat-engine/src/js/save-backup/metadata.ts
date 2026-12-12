@@ -14,7 +14,7 @@ export class SaveBackupMetadata {
   //      与菜单完全一致，而且不依赖整份存档能解压；
   //   2. 自己解压整份存档 —— 用来补 savefileInfo 里没有的地图信息（尽力而为）。
   // 任何一步失败都只是少几个展示字段，绝不影响快照本身。
-  static parseSaveMeta(this: SaveBackupApi, slot) {
+  static parseSaveMeta(this: SaveBackupApi, slot, saveText: any = undefined) {
     const meta = {
       slot: slot,
       mapId: 0,
@@ -44,7 +44,9 @@ export class SaveBackupMetadata {
 
         if (filePath && fs.existsSync(filePath)) {
           meta.dataSize = fs.statSync(filePath).size;
-          saveObject = this.parseAnySaveData(this.readSaveText(slot));
+          saveObject = this.parseAnySaveData(
+            saveText != null ? saveText : this.readSaveText(slot),
+          );
         }
       } catch (error: any) {
         // 存档损坏 / 压缩方式不认识（如 pako）都只影响展示，不影响快照本身
@@ -55,7 +57,7 @@ export class SaveBackupMetadata {
       }
     } else {
       try {
-        const text = this.readSaveText(slot);
+        const text = saveText != null ? saveText : this.readSaveText(slot);
         if (text) {
           meta.dataSize = text.length;
           saveObject = this.parseAnySaveData(text);
