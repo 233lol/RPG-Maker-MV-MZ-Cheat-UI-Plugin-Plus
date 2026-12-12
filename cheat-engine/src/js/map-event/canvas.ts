@@ -91,6 +91,10 @@ export const mapEventCanvasMethods = {
 
     const ctx = canvas.getContext("2d");
 
+    if (!ctx) {
+      return;
+    }
+
     if (!this.mapData) {
       ctx.clearRect(0, 0, canvas.width, canvas.height);
       return;
@@ -378,25 +382,58 @@ export const mapEventCanvasMethods = {
   },
 
   drawMapGrid(ctx, startX, startY, endX, endY) {
-    // First pass: Draw basic grid with simple passability colors
-    for (let x = startX; x < endX; x++) {
-      for (let y = startY; y < endY; y++) {
-        const canvasX = (x - startX) * this.cellSize;
-        const canvasY = (y - startY) * this.cellSize;
+    const width = Math.max(0, endX - startX);
+    const height = Math.max(0, endY - startY);
 
-        // Check if any movement is possible from this tile using canPass
-        let canMove = this.isTilePassable(x, y);
+    if (width === 0 || height === 0) {
+      return;
+    }
 
-        // Simple color scheme based on movement possibility
-        if (canMove) {
-          // Light grey for tiles where movement is possible
-          ctx.fillStyle = "#888888";
-        } else {
-          // Dark grey for tiles where no movement is possible
-          ctx.fillStyle = "#333333";
+    const cellSize = this.cellSize;
+
+    // cellSize 为 1 的大地图（全图模式）逐格 fillRect 会产生上百万次
+    // canvas 调用；直接写 ImageData 一次 putImageData 完成。
+    if (
+      cellSize === 1 &&
+      typeof ctx.createImageData === "function" &&
+      typeof ctx.putImageData === "function"
+    ) {
+      const image = ctx.createImageData(width, height);
+      const data = image.data;
+
+      for (let x = startX; x < endX; x++) {
+        const column = x - startX;
+
+        for (let y = startY; y < endY; y++) {
+          const index = ((y - startY) * width + column) * 4;
+          const shade = this.isTilePassable(x, y) ? 0x88 : 0x33;
+
+          data[index] = shade;
+          data[index + 1] = shade;
+          data[index + 2] = shade;
+          data[index + 3] = 255;
         }
+      }
 
-        ctx.fillRect(canvasX, canvasY, this.cellSize, this.cellSize);
+      ctx.putImageData(image, 0, 0);
+    } else {
+      // First pass: Draw basic grid with simple passability colors
+      for (let x = startX; x < endX; x++) {
+        for (let y = startY; y < endY; y++) {
+          const canvasX = (x - startX) * cellSize;
+          const canvasY = (y - startY) * cellSize;
+
+          // Check if any movement is possible from this tile using canPass
+          if (this.isTilePassable(x, y)) {
+            // Light grey for tiles where movement is possible
+            ctx.fillStyle = "#888888";
+          } else {
+            // Dark grey for tiles where no movement is possible
+            ctx.fillStyle = "#333333";
+          }
+
+          ctx.fillRect(canvasX, canvasY, cellSize, cellSize);
+        }
       }
     }
 
@@ -407,14 +444,19 @@ export const mapEventCanvasMethods = {
       this.drawWalkableBoundaries(ctx, startX, startY, endX, endY);
     }
 
-    // Third pass: Draw grid lines
+    // Third pass: Draw grid lines。cellSize 为 1 时网格线会盖住整个格子的
+    // 颜色，而且 strokeRect 在这里同样是百万级调用，直接跳过。
+    if (cellSize < 2) {
+      return;
+    }
+
     ctx.strokeStyle = "#444444";
     ctx.lineWidth = 0.5;
     for (let x = startX; x < endX; x++) {
       for (let y = startY; y < endY; y++) {
-        const canvasX = (x - startX) * this.cellSize;
-        const canvasY = (y - startY) * this.cellSize;
-        ctx.strokeRect(canvasX, canvasY, this.cellSize, this.cellSize);
+        const canvasX = (x - startX) * cellSize;
+        const canvasY = (y - startY) * cellSize;
+        ctx.strokeRect(canvasX, canvasY, cellSize, cellSize);
       }
     }
   },
