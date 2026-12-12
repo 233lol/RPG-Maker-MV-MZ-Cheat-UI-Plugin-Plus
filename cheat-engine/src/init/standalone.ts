@@ -8,6 +8,7 @@
 // 这样做不用把作弊 UI 的 DOM 搬到另一个窗口，Vuetify 的弹层 / 菜单 /
 // tooltip 仍然渲染在自己的窗口里，也不会和游戏页面抢输入焦点。
 import { installOpenerProxies } from "./OpenerGlobals.js";
+import { installSettingsBridge } from "../js/CrossWindowState.js";
 
 const STANDALONE_FLAG = "__CHEAT_STANDALONE__";
 
@@ -22,6 +23,7 @@ async function main() {
 
   window[STANDALONE_FLAG] = true;
   installOpenerProxies(openerWindow);
+  installSettingsBridge(openerWindow);
 
   try {
     // 游戏窗口通过 window 事件广播数据变化；子窗口转成自己模块实例的通知，

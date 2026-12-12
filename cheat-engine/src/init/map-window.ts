@@ -3,6 +3,7 @@
 // 与完整独立窗口一样，把子窗口的引擎全局代理到 `window.opener`（游戏窗口），
 // 让真实地图渲染、点击传送、事件工具仍然读写同一份游戏数据。
 import { installOpenerProxies } from "./OpenerGlobals.js";
+import { installSettingsBridge } from "../js/CrossWindowState.js";
 
 const MAP_WINDOW_FLAG = "__CHEAT_MAP_WINDOW__";
 
@@ -17,6 +18,7 @@ async function main() {
 
   window[MAP_WINDOW_FLAG] = true;
   installOpenerProxies(openerWindow);
+  installSettingsBridge(openerWindow);
 
   try {
     // 游戏窗口通过 window 事件广播数据变化；子窗口转成自己模块实例的通知，

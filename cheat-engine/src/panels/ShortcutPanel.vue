@@ -151,6 +151,7 @@ import { Key } from "../js/KeyCodes.js";
 import { Alert } from "../js/AlertHelper.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
+import { subscribeSettingsChanged } from "../js/CrossWindowState.js";
 import { subscribeLocaleChange, t } from "../js/strings.js";
 
 interface ShortcutData {
@@ -163,6 +164,7 @@ interface ShortcutData {
 
 interface ShortcutPrivate {
   __unsubscribeLocale: (() => void) | null;
+  __unsubscribeSettings: (() => void) | null;
 }
 
 export default defineComponent({
@@ -196,12 +198,23 @@ export default defineComponent({
     this.__unsubscribeLocale = subscribeLocaleChange(() => {
       this.initializeVariables();
     });
+    // 另一个窗口改了快捷键时重建列表（本地修改由面板自己更新）。
+    this.__unsubscribeSettings = subscribeSettingsChanged((kind) => {
+      if (kind === "shortcuts") {
+        this.initializeVariables();
+      }
+    });
   },
 
   beforeUnmount() {
     if (this.__unsubscribeLocale) {
       this.__unsubscribeLocale();
       this.__unsubscribeLocale = null;
+    }
+
+    if (this.__unsubscribeSettings) {
+      this.__unsubscribeSettings();
+      this.__unsubscribeSettings = null;
     }
   },
 

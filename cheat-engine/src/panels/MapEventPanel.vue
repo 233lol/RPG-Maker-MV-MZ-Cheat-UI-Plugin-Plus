@@ -465,10 +465,11 @@ import { KeyValueStorage } from "../js/KeyValueStorage.js";
 import { getCheatSettingsPath } from "../js/SettingsPath.js";
 import { mapEventCanvasMethods } from "../js/map-event/canvas.js";
 import { baseUnit, cameraOrigin, clampCamera } from "../js/map/MapGeometry.js";
-import { readMapLayers } from "../js/map/MapLayers.js";
+import { readMapLayers, subscribeMapLayers } from "../js/map/MapLayers.js";
 import {
   MINIMAP_CORNERS,
   readMinimapSettings,
+  subscribeMinimap,
 } from "../js/map/MinimapSettings.js";
 const SETTINGS_FILE = "map-event.json";
 
@@ -617,6 +618,14 @@ export default defineComponent({
   created() {
     this.__panelActive = true;
     this.initializeMapDisplay();
+    // 另一个窗口改了图层 / 小地图设置时同步本面板。
+    this.__unsubscribeMapLayers = subscribeMapLayers((layers) => {
+      this.mapLayers = layers;
+      this.needsRedraw = true;
+    });
+    this.__unsubscribeMinimap = subscribeMinimap((settings) => {
+      this.minimap = settings;
+    });
   },
 
   mounted() {
@@ -701,6 +710,16 @@ export default defineComponent({
     this.__panelActive = false;
     this.stopRenderLoop();
     this.teardownCanvasVisibilityObserver();
+
+    if (this.__unsubscribeMapLayers) {
+      this.__unsubscribeMapLayers();
+      this.__unsubscribeMapLayers = null;
+    }
+
+    if (this.__unsubscribeMinimap) {
+      this.__unsubscribeMinimap();
+      this.__unsubscribeMinimap = null;
+    }
   },
 
   computed: {

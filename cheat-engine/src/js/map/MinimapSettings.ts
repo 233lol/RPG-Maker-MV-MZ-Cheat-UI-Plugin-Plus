@@ -1,5 +1,9 @@
 import { KeyValueStorage } from "../KeyValueStorage.js";
 import { getCheatSettingsPath } from "../SettingsPath.js";
+import {
+  notifySettingsChanged,
+  subscribeSettingsChanged,
+} from "../CrossWindowState.js";
 
 const STORAGE_KEY = "data";
 
@@ -129,8 +133,44 @@ export function writeMinimapSettings(
     }
   }
 
+  notifySettingsChanged("minimap");
+
   return next;
 }
+
+// 用 getItemFresh 绕过 KeyValueStorage 的模块缓存，读取另一个窗口刚写入的值。
+function readMinimapSettingsFresh(): MinimapSettings {
+  try {
+    const store: any = getDefaultStorage();
+    const raw =
+      typeof store.getItemFresh === "function"
+        ? store.getItemFresh(STORAGE_KEY)
+        : store.getItem(STORAGE_KEY);
+
+    return raw
+      ? normalizeMinimapSettings(JSON.parse(raw))
+      : normalizeMinimapSettings(null);
+  } catch (error: any) {
+    return normalizeMinimapSettings(null);
+  }
+}
+
+// 另一个窗口改了设置：重新读盘并通知本窗口的订阅者（MinimapHost / Overlay）。
+subscribeSettingsChanged((kind) => {
+  if (kind !== "minimap") {
+    return;
+  }
+
+  const next = readMinimapSettingsFresh();
+
+  for (const listener of listeners) {
+    try {
+      listener(next);
+    } catch (error: any) {
+      console.warn("[cheat plugin] 小地图监听器执行失败", error);
+    }
+  }
+});
 
 export function subscribeMinimap(
   listener: (settings: MinimapSettings) => void,

@@ -12,6 +12,7 @@
 import { LOCK_FILTER_ALL } from "./LockFilter.js";
 import { FavoriteService } from "./FavoriteService.js";
 import { LockService } from "./LockService.js";
+import { subscribeSettingsChanged } from "./CrossWindowState.js";
 import { tablePanelMixin } from "./TablePanelMixin.js";
 import { t } from "./strings.js";
 
@@ -64,6 +65,11 @@ export const lockTableMixin = {
 
   beforeUnmount() {
     this.stopLockSync();
+
+    if (this.__unsubscribeLockSettings) {
+      this.__unsubscribeLockSettings();
+      this.__unsubscribeLockSettings = null;
+    }
   },
 
   data() {
@@ -84,6 +90,15 @@ export const lockTableMixin = {
     LockService.ensureLoaded();
     this.readPersistedLocks();
     this.initializeVariables();
+    // 另一个窗口改了锁定表：同步本面板的锁定开关和锁定值。
+    this.__unsubscribeLockSettings = subscribeSettingsChanged((kind) => {
+      if (kind !== "locks") {
+        return;
+      }
+
+      this.readPersistedLocks();
+      this.applyPersistedLocks();
+    });
   },
 
   computed: {
@@ -163,6 +178,28 @@ export const lockTableMixin = {
       this.persistedLockMap = this.isVariableLock()
         ? LockService.getVariableLocks()
         : LockService.getSwitchLocks();
+    },
+
+    applyPersistedLocks() {
+      if (!Array.isArray(this.tableItems) || this.tableItems.length === 0) {
+        return;
+      }
+
+      const map = new Map();
+
+      for (const [id, lock] of Object.entries(this.persistedLockMap || {})) {
+        map.set(Number(id), lock);
+      }
+
+      for (const item of this.tableItems) {
+        const lock = map.get(Number(item.id));
+
+        item.lockEnabled = !!(lock && lock.lockEnabled);
+
+        if (item.lockEnabled && lock && "lockValue" in lock) {
+          item.lockValue = this.normalizeValue(lock.lockValue);
+        }
+      }
     },
 
     writePersistedLocks() {

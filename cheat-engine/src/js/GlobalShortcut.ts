@@ -7,6 +7,10 @@ import { ShortcutMap } from "./ShortcutHelper.js";
 import { t } from "./strings.js";
 import type { TranslationKey } from "./strings.js";
 import { defaultShortcutSettings, shortcutConfig } from "./shortcut-config.js";
+import {
+  notifySettingsChanged,
+  subscribeSettingsChanged,
+} from "./CrossWindowState.js";
 
 export { isInValueInRange } from "./shortcut-config.js";
 
@@ -381,6 +385,7 @@ export class GlobalShortcut {
       // 不再先 unlink 再重建：直接原子覆盖成默认值，避免中途崩溃丢配置。
       writeJsonAtomic(this.shortcutSettingsFile, defaultShortcutSettings);
       this.initialize();
+      notifySettingsChanged("shortcuts");
     }
   }
 
@@ -452,6 +457,7 @@ export class GlobalShortcut {
 
     // write changed settings
     this.writeShortcutSettings();
+    notifySettingsChanged("shortcuts");
   }
 
   setParam(shortcutId, paramId, newValue) {
@@ -467,7 +473,21 @@ export class GlobalShortcut {
       paramConfig.convertValue(newValue);
 
     this.writeShortcutSettings();
+    notifySettingsChanged("shortcuts");
   }
 }
 
 export const GLOBAL_SHORTCUT = new GlobalShortcut();
+
+// 另一个窗口改了快捷键后，重新读取磁盘并重建按键映射。
+subscribeSettingsChanged((kind) => {
+  if (kind !== "shortcuts") {
+    return;
+  }
+
+  try {
+    GLOBAL_SHORTCUT.initialize();
+  } catch (error: any) {
+    console.warn("[cheat plugin] 重新加载快捷键设置失败", error);
+  }
+});

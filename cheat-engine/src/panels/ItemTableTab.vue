@@ -163,6 +163,7 @@ import {
 } from "../js/ItemTypeFilter.js";
 import { LOCK_FILTER_ALL, matchesLockFilter } from "../js/LockFilter.js";
 import { LockService } from "../js/LockService.js";
+import { subscribeSettingsChanged } from "../js/CrossWindowState.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
 
@@ -189,6 +190,7 @@ type ItemTableData = {
   panelStateExtraKeys: string[];
   // 由 startLockSync / stopLockSync 在运行时挂到组件实例上，不属于 data。
   __itemLockSyncTimer?: number | null;
+  __unsubscribeLockSettings?: (() => void) | null;
   // gameDataWatcherMixin 的运行时状态：父面板被 keep-alive 隐藏时由它转发。
   __gameDataActive?: boolean;
   __gameDataDirty?: boolean;
@@ -279,10 +281,24 @@ export default defineComponent({
     this.ensureTypeFilter();
   },
 
+  created() {
+    // 另一个窗口改了物品锁定表：重建行，刷新锁定状态和数量。
+    this.__unsubscribeLockSettings = subscribeSettingsChanged((kind) => {
+      if (kind === "locks") {
+        this.initializeVariables();
+      }
+    });
+  },
+
   // ItemTableTab 是 keep-alive 面板的子组件，不会收到 activated / deactivated；
   // 父面板 ItemDatabasePanel 会在自己的生命周期里转发 startLockSync / stopLockSync。
   beforeUnmount() {
     this.stopLockSync();
+
+    if (this.__unsubscribeLockSettings) {
+      this.__unsubscribeLockSettings();
+      this.__unsubscribeLockSettings = null;
+    }
   },
 
   computed: {

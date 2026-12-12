@@ -1,6 +1,10 @@
 import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
 import {
+  notifySettingsChanged,
+  subscribeSettingsChanged,
+} from "./CrossWindowState.js";
+import {
   itemLockKey,
   normalizeItemAmount,
   parseItemLockKey,
@@ -310,9 +314,36 @@ export class LockService {
     return this;
   }
 
-  static readStorage(storage: KeyValueStorage): any {
+  static reload() {
+    if (!this.loaded) {
+      return this.ensureLoaded();
+    }
+
+    this.switchLocks = sanitizeLocks(
+      this.readStorage(this.switchStorage, true),
+    );
+    this.variableLocks = sanitizeLocks(
+      this.readStorage(this.variableStorage, true),
+    );
+    this.itemLocks = sanitizeItemLocks(
+      this.readStorage(this.itemStorage, true),
+    );
+    this.goldLock = sanitizeGoldLock(this.readStorage(this.goldStorage, true));
+    this.actorStateLocks = sanitizeActorStateLocks(
+      this.readStorage(this.actorStateStorage, true),
+    );
+    this.schedule();
+    this.applyAllLocks();
+
+    return this;
+  }
+
+  static readStorage(storage: KeyValueStorage, fresh = false): any {
     try {
-      const raw = storage.getItem("data");
+      const raw =
+        fresh && typeof storage.getItemFresh === "function"
+          ? storage.getItemFresh("data")
+          : storage.getItem("data");
       if (!raw) {
         return {};
       }
@@ -381,6 +412,7 @@ export class LockService {
 
     this.schedule();
     this.applyActorStateLocks();
+    notifySettingsChanged("locks");
 
     return this.getActorStateLocks();
   }
@@ -419,6 +451,7 @@ export class LockService {
 
     this.schedule();
     this.applyGoldLock();
+    notifySettingsChanged("locks");
 
     return this.getGoldLock();
   }
@@ -430,6 +463,7 @@ export class LockService {
     this.writeStorage(this.switchStorage, this.switchLocks);
     this.schedule();
     this.applySwitchLocks();
+    notifySettingsChanged("locks");
     return this.switchLocks;
   }
 
@@ -439,6 +473,7 @@ export class LockService {
     this.writeStorage(this.variableStorage, this.variableLocks);
     this.schedule();
     this.applyVariableLocks();
+    notifySettingsChanged("locks");
     return this.variableLocks;
   }
 
@@ -448,6 +483,7 @@ export class LockService {
     this.writeStorage(this.itemStorage, this.itemLocks);
     this.schedule();
     this.applyItemLocks();
+    notifySettingsChanged("locks");
     return this.itemLocks;
   }
 
@@ -783,3 +819,16 @@ export class LockService {
 
 // 模块加载即恢复锁定（此时游戏数据可能还没创建，定时器里会自行跳过）。
 LockService.ensureLoaded();
+
+// 另一个窗口修改锁定表后，从磁盘重新加载并立即应用。
+subscribeSettingsChanged((kind) => {
+  if (kind !== "locks") {
+    return;
+  }
+
+  try {
+    LockService.reload();
+  } catch (error: any) {
+    console.warn("[cheat plugin] 重新加载锁定表失败", error);
+  }
+});

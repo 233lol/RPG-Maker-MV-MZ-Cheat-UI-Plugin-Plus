@@ -1,5 +1,9 @@
 import { KeyValueStorage } from "../KeyValueStorage.js";
 import { getCheatSettingsPath } from "../SettingsPath.js";
+import {
+  notifySettingsChanged,
+  subscribeSettingsChanged,
+} from "../CrossWindowState.js";
 
 const STORAGE_KEY = "data";
 
@@ -116,8 +120,41 @@ export function writeMapLayers(
     }
   }
 
+  notifySettingsChanged("map-layers");
+
   return next;
 }
+
+function readMapLayersFresh(): MapLayers {
+  try {
+    const store: any = getDefaultStorage();
+    const raw =
+      typeof store.getItemFresh === "function"
+        ? store.getItemFresh(STORAGE_KEY)
+        : store.getItem(STORAGE_KEY);
+
+    return raw ? normalizeMapLayers(JSON.parse(raw)) : normalizeMapLayers(null);
+  } catch (error: any) {
+    return normalizeMapLayers(null);
+  }
+}
+
+// 另一个窗口改了图层：重新读盘并通知本窗口订阅者（地图面板 / 小地图）。
+subscribeSettingsChanged((kind) => {
+  if (kind !== "map-layers") {
+    return;
+  }
+
+  const next = readMapLayersFresh();
+
+  for (const listener of listeners) {
+    try {
+      listener(next);
+    } catch (error: any) {
+      console.warn("[cheat plugin] 地图图层监听器执行失败", error);
+    }
+  }
+});
 
 export function resetMapLayers(
   store: {
