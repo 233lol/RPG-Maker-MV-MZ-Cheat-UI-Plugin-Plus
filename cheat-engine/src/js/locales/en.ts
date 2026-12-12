@@ -1411,11 +1411,11 @@ export default {
     reinforceUnavailable:
       "Reinforcements are available during the input / turn phase.",
     confirmTroop:
-      "Start a battle with troop \"{name}\"?\nMembers: {members}\n\nNormal rewards and defeat flow apply.",
+      'Start a battle with troop "{name}"?\nMembers: {members}\n\nNormal rewards and defeat flow apply.',
     confirmCustom:
       "Start this custom battle?\nMembers: {members}\n\nThe original map event will not run.",
     confirmRunEvent:
-      "Run event \"{event}\"?\nIt will execute the original battle flow for troop \"{troop}\".\n\nThe event may also show dialogue, change flags, consume items or transfer the player. Save first.",
+      'Run event "{event}"?\nIt will execute the original battle flow for troop "{troop}".\n\nThe event may also show dialogue, change flags, consume items or transfer the player. Save first.',
     started: "Battle started: {name}",
     customStarted: "Custom battle started",
     eventStarted: "Event started: {event}",

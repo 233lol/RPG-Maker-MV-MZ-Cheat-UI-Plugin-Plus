@@ -380,7 +380,10 @@ export default defineComponent({
 
   created() {
     this.initializeVariables();
-    this.selectActor(this.initialActorId);
+
+    if (typeof this.selectActor === "function") {
+      this.selectActor(this.initialActorId);
+    }
   },
 
   watch: {
@@ -468,7 +471,8 @@ export default defineComponent({
         this.classOptions = [];
         this.actors = [];
         return;
-      }      this.paramNames =
+      }
+      this.paramNames =
         typeof $dataSystem !== "undefined" && $dataSystem?.terms?.params
           ? $dataSystem.terms.params
           : [];

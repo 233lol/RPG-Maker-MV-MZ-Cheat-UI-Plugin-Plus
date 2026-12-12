@@ -6,12 +6,7 @@
       </template>
     </panel-header>
 
-    <v-alert
-      :type="statusType"
-      variant="tonal"
-      density="compact"
-      class="mb-2"
-    >
+    <v-alert :type="statusType" variant="tonal" density="compact" class="mb-2">
       {{ statusText }}
     </v-alert>
 
@@ -52,10 +47,7 @@
       ></empty-hint>
     </section-card>
 
-    <section-card
-      :title="t('troop.mapEvents')"
-      icon="mdi-map-marker-path"
-    >
+    <section-card :title="t('troop.mapEvents')" icon="mdi-map-marker-path">
       <div v-if="mapBattleEvents.length > 0">
         <div
           v-for="row in mapBattleEvents"
@@ -111,7 +103,10 @@
       </div>
     </section-card>
 
-    <section-card :title="t('troop.reinforce')" icon="mdi-account-multiple-plus">
+    <section-card
+      :title="t('troop.reinforce')"
+      icon="mdi-account-multiple-plus"
+    >
       <div class="d-flex align-center flex-wrap ga-2">
         <v-select
           v-model="reinforceEnemyId"
@@ -132,7 +127,9 @@
           {{ t("troop.summon") }}
         </v-btn>
         <span class="text-caption text-medium-emphasis">{{
-          canReinforceNow ? t("troop.reinforceHint") : t("troop.reinforceUnavailable")
+          canReinforceNow
+            ? t("troop.reinforceHint")
+            : t("troop.reinforceUnavailable")
         }}</span>
       </div>
     </section-card>
@@ -239,7 +236,12 @@ export default defineComponent({
       return [
         { title: t("troop.name"), key: "name" },
         { title: t("troop.members"), key: "members", sortable: false },
-        { title: t("common.actions"), key: "actions", sortable: false, width: 110 },
+        {
+          title: t("common.actions"),
+          key: "actions",
+          sortable: false,
+          width: 110,
+        },
       ];
     },
 
@@ -503,11 +505,7 @@ export default defineComponent({
     },
 
     doRunMapEvent(row: MapBattleEventRow) {
-      const result = runMapBattleEvent(
-        gameWindow(),
-        row.eventId,
-        row.troopId,
-      );
+      const result = runMapBattleEvent(gameWindow(), row.eventId, row.troopId);
 
       if (result.ok) {
         Alert.success(t("troop.eventStarted", { event: row.name }));

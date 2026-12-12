@@ -215,7 +215,9 @@
             >
               <v-list-item-title>
                 {{ row.name }}
-                <span class="text-caption text-medium-emphasis">#{{ row.id }}</span>
+                <span class="text-caption text-medium-emphasis"
+                  >#{{ row.id }}</span
+                >
               </v-list-item-title>
               <v-list-item-subtitle>
                 {{
@@ -640,7 +642,13 @@ function normalizeCanvasSize(value: unknown): number {
 export default defineComponent({
   name: "MapEventPanel",
 
-  components: { PanelHeader, RefreshButton, SearchField, EmptyHint, ActorProfileDialog },
+  components: {
+    PanelHeader,
+    RefreshButton,
+    SearchField,
+    EmptyHint,
+    ActorProfileDialog,
+  },
 
   data(this: any) {
     return {

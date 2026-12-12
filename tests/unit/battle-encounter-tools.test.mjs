@@ -24,7 +24,10 @@ function makeGame(overrides = {}) {
   const game = {
     Scene_Map,
     Scene_Battle,
-    SceneManager: { _scene: new Scene_Map(), push: (scene) => pushed.push(scene) },
+    SceneManager: {
+      _scene: new Scene_Map(),
+      push: (scene) => pushed.push(scene),
+    },
     BattleManager: {
       _phase: "input",
       setup: (...args) => setup.push(args),
@@ -54,11 +57,7 @@ function makeGame(overrides = {}) {
         ],
       },
     ],
-    $dataEnemies: [
-      null,
-      { id: 1, name: "Slime" },
-      { id: 2, name: "Bat" },
-    ],
+    $dataEnemies: [null, { id: 1, name: "Slime" }, { id: 2, name: "Bat" }],
     ...overrides,
   };
 

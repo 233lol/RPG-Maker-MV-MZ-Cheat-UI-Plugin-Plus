@@ -44,8 +44,7 @@ export type BattleBlockReason =
   | "transferring";
 
 export type BattleActionResult =
-  | { ok: true; reason: "ok" }
-  | { ok: false; reason: string };
+  { ok: true; reason: "ok" } | { ok: false; reason: string };
 
 function listOf(value: unknown): any[] {
   return Array.isArray(value) ? value : [];
@@ -257,7 +256,8 @@ export function findMapBattleEvents(game: any): MapBattleEventRow[] {
       }
 
       const eventId = Number(
-        event._eventId || (typeof event.eventId === "function" && event.eventId()),
+        event._eventId ||
+          (typeof event.eventId === "function" && event.eventId()),
       );
       const row = data.events[eventId];
       let page: any = null;
@@ -274,7 +274,12 @@ export function findMapBattleEvents(game: any): MapBattleEventRow[] {
       const pageIndex = Number(event._pageIndex) || 0;
       const troopId = firstBattleTroopId(page && page.list);
 
-      push(eventId, String((row && row.name) || `#${eventId}`), troopId, pageIndex);
+      push(
+        eventId,
+        String((row && row.name) || `#${eventId}`),
+        troopId,
+        pageIndex,
+      );
     }
 
     return rows;
@@ -416,10 +421,7 @@ export function canReinforce(game: any): boolean {
   }
 }
 
-export function reinforceEnemy(
-  game: any,
-  enemyId: number,
-): BattleActionResult {
+export function reinforceEnemy(game: any, enemyId: number): BattleActionResult {
   const id = Number(enemyId);
 
   if (!Number.isInteger(id) || id <= 0) {
@@ -469,9 +471,10 @@ export function runMapBattleEvent(
     return { ok: false, reason: "invalid-event" };
   }
 
-  const dataEvent = game && game.$dataMap && game.$dataMap.events
-    ? game.$dataMap.events[id]
-    : null;
+  const dataEvent =
+    game && game.$dataMap && game.$dataMap.events
+      ? game.$dataMap.events[id]
+      : null;
 
   if (!dataEvent) {
     return { ok: false, reason: "no-event" };

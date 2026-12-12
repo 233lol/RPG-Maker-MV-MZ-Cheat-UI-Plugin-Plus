@@ -1376,9 +1376,12 @@ export default {
     summon: "召唤增援",
     reinforceHint: "在当前敌群中加入一名敌人。",
     reinforceUnavailable: "只能在战斗的输入 / 回合阶段召唤增援。",
-    confirmTroop: "要发起敌群「{name}」的战斗吗？\n成员：{members}\n\n战斗奖励 / 失败流程按游戏原版处理。",
-    confirmCustom: "要发起这场自定义战斗吗？\n成员：{members}\n\n不会执行原地图事件。",
-    confirmRunEvent: "要运行事件「{event}」吗？\n它会执行敌群「{troop}」对应的原版战斗过程。\n\n事件可能还会触发对话、分支、消耗道具或传送，请先存档。",
+    confirmTroop:
+      "要发起敌群「{name}」的战斗吗？\n成员：{members}\n\n战斗奖励 / 失败流程按游戏原版处理。",
+    confirmCustom:
+      "要发起这场自定义战斗吗？\n成员：{members}\n\n不会执行原地图事件。",
+    confirmRunEvent:
+      "要运行事件「{event}」吗？\n它会执行敌群「{troop}」对应的原版战斗过程。\n\n事件可能还会触发对话、分支、消耗道具或传送，请先存档。",
     started: "已发起战斗：{name}",
     customStarted: "已发起自定义战斗",
     eventStarted: "已开始运行事件：{event}",

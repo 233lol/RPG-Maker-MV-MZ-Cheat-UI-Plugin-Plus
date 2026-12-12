@@ -2,17 +2,17 @@
   <div class="pa-2" ref="rootDiv">
     <!-- 打开时由 .cheat-window 的 CSS 动画淡入；关闭立即移除，
          不走 leave 过渡，避免窗口在淡出期间继续遮挡界面显得“关不掉”。 -->
-      <cheat-modal
-        id="cheat-modal"
-        ref="cheatModal"
-        class="opaque-on-mouseover"
-        v-model="currentComponentName"
-        :panel-props="panelProps"
-        v-if="show"
-        @close="closeCheatModal"
-        @open-feature-finder="openFeatureFinder"
-      >
-      </cheat-modal>
+    <cheat-modal
+      id="cheat-modal"
+      ref="cheatModal"
+      class="opaque-on-mouseover"
+      v-model="currentComponentName"
+      :panel-props="panelProps"
+      v-if="show"
+      @close="closeCheatModal"
+      @open-feature-finder="openFeatureFinder"
+    >
+    </cheat-modal>
     <feature-finder
       v-model="featureFinderOpen"
       :entries="featureFinderEntries"

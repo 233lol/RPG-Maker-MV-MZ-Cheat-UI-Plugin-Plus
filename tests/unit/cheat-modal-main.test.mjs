@@ -153,7 +153,12 @@ test("CheatModal：设置 / 存档分组收拢低频面板", () => {
   );
   assert.deepEqual(
     group("database").children.map((child) => child.component),
-    ["enemy-database-panel", "troop-panel", "skill-database-panel", "class-database-panel"],
+    [
+      "enemy-database-panel",
+      "troop-panel",
+      "skill-database-panel",
+      "class-database-panel",
+    ],
   );
   assert.deepEqual(
     group("saves").children.map((child) => child.component),

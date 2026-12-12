@@ -15,7 +15,11 @@ function makePanel(overrides = {}) {
     ...overrides,
   };
 
-  for (const key of ["selectedMarkerActorId", "markerCanPickActor", "actorPickerRows"]) {
+  for (const key of [
+    "selectedMarkerActorId",
+    "markerCanPickActor",
+    "actorPickerRows",
+  ]) {
     Object.defineProperty(panel, key, {
       configurable: true,
       get() {
@@ -45,8 +49,7 @@ test("地图角色联动：队伍成员打开属性编辑器", () => {
 
   const panel = makePanel();
   const captured = [];
-  GeneralCheat.openCheatModal = (name, props) =>
-    captured.push([name, props]);
+  GeneralCheat.openCheatModal = (name, props) => captured.push([name, props]);
 
   assert.equal(panel.isActorInParty(1), true);
   assert.equal(panel.isActorInParty(2), false);
@@ -56,9 +59,7 @@ test("地图角色联动：队伍成员打开属性编辑器", () => {
   assert.equal(panel.markerCanPickActor, true);
   panel.openSelectedActor();
 
-  assert.deepEqual(captured, [
-    ["stats-setting-panel", { initialActorId: 1 }],
-  ]);
+  assert.deepEqual(captured, [["stats-setting-panel", { initialActorId: 1 }]]);
 });
 
 test("地图角色联动：角色选择列表按名称 / ID 过滤", () => {
