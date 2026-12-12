@@ -260,10 +260,18 @@ export class SaveBackupSettings {
 
       try {
         if (result && typeof result.then === "function") {
-          // MZ：DataManager.saveGame 返回 Promise，必须等文件真正写完再快照
-          result.then(afterSave, (error) => {
-            console.warn("[cheat plugin] MZ 存档失败，跳过自动快照", error);
-          });
+          // MZ：DataManager.saveGame 返回 Promise，必须等文件真正写完再快照。
+          // 有些插件会用 resolve(false) 表示失败，不能只看是否 reject。
+          result.then(
+            (value) => {
+              if (value !== false) {
+                afterSave();
+              }
+            },
+            (error) => {
+              console.warn("[cheat plugin] MZ 存档失败，跳过自动快照", error);
+            },
+          );
         } else if (result !== false) {
           // MV：同步返回 true / false
           afterSave();

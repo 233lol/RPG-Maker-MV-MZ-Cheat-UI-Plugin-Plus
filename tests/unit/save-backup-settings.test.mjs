@@ -376,6 +376,13 @@ test("installSaveHook：MZ Promise 完成后才留档，失败则跳过", async 
 
     SaveBackupCheat.saveHookInstalled = false;
     SaveBackupCheat.saveHookOriginal = undefined;
+    globalThis.DataManager.saveGame = () => Promise.resolve(false);
+    SaveBackupCheat.installSaveHook();
+    await globalThis.DataManager.saveGame(5);
+    assert.deepEqual(calls, [3], "resolve(false) 时不应留档");
+
+    SaveBackupCheat.saveHookInstalled = false;
+    SaveBackupCheat.saveHookOriginal = undefined;
     globalThis.DataManager.saveGame = () => Promise.reject(new Error("disk"));
 
     const originalWarn = console.warn;
