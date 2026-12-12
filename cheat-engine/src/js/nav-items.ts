@@ -75,6 +75,11 @@ export function buildNavTreeItems(): NavItem[] {
           component: "enemy-database-panel",
         },
         {
+          name: t("nav.troopDatabase"),
+          icon: "mdi-sword-cross",
+          component: "troop-panel",
+        },
+        {
           name: t("nav.skillDatabase"),
           icon: "mdi-auto-fix",
           component: "skill-database-panel",

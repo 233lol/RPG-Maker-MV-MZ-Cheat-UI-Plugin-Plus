@@ -223,6 +223,7 @@ export default defineComponent({
     SkillSettingPanel: asyncPanel(
       () => import("./panels/SkillSettingPanel.vue"),
     ),
+    TroopPanel: asyncPanel(() => import("./panels/TroopPanel.vue")),
     VariableSettingPanel: asyncPanel(
       () => import("./panels/VariableSettingPanel.vue"),
     ),
