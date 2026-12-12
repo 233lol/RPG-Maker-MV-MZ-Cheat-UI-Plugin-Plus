@@ -22,7 +22,6 @@
   - [x] popout 启动时无敌 / 一击必杀 / 随机遇敌 / 鼠标传送状态正确；
   - [ ] 打开 popout → 关闭 → 新游戏 / 切地图（跨 realm 钩子）；
   - [ ] 两个窗口同时修改快捷键 / 锁定 / 小地图。
-- [ ] **死代码**：`components/MinimapOverlay.vue` 的 standalone 分支（该组件在 standalone 不挂载）。
 - [ ] **大文件拆分**：`MapEventPanel.vue`（约 1266 行）、`EventAnalyzerPanel.vue`（1169）、`DatabaseEditorPanel.vue`（1009）、`SaveBackupPanel.vue`（967）、`GlobalVariablePanel.vue`（970）等可继续拆子组件。
 
 ## 已修复（仅回溯）
@@ -60,3 +59,4 @@
 - `AGENTS.md` 补充独立窗口相关模块说明。
 - 子窗口入口先安装 opener 代理再加载 shared chunk（修复独立窗口加载超时 / 打包检查）。
 - E2E 补充 popout 运行时状态同步、关闭 popout 后存读档回归。
+- 移除 `MinimapOverlay.vue` 中不会执行的 standalone 分支。
