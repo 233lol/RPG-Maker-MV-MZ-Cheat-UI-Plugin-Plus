@@ -22,6 +22,21 @@ test("previewView：按比例把整张地图放进画布并居中", () => {
   assert.equal(narrow.oy, 50);
 });
 
+test("previewView：地图大于画布时按小数比例缩放到整图", () => {
+  const view = previewView(1000, 500, 400, 200);
+
+  assert.equal(view.unit, 0.4);
+  assert.equal(view.ox, 0);
+  assert.equal(view.oy, 0);
+  assert.ok(view.mapWidth * view.unit <= view.width);
+  assert.ok(view.mapHeight * view.unit <= view.height);
+
+  const tall = previewView(2000, 500, 400, 400);
+
+  assert.equal(tall.unit, 0.2);
+  assert.equal(tall.oy, 150);
+});
+
 test("previewView：非法尺寸回退到 1x1", () => {
   const view = previewView(0, -1, 0, 0);
 
