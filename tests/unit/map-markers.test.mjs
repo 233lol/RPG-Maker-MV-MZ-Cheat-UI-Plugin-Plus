@@ -186,6 +186,10 @@ test("markerVisible / filterMarkers：图层开关与搜索", () => {
     false,
   );
   assert.equal(markerVisible({ kind: "saved" }, { events: false }, true), true);
+  assert.equal(
+    markerVisible({ kind: "saved" }, { savedPoints: false }, true),
+    false,
+  );
 
   const rows = [
     { name: "Slime", id: "event-1", kind: "enemy", eventId: 1 },

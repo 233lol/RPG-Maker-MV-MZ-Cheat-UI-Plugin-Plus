@@ -19,6 +19,7 @@ export interface MapLayers {
   player: boolean;
   labels: boolean;
   sprites: boolean;
+  savedPoints: boolean;
   markerScale: number;
 }
 
@@ -34,6 +35,7 @@ export const MAP_LAYER_DEFAULTS: Readonly<MapLayers> = Object.freeze({
   player: true,
   labels: false,
   sprites: true,
+  savedPoints: true,
   markerScale: 1,
 });
 

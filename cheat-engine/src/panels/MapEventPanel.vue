@@ -920,6 +920,7 @@ export default defineComponent({
         ["player", "player"],
         ["labels", "labels"],
         ["sprites", "sprites"],
+        ["savedPoints", "savedPoints"],
       ] as const;
 
       return layers.map(([key, label]) => ({

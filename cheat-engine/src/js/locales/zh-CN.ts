@@ -1091,6 +1091,7 @@ export default {
       player: "角色位置",
       labels: "事件名称",
       sprites: "真实行走图",
+      savedPoints: "保存点",
     },
     searchMarkers: "搜索 NPC / 敌人 / 宝箱 / 事件",
     markerJump: "跳转到标记",

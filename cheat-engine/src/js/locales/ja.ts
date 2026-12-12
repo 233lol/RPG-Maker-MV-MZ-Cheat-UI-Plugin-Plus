@@ -1122,6 +1122,7 @@ export default {
       player: "プレイヤー位置",
       labels: "イベント名",
       sprites: "実際の歩行グラフィック",
+      savedPoints: "セーブ位置",
     },
     searchMarkers: "NPC / 敵 / 宝箱 / イベントを検索",
     markerJump: "マーカーへ移動",

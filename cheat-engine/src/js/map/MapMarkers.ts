@@ -367,7 +367,7 @@ export function markerVisible(
   }
 
   if (marker.kind === "saved") {
-    return true;
+    return layers.savedPoints !== false;
   }
 
   const key: string =
