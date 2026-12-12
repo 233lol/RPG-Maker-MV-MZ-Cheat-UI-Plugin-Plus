@@ -87,6 +87,16 @@ test("单条快捷键损坏时只回退该条，保留其它自定义绑定", ()
   assert.equal(written.quickSave.shortcut, "ctrl u");
   assert.equal(written.quickLoad.shortcut, "ctrl i");
   assert.equal(written.toggleNoClip.shortcut, "alt w");
+
+  // 首次发现坏条目时应把原文件留档
+  const backups = fs
+    .readdirSync(settingsDir)
+    .filter((name) => name.startsWith("shortcuts.json.invalid-"));
+  assert.equal(backups.length, 1);
+  const original = JSON.parse(
+    fs.readFileSync(path.join(settingsDir, backups[0]), "utf8"),
+  );
+  assert.equal(original.toggleNoClip.shortcut, "definitely not a key");
 });
 
 test("全部条目都无效时安全回退到默认配置", () => {

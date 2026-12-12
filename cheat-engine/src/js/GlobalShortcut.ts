@@ -85,8 +85,11 @@ class ShortcutConfig {
  * 单个条目损坏时只丢弃这一条，交给 migrateShortcutSettings() 补默认值：
  * 旧实现整体回退默认值，用户随后改任意快捷键就会把其它仍然有效的自定义
  * 绑定全部覆盖掉。
+ *
+ * stats.dropped 用于让调用方知道「有坏条目被跳过」，以便在写回默认值前
+ * 备份原文件。
  */
-function parseStringToKeyObject(src: any) {
+function parseStringToKeyObject(src: any, stats?: { dropped?: number }) {
   const ret: Record<string, any> = {};
 
   if (!src || typeof src !== "object" || Array.isArray(src)) {
@@ -98,6 +101,11 @@ function parseStringToKeyObject(src: any) {
 
     if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
       console.warn(`[cheat plugin] 忽略格式错误的快捷键配置: ${key}`);
+
+      if (stats) {
+        stats.dropped = (stats.dropped || 0) + 1;
+      }
+
       continue;
     }
 
@@ -110,6 +118,11 @@ function parseStringToKeyObject(src: any) {
         `[cheat plugin] 忽略无效的快捷键配置 ${key}，将使用默认值`,
         error,
       );
+
+      if (stats) {
+        stats.dropped = (stats.dropped || 0) + 1;
+      }
+
       continue;
     }
 
@@ -128,6 +141,9 @@ function parseKeyObjectToString(src) {
 
   return ret;
 }
+
+// 单个坏条目只在首次发现时备份一次原文件，避免每次重载都生成新副本。
+let invalidShortcutSettingsBackedUp = false;
 
 export class GlobalShortcut {
   declare shortcutSettingsFile: string;
@@ -310,6 +326,36 @@ export class GlobalShortcut {
     }
   }
 
+  // 单个条目损坏时 migrate 会用默认值覆盖该条目；先留一份原文件，
+  // 便于用户找回没有被识别出来的自定义绑定。
+  backupInvalidShortcutSettings(): void {
+    if (invalidShortcutSettingsBackedUp) {
+      return;
+    }
+
+    invalidShortcutSettingsBackedUp = true;
+
+    if (!Utils.isNwjs()) {
+      return;
+    }
+
+    try {
+      const fs = require("fs");
+
+      if (!fs.existsSync(this.shortcutSettingsFile)) {
+        return;
+      }
+
+      const backupPath = `${this.shortcutSettingsFile}.invalid-${Date.now()}`;
+      fs.copyFileSync(this.shortcutSettingsFile, backupPath);
+      console.warn(
+        `[cheat plugin] 快捷键配置包含无效条目，原文件已备份到 ${backupPath}`,
+      );
+    } catch (error: any) {
+      console.warn("[cheat plugin] 备份无效快捷键配置失败", error);
+    }
+  }
+
   readRawShortcutSettings() {
     // if nwjs environment, read shortcut settings from file
     if (Utils.isNwjs()) {
@@ -355,8 +401,10 @@ export class GlobalShortcut {
     const rawSettings = this.readRawShortcutSettings();
     this.shortcutSettings = {};
 
+    const stats: { dropped?: number } = {};
+
     try {
-      this.shortcutSettings = parseStringToKeyObject(rawSettings);
+      this.shortcutSettings = parseStringToKeyObject(rawSettings, stats);
     } catch (err) {
       Alert.warn(t("shortcut.settingsParseFailed"), err);
 
@@ -365,6 +413,10 @@ export class GlobalShortcut {
       } catch (err) {
         Alert.error(t("shortcut.settingsBroken"), err);
       }
+    }
+
+    if ((stats.dropped || 0) > 0) {
+      this.backupInvalidShortcutSettings();
     }
   }
 
