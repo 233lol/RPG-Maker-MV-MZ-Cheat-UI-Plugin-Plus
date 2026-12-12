@@ -17,7 +17,7 @@
 
 - [ ] **类型覆盖**：约 1600 处 `any`，`strict: false` / `noImplicitAny` 关闭；建议先在 `js/` 纯逻辑层打开 `noImplicitAny`。
 - [ ] **ESLint 不检查 `cheat-engine/src`**：typescript-eslint 与 TS 7 不兼容，目前缺少 `no-floating-promises`、`no-explicit-any` 等规则。
-- [ ] **E2E 不在 CI**：本地 `pnpm test:mv` / `pnpm test:mz` 已各 62 项全部通过；CI 仍缺可合法分发的测试游戏（`mv/`、`mz/` 含引擎本体，已被 `.gitignore` 忽略）。可考虑维护者上传私有测试游戏包，再由手动 workflow 下载。
+- [ ] **E2E 进 CI（暂缓，保持本地手动运行）**：本地 `pnpm test:mv` / `pnpm test:mz` 已各 62 项全部通过；`mv/`、`mz/` 含引擎本体且被 `.gitignore` 忽略，暂不接入 CI。以后若要接，需要维护者提供可下载的测试游戏包（私有 Release / 自托管 runner）。
   - [x] 打开 popout → 关闭 → 存档 / 读档；
   - [x] popout 启动时无敌 / 一击必杀 / 随机遇敌 / 鼠标传送状态正确；
   - [ ] 打开 popout → 关闭 → 新游戏 / 切地图（跨 realm 钩子）；
