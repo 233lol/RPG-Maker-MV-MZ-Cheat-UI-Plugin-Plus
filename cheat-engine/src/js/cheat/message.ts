@@ -3,7 +3,6 @@ import { GameSpeedCheat } from "./game-speed.js";
 export class MessageCheat {
   declare static __initialized: boolean;
   declare static skip: boolean;
-  declare static gameSpeedBackup: any;
 
   static initialize() {
     // 重复调用会把已经包过的方法再包一层，栈越来越深。
@@ -75,31 +74,22 @@ export class MessageCheat {
     const rate = Number(gameSpeed);
 
     // 旧配置可能缺少 accelerate（undefined）或被改成 0 / NaN。
-    // 这种情况只跳过消息、不加速，不能把 NaN 传给 setGameSpeed。
-    if (!Number.isFinite(rate) || rate <= 1) {
-      this.gameSpeedBackup = null;
+    // 这种情况只跳过消息、不加速；同时清掉上一次可能残留的覆盖。
+    if (Number.isFinite(rate) && rate > 1) {
+      GameSpeedCheat.pushOverride(
+        "skip-message",
+        rate,
+        GameSpeedCheat.sceneOptions().all,
+      );
     } else {
-      this.gameSpeedBackup = {
-        rate: GameSpeedCheat.getRate(),
-        sceneOption: GameSpeedCheat.getSceneOption(),
-      };
-
-      GameSpeedCheat.setGameSpeed(rate, GameSpeedCheat.sceneOptions().all);
+      GameSpeedCheat.popOverride("skip-message");
     }
 
     this.skip = true;
   }
 
   static stopSkip() {
-    if (this.gameSpeedBackup) {
-      // restore game speed
-      GameSpeedCheat.setGameSpeed(
-        this.gameSpeedBackup.rate,
-        this.gameSpeedBackup.sceneOption,
-      );
-      this.gameSpeedBackup = null;
-    }
-
+    GameSpeedCheat.popOverride("skip-message");
     this.skip = false;
   }
 }

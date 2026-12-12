@@ -187,6 +187,7 @@ function resetStatics() {
   GameSpeedCheat.isApplied = undefined;
   GameSpeedCheat.origin_SceneManager_updateScene = undefined;
   GameSpeedCheat._sceneOptions = undefined;
+  GameSpeedCheat.overrides = undefined;
 
   SpeedCheat.fixed = undefined;
 
@@ -197,7 +198,6 @@ function resetStatics() {
 
   MessageCheat.__initialized = false;
   MessageCheat.skip = false;
-  MessageCheat.gameSpeedBackup = null;
 
   Alert.handler = null;
   Alert.pending = [];
@@ -1217,49 +1217,91 @@ test("MessageCheat.initialize：只包装一次，并可按 skip 状态跳过动
   assert.equal(battleLog.messageSpeed(), 10);
 });
 
-test("MessageCheat.startSkip / stopSkip：合法加速时备份并恢复游戏速度", () => {
+test("GameSpeedCheat.pushOverride / popOverride：按栈恢复且互不覆盖", () => {
+  makeSceneManager();
+  const original = SceneManager.updateScene;
+
+  GameSpeedCheat.setGameSpeed(3, GameSpeedCheat.sceneOptions().all);
+  assert.equal(GameSpeedCheat.getEffectiveRate(), 3);
+
+  GameSpeedCheat.pushOverride(
+    "hold-speed-boost",
+    5,
+    GameSpeedCheat.sceneOptions().all,
+  );
+  assert.equal(GameSpeedCheat.getEffectiveRate(), 5);
+
+  GameSpeedCheat.pushOverride(
+    "skip-message",
+    7,
+    GameSpeedCheat.sceneOptions().all,
+  );
+  assert.equal(GameSpeedCheat.getEffectiveRate(), 7);
+
+  GameSpeedCheat.popOverride("skip-message");
+  assert.equal(GameSpeedCheat.getEffectiveRate(), 5, "先弹出后加入的覆盖");
+
+  GameSpeedCheat.popOverride("hold-speed-boost");
+  assert.equal(GameSpeedCheat.getEffectiveRate(), 3, "再恢复用户基础倍速");
+  assert.notEqual(SceneManager.updateScene, original);
+
+  // 基础倍速回到 1 时卸载 updateScene 包装器
+  GameSpeedCheat.setGameSpeed(1, GameSpeedCheat.sceneOptions().all);
+  assert.equal(GameSpeedCheat.getEffectiveRate(), 1);
+  assert.equal(SceneManager.updateScene, original);
+  assert.equal(GameSpeedCheat.isApplied, false);
+
+  // 未知 owner 的 pop 不影响当前倍速
+  GameSpeedCheat.setGameSpeed(2, GameSpeedCheat.sceneOptions().all);
+  GameSpeedCheat.popOverride("unknown");
+  assert.equal(GameSpeedCheat.getEffectiveRate(), 2);
+});
+
+test("MessageCheat.startSkip / stopSkip：合法加速时推入并弹出覆盖", () => {
   makeSceneManager();
 
-  const originalSetGameSpeed = GameSpeedCheat.setGameSpeed;
-  const calls = [];
-  GameSpeedCheat.setGameSpeed = (rate, sceneOption) => {
-    calls.push({ rate, sceneOption });
+  const originalPush = GameSpeedCheat.pushOverride;
+  const originalPop = GameSpeedCheat.popOverride;
+  const pushed = [];
+  const popped = [];
+
+  GameSpeedCheat.pushOverride = (owner, rate, sceneOption) => {
+    pushed.push({ owner, rate, sceneOption });
+  };
+  GameSpeedCheat.popOverride = (owner) => {
+    popped.push(owner);
   };
 
   try {
-    GameSpeedCheat.rate = 2;
-    GameSpeedCheat.sceneOption = GameSpeedCheat.sceneOptions().battle;
-
     MessageCheat.startSkip(5);
 
     assert.equal(MessageCheat.skip, true);
-    assert.deepEqual(calls[0], {
-      rate: 5,
-      sceneOption: GameSpeedCheat.sceneOptions().all,
-    });
-    assert.deepEqual(MessageCheat.gameSpeedBackup, {
-      rate: 2,
-      sceneOption: GameSpeedCheat.sceneOptions().battle,
-    });
+    assert.deepEqual(pushed, [
+      {
+        owner: "skip-message",
+        rate: 5,
+        sceneOption: GameSpeedCheat.sceneOptions().all,
+      },
+    ]);
 
     MessageCheat.stopSkip();
     assert.equal(MessageCheat.skip, false);
-    assert.deepEqual(calls[1], {
-      rate: 2,
-      sceneOption: GameSpeedCheat.sceneOptions().battle,
-    });
-    assert.equal(MessageCheat.gameSpeedBackup, null);
+    assert.deepEqual(popped, ["skip-message"]);
 
     for (const value of [undefined, null, 0, 1, Number.NaN, "bad"]) {
+      pushed.length = 0;
+      popped.length = 0;
       MessageCheat.startSkip(value);
       assert.equal(MessageCheat.skip, true, String(value));
-      assert.equal(MessageCheat.gameSpeedBackup, null, String(value));
+      assert.deepEqual(pushed, [], String(value));
+      assert.deepEqual(popped, ["skip-message"], "非法加速值应清掉残留覆盖");
     }
 
     MessageCheat.stopSkip();
     assert.equal(MessageCheat.skip, false);
   } finally {
-    GameSpeedCheat.setGameSpeed = originalSetGameSpeed;
+    GameSpeedCheat.pushOverride = originalPush;
+    GameSpeedCheat.popOverride = originalPop;
   }
 });
 

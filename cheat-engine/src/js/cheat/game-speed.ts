@@ -10,6 +10,8 @@ export class GameSpeedCheat {
   declare static sceneOption: any;
   declare static isApplied: boolean;
   declare static origin_SceneManager_updateScene: any;
+  declare static overrides:
+    Map<string, { rate: number; sceneOption: any }> | undefined;
 
   static sceneOptions() {
     if (!this._sceneOptions) {
@@ -65,6 +67,103 @@ export class GameSpeedCheat {
     return sceneOption === options.battle ? "battle" : "all";
   }
 
+  static getOverrides() {
+    if (!this.overrides) {
+      this.overrides = new Map();
+    }
+
+    return this.overrides;
+  }
+
+  // 最后加入的覆盖生效；先加入的覆盖在它被弹出后自动恢复。
+  static peekOverride() {
+    let current: { rate: number; sceneOption: any } | null = null;
+
+    for (const override of this.getOverrides().values()) {
+      current = override;
+    }
+
+    return current;
+  }
+
+  static getEffectiveRate() {
+    if (isChildCheatWindow()) {
+      const state = callEngine("getGameSpeed");
+      const rate = state && Number(state.effectiveRate ?? state.rate);
+
+      return Number.isFinite(rate) && rate > 0 ? rate : 1;
+    }
+
+    const override = this.peekOverride();
+
+    return override ? override.rate : this.getRate();
+  }
+
+  static normalizeRate(rate: any): number {
+    const value = Number(rate);
+
+    return Number.isFinite(value) && value > 0 ? value : 1;
+  }
+
+  static normalizeSceneOption(sceneOption: any) {
+    return typeof sceneOption === "function"
+      ? sceneOption
+      : this.sceneOptions().all;
+  }
+
+  // 临时倍速覆盖（Ctrl 加速 / 跳过消息）。用 owner 区分来源，避免两个功能
+  // 各自保存 / 恢复基线时互相覆盖（先松开的那个会把另一个的倍速也清掉）。
+  static pushOverride(owner: any, rate: any, sceneOption: any) {
+    const key = String(owner || "");
+
+    if (!key) {
+      return;
+    }
+
+    if (isChildCheatWindow()) {
+      callEngine(
+        "pushGameSpeedOverride",
+        key,
+        this.normalizeRate(rate),
+        this.sceneOptionKey(this.normalizeSceneOption(sceneOption)),
+      );
+      return;
+    }
+
+    this.getOverrides().set(key, {
+      rate: this.normalizeRate(rate),
+      sceneOption: this.normalizeSceneOption(sceneOption),
+    });
+    this.applyEffective();
+  }
+
+  static popOverride(owner: any) {
+    const key = String(owner || "");
+
+    if (!key) {
+      return;
+    }
+
+    if (isChildCheatWindow()) {
+      callEngine("popGameSpeedOverride", key);
+      return;
+    }
+
+    if (this.getOverrides().delete(key)) {
+      this.applyEffective();
+    }
+  }
+
+  // 计算当前应该使用的倍速：最后一个覆盖优先，否则用户设置的基础倍速。
+  static applyEffective() {
+    const override = this.peekOverride();
+
+    this.applySetting(
+      override ? override.rate : this.getRate(),
+      override ? override.sceneOption : this.getSceneOption(),
+    );
+  }
+
   static removeApplied() {
     if (this.isApplied) {
       // 只还原真正被替换过的 SceneManager.updateScene。
@@ -87,25 +186,22 @@ export class GameSpeedCheat {
       return;
     }
 
+    this.rate = this.normalizeRate(rate);
+    this.sceneOption = this.normalizeSceneOption(sceneOption);
+    this.applyEffective();
+  }
+
+  // 真正安装 / 还原 SceneManager.updateScene 包装器。rate === 1 时不包装。
+  static applySetting(rate, sceneOption) {
     // 损坏的配置 / 缺失的 param 可能传进 NaN、0 或非函数，
     // 直接进入 updateScene 包装器会让 currStep 恒为 NaN，游戏一帧都不再更新。
-    rate = Number(rate);
-
-    if (!Number.isFinite(rate) || rate <= 0) {
-      rate = 1;
-    }
-
-    if (typeof sceneOption !== "function") {
-      sceneOption = GameSpeedCheat.sceneOptions().all;
-    }
+    rate = this.normalizeRate(rate);
+    sceneOption = this.normalizeSceneOption(sceneOption);
 
     // backup original functions
     if (!this.origin_SceneManager_updateScene) {
       this.origin_SceneManager_updateScene = SceneManager.updateScene;
     }
-
-    this.rate = rate;
-    this.sceneOption = sceneOption;
 
     // remove previously modified functions
     this.removeApplied();
@@ -212,5 +308,17 @@ registerEngineHandler("setGameSpeed", (rate, sceneKey) => {
 
 registerEngineHandler("getGameSpeed", () => ({
   rate: GameSpeedCheat.getRate(),
+  effectiveRate: GameSpeedCheat.getEffectiveRate(),
   sceneKey: GameSpeedCheat.sceneOptionKey(),
 }));
+
+registerEngineHandler("pushGameSpeedOverride", (owner, rate, sceneKey) => {
+  const options = GameSpeedCheat.sceneOptions();
+  const sceneOption = sceneKey === "battle" ? options.battle : options.all;
+
+  GameSpeedCheat.pushOverride(owner, rate, sceneOption);
+});
+
+registerEngineHandler("popGameSpeedOverride", (owner) => {
+  GameSpeedCheat.popOverride(owner);
+});

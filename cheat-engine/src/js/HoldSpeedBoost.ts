@@ -17,7 +17,6 @@ let loaded = false;
 let storage: KeyValueStorage | null = null;
 let applied = false;
 let holdTimer: ReturnType<typeof setTimeout> | null = null;
-let baseline: { rate: number; sceneOption: any } | null = null;
 let listeningDocument: Document | null = null;
 
 function getStorage(): KeyValueStorage {
@@ -93,12 +92,14 @@ function startBoost(): void {
     return;
   }
 
-  baseline = {
-    rate: GameSpeedCheat.getRate(),
-    sceneOption: GameSpeedCheat.getSceneOption(),
-  };
   applied = true;
-  GameSpeedCheat.setGameSpeed(boostRate(baseline.rate), baseline.sceneOption);
+  // 用覆盖栈而不是保存 / 恢复基线：跳过消息等其它功能也可能临时改倍速，
+  // 谁先松开都不能把另一个的倍速也清掉。
+  GameSpeedCheat.pushOverride(
+    "hold-speed-boost",
+    boostRate(GameSpeedCheat.getEffectiveRate()),
+    GameSpeedCheat.getSceneOption(),
+  );
 }
 
 function restoreBoost(): void {
@@ -107,17 +108,12 @@ function restoreBoost(): void {
     holdTimer = null;
   }
 
-  if (!applied || !baseline) {
-    applied = false;
-    baseline = null;
+  if (!applied) {
     return;
   }
 
-  const previous = baseline;
-
   applied = false;
-  baseline = null;
-  GameSpeedCheat.setGameSpeed(previous.rate, previous.sceneOption);
+  GameSpeedCheat.popOverride("hold-speed-boost");
 }
 
 function onKeyDown(event: any): void {

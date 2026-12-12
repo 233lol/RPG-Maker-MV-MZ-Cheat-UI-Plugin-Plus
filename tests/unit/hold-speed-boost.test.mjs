@@ -47,13 +47,18 @@ function uninstallDocument() {
 }
 
 const originalSetGameSpeed = GameSpeedCheat.setGameSpeed;
+const originalPushOverride = GameSpeedCheat.pushOverride;
+const originalPopOverride = GameSpeedCheat.popOverride;
 const originalGetRate = GameSpeedCheat.getRate;
+const originalGetEffectiveRate = GameSpeedCheat.getEffectiveRate;
 const originalGetSceneOption = GameSpeedCheat.getSceneOption;
 
 beforeEach(() => {
   GameSpeedCheat.rate = 1;
   GameSpeedCheat.sceneOption = GameSpeedCheat.sceneOptions().all;
   GameSpeedCheat.setGameSpeed = () => {};
+  GameSpeedCheat.pushOverride = () => {};
+  GameSpeedCheat.popOverride = () => {};
 });
 
 afterEach(() => {
@@ -61,7 +66,10 @@ afterEach(() => {
   GameSpeedCheat.rate = undefined;
   GameSpeedCheat.sceneOption = undefined;
   GameSpeedCheat.setGameSpeed = originalSetGameSpeed;
+  GameSpeedCheat.pushOverride = originalPushOverride;
+  GameSpeedCheat.popOverride = originalPopOverride;
   GameSpeedCheat.getRate = originalGetRate;
+  GameSpeedCheat.getEffectiveRate = originalGetEffectiveRate;
   GameSpeedCheat.getSceneOption = originalGetSceneOption;
 });
 
@@ -87,15 +95,19 @@ test("setHoldSpeedBoostEnabled：读写开关且不影响游戏数据", () => {
   assert.doesNotThrow(() => initializeHoldSpeedBoost());
 });
 
-test("按住左 Ctrl 延迟后加速，松开恢复原倍率", async () => {
+test("按住左 Ctrl 延迟后加速，松开弹出覆盖", async () => {
   const { listeners } = installDocument();
-  const applied = [];
+  const pushed = [];
+  const popped = [];
   const sceneOption = GameSpeedCheat.sceneOptions().all;
 
-  GameSpeedCheat.getRate = () => 1;
+  GameSpeedCheat.getEffectiveRate = () => 1;
   GameSpeedCheat.getSceneOption = () => sceneOption;
-  GameSpeedCheat.setGameSpeed = (rate, option) => {
-    applied.push([rate, option]);
+  GameSpeedCheat.pushOverride = (owner, rate, option) => {
+    pushed.push([owner, rate, option]);
+  };
+  GameSpeedCheat.popOverride = (owner) => {
+    popped.push(owner);
   };
 
   setHoldSpeedBoostEnabled(true);
@@ -108,22 +120,19 @@ test("按住左 Ctrl 延迟后加速，松开恢复原倍率", async () => {
   });
 
   await new Promise((resolve) => setTimeout(resolve, 240));
-  assert.deepEqual(applied, [[2, sceneOption]]);
+  assert.deepEqual(pushed, [["hold-speed-boost", 2, sceneOption]]);
 
   listeners.get("keyup")({ key: "Control" });
-  assert.deepEqual(applied, [
-    [2, sceneOption],
-    [1, sceneOption],
-  ]);
+  assert.deepEqual(popped, ["hold-speed-boost"]);
 });
 
 test("快速点按 / 右 Ctrl / 输入框内的 Ctrl 不触发加速", async () => {
   const { listeners } = installDocument();
-  const applied = [];
+  const pushed = [];
 
-  GameSpeedCheat.getRate = () => 1;
+  GameSpeedCheat.getEffectiveRate = () => 1;
   GameSpeedCheat.getSceneOption = () => undefined;
-  GameSpeedCheat.setGameSpeed = (...args) => applied.push(args);
+  GameSpeedCheat.pushOverride = (...args) => pushed.push(args);
 
   setHoldSpeedBoostEnabled(true);
   initializeHoldSpeedBoost();
@@ -145,7 +154,7 @@ test("快速点按 / 右 Ctrl / 输入框内的 Ctrl 不触发加速", async () 
   });
 
   await new Promise((resolve) => setTimeout(resolve, 240));
-  assert.deepEqual(applied, []);
+  assert.deepEqual(pushed, []);
 
   listeners.get("keydown")({
     key: "Control",
@@ -155,16 +164,18 @@ test("快速点按 / 右 Ctrl / 输入框内的 Ctrl 不触发加速", async () 
   listeners.get("keyup")({ key: "Control" });
 
   await new Promise((resolve) => setTimeout(resolve, 240));
-  assert.deepEqual(applied, []);
+  assert.deepEqual(pushed, []);
 });
 
 test("窗口失焦与关闭开关会恢复加速", async () => {
   const { listeners, windowListeners } = installDocument();
-  const applied = [];
+  const pushed = [];
+  const popped = [];
 
-  GameSpeedCheat.getRate = () => 1;
+  GameSpeedCheat.getEffectiveRate = () => 1;
   GameSpeedCheat.getSceneOption = () => undefined;
-  GameSpeedCheat.setGameSpeed = (...args) => applied.push(args);
+  GameSpeedCheat.pushOverride = (...args) => pushed.push(args);
+  GameSpeedCheat.popOverride = (...args) => popped.push(args);
 
   setHoldSpeedBoostEnabled(true);
   initializeHoldSpeedBoost();
@@ -175,10 +186,11 @@ test("窗口失焦与关闭开关会恢复加速", async () => {
     target: { closest: () => null },
   });
   await new Promise((resolve) => setTimeout(resolve, 240));
-  assert.equal(applied.length, 1);
+  assert.equal(pushed.length, 1);
+  assert.equal(popped.length, 0);
 
   windowListeners.get("blur")();
-  assert.equal(applied.length, 2);
+  assert.equal(popped.length, 1);
 
   listeners.get("keydown")({
     key: "Control",
@@ -186,10 +198,10 @@ test("窗口失焦与关闭开关会恢复加速", async () => {
     target: { closest: () => null },
   });
   await new Promise((resolve) => setTimeout(resolve, 240));
-  assert.equal(applied.length, 3);
+  assert.equal(pushed.length, 2);
 
   setHoldSpeedBoostEnabled(false);
-  assert.equal(applied.length, 4);
+  assert.equal(popped.length, 2);
   assert.equal(windowListeners.has("blur"), false);
 });
 
@@ -201,11 +213,13 @@ test("没有 document 时初始化 / 关闭都安全返回", () => {
 
 test("HoldSpeedBoost：边界按键与重复按下不会卡住加速", async () => {
   const { listeners } = installDocument();
-  const applied = [];
+  const pushed = [];
+  const popped = [];
 
-  GameSpeedCheat.getRate = () => 1;
+  GameSpeedCheat.getEffectiveRate = () => 1;
   GameSpeedCheat.getSceneOption = () => undefined;
-  GameSpeedCheat.setGameSpeed = (...args) => applied.push(args);
+  GameSpeedCheat.pushOverride = (...args) => pushed.push(args);
+  GameSpeedCheat.popOverride = (...args) => popped.push(args);
 
   setHoldSpeedBoostEnabled(true);
   initializeHoldSpeedBoost();
@@ -213,7 +227,7 @@ test("HoldSpeedBoost：边界按键与重复按下不会卡住加速", async () 
   // 松开未按下的 Ctrl / 其他按键都安全返回
   listeners.get("keyup")({ key: "Shift" });
   listeners.get("keyup")({ key: "Control" });
-  assert.deepEqual(applied, []);
+  assert.deepEqual(popped, []);
 
   // closest 抛错时按“非输入框”处理
   listeners.get("keydown")({
@@ -229,13 +243,13 @@ test("HoldSpeedBoost：边界按键与重复按下不会卡住加速", async () 
   listeners.get("keydown")({ key: "Control" });
 
   await new Promise((resolve) => setTimeout(resolve, 240));
-  assert.equal(applied.length, 1);
+  assert.equal(pushed.length, 1);
 
   // 已加速时再次按下不会覆盖 baseline
   listeners.get("keydown")({ key: "Control" });
   await new Promise((resolve) => setTimeout(resolve, 240));
-  assert.equal(applied.length, 1);
+  assert.equal(pushed.length, 1);
 
   listeners.get("keyup")({ key: "Control" });
-  assert.equal(applied.length, 2);
+  assert.equal(popped.length, 1);
 });
