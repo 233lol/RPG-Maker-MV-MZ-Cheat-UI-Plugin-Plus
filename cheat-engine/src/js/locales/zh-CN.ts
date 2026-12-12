@@ -1120,6 +1120,9 @@ export default {
     minimapModeFull: "全图",
     minimapMarkers: "显示标记",
     minimapOpacity: "透明度",
+    minimapMoveMode: "移动小地图",
+    minimapDragHint: "拖动移动小地图",
+    minimapResetPosition: "重置位置",
     refresh: "刷新",
   },
 

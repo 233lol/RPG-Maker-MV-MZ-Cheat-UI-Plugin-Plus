@@ -1180,6 +1180,26 @@ body > .v-overlay__content {
   height: 100%;
 }
 
+.cheat-minimap--moving {
+  pointer-events: auto;
+  cursor: move;
+  outline: 2px solid rgba(var(--v-theme-primary), 0.85);
+  outline-offset: 2px;
+}
+
+.cheat-minimap__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+  color: #f8fafc;
+  background: rgba(var(--v-theme-primary), 0.8);
+  cursor: move;
+  user-select: none;
+}
+
 /* 便携设置导入预览：每行一个字段，长列表在对话框内滚动。 */
 .portable-settings__row {
   padding: 2px 0 2px 28px;

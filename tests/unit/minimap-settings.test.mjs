@@ -46,6 +46,25 @@ test("normalizeMinimapSettings：边界收敛", () => {
   assert.equal(normalized.opacity, 1);
   assert.equal(normalized.showMarkers, true);
   assert.equal(normalized.mode, "full");
+  assert.equal(normalized.x, null);
+  assert.equal(normalized.y, null);
+  assert.equal(normalized.moveMode, false);
+});
+
+test("normalizeMinimapSettings：手动位置与移动模式", () => {
+  const normalized = normalizeMinimapSettings({
+    x: 120.6,
+    y: -5,
+    moveMode: true,
+  });
+
+  assert.equal(normalized.x, 121);
+  assert.equal(normalized.y, null);
+  assert.equal(normalized.moveMode, true);
+
+  const fallback = normalizeMinimapSettings({ x: "abc", y: Infinity });
+  assert.equal(fallback.x, null);
+  assert.equal(fallback.y, null);
 });
 
 test("read / write / toggle / subscribe", () => {

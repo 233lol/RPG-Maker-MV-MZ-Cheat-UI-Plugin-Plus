@@ -375,6 +375,10 @@ export const mapEventCanvasMethods = {
     this.saveMinimap({ [key]: value });
   },
 
+  resetMinimapPosition() {
+    this.saveMinimap({ x: null, y: null });
+  },
+
   isTooLargeToDrawWalkableBoundaries(width, height) {
     // 每个格子最多 4 次 canPass，按「总格数」限制而不是要求宽高同时超限：
     // 100x20 这类单边很长的地图旧判断仍会跑边界计算。

@@ -1151,6 +1151,9 @@ export default {
     minimapModeFull: "全体",
     minimapMarkers: "マーカーを表示",
     minimapOpacity: "透明度",
+    minimapMoveMode: "ミニマップを移動",
+    minimapDragHint: "ドラッグしてミニマップを移動",
+    minimapResetPosition: "位置をリセット",
     refresh: "更新",
   },
 

@@ -1143,6 +1143,9 @@ export default {
     minimapModeFull: "Full map",
     minimapMarkers: "Show markers",
     minimapOpacity: "Opacity",
+    minimapMoveMode: "Move minimap",
+    minimapDragHint: "Drag to move the minimap",
+    minimapResetPosition: "Reset position",
     refresh: "Refresh",
   },
 

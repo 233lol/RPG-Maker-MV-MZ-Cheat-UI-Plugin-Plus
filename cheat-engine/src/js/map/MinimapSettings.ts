@@ -15,6 +15,10 @@ interface MinimapSettings {
   opacity: number;
   showMarkers: boolean;
   mode: "follow" | "full";
+  // 手动拖动后的绝对位置（视口坐标）。为 null 时继续使用 corner。
+  x: number | null;
+  y: number | null;
+  moveMode: boolean;
 }
 
 export const MINIMAP_DEFAULTS: MinimapSettings = Object.freeze({
@@ -25,6 +29,9 @@ export const MINIMAP_DEFAULTS: MinimapSettings = Object.freeze({
   opacity: 0.85,
   showMarkers: true,
   mode: "follow",
+  x: null,
+  y: null,
+  moveMode: false,
 });
 
 export type MinimapCorner =
@@ -65,6 +72,16 @@ function integer(
   return Math.round(Math.min(max, Math.max(min, number)));
 }
 
+function position(value: unknown): number | null {
+  const number = Number(value);
+
+  if (!Number.isFinite(number) || number < 0) {
+    return null;
+  }
+
+  return Math.round(Math.min(20000, number));
+}
+
 export function normalizeMinimapSettings(value: unknown): MinimapSettings {
   const source: Record<string, unknown> =
     value && typeof value === "object" && !Array.isArray(value)
@@ -84,6 +101,9 @@ export function normalizeMinimapSettings(value: unknown): MinimapSettings {
     ),
     showMarkers: source.showMarkers !== false,
     mode: source.mode === "full" ? "full" : "follow",
+    x: position(source.x),
+    y: position(source.y),
+    moveMode: source.moveMode === true,
   };
 }
 

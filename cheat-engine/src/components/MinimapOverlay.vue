@@ -2,9 +2,23 @@
   <div
     v-if="settings.enabled"
     class="cheat-minimap"
+    :class="{ 'cheat-minimap--moving': settings.moveMode }"
     :style="containerStyle"
-    aria-hidden="true"
+    :aria-hidden="settings.moveMode ? undefined : 'true'"
   >
+    <div
+      v-if="settings.moveMode"
+      class="cheat-minimap__bar"
+      role="button"
+      tabindex="0"
+      :title="t('mapEvent.minimapDragHint')"
+      :aria-label="t('mapEvent.minimapDragHint')"
+      @pointerdown.stop.prevent="startDrag"
+      @keydown.stop="onHandleKey"
+    >
+      <v-icon size="x-small">mdi-drag</v-icon>
+      <span>{{ t("mapEvent.minimapDragHint") }}</span>
+    </div>
     <canvas
       ref="canvas"
       :width="settings.width"
@@ -23,10 +37,13 @@ import { readMapMarkers, readSavedPoints } from "../js/map/MapMarkers.js";
 import {
   readMinimapSettings,
   subscribeMinimap,
+  writeMinimapSettings,
 } from "../js/map/MinimapSettings.js";
 import { drawMapScene } from "../js/map/MapScene.js";
+import { t } from "../js/strings.js";
 
 const REFRESH_MS = 400;
+const DRAG_STEP = 16;
 
 export default defineComponent({
   name: "MinimapOverlay",
@@ -44,6 +61,8 @@ export default defineComponent({
       lastSavedPointsRaw: null as string | null,
       lastSavedPointsMapId: 0,
       cachedSavedPoints: [] as any[],
+      dragPosition: null as { x: number; y: number } | null,
+      dragCleanup: null as (() => void) | null,
     };
   },
 
@@ -55,6 +74,16 @@ export default defineComponent({
         height: settings.height + "px",
         opacity: String(settings.opacity),
       };
+      const position = this.dragPosition;
+      const hasPosition =
+        position ||
+        (Number.isFinite(settings.x) && Number.isFinite(settings.y));
+
+      if (hasPosition) {
+        style.left = (position ? position.x : Number(settings.x)) + "px";
+        style.top = (position ? position.y : Number(settings.y)) + "px";
+        return style;
+      }
 
       if (settings.corner === "top-left") {
         style.top = "8px";
@@ -85,6 +114,7 @@ export default defineComponent({
   },
 
   beforeUnmount() {
+    this.stopDrag();
     this.stop();
     if (this.unsubscribe) {
       this.unsubscribe();
@@ -93,6 +123,115 @@ export default defineComponent({
   },
 
   methods: {
+    t,
+
+    clampPosition(x: number, y: number): { x: number; y: number } {
+      const root = this.$el as any;
+      const rect =
+        root && typeof root.getBoundingClientRect === "function"
+          ? root.getBoundingClientRect()
+          : { width: this.settings.width, height: this.settings.height };
+
+      if (typeof window === "undefined" || !window) {
+        return { x: Math.max(0, x), y: Math.max(0, y) };
+      }
+
+      return {
+        x: Math.max(
+          0,
+          Math.min(Math.max(0, window.innerWidth - rect.width), x),
+        ),
+        y: Math.max(
+          0,
+          Math.min(Math.max(0, window.innerHeight - rect.height), y),
+        ),
+      };
+    },
+
+    startDrag(event: any) {
+      if (!event || (event.button !== undefined && event.button !== 0)) {
+        return;
+      }
+
+      const root = this.$el as any;
+
+      if (!root || typeof root.getBoundingClientRect !== "function") {
+        return;
+      }
+
+      const rect = root.getBoundingClientRect();
+      const startX = Number(event.clientX) || 0;
+      const startY = Number(event.clientY) || 0;
+      const startLeft = rect.left;
+      const startTop = rect.top;
+
+      this.stopDrag();
+      this.dragPosition = { x: startLeft, y: startTop };
+
+      const move = (moveEvent: any) => {
+        const next = this.clampPosition(
+          startLeft + (Number(moveEvent.clientX) || 0) - startX,
+          startTop + (Number(moveEvent.clientY) || 0) - startY,
+        );
+
+        this.dragPosition = next;
+      };
+
+      const finish = () => {
+        const position = this.dragPosition;
+        this.stopDrag();
+
+        if (position) {
+          writeMinimapSettings({ x: position.x, y: position.y });
+        }
+      };
+
+      window.addEventListener("pointermove", move);
+      window.addEventListener("pointerup", finish);
+      window.addEventListener("pointercancel", finish);
+
+      this.dragCleanup = () => {
+        window.removeEventListener("pointermove", move);
+        window.removeEventListener("pointerup", finish);
+        window.removeEventListener("pointercancel", finish);
+      };
+    },
+
+    stopDrag() {
+      if (this.dragCleanup) {
+        this.dragCleanup();
+        this.dragCleanup = null;
+      }
+
+      this.dragPosition = null;
+    },
+
+    onHandleKey(event: any) {
+      const key = event && event.key;
+      const step = event && event.shiftKey ? DRAG_STEP * 4 : DRAG_STEP;
+      const currentX = Number(this.settings.x) || 0;
+      const currentY = Number(this.settings.y) || 0;
+      let x = currentX;
+      let y = currentY;
+
+      if (key === "ArrowLeft") {
+        x -= step;
+      } else if (key === "ArrowRight") {
+        x += step;
+      } else if (key === "ArrowUp") {
+        y -= step;
+      } else if (key === "ArrowDown") {
+        y += step;
+      } else {
+        return;
+      }
+
+      event.preventDefault();
+
+      const next = this.clampPosition(x, y);
+      writeMinimapSettings({ x: next.x, y: next.y });
+    },
+
     restart() {
       this.stop();
 

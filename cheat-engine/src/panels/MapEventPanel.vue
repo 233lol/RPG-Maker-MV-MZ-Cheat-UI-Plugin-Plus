@@ -197,6 +197,23 @@
           @update:model-value="onMinimapChange('corner', $event)"
         >
         </v-select>
+        <v-checkbox
+          v-model="minimap.moveMode"
+          :label="t('mapEvent.minimapMoveMode')"
+          density="compact"
+          hide-details
+          class="map-event__minimap-switch"
+          @update:model-value="onMinimapChange('moveMode', $event)"
+        >
+        </v-checkbox>
+        <v-btn
+          v-if="minimap.x != null && minimap.y != null"
+          size="x-small"
+          variant="text"
+          @click="resetMinimapPosition"
+        >
+          {{ t("mapEvent.minimapResetPosition") }}
+        </v-btn>
         <v-text-field
           v-model.number="minimap.width"
           type="number"

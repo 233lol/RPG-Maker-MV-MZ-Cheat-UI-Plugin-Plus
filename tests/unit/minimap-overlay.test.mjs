@@ -80,6 +80,32 @@ test("MinimapOverlay：四角定位与尺寸样式", () => {
   }
 });
 
+test("MinimapOverlay：手动位置优先于四角设置", () => {
+  const panel = {
+    settings: {
+      ...MINIMAP_DEFAULTS,
+      enabled: true,
+      width: 200,
+      height: 120,
+      corner: "bottom-right",
+      x: 100,
+      y: 40,
+    },
+    dragPosition: null,
+  };
+
+  const style = MinimapOverlay.computed.containerStyle.call(panel);
+  assert.equal(style.left, "100px");
+  assert.equal(style.top, "40px");
+  assert.equal(style.right, undefined);
+  assert.equal(style.bottom, undefined);
+
+  panel.dragPosition = { x: 12, y: 18 };
+  const dragging = MinimapOverlay.computed.containerStyle.call(panel);
+  assert.equal(dragging.left, "12px");
+  assert.equal(dragging.top, "18px");
+});
+
 test("MinimapOverlay：启停定时器", () => {
   const originalSetInterval = globalThis.setInterval;
   const originalClearInterval = globalThis.clearInterval;
