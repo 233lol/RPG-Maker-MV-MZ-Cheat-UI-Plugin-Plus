@@ -21,7 +21,7 @@ src := $(call rwildcard,cheat-engine/src/,*) $(call rwildcard,cheat-engine/www/c
 # 默认生产构建；`make dev` 会以 VUE=dev 覆盖，仅在打包期间使用开发构建
 VUE ?= prod
 
-.PHONY: all clean vendor dev prod check ui-vendor force-version $(type)
+.PHONY: all clean vendor dev prod check ui-vendor force-version installer test-installer $(type)
 
 all: $(type)
 
@@ -40,6 +40,16 @@ dev:
 prod:
 	$(MAKE) VUE=prod $(type)
 
+# 构建独立的 Go 安装器（内置生产版 cheat/，不覆盖 main.js 而是注入）。
+# 需要 Go 1.22+；产物为 cheat-installer.exe（Windows）或 cheat-installer（其它平台）。
+installer: $(verfn) ui-vendor $(vuetifycss) $(mdicss) $(mdifonts)
+	node tools/build-cheat.mjs $(if $(filter dev,$(VUE)),dev)
+	node tools/build-installer.mjs
+
+test-installer: $(verfn) ui-vendor $(vuetifycss) $(mdicss) $(mdifonts)
+	node tools/build-cheat.mjs $(if $(filter dev,$(VUE)),dev)
+	node tools/build-installer.mjs --test
+
 # 静态检查 + 纯函数单测（不需要测试游戏 / nwjs-sdk）
 check:
 	pnpm run lint
@@ -53,7 +63,7 @@ $(vuetifycss) $(mdicss) $(mdifonts):
 # 所有删除 / 链接 / 文件生成操作都走 node 脚本（tools/*.mjs），
 # 使 Makefile 在 cmd.exe 与 POSIX shell 下都能工作
 clean:
-	node tools/clean.mjs "*.zip" "*-latest.zip" "$(verfn)" "$(shiki)" "$(vuetify)" "$(vue)" "$(vuetifycss)" "$(mdicss)" "cheat-engine/www/cheat/fonts/materialdesignicons-webfont.*" "cheat-engine/.vendor-mode"
+	node tools/clean.mjs "*.zip" "*-latest.zip" "$(verfn)" "$(shiki)" "$(vuetify)" "$(vue)" "$(vuetifycss)" "$(mdicss)" "cheat-engine/www/cheat/fonts/materialdesignicons-webfont.*" "cheat-engine/.vendor-mode" "cheat-installer*" "installer/assets/payload.zip"
 	node tools/build-cheat.mjs clean
 
 # tools/pack.mjs prefixes MV archives with www/ and leaves MZ archives at the

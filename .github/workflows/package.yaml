@@ -9,6 +9,7 @@ on:
       - "cheat-engine/**"
       - "tools/**"
       - "tests/**"
+      - "installer/**"
       - "types/**"
       - "preview/**"
       - "Makefile"
@@ -28,6 +29,7 @@ on:
       - "cheat-engine/**"
       - "tools/**"
       - "tests/**"
+      - "installer/**"
       - "types/**"
       - "preview/**"
       - "Makefile"
@@ -77,6 +79,17 @@ jobs:
         run: make
       - name: packaging tests
         run: pnpm run test:packaging
+      - uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
+        name: Install Go
+        with:
+          go-version-file: installer/go.mod
+          cache: false
+      - name: installer tests
+        run: node tools/build-installer.mjs --test
+      - name: build installers
+        run: |
+          node tools/build-installer.mjs --target windows --arch amd64 --out cheat-installer.exe
+          node tools/build-installer.mjs --target linux --arch amd64 --out cheat-installer-linux-amd64
       - name: Upload artifact
         uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
@@ -84,6 +97,8 @@ jobs:
           path: |
             mv-${{ env.SHORT_SHA }}.zip
             mz-${{ env.SHORT_SHA }}.zip
+            cheat-installer.exe
+            cheat-installer-linux-amd64
           compression-level: 0
 
   # package.json 声明 node >= 22，主任务用 26 打包；这里在最低支持版本上

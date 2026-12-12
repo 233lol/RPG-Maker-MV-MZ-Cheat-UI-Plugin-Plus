@@ -11,6 +11,11 @@
 
 ### Added
 
+- 新增 Go 一键安装器：`make installer` 生成内置生产版 MV/MZ 作弊文件的单文件程序
+  （`cheat-installer.exe` / `cheat-installer`）。放到游戏根目录双击即可，自动识别 MV/MZ
+  与 `www/` 布局；改为**向原 `main.js` 注入**加载入口而不是整份覆盖，首次修改前备份为
+  `main.js.cheat-backup`，已包含作弊入口的文件（包括旧版压缩包替换的 `main.js`）会跳过修改。
+  支持 Linux 运行与交叉编译，CI 会构建 Windows / Linux 产物并运行 Go 测试。
 - 新增浏览器 UI 预览：`pnpm preview` 启动零依赖静态服务器，用 mock 的 RPG Maker 数据
   （`preview/mock-game.js`）在普通浏览器里渲染完整作弊界面，顶部工具栏可切换面板与界面语言。
   预览仅用于人工查看界面，不连接真实游戏，也不会打进 MV/MZ 压缩包；存档槽 / 时间机器等

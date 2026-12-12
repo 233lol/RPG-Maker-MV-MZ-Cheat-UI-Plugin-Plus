@@ -88,6 +88,7 @@ pnpm preview --port 9000 --host 0.0.0.0   # 局域网其他设备访问
 - [Node.js](https://nodejs.org/) >= 22（构建与无头测试；测试脚本使用内置 `WebSocket`）
 - [pnpm](https://pnpm.io/)
 - GNU Make（Windows 可通过 `winget install GnuWin32.Make`、`choco install make` 或 `scoop install make` 安装）
+- [Go](https://go.dev/) >= 1.22（仅构建 Go 安装器时需要）
 
 构建脚本不依赖任何 POSIX shell 工具（`find` / `ln` / `printf` / `rm` 已由 `tools/*.mjs` 等替代），Windows / macOS / Linux 上均可直接运行 `make`，无需 Git Bash 或 WSL。
 
@@ -108,6 +109,12 @@ make dev
 
 # 切回 Vue 生产构建并重新打包
 make prod
+
+# 构建 Go 一键安装器（内置生产版 MV/MZ 作弊文件）
+make installer
+
+# 只跑安装器单测
+make test-installer
 
 # 清理构建产物
 make clean
@@ -152,6 +159,40 @@ MV 游戏的可执行文件所在目录下是 `www/`，而 MZ 游戏直接以 `j
 | `mz-*.zip` | `cheat/`、`js/main.js` | 解压到游戏根目录后文件直接在根目录 |
 
 两者均直接解压覆盖到游戏根目录（包含 `Game.exe` 的那一层）即可，无需手动切换目录。
+
+### Go 一键安装器
+
+`make installer` 会生成 `cheat-installer.exe`（Windows）或 `cheat-installer`（Linux / macOS），
+内置当前生产版的 `cheat/` 文件。把程序放到游戏根目录（包含 `Game.exe` 的目录）后**双击运行**
+即可，不需要手动解压或选择目录：
+
+```shell
+# Windows：生成 cheat-installer.exe
+make installer
+
+# 只跑安装器测试（需要 Go 1.22+）
+make test-installer
+
+# 也可以用 pnpm 脚本（会自动补齐生产构建）
+pnpm run build:installer
+pnpm run test:installer
+```
+
+安装器会：
+
+- 自动查找 `index.html` + `js/main.js`（根目录或 `www/`，也支持 `package.json` 的 `main` 指向），
+  再根据 `js/rmmz_core.js` / `js/rpg_core.js` 判断 MV 或 MZ；
+- 把内置的 `cheat/` 复制到网页根目录（MV 通常是 `www/cheat`；MZ 通常是根目录 `cheat`，
+  部分带 `www/` 的部署会自动跟随入口所在目录）；
+- **修改而不是覆盖** `js/main.js`：在文件末尾注入一段加载 `cheat/init/import.js` 的代码；
+  MZ 还会在 `main.run()` 之前注入错误隔离，作弊模块加载失败不会阻止游戏启动；
+- 第一次修改前把原文件备份为 `js/main.js.cheat-backup`（已存在则不覆盖，保留最早的原始文件）；
+- 如果 `main.js` 已经包含作弊入口（包括旧版压缩包整份替换的文件），跳过修改，只更新 `cheat/` 文件。
+  因此直接重复运行即可升级插件，`main.js` 不会被重复注入。
+
+需要还原原版 `main.js` 时，手动把 `js/main.js.cheat-backup` 复制回 `js/main.js` 即可。
+安装器默认使用程序所在目录，也支持 `-path <目录>`、`-engine mv|mz`、`-no-pause` 等参数；
+Linux 下可执行 `./cheat-installer -path /path/to/game`。
 
 ### Vendor 构建脚本
 
@@ -236,9 +277,12 @@ pnpm test:mz        # 只测 MZ
 | `cheat-engine/www/cheat/libs/` | 第三方库 (Vue, Vuetify, Shiki，由 vendor 脚本生成) |
 | `cheat-engine/www/cheat/css/` | 样式文件 |
 | `cheat-engine/www/cheat/fonts/` | Material Design Icons 字体 |
-| `cheat-engine/www/_cheat_initialize/mv/` | MV 替换用 `main.js` |
-| `cheat-engine/www/_cheat_initialize/mz/` | MZ 替换用 `main.js` |
-| `tools/` | Vendor 构建脚本、`build-cheat.mjs`（TS/Vue → 运行时 JS）、`pack.mjs`（打包）、`preview-server.mjs` |
+| `cheat-engine/www/_cheat_initialize/mv/` | MV 替换用 `main.js`（旧压缩包方式） |
+| `cheat-engine/www/_cheat_initialize/mz/` | MZ 替换用 `main.js`（旧压缩包方式） |
+| `installer/` | Go 一键安装器源码：游戏识别、幂等注入、内置 payload 解压 |
+| `installer/assets/payload.zip` | 安装器内置的生产版 `cheat/`（由 `tools/build-installer.mjs` 生成） |
+| `tools/` | Vendor 构建脚本、`build-cheat.mjs`（TS/Vue → 运行时 JS）、`pack.mjs`（压缩包）、`build-installer.mjs`（Go 安装器）、`preview-server.mjs` |
+| `tools/pack-lib.mjs` | `pack.mjs` 与 `build-installer.mjs` 共用的目录收集逻辑 |
 | `tools/vue-typecheck/` | 隔离的 `vue-tsc` + TypeScript 6 API 工作区（`.vue` 类型检查） |
 | `tools/preview-server.mjs` | 浏览器 UI 预览用的零依赖静态服务器（`pnpm preview`） |
 | `tools/preview.mjs` | `pnpm preview` 入口：按 `--prod` / dev 重新生成 vendor + 业务代码后启动预览 |
@@ -251,7 +295,9 @@ pnpm test:mz        # 只测 MZ
 
 ## 工作原理
 
-插件替换游戏原始的 `main.js`，加载 `cheat/init/import.js` → `cheat/init/setup.js` (ES Module) → 挂载 `MainComponent`。
+压缩包安装方式会替换游戏原始的 `main.js`；Go 安装器则改为在原始 `main.js` 中注入一小段加载代码，
+不破坏其它插件对 `main.js` 的修改。两种方式最终都会加载 `cheat/init/import.js` →
+`cheat/init/setup.js` (ES Module) → 挂载 `MainComponent`。
 
 可通过点击对应按钮或快捷键呼出/隐藏作弊菜单。
 

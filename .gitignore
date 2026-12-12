@@ -15,6 +15,8 @@ mz-*.tar.gz
 mv-*.tar.xz
 mz-*.tar.xz
 *-latest.tar.gz
+cheat-installer*
+installer/assets/payload.zip
 
 # Dependencies
 node_modules/

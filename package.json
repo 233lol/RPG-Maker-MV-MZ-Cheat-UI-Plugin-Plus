@@ -14,6 +14,8 @@
     "format:check": "prettier --check .",
     "build:cheat": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs",
     "build:cheat:dev": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs dev",
+    "build:installer": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs && node tools/build-installer.mjs",
+    "test:installer": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs && node tools/build-installer.mjs --test",
     "typecheck": "node tools/ensure-cheat-artifacts.mjs && tsc -p tsconfig.json && pnpm --dir tools/vue-typecheck run typecheck",
     "test:unit": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs test && node --test \"tests/unit/**/*.test.mjs\"",
     "test:coverage": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs test && node --test --experimental-test-coverage --test-coverage-include=\"cheat-engine/www/cheat/**/*.js\" --test-coverage-exclude=\"cheat-engine/www/cheat/libs/**\" --test-coverage-exclude=\"cheat-engine/www/cheat/version.js\" \"tests/unit/**/*.test.mjs\"",

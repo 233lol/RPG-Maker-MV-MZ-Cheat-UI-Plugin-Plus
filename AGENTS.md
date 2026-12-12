@@ -12,6 +12,8 @@ make check               # lint + format check + unit tests + typecheck (no game
 pnpm run build:cheat     # transpile cheat-engine/src -> cheat-engine/www/cheat
 pnpm preview             # browser UI preview with mock data (no game / NW.js required)
 pnpm preview --prod      # same preview against the production build (vendor + app)
+make installer           # build the standalone Go installer (Go 1.22+, embeds the production build)
+make test-installer      # run the Go installer unit/integration tests
 ```
 
 Source lives in `cheat-engine/src/`: TypeScript modules plus Vue 3 single-file components (`.vue`, Options API). `tools/build-cheat.mjs` transpiles `.ts` with esbuild and compiles `.vue` templates with `@vue/compiler-sfc` into `cheat-engine/www/cheat/`, which is what ships. Production builds (`make`) split the graph into `init/import.js`, `init/setup.js`, `init/standalone.js`, `init/map-window.js`, `version.js`, one lazy `chunks/<Panel>.js` per panel (stable filename, no content hash), and a merged `chunks/shared.js`; `dev` / `test` builds keep per-file ESM for debugging, unit-test imports and coverage. Templates are precompiled to render functions, so the runtime-only Vue build is used. Generated `.js` under `cheat-engine/www/cheat/` is git-ignored — edit `src/`, never the build output. `pnpm run typecheck` runs `tsc` (TS 7) plus `vue-tsc` (isolated TypeScript 6 API under `tools/vue-typecheck/`) for `.vue` script/template checks, and the project enables `strictNullChecks`, `strictFunctionTypes`, `strictPropertyInitialization`, `strictBindCallApply`, `useUnknownInCatchVariables`, `noUnusedLocals`, `noUnusedParameters` and `noUncheckedIndexedAccess`; `noImplicitAny` / `noImplicitThis` remain staged for later passes.
@@ -78,6 +80,12 @@ Code style: `pnpm run lint` (ESLint flat config), `pnpm run format` (Prettier), 
 | `cheat-engine/src/js/EngineStateSync.ts` | Runtime feature state snapshot/hydration for popout panels (god mode, one-hit kill, ...) |
 | `cheat-engine/www/_cheat_initialize/mv/` | MV-specific `main.js` replacement |
 | `cheat-engine/www/_cheat_initialize/mz/` | MZ-specific `main.js` replacement |
+| `installer/` | Standalone Go installer: game detection, idempotent `main.js` injection, embedded payload extraction |
+| `installer/internal/game/` | Locates the MV/MZ web root and detects the engine |
+| `installer/internal/patch/` | Backs up and injects the cheat loader into `main.js` |
+| `installer/assets/payload.zip` | Generated production `cheat/` payload (git-ignored; built by `tools/build-installer.mjs`) |
+| `tools/pack-lib.mjs` | Shared directory walker for `pack.mjs` and `build-installer.mjs` |
+| `tools/build-installer.mjs` | Builds the payload zip and compiles the Go installer |
 | `tools/` | Vendor build scripts (`build-shiki.mjs`, `copy-vue.mjs`, ...), `build-cheat.mjs` (TS/Vue → runtime JS), `pack.mjs` (zip packaging), `Makefile` helpers (`gen-version.mjs`, `link-latest.mjs`, `clean.mjs`)|
 | `tools/vue-typecheck/` | Isolated `vue-tsc` + TypeScript 6 API workspace for `.vue` script/template type checking |
 | `tools/preview-server.mjs` | Zero-dependency static server for `pnpm preview` (`tools/preview.mjs` selects dev/prod build) |
@@ -86,7 +94,7 @@ Code style: `pnpm run lint` (ESLint flat config), `pnpm run format` (Prettier), 
 | `tests/unit/` | `node --test` unit tests for pure helpers, settings migration, and classic-script bootstrap logic (`import-bootstrap.test.mjs` runs `init/import.js` in `node:vm`) (CI) |
 | `CHANGELOG.md` | Semver release history; bump together with `package.json` |
 
-The cheat replaces the game's `main.js` with a version that loads `cheat/init/import.js` → `cheat/init/setup.js` (ES module) → mounts Vue 3 `MainComponent`.
+The cheat replaces the game's `main.js` with a version that loads `cheat/init/import.js` → `cheat/init/setup.js` (ES module) → mounts Vue 3 `MainComponent`. The standalone Go installer instead injects a loader snippet into the existing `main.js`, backs the original up as `main.js.cheat-backup`, and skips files that already contain the cheat entry.
 
 Cheat-owned persistent settings live under the game's web root:
 - MV: `www/cheat-settings/` (`shortcuts.json`, `gameSpeed.json`, `speed.json`, `kv-storage.json`, `locale.json`, `panel-state.json`, `map-event.json`, `map-layers.json`, `map-minimap.json`, `message-log.json`, `switch-locks.json`, `variable-locks.json`, `save-backups/`).
