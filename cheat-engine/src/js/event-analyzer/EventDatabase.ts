@@ -14,6 +14,7 @@ export class EventDatabase {
   declare _loadedMaps: Set<number>;
   declare _mapInfos: Map<number, string>;
   declare _currentMapId: number;
+  declare _pendingMapLoads: Map<number, Promise<any | null>>;
 
   constructor(
     game?: any,
@@ -29,6 +30,7 @@ export class EventDatabase {
     this._loadedMaps = new Set();
     this._mapInfos = new Map();
     this._currentMapId = 0;
+    this._pendingMapLoads = new Map();
   }
 
   loadFromGlobals(): boolean {
@@ -203,6 +205,31 @@ export class EventDatabase {
   }
 
   _fetchMapData(mapId: number): Promise<any | null> {
+    const key = Number(mapId);
+
+    if (!Number.isFinite(key)) {
+      return Promise.resolve(null);
+    }
+
+    const pending = this._pendingMapLoads.get(key);
+
+    if (pending) {
+      // 同一张地图连续点两次 / 两个面板同时请求时只读一次文件。
+      return pending;
+    }
+
+    const promise = this._loadMapDataUnlocked(mapId);
+
+    this._pendingMapLoads.set(key, promise);
+    promise.then(
+      () => this._pendingMapLoads.delete(key),
+      () => this._pendingMapLoads.delete(key),
+    );
+
+    return promise;
+  }
+
+  _loadMapDataUnlocked(mapId: number): Promise<any | null> {
     if (this.readMapFile) {
       try {
         return Promise.resolve(this.readMapFile(mapId));
@@ -231,6 +258,20 @@ export class EventDatabase {
 
         if (!fs.existsSync(filePath)) {
           return Promise.resolve(null);
+        }
+
+        // 优先用异步读取，大 MapXXX.json 不要卡在 UI / 游戏线程上。
+        if (fs.promises && typeof fs.promises.readFile === "function") {
+          return fs.promises.readFile(filePath, "utf-8").then(
+            (text: string) => {
+              try {
+                return JSON.parse(text);
+              } catch (error: any) {
+                return null;
+              }
+            },
+            () => null,
+          );
         }
 
         return Promise.resolve(JSON.parse(fs.readFileSync(filePath, "utf-8")));

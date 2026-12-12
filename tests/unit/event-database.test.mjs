@@ -126,6 +126,57 @@ test("EventDatabase：NW.js 文件读取路径", async () => {
   assert.equal(await db.loadMap(3), false);
 });
 
+test("EventDatabase：同一地图的并发加载只读一次文件", async () => {
+  let calls = 0;
+  const db = new EventDatabase(createGame(), {
+    readMapFile: () => {
+      calls++;
+      return { events: [] };
+    },
+  });
+
+  const first = db.loadMapData(2);
+  const second = db.loadMapData(2);
+
+  assert.equal(calls, 1, "并发请求应复用 in-flight Promise");
+
+  await Promise.all([first, second]);
+  assert.equal(calls, 1);
+
+  // 完成后再次请求会重新读取
+  await db.loadMapData(2);
+  assert.equal(calls, 2);
+});
+
+test("EventDatabase：NW.js 下使用 fs.promises 异步读取", async () => {
+  let syncReads = 0;
+
+  const fs = {
+    existsSync: () => true,
+    readFileSync: () => {
+      syncReads++;
+      return "{}";
+    },
+    promises: {
+      readFile(filePath) {
+        assert.match(String(filePath), /Map002\.json$/);
+        return Promise.resolve(
+          JSON.stringify({ events: [{ id: 9, name: "Async", pages: [] }] }),
+        );
+      },
+    },
+  };
+  const game = createGame();
+  game.Utils = { isNwjs: () => true };
+  game.require = (name) => (name === "fs" ? fs : path);
+
+  const db = new EventDatabase(game, { dataDir: "/game/data" });
+  const data = await db.loadMapData(2);
+
+  assert.equal(data.events[0].name, "Async");
+  assert.equal(syncReads, 0, "不应回退到 readFileSync");
+});
+
 test("EventDatabase：NW.js 读取异常时回退失败", async () => {
   const game = createGame();
   game.Utils = { isNwjs: () => true };
