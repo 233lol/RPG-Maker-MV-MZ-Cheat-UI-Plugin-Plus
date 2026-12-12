@@ -672,6 +672,30 @@ test("SaveBackupCheat.copySaveFileToLocal：复制引擎存档到快照目录", 
   });
 });
 
+test("getStats：每个快照只检查一次存在性", () => {
+  withTempCwd(() => {
+    writeSaveFile(1);
+    SaveBackupCheat.createSnapshot(1, "manual");
+    SaveBackupCheat.createSnapshot(1, "manual");
+
+    const original = SaveBackupCheat.isSnapshotPresent;
+    let calls = 0;
+
+    SaveBackupCheat.isSnapshotPresent = function (entry) {
+      calls++;
+      return original.call(this, entry);
+    };
+
+    try {
+      const stats = SaveBackupCheat.getStats();
+      assert.equal(stats.count, 2);
+      assert.equal(calls, 2);
+    } finally {
+      SaveBackupCheat.isSnapshotPresent = original;
+    }
+  });
+});
+
 test("SaveBackupCheat.isSnapshotPresent / getGameVersion", () => {
   withTempCwd(() => {
     writeSaveFile(1);

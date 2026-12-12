@@ -427,6 +427,8 @@ export class SaveBackupCheat {
     }
 
     try {
+      const fs = this.requireFs();
+
       return this.readIndex()
         .map((entry) => {
           const payloadFile = this.findPayloadPath(entry);
@@ -435,7 +437,9 @@ export class SaveBackupCheat {
           const playtimeFrames = Number(entry.playtimeFrames) || 0;
           const playtimeText =
             entry.playtime || this.formatFrames(playtimeFrames) || "";
-          const present = this.isSnapshotPresent(entry);
+          // findPayloadPath 已经探测过候选路径；这里只确认它真的存在，
+          // 不再调用 isSnapshotPresent 重复探测一遍。
+          const present = !!(payloadFile && fs.existsSync(payloadFile));
 
           return {
             ...entry,
@@ -766,6 +770,16 @@ export class SaveBackupCheat {
     // 直接读索引，不经过 listBackups：统计只关心记录本身，
     // 没必要为了数字去 stat 每个快照文件
     const entries = this.readIndex();
+    let missingCount = 0;
+    let bytes = 0;
+
+    for (const entry of entries) {
+      if (this.isSnapshotPresent(entry)) {
+        bytes += Number(entry.sizeBytes) || 0;
+      } else {
+        missingCount++;
+      }
+    }
 
     return {
       count: entries.length,
@@ -773,16 +787,9 @@ export class SaveBackupCheat {
         .length,
       manualCount: entries.filter((item) => item.kind === BACKUP_KIND_MANUAL)
         .length,
-      missingCount: entries.filter((item) => !this.isSnapshotPresent(item))
-        .length,
+      missingCount: missingCount,
       // 文件已丢失的快照不应再计入占用
-      bytes: entries.reduce(
-        (sum, item) =>
-          this.isSnapshotPresent(item)
-            ? sum + (Number(item.sizeBytes) || 0)
-            : sum,
-        0,
-      ),
+      bytes: bytes,
     };
   }
 
