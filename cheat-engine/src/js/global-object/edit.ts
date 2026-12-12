@@ -101,7 +101,18 @@ export function getContainerKeys(
 // 对象等）返回 false，避免遍历它们的原生 getter 导致进程崩溃。
 const NATIVE_FUNCTION_RE = /\{\s*\[native code\]\s*\}/;
 const SAFE_ROOT_CTORS = new Set([Object, Array]);
+const SAFE_ROOT_CTOR_NAMES = new Set(["Object", "Array"]);
 const protoNativeCache = new WeakMap<object, boolean>();
+
+function isSafeRootConstructor(ctor: any): boolean {
+  if (typeof ctor !== "function") {
+    return false;
+  }
+
+  // 跨 realm 对象（独立窗口里的 $gameParty / $dataSystem）的原型链最终
+  // 指向游戏窗口自己的 Object / Array，不能和本窗口的 Object 做身份比较。
+  return SAFE_ROOT_CTORS.has(ctor) || SAFE_ROOT_CTOR_NAMES.has(ctor.name);
+}
 
 export function isTraversableContainer(value: any): boolean {
   try {
@@ -122,7 +133,7 @@ export function isTraversableContainer(value: any): boolean {
 
         isNative =
           typeof ctor === "function" &&
-          !SAFE_ROOT_CTORS.has(ctor) &&
+          !isSafeRootConstructor(ctor) &&
           NATIVE_FUNCTION_RE.test(Function.prototype.toString.call(ctor));
         protoNativeCache.set(proto, isNative);
       }

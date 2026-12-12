@@ -1,5 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import vm from "node:vm";
 
 import {
   MAX_ENUMERATED_KEYS,
@@ -58,6 +59,17 @@ test("isTraversableContainer：普通对象 / 数组可进入，原生宿主对�
   assert.equal(isTraversableContainer(new Date()), false);
   assert.equal(isTraversableContainer(new Map()), false);
   assert.equal(isTraversableContainer(new Set()), false);
+});
+
+test("isTraversableContainer：跨 realm 的普通对象 / 数组仍可遍历", () => {
+  const foreign = vm.runInNewContext("({ nested: { value: 1 } })");
+
+  assert.notEqual(Object.getPrototypeOf(foreign), Object.prototype);
+  assert.equal(isTraversableContainer(foreign), true);
+  assert.equal(isTraversableContainer(vm.runInNewContext("[1, 2]")), true);
+
+  // 跨 realm 的宿主对象仍然拒绝进入
+  assert.equal(isTraversableContainer(vm.runInNewContext("new Date()")), false);
 });
 
 test("getChildValue：属性 getter 抛错时返回错误信息", () => {
