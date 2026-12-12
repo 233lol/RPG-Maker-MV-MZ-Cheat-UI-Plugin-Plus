@@ -132,6 +132,7 @@ export class SaveBackupTransfer {
 
     const entries = this.readIndex();
     const knownIds = new Set(entries.map((entry) => entry.id));
+    const autoSlots = new Set();
     let added = 0;
     let skipped = 0;
 
@@ -213,6 +214,10 @@ export class SaveBackupTransfer {
           payloadFile: meta.payloadFile,
         });
 
+        if (meta.kind === BACKUP_KIND_AUTO) {
+          autoSlots.add(slot);
+        }
+
         added++;
       }
     } finally {
@@ -222,6 +227,16 @@ export class SaveBackupTransfer {
         this.writeIndex(entries);
       } catch (error: any) {
         console.warn("[cheat plugin] 写入导入后的索引失败", error);
+      }
+    }
+
+    // 导入的自动快照同样要受每个槽位的 autoKeep 上限约束，否则可以借
+    // 导入文件把某个槽位堆到任意份数。
+    for (const slot of autoSlots) {
+      try {
+        this.pruneAutoBackups(slot);
+      } catch (error: any) {
+        console.warn("[cheat plugin] 裁剪导入的自动快照失败", slot, error);
       }
     }
 

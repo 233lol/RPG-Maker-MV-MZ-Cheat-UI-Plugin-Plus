@@ -287,3 +287,35 @@ test("exportBackups：读取失败的单条快照仍会导出（data 为 null）
     }
   });
 });
+
+test("importFromJson：自动快照导入后按 autoKeep 裁剪", () => {
+  withTempCwd(() => {
+    SaveBackupCheat.writeSettings({ autoKeep: 2 });
+
+    const imported = {
+      format: "cheat-save-backups",
+      version: 1,
+      exportedAt: Date.now(),
+      backups: [1, 2, 3].map((createdAt) => ({
+        meta: {
+          slot: 1,
+          kind: "auto",
+          createdAt,
+          label: `auto-${createdAt}`,
+        },
+        data: saveText(1, 600),
+      })),
+    };
+
+    const result = SaveBackupCheat.importFromJson(JSON.stringify(imported));
+
+    assert.equal(result.added, 3);
+
+    const autos = SaveBackupCheat.readIndex()
+      .filter((entry) => entry.slot === 1 && entry.kind === "auto")
+      .map((entry) => Number(entry.createdAt))
+      .sort((a, b) => a - b);
+
+    assert.deepEqual(autos, [2, 3], "只保留最新的 autoKeep 份自动快照");
+  });
+});
