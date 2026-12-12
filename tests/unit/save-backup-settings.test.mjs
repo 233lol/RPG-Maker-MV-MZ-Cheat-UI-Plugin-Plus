@@ -30,6 +30,7 @@ afterEach(() => {
   delete globalThis.$gameSystem;
   delete globalThis.DataManager;
   delete globalThis.SaveBackupSettingsTest;
+  delete globalThis.window;
 
   for (const dir of tempDirs.splice(0)) {
     fs.rmSync(dir, { recursive: true, force: true });
@@ -330,6 +331,25 @@ test("installSaveHook：MV 同步结果与失败结果", () => {
     SaveBackupCheat.onGameSave = originalOnGameSave;
     SaveBackupCheat.saveHookInstalled = originalSaveHookInstalled;
     SaveBackupCheat.saveHookOriginal = originalSaveHookOriginal;
+  }
+});
+
+test("installSaveHook：独立窗口不接管游戏窗口的 saveGame", () => {
+  const originalSaveHookInstalled = SaveBackupCheat.saveHookInstalled;
+  const original = function (savefileId) {
+    return savefileId !== false;
+  };
+
+  SaveBackupCheat.saveHookInstalled = false;
+  globalThis.DataManager = { saveGame: original };
+  globalThis.window = { __CHEAT_STANDALONE__: true };
+
+  try {
+    assert.equal(SaveBackupCheat.installSaveHook(), false);
+    assert.equal(globalThis.DataManager.saveGame, original);
+    assert.equal(SaveBackupCheat.saveHookInstalled, false);
+  } finally {
+    SaveBackupCheat.saveHookInstalled = originalSaveHookInstalled;
   }
 });
 

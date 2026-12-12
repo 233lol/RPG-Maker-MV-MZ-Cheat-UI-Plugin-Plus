@@ -39,6 +39,7 @@ interface Window {
   __CHEAT_POPOUT_CLOSED__?: () => void;
   __CHEAT_PREVIEW__?: boolean;
   __CHEAT_PREVIEW_BRIDGE__?: any;
+  __CHEAT_ENGINE_BRIDGE__?: any;
 }
 
 declare var nw: {

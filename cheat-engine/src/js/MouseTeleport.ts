@@ -6,6 +6,8 @@
 import { Alert } from "./AlertHelper.js";
 import { isCheatUiTarget } from "./ClickGuard.js";
 import { isGameReady } from "./GameState.js";
+import { callEngine, registerEngineHandler } from "./EngineBridge.js";
+import { isChildCheatWindow } from "./WindowRole.js";
 import { t } from "./strings.js";
 
 let enabled = false;
@@ -151,6 +153,12 @@ function onPointerDown(event: any): void {
 }
 
 function attach(): void {
+  // 子窗口不再把监听器挂到游戏窗口的 document 上；改为调用游戏窗口的
+  // EngineBridge handler，避免关闭子窗口后留下死引用。
+  if (isChildCheatWindow()) {
+    return;
+  }
+
   const doc = getTargetDocument();
 
   if (!doc || doc === listeningDocument) {
@@ -199,7 +207,9 @@ export function setMouseTeleportEnabled(value: any, notify = false): boolean {
 
   enabled = next;
 
-  if (enabled) {
+  if (isChildCheatWindow()) {
+    callEngine("setMouseTeleport", enabled);
+  } else if (enabled) {
     attach();
   } else {
     detach();
@@ -225,5 +235,13 @@ export function toggleMouseTeleport(notify = false): boolean {
 // 独立窗口关闭 / 面板切走时不需要停用，但测试和重载需要能主动清理监听。
 export function stopMouseTeleport(): void {
   enabled = false;
-  detach();
+
+  if (!isChildCheatWindow()) {
+    detach();
+  }
 }
+
+// 游戏窗口里的实际开关；子窗口通过 EngineBridge 调到这里。
+registerEngineHandler("setMouseTeleport", (value) => {
+  setMouseTeleportEnabled(value);
+});

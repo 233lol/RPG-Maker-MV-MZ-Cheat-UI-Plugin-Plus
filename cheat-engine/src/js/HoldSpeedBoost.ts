@@ -5,6 +5,8 @@
 import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
 import { GameSpeedCheat } from "./cheat/game-speed.js";
+import { callEngine, registerEngineHandler } from "./EngineBridge.js";
+import { isChildCheatWindow } from "./WindowRole.js";
 
 const STORAGE_KEY = "data";
 const HOLD_DELAY_MS = 200;
@@ -155,6 +157,11 @@ function onBlur(): void {
 }
 
 function attach(): void {
+  // 子窗口不直接监听游戏窗口的键盘；开关通过 EngineBridge 交给游戏窗口。
+  if (isChildCheatWindow()) {
+    return;
+  }
+
   if (typeof document === "undefined" || !document) {
     return;
   }
@@ -187,6 +194,12 @@ function detach(): void {
 }
 
 export function initializeHoldSpeedBoost(): void {
+  if (isChildCheatWindow()) {
+    readSetting();
+    detach();
+    return;
+  }
+
   if (readSetting() && enabled) {
     attach();
   } else {
@@ -203,6 +216,11 @@ export function setHoldSpeedBoostEnabled(value: any): boolean {
   enabled = !!value;
   writeSetting();
 
+  if (isChildCheatWindow()) {
+    callEngine("setHoldSpeedBoost", enabled);
+    return enabled;
+  }
+
   if (enabled) {
     attach();
   } else {
@@ -217,3 +235,8 @@ export function stopHoldSpeedBoost(): void {
   restoreBoost();
   detach();
 }
+
+// 游戏窗口里的实际开关；子窗口通过 EngineBridge 调到这里。
+registerEngineHandler("setHoldSpeedBoost", (value) => {
+  setHoldSpeedBoostEnabled(value);
+});

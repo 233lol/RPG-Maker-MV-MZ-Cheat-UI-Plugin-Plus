@@ -200,10 +200,19 @@ test("MouseControls：opener 访问失败时回退当前窗口", () => {
   }
 });
 
-test("MouseControls：独立窗口通过 opener 访问游戏", () => {
+test("MouseControls：独立窗口通过 EngineBridge 委托给游戏窗口", () => {
   const { game, touchInput } = makeGame();
+  const bridgeCalls = [];
+
+  game.__CHEAT_ENGINE_BRIDGE__ = {
+    call(name, ...args) {
+      bridgeCalls.push([name, ...args]);
+    },
+  };
   globalThis.window = { __CHEAT_STANDALONE__: true, opener: game };
 
-  setMouseControlsEnabled(true);
-  assert.equal(touchInput.isPressed(), true);
+  assert.equal(setMouseControlsEnabled(true), true);
+  assert.deepEqual(bridgeCalls, [["setMouseControls", true]]);
+  // 子窗口不直接改写游戏窗口的 TouchInput 原型。
+  assert.equal(touchInput.isPressed(), false);
 });

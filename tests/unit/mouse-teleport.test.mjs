@@ -218,10 +218,17 @@ test("关闭状态 / Graphics 缺失时使用画布矩形换算", () => {
   ]);
 });
 
-test("独立窗口：监听挂在游戏窗口的 document 上", () => {
-  const calls = makeGame();
+test("独立窗口：不挂监听，通过 EngineBridge 委托游戏窗口", () => {
+  makeGame();
   const childWindow = makeWindow();
   const gameWindow = makeWindow();
+  const bridgeCalls = [];
+
+  gameWindow.__CHEAT_ENGINE_BRIDGE__ = {
+    call(name, ...args) {
+      bridgeCalls.push([name, ...args]);
+    },
+  };
 
   globalThis.window = childWindow;
   childWindow.__CHEAT_STANDALONE__ = true;
@@ -230,10 +237,9 @@ test("独立窗口：监听挂在游戏窗口的 document 上", () => {
   MouseTeleport.setMouseTeleportEnabled(true);
 
   assert.equal(childWindow.listeners.size, 0);
-  assert.equal(gameWindow.listeners.size, 1);
-
-  gameWindow.listeners.get("pointerdown:true")(makeEvent(makeCanvas()));
-  assert.equal(calls.length, 3);
+  assert.equal(gameWindow.listeners.size, 0);
+  assert.deepEqual(bridgeCalls, [["setMouseTeleport", true]]);
+  assert.equal(MouseTeleport.isMouseTeleportEnabled(), true);
 });
 
 test("坐标换算抛错时记录警告，不影响引擎继续处理点击", () => {

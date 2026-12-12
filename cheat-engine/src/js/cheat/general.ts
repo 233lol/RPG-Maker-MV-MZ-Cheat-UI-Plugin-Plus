@@ -1,6 +1,24 @@
 import { Alert } from "../AlertHelper.js";
 import { requireGameReady } from "../GameState.js";
+import { registerEngineHandler, callEngine } from "../EngineBridge.js";
+import { isChildCheatWindow } from "../WindowRole.js";
 import { t } from "../strings.js";
+
+function actorById(actorId: any): any {
+  try {
+    if (
+      typeof $gameActors === "undefined" ||
+      !$gameActors ||
+      typeof $gameActors.actor !== "function"
+    ) {
+      return null;
+    }
+
+    return $gameActors.actor(Number(actorId)) || null;
+  } catch (error: any) {
+    return null;
+  }
+}
 
 export class GeneralCheat {
   declare static godModeMap: Map<number, any>;
@@ -113,6 +131,12 @@ export class GeneralCheat {
   // 各自调用 gainHp() → refresh()。改为单个定时器遍历所有开启的角色，
   // 全员关闭时自动停掉。
   static syncGodModeInterval() {
+    // 子窗口里的无敌状态只是 UI 记录；真正的猴子补丁和回血定时器
+    // 由游戏窗口维护，避免在子窗口关闭后留下死函数。
+    if (isChildCheatWindow()) {
+      return;
+    }
+
     if (this.getGodModeActors().length === 0) {
       if (this.godModeInterval) {
         clearInterval(this.godModeInterval);
@@ -151,6 +175,14 @@ export class GeneralCheat {
     }
 
     const godModeData = this.getGodModeData(actor);
+
+    if (isChildCheatWindow()) {
+      godModeData.godMode = true;
+      // 由游戏窗口执行真正的猴子补丁，子窗口只记录 UI 状态。
+      callEngine("godModeOn", actor._actorId);
+      return;
+    }
+
     godModeData.godMode = true;
 
     actor.gainHP_bkup = actor.gainHp;
@@ -207,6 +239,13 @@ export class GeneralCheat {
     }
 
     const godModeData = this.getGodModeData(actor);
+
+    if (isChildCheatWindow()) {
+      godModeData.godMode = false;
+      callEngine("godModeOff", actor._actorId);
+      return;
+    }
+
     godModeData.godMode = false;
 
     if (actor.gainHP_bkup) {
@@ -245,3 +284,20 @@ export class GeneralCheat {
     return godModeData ? godModeData.godMode : false;
   }
 }
+
+// 游戏窗口里的实际无敌开关；子窗口通过 EngineBridge 调到这里。
+registerEngineHandler("godModeOn", (actorId) => {
+  const actor = actorById(actorId);
+
+  if (actor) {
+    GeneralCheat.godModeOn(actor);
+  }
+});
+
+registerEngineHandler("godModeOff", (actorId) => {
+  const actor = actorById(actorId);
+
+  if (actor) {
+    GeneralCheat.godModeOff(actor);
+  }
+});

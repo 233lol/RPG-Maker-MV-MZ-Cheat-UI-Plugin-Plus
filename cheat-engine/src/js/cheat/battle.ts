@@ -1,6 +1,8 @@
 import { Alert } from "../AlertHelper.js";
 import { subscribeGameData } from "../GameDataState.js";
 import { requireGameReady } from "../GameState.js";
+import { registerEngineHandler, callEngine } from "../EngineBridge.js";
+import { isChildCheatWindow } from "../WindowRole.js";
 import { t } from "../strings.js";
 import { GeneralCheat } from "./general.js";
 
@@ -96,7 +98,12 @@ export class BattleCheat {
       enabled === undefined ? !this.isOneHitKillEnabled() : !!enabled;
 
     this.oneHitKill = next;
-    this.applyOneHitKillPatch();
+
+    if (isChildCheatWindow()) {
+      callEngine("setOneHitKill", next);
+    } else {
+      this.applyOneHitKillPatch();
+    }
 
     if (next) {
       Alert.success(t("alerts.oneHitKillEnabled"));
@@ -118,6 +125,11 @@ export class BattleCheat {
   // 只接管 Game_Action.executeHpDamage：玩家角色攻击敌人且伤害为正时，
   // 把伤害抬到目标当前 HP，保留引擎的伤害数字 / 动画流程。
   static applyOneHitKillPatch() {
+    // 原型补丁只能由游戏窗口安装；子窗口关闭后函数会失效。
+    if (isChildCheatWindow()) {
+      return false;
+    }
+
     if (typeof Game_Action === "undefined" || !Game_Action.prototype) {
       return false;
     }
@@ -227,6 +239,11 @@ export class BattleCheat {
   // 读档 / 新游戏会换一个 Game_Player，旧实例的备份自然失效，不会把
   // 旧函数错误地装到新实例上。
   static applyRandomEncounterPatch() {
+    // 只允许游戏窗口改写 $gamePlayer.canEncounter。
+    if (isChildCheatWindow()) {
+      return false;
+    }
+
     const player = typeof $gamePlayer !== "undefined" ? $gamePlayer : null;
 
     if (!player || typeof player.canEncounter !== "function") {
@@ -247,6 +264,10 @@ export class BattleCheat {
   }
 
   static restoreRandomEncounterPatch() {
+    if (isChildCheatWindow()) {
+      return false;
+    }
+
     const player = typeof $gamePlayer !== "undefined" ? $gamePlayer : null;
 
     if (!player) {
@@ -270,6 +291,11 @@ export class BattleCheat {
 
     this.disableRandomEncounter = !!disabled;
 
+    if (isChildCheatWindow()) {
+      callEngine("setDisableRandomEncounter", this.disableRandomEncounter);
+      return this.disableRandomEncounter;
+    }
+
     return this.disableRandomEncounter
       ? this.applyRandomEncounterPatch()
       : this.restoreRandomEncounterPatch();
@@ -288,6 +314,11 @@ export class BattleCheat {
   //    syncGodModeInterval() 会丢弃过期记录，避免 UI 误报「已开启」；
   //  - 禁止随机遇敌是玩家主动开的全局开关，需要 patch 到新的 $gamePlayer。
   static syncAfterGameChange() {
+    // 子窗口不在这里读写引擎状态；游戏窗口自己的 GameDataState 钩子会处理。
+    if (isChildCheatWindow()) {
+      return;
+    }
+
     try {
       GeneralCheat.syncGodModeInterval();
 
@@ -302,6 +333,11 @@ export class BattleCheat {
   // 读档 / 新游戏 / 地图切换 / 战斗结束都通过 GameDataState 统一通知；
   // 面板刷新不再各自包一层 DataManager.setupNewGame（两套猴补丁会互相嵌套）。
   static installGameStateHooks() {
+    // 子窗口只通过 GameDataState 的事件桥刷新面板，不安装引擎钩子。
+    if (isChildCheatWindow()) {
+      return false;
+    }
+
     if (this.gameStateHooksInstalled) {
       return true;
     }
@@ -314,3 +350,19 @@ export class BattleCheat {
     return true;
   }
 }
+
+// 游戏窗口里的实际补丁开关；子窗口通过 EngineBridge 调到这里。
+registerEngineHandler("setOneHitKill", (enabled) => {
+  BattleCheat.oneHitKill = !!enabled;
+  BattleCheat.applyOneHitKillPatch();
+});
+
+registerEngineHandler("setDisableRandomEncounter", (enabled) => {
+  BattleCheat.disableRandomEncounter = !!enabled;
+
+  if (BattleCheat.disableRandomEncounter) {
+    BattleCheat.applyRandomEncounterPatch();
+  } else {
+    BattleCheat.restoreRandomEncounterPatch();
+  }
+});

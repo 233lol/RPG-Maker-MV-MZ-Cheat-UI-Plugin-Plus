@@ -1,5 +1,6 @@
 import { Alert } from "./AlertHelper.js";
 import { ConfirmDialog } from "./DialogHelper.js";
+import { isChildCheatWindow } from "./WindowRole.js";
 import { getAppRoot, isMZEngine } from "./SettingsPath.js";
 import { t } from "./strings.js";
 
@@ -1242,4 +1243,7 @@ applyStaticMethods(SaveBackupCheat, SaveBackupSettings);
 
 // installSaveHook 来自 settings.js，applyStaticMethods 之后才挂到类上；
 // TS 看不到这层运行时合并，这里按最终合并后的形状调用。
-(SaveBackupCheat as any).installSaveHook();
+// 独立窗口里 installSaveHook 自身也会拒绝安装（见 save-backup/settings.js）。
+if (!isChildCheatWindow()) {
+  (SaveBackupCheat as any).installSaveHook();
+}

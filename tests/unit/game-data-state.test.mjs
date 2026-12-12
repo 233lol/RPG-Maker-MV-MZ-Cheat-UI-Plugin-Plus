@@ -13,9 +13,27 @@ function clearGlobals() {
   for (const name of GLOBALS) {
     delete globalThis[name];
   }
+
+  delete globalThis.window;
 }
 
 afterEach(clearGlobals);
+
+test("installGameDataHooks：独立窗口不安装跨 realm 的引擎钩子", () => {
+  const calls = [];
+  const original = function () {
+    calls.push("setupNewGame");
+  };
+
+  globalThis.DataManager = { setupNewGame: original };
+  globalThis.window = { __CHEAT_STANDALONE__: true };
+
+  assert.equal(installGameDataHooks(), false);
+  assert.equal(globalThis.DataManager.setupNewGame, original);
+
+  globalThis.DataManager.setupNewGame();
+  assert.deepEqual(calls, ["setupNewGame"]);
+});
 
 test("installGameDataHooks：包装存档 / 战斗 / 地图加载并通知原因", () => {
   const calls = [];

@@ -3,6 +3,7 @@
  */
 
 import { writeJsonAtomic } from "../AtomicFile.js";
+import { isChildCheatWindow } from "../WindowRole.js";
 import {
   BACKUP_KIND_AUTO,
   DEFAULT_AUTO_KEEP,
@@ -219,6 +220,13 @@ export class SaveBackupSettings {
 
   // 接管引擎的存档函数。只在能拿到 DataManager 时执行，且只包一层。
   static installSaveHook(this: SaveBackupApi) {
+    // 游戏窗口在启动时已经装过；子窗口再包一层会导致：
+    //  - 每次打开独立窗口叠加一层包装（同一份存档生成两份自动快照）；
+    //  - 关闭子窗口后，游戏窗口的 saveGame 指向已销毁的 JS 上下文。
+    if (isChildCheatWindow()) {
+      return false;
+    }
+
     if (this.saveHookInstalled) {
       return false;
     }

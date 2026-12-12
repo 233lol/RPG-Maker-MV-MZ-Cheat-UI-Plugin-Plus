@@ -1,5 +1,7 @@
 import { KeyValueStorage } from "../KeyValueStorage.js";
 import { getCheatSettingsPath } from "../SettingsPath.js";
+import { callEngine, registerEngineHandler } from "../EngineBridge.js";
+import { isChildCheatWindow } from "../WindowRole.js";
 
 export class GameSpeedCheat {
   declare static _sceneOptions:
@@ -26,6 +28,13 @@ export class GameSpeedCheat {
   }
 
   static getRate() {
+    if (isChildCheatWindow()) {
+      const state = callEngine("getGameSpeed");
+      const rate = state && Number(state.rate);
+
+      return Number.isFinite(rate) && rate > 0 ? rate : 1;
+    }
+
     if (this.rate) {
       return this.rate;
     }
@@ -34,11 +43,26 @@ export class GameSpeedCheat {
   }
 
   static getSceneOption() {
+    if (isChildCheatWindow()) {
+      const state = callEngine("getGameSpeed");
+      const options = this.sceneOptions();
+
+      return state && state.sceneKey === "battle"
+        ? options.battle
+        : options.all;
+    }
+
     if (this.sceneOption) {
       return this.sceneOption;
     }
 
     return this.sceneOptions().all;
+  }
+
+  static sceneOptionKey(sceneOption = this.getSceneOption()) {
+    const options = this.sceneOptions();
+
+    return sceneOption === options.battle ? "battle" : "all";
   }
 
   static removeApplied() {
@@ -52,6 +76,17 @@ export class GameSpeedCheat {
   }
 
   static setGameSpeed(rate, sceneOption) {
+    // 子窗口只把设置转发给游戏窗口；SceneManager.updateScene 必须由
+    // 游戏窗口自己的 realm 安装，否则关闭子窗口后游戏循环会引用死函数。
+    if (isChildCheatWindow()) {
+      callEngine(
+        "setGameSpeed",
+        Number(rate),
+        this.sceneOptionKey(sceneOption),
+      );
+      return;
+    }
+
     // 损坏的配置 / 缺失的 param 可能传进 NaN、0 或非函数，
     // 直接进入 updateScene 包装器会让 currStep 恒为 NaN，游戏一帧都不再更新。
     rate = Number(rate);
@@ -166,3 +201,16 @@ export class GameSpeedCheat {
     GameSpeedCheat.setGameSpeed(data.rate, sceneOption);
   }
 }
+
+// 游戏窗口里的实际倍速设置；子窗口通过 EngineBridge 调到这里。
+registerEngineHandler("setGameSpeed", (rate, sceneKey) => {
+  const options = GameSpeedCheat.sceneOptions();
+  const sceneOption = sceneKey === "battle" ? options.battle : options.all;
+
+  GameSpeedCheat.setGameSpeed(rate, sceneOption);
+});
+
+registerEngineHandler("getGameSpeed", () => ({
+  rate: GameSpeedCheat.getRate(),
+  sceneKey: GameSpeedCheat.sceneOptionKey(),
+}));

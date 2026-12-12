@@ -4,6 +4,8 @@
 // 触摸逻辑；关闭时逐项还原。鼠标点击传送仍由 MouseTeleport 单独处理。
 import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
+import { callEngine, registerEngineHandler } from "./EngineBridge.js";
+import { isChildCheatWindow } from "./WindowRole.js";
 
 const STORAGE_KEY = "data";
 
@@ -274,6 +276,11 @@ function patchMap(sceneMap: any): void {
 }
 
 function apply(enabledNow: boolean): void {
+  // 子窗口不直接改写游戏窗口的 TouchInput / Scene_Map 原型。
+  if (isChildCheatWindow()) {
+    return;
+  }
+
   const game = targetWindow();
 
   if (!game) {
@@ -298,17 +305,37 @@ export function setMouseControlsEnabled(value: any): boolean {
   readSetting();
   enabled = !!value;
   writeSetting();
+
+  if (isChildCheatWindow()) {
+    callEngine("setMouseControls", enabled);
+    return enabled;
+  }
+
   apply(enabled);
   return enabled;
 }
 
 export function initializeMouseControls(): void {
+  if (isChildCheatWindow()) {
+    return;
+  }
+
   if (readSetting() && enabled) {
     apply(true);
   }
 }
 
 export function stopMouseControls(): void {
+  if (isChildCheatWindow()) {
+    enabled = false;
+    return;
+  }
+
   apply(false);
   enabled = false;
 }
+
+// 游戏窗口里的实际开关；子窗口通过 EngineBridge 调到这里。
+registerEngineHandler("setMouseControls", (value) => {
+  setMouseControlsEnabled(value);
+});

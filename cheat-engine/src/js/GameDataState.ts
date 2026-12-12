@@ -9,6 +9,7 @@
  * 事件只在数据可能变化时触发，不轮询。面板通过 `gameDataWatcherMixin`
  * 自动调用自己的 `initializeVariables()` / `reload()`。
  */
+import { isChildCheatWindow } from "./WindowRole.js";
 
 const listeners = new Set<(reason: string, version: number) => void>();
 
@@ -100,6 +101,13 @@ function wrapMethod(
  * 之后任意一次调用都会补装，不会出现「先调一次就永久放弃」的情况。
  */
 export function installGameDataHooks(): boolean {
+  // 独立窗口只订阅游戏窗口广播过来的事件，绝不能把子窗口 realm 的函数
+  // 包装到游戏的 DataManager / Scene_Map 上：子窗口关闭后这些包装会
+  // 引用已销毁的上下文，存档 / 切地图都会失败。
+  if (isChildCheatWindow()) {
+    return false;
+  }
+
   // 不再用一次性 installed 标志：首次调用时某些引擎对象可能还没创建，
   // 只要有一个包装成功就永久放弃会导致 Scene_Map 等钩子永远补不上。
   // wrapMethod 自身用 __cheatGameDataWrapped 去重，重复调用是安全的。
