@@ -724,6 +724,26 @@ test("install：保存 / 读档 / 新游戏钩子", () => {
   game.DataManager.setupNewGame = originalSetup;
 });
 
+test("install：保留自动快照重置钩子的只装一次标记", () => {
+  const { game, overrides } = makeOverrides();
+
+  game.DataManager.extractSaveContents = function () {
+    return "extract";
+  };
+  game.DataManager.setupNewGame = function () {
+    return "setup";
+  };
+  game.DataManager.extractSaveContents.__cheatAutoSnapshotReset = true;
+  game.DataManager.setupNewGame.__cheatAutoSnapshotReset = true;
+
+  assert.equal(overrides.install(), true);
+  assert.equal(
+    game.DataManager.extractSaveContents.__cheatAutoSnapshotReset,
+    true,
+  );
+  assert.equal(game.DataManager.setupNewGame.__cheatAutoSnapshotReset, true);
+});
+
 test("install：读档 / 新游戏失败时回滚", () => {
   const { game, overrides } = makeOverrides();
 

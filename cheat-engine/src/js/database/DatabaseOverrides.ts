@@ -881,7 +881,7 @@ export function createDatabaseOverrides(provider: () => any) {
       };
 
       const extract = manager.extractSaveContents;
-      manager.extractSaveContents = function (this: any, contents: any) {
+      const extractWrapper = function (this: any, contents: any) {
         const previous = exportSave();
         resetAll(false);
         importSave(contents && contents.cheatDatabaseOverrides);
@@ -894,9 +894,16 @@ export function createDatabaseOverrides(provider: () => any) {
           throw error;
         }
       };
+      // SaveBackup 的重置钩子用这个标记保证「只包一次」。如果它先装好，
+      // 我们再包到外层就必须把标记带过来，否则它下次调用会再包一层，
+      // 形成 SB2 -> DB -> SB1。
+      if ((extract as any).__cheatAutoSnapshotReset) {
+        (extractWrapper as any).__cheatAutoSnapshotReset = true;
+      }
+      manager.extractSaveContents = extractWrapper;
 
       const setup = manager.setupNewGame;
-      manager.setupNewGame = function (this: any) {
+      const setupWrapper = function (this: any) {
         const previous = exportSave();
         resetAll(false);
 
@@ -908,6 +915,10 @@ export function createDatabaseOverrides(provider: () => any) {
           throw error;
         }
       };
+      if ((setup as any).__cheatAutoSnapshotReset) {
+        (setupWrapper as any).__cheatAutoSnapshotReset = true;
+      }
+      manager.setupNewGame = setupWrapper;
     } catch (error: any) {
       return false;
     }
