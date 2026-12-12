@@ -205,6 +205,40 @@ test("窗口失焦与关闭开关会恢复加速", async () => {
   assert.equal(windowListeners.has("blur"), false);
 });
 
+test("松开右 Ctrl 不会结束左 Ctrl 的加速", async () => {
+  const { listeners } = installDocument();
+  const pushed = [];
+  const popped = [];
+
+  GameSpeedCheat.getEffectiveRate = () => 1;
+  GameSpeedCheat.getSceneOption = () => undefined;
+  GameSpeedCheat.pushOverride = (...args) => pushed.push(args);
+  GameSpeedCheat.popOverride = (...args) => popped.push(args);
+
+  setHoldSpeedBoostEnabled(true);
+  initializeHoldSpeedBoost();
+
+  listeners.get("keydown")({
+    key: "Control",
+    location: 1,
+    target: { closest: () => null },
+  });
+  await new Promise((resolve) => setTimeout(resolve, 240));
+  assert.equal(pushed.length, 1);
+
+  // 按下并松开右 Ctrl：不应该影响左 Ctrl 触发的加速
+  listeners.get("keydown")({
+    key: "Control",
+    location: 2,
+    target: { closest: () => null },
+  });
+  listeners.get("keyup")({ key: "Control", location: 2 });
+  assert.deepEqual(popped, []);
+
+  listeners.get("keyup")({ key: "Control", location: 1 });
+  assert.deepEqual(popped, [["hold-speed-boost"]]);
+});
+
 test("没有 document 时初始化 / 关闭都安全返回", () => {
   assert.doesNotThrow(() => initializeHoldSpeedBoost());
   assert.doesNotThrow(() => setHoldSpeedBoostEnabled(false));

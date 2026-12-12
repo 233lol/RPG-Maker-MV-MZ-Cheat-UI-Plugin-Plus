@@ -176,6 +176,12 @@ function onKeyUp(event: any): void {
     return;
   }
 
+  // 与 keydown 保持同一套判定：只响应左 Ctrl。否则按住左 Ctrl 加速时
+  // 顺手按一下右 Ctrl 再松开，会提前结束左 Ctrl 的加速。
+  if (event.location !== undefined && event.location !== 1) {
+    return;
+  }
+
   restoreBoost();
 }
 
