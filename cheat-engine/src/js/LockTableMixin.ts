@@ -78,11 +78,13 @@ export const lockTableMixin = {
       excludeNameless: true,
       // 「全部 / 已锁定 / 未锁定」，见 LockFilter.js
       lockFilter: LOCK_FILTER_ALL,
+      // 「全部 / 已收藏 / 未收藏」，见 FavoriteFilter.js
+      favoriteFilter: "all",
       // e2e / 调试读取的名字表（面板通过 computed 暴露成 switchNames 等）
       names: [] as any[],
       tableItems: [] as any[],
       persistedLockMap: {} as Record<string, any>,
-      panelStateExtraKeys: ["excludeNameless", "lockFilter"],
+      panelStateExtraKeys: ["excludeNameless", "lockFilter", "favoriteFilter"],
     };
   },
 
@@ -93,7 +95,7 @@ export const lockTableMixin = {
     // 另一个窗口改了锁定表：同步本面板的锁定开关和锁定值。
     this.__unsubscribeLockSettings = subscribeSettingsChanged((kind) => {
       if (kind === "favorites") {
-        // 收藏只影响排序；重新取值后 computed 会重新排序。
+        // 收藏只影响行上的星标 / 过滤，重新取值后 computed 会重新筛选。
         FavoriteService.reload();
         this.syncFavoriteFlags();
         return;

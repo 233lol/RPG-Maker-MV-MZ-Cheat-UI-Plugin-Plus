@@ -1,6 +1,12 @@
 <template>
   <div
-    :class="['d-flex', 'align-center', 'justify-space-between', wrapperClass]"
+    :class="[
+      'pagination-footer',
+      'd-flex',
+      'align-center',
+      'justify-space-between',
+      wrapperClass,
+    ]"
   >
     <div v-if="showPageSize" class="d-flex align-center">
       <span class="text-body-small text-no-wrap flex-shrink-0 mr-2">{{
@@ -55,6 +61,7 @@ import {
   getItemsPerPageOptions,
   getPageBounds,
 } from "../js/PaginationHelper.js";
+import { isAutoItemsPerPage } from "../js/AutoPageSize.js";
 import { t } from "../js/strings.js";
 
 // 统一的表格底部分页栏。
@@ -78,6 +85,11 @@ export default defineComponent({
     itemsPerPage: {
       type: Number,
       default: 5,
+    },
+    // 「自动」时真正用于分页的行数，由面板按可用高度测量传入。
+    autoItemsPerPage: {
+      type: Number,
+      default: 0,
     },
     // 某些面板（例如技能按角色分页）的页数不是从 total 直接算出来的。
     pageCount: {
@@ -127,8 +139,17 @@ export default defineComponent({
         : getItemsPerPageOptions();
     },
 
+    // 「自动」(-2) 只是选择项上的状态，范围 / 页数必须用测量出的行数。
+    effectiveItemsPerPage() {
+      return isAutoItemsPerPage(this.itemsPerPage) && this.autoItemsPerPage > 0
+        ? this.autoItemsPerPage
+        : this.itemsPerPage;
+    },
+
     bounds() {
-      return getPageBounds(this.total, this.page, this.itemsPerPage);
+      const perPage = this.effectiveItemsPerPage ?? this.itemsPerPage;
+
+      return getPageBounds(this.total, this.page, perPage);
     },
 
     resolvedPageCount() {

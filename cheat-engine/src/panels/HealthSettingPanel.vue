@@ -11,24 +11,26 @@
       :title="t('common.sectionStatus')"
       icon="mdi-gamepad-variant-outline"
     >
-      <v-checkbox
-        v-model="disableRandomEncounter"
-        hide-details
-        density="compact"
-        class="mt-0"
-        :label="t('battle.disableRandomEncounter')"
-        @change="onDisableRandomEncounterChange"
-      >
-      </v-checkbox>
-      <v-checkbox
-        v-model="oneHitKill"
-        hide-details
-        density="compact"
-        class="mt-0"
-        :label="t('battle.oneHitKill')"
-        @change="onOneHitKillChange"
-      >
-      </v-checkbox>
+      <div class="d-flex flex-wrap align-center ga-4">
+        <v-checkbox
+          v-model="disableRandomEncounter"
+          hide-details
+          density="compact"
+          class="mt-0"
+          :label="t('battle.disableRandomEncounter')"
+          @change="onDisableRandomEncounterChange"
+        >
+        </v-checkbox>
+        <v-checkbox
+          v-model="oneHitKill"
+          hide-details
+          density="compact"
+          class="mt-0"
+          :label="t('battle.oneHitKill')"
+          @change="onOneHitKillChange"
+        >
+        </v-checkbox>
+      </div>
       <div class="cheat-action-grid mt-1">
         <v-btn
           color="primary"

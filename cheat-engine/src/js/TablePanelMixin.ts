@@ -5,13 +5,21 @@
 // 面板只需要：
 //   - 提供 `filteredTableItems`（或自己覆盖 `totalCount`）；
 //   - 用 `panelStateExtraKeys` 声明除 search / pagination 外要记住的字段。
+import { autoPageSizeMixin } from "./AutoPageSizeMixin.js";
 import {
+  AUTO_ITEMS_PER_PAGE,
   getItemsPerPageOptions,
   getPageCount,
   normalizeItemsPerPage,
   paginationWatcherMixin,
 } from "./PaginationHelper.js";
 import { panelStateMixin } from "./PanelState.js";
+import { resolveItemsPerPage } from "./AutoPageSize.js";
+
+// panel-state.json 里分页配置的版本号。
+// 1（旧版）没有这个字段，且默认页大小是 5；升级后把「5」迁移成「自动」，
+// 用户显式选过 10 / 20 / 全部等其它值则保持不变。
+const PAGINATION_STATE_VERSION = 2;
 
 interface TablePanelContext {
   search: string;
@@ -19,6 +27,10 @@ interface TablePanelContext {
   panelStateExtraKeys: string[];
   // false：不提供「全部」页大小，避免大表格一次渲染上千行。
   allItemsPerPageOption?: boolean;
+  // false：不提供「自动」页大小（例如全局变量面板）。
+  autoPageSizeEnabled?: boolean;
+  autoItemsPerPage: number;
+  resolvedItemsPerPage: number;
   filteredTableItems?: any[];
   totalCount: number;
   pageCount: number;
@@ -29,23 +41,38 @@ interface TablePanelContext {
 }
 
 export const tablePanelMixin = {
-  mixins: [panelStateMixin, paginationWatcherMixin],
+  mixins: [panelStateMixin, paginationWatcherMixin, autoPageSizeMixin],
 
   data() {
     return {
       search: "",
-      pagination: { page: 1, itemsPerPage: 5 },
+      pagination: { page: 1, itemsPerPage: AUTO_ITEMS_PER_PAGE },
       // 大表格在面板 data() 里覆盖成 false，去掉「全部」页大小。
       allItemsPerPageOption: true,
+      // 布局特殊、自己管理高度的面板覆盖成 false。
+      autoPageSizeEnabled: true,
       // 除 search / pagination 之外，还需要写进 panel-state.json 的字段名
       panelStateExtraKeys: [],
     };
   },
 
   computed: {
-    // 每次语言变化后重新生成，「全部」选项不会停留在旧语言。
-    itemsPerPageOptions(): Array<number | { title: string; value: number }> {
-      return getItemsPerPageOptions(this.allItemsPerPageOption !== false);
+    // 每次语言变化后重新生成，「全部」/「自动」选项不会停留在旧语言。
+    itemsPerPageOptions(
+      this: TablePanelContext,
+    ): Array<number | { title: string; value: number }> {
+      return getItemsPerPageOptions(
+        this.allItemsPerPageOption !== false,
+        this.autoPageSizeEnabled !== false,
+      );
+    },
+
+    // 「自动」由面板高度实时算出；其它值（含 -1 = 全部）原样使用。
+    resolvedItemsPerPage(this: TablePanelContext): number {
+      return resolveItemsPerPage(
+        this.pagination.itemsPerPage,
+        this.autoItemsPerPage,
+      );
     },
 
     // 默认取 filteredTableItems 的长度；过滤结果叫别的名字的面板
@@ -57,7 +84,9 @@ export const tablePanelMixin = {
     },
 
     pageCount(this: TablePanelContext): number {
-      return getPageCount(this.totalCount, this.pagination.itemsPerPage);
+      const perPage = this.resolvedItemsPerPage ?? this.pagination.itemsPerPage;
+
+      return getPageCount(this.totalCount, perPage);
     },
   },
 
@@ -70,6 +99,7 @@ export const tablePanelMixin = {
       const snapshot = {
         search: this.search,
         pagination: this.pagination,
+        paginationVersion: PAGINATION_STATE_VERSION,
       };
 
       for (const key of this.panelStateExtraKeys) {
@@ -96,8 +126,20 @@ export const tablePanelMixin = {
         // 该选项的大表格里回退到 20，正常表格回退到 5。
         const rawPerPage = Number(this.pagination.itemsPerPage);
         const perPage = normalizeItemsPerPage(rawPerPage);
+        // 旧版默认页大小是 5；升级到「自动」后，未改动过的状态迁移成自动。
+        const legacyDefaultPageSize =
+          Number(state.paginationVersion) !== PAGINATION_STATE_VERSION &&
+          rawPerPage === 5 &&
+          this.autoPageSizeEnabled !== false;
 
-        if (rawPerPage === -1 && this.allItemsPerPageOption !== false) {
+        if (legacyDefaultPageSize) {
+          this.pagination.itemsPerPage = AUTO_ITEMS_PER_PAGE;
+        } else if (
+          rawPerPage === AUTO_ITEMS_PER_PAGE &&
+          this.autoPageSizeEnabled !== false
+        ) {
+          this.pagination.itemsPerPage = AUTO_ITEMS_PER_PAGE;
+        } else if (rawPerPage === -1 && this.allItemsPerPageOption !== false) {
           this.pagination.itemsPerPage = -1;
         } else if (perPage <= 0) {
           this.pagination.itemsPerPage =

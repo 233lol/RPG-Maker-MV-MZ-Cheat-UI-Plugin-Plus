@@ -40,7 +40,7 @@
           :headers="skillHeaders"
           :items="getFilteredSkills(actor)"
           v-model:page="actor.pagination.page"
-          v-model:items-per-page="actor.pagination.itemsPerPage"
+          :items-per-page="resolvedItemsPerPageFor(actor)"
           :items-per-page-options="itemsPerPageOptions"
           :no-data-text="t('skill.noMatch')"
         >
@@ -97,6 +97,7 @@
             <pagination-footer
               v-model:page="actor.pagination.page"
               v-model:items-per-page="actor.pagination.itemsPerPage"
+              :auto-items-per-page="autoItemsPerPage"
               :total="totalCountFor(actor)"
               :page-count="pageCountFor(actor)"
               :items-per-page-options="itemsPerPageOptions"
@@ -208,9 +209,12 @@ import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import {
+  AUTO_ITEMS_PER_PAGE,
   getItemsPerPageOptions,
   getPageCount,
 } from "../js/PaginationHelper.js";
+import { autoPageSizeMixin } from "../js/AutoPageSizeMixin.js";
+import { resolveItemsPerPage } from "../js/AutoPageSize.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { panelStateMixin } from "../js/PanelState.js";
@@ -246,7 +250,7 @@ function gameWindow() {
 export default defineComponent({
   name: "SkillSettingPanel",
 
-  mixins: [gameDataWatcherMixin, panelStateMixin],
+  mixins: [gameDataWatcherMixin, panelStateMixin, autoPageSizeMixin],
 
   components: {
     PaginationFooter,
@@ -347,6 +351,7 @@ export default defineComponent({
     getPanelStateSnapshot() {
       return {
         selectedTab: this.selectedTab,
+        paginationVersion: 2,
         actors: this.actors.map((actor) => ({
           id: actor.id,
           skillFilter: actor.skillFilter,
@@ -359,6 +364,8 @@ export default defineComponent({
     applyPanelState(state: any) {
       this.selectedTab = state.selectedTab;
 
+      // 旧版默认页大小是 5；升级后把未改动过的 5 迁移成「自动」。
+      const legacyDefaultPageSize = Number(state.paginationVersion) !== 2;
       const savedById = new Map<any, any>(
         (state.actors || []).map((entry: any) => [entry.id, entry]),
       );
@@ -382,6 +389,13 @@ export default defineComponent({
 
         if (saved.pagination && typeof saved.pagination === "object") {
           actor.pagination = { ...actor.pagination, ...saved.pagination };
+
+          if (
+            legacyDefaultPageSize &&
+            Number(actor.pagination.itemsPerPage) === 5
+          ) {
+            actor.pagination.itemsPerPage = AUTO_ITEMS_PER_PAGE;
+          }
         }
       }
     },
@@ -410,7 +424,7 @@ export default defineComponent({
         skillFilter: "all",
         skillSearch: "",
         learnedSkillIds: learnedSkillIds,
-        pagination: { page: 1, itemsPerPage: 5 },
+        pagination: { page: 1, itemsPerPage: AUTO_ITEMS_PER_PAGE },
       };
     },
 
@@ -538,7 +552,19 @@ export default defineComponent({
     pageCountFor(actor: any) {
       return getPageCount(
         this.totalCountFor(actor),
+        this.resolvedItemsPerPageFor(actor),
+      );
+    },
+
+    // 「自动」时用面板测量出的行数，其它值（含 -1 = 全部）原样使用。
+    resolvedItemsPerPageFor(actor: any) {
+      if (!actor || !actor.pagination) {
+        return this.autoItemsPerPage;
+      }
+
+      return resolveItemsPerPage(
         actor.pagination.itemsPerPage,
+        this.autoItemsPerPage,
       );
     },
 

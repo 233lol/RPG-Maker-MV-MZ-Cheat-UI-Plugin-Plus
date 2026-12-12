@@ -8,6 +8,7 @@ import SearchField from "../../cheat-engine/www/cheat/components/SearchField.js"
 import RefreshButton from "../../cheat-engine/www/cheat/components/RefreshButton.js";
 import KeyInputField from "../../cheat-engine/www/cheat/components/KeyInputField.js";
 import LockFilterButton from "../../cheat-engine/www/cheat/components/LockFilterButton.js";
+import FavoriteFilterButton from "../../cheat-engine/www/cheat/components/FavoriteFilterButton.js";
 import PanelErrorBoundary from "../../cheat-engine/www/cheat/components/PanelErrorBoundary.js";
 import PanelHeader from "../../cheat-engine/www/cheat/components/PanelHeader.js";
 import SectionCard from "../../cheat-engine/www/cheat/components/SectionCard.js";
@@ -119,6 +120,32 @@ test("PaginationFooter：分页范围、页数与文案", () => {
     },
   });
   assert.equal(PaginationFooter.computed.rangeText.call(empty), "0-0 / 0");
+
+  // 「自动」用测量出的行数算范围和页数
+  const auto = {
+    total: 100,
+    page: 2,
+    itemsPerPage: -2,
+    autoItemsPerPage: 10,
+    pageCount: null,
+  };
+  Object.defineProperty(auto, "effectiveItemsPerPage", {
+    get() {
+      return PaginationFooter.computed.effectiveItemsPerPage.call(this);
+    },
+  });
+  Object.defineProperty(auto, "bounds", {
+    get() {
+      return PaginationFooter.computed.bounds.call(this);
+    },
+  });
+
+  assert.equal(PaginationFooter.computed.effectiveItemsPerPage.call(auto), 10);
+  assert.deepEqual(
+    PaginationFooter.computed.bounds.call(auto),
+    getPageBounds(100, 2, 10),
+  );
+  assert.equal(PaginationFooter.computed.rangeText.call(auto), "11-20 / 100");
 });
 
 test("PaginationFooter / SearchField / RefreshButton：props 默认值保持可用", () => {
@@ -218,6 +245,60 @@ test("LockFilterButton：图标 / 高亮 / 菜单选择与标题", () => {
   assert.deepEqual(LockFilterButton.emits, ["update:modelValue"]);
   assert.equal(LockFilterButton.props.modelValue.default, "all");
   assert.equal(LockFilterButton.props.size.default, "x-small");
+});
+
+test("FavoriteFilterButton：图标 / 高亮 / 菜单选择与标题", () => {
+  const emitted = [];
+  const panel = {
+    ...FavoriteFilterButton.methods,
+    modelValue: "all",
+    menu: true,
+    $emit(event, value) {
+      emitted.push([event, value]);
+    },
+  };
+
+  assert.equal(FavoriteFilterButton.methods.iconOf("favorite"), "mdi-star");
+  assert.equal(
+    FavoriteFilterButton.methods.iconOf("other"),
+    "mdi-star-outline",
+  );
+
+  assert.equal(
+    FavoriteFilterButton.computed.active.call({ modelValue: "all" }),
+    false,
+  );
+  assert.equal(
+    FavoriteFilterButton.computed.active.call({ modelValue: "favorite" }),
+    true,
+  );
+
+  assert.equal(
+    FavoriteFilterButton.computed.currentTitle.call({ modelValue: "favorite" }),
+    "已收藏",
+  );
+  assert.equal(
+    FavoriteFilterButton.computed.currentTitle.call({ modelValue: "unknown" }),
+    "全部",
+  );
+  assert.equal(
+    FavoriteFilterButton.computed.tooltipText.call({ currentTitle: "已收藏" }),
+    "收藏：已收藏",
+  );
+
+  panel.select("all");
+  assert.deepEqual(emitted, []);
+  assert.equal(panel.menu, false);
+
+  panel.menu = true;
+  panel.select("favorite");
+  assert.deepEqual(emitted, [["update:modelValue", "favorite"]]);
+  assert.equal(panel.menu, false);
+
+  assert.deepEqual(FavoriteFilterButton.data.call({}), { menu: false });
+  assert.deepEqual(FavoriteFilterButton.emits, ["update:modelValue"]);
+  assert.equal(FavoriteFilterButton.props.modelValue.default, "all");
+  assert.equal(FavoriteFilterButton.props.size.default, "x-small");
 });
 
 test("KeyInputField：显示、可删除状态", () => {

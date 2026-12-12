@@ -174,7 +174,7 @@
       :headers="tableHeaders"
       :items="filteredTableItems"
       v-model:page="pagination.page"
-      v-model:items-per-page="pagination.itemsPerPage"
+      :items-per-page="resolvedItemsPerPage"
       :items-per-page-options="itemsPerPageOptions"
       :no-data-text="t('saveBackup.noData')"
     >
@@ -312,6 +312,7 @@
         <pagination-footer
           :page="pagination.page"
           :items-per-page="pagination.itemsPerPage"
+          :auto-items-per-page="autoItemsPerPage"
           :total="totalCount"
           :page-count="pageCount"
           :show-page-size="false"

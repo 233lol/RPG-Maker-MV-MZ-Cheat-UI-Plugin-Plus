@@ -88,7 +88,7 @@
         :headers="tableHeaders"
         :items="filteredTableItems"
         v-model:page="pagination.page"
-        v-model:items-per-page="pagination.itemsPerPage"
+        :items-per-page="resolvedItemsPerPage"
         :items-per-page-options="itemsPerPageOptions"
       >
         <template #item.coord="{ item }">
@@ -173,6 +173,7 @@
           <pagination-footer
             v-model:page="pagination.page"
             v-model:items-per-page="pagination.itemsPerPage"
+            :auto-items-per-page="autoItemsPerPage"
             :total="totalCount"
             :page-count="pageCount"
             :items-per-page-options="itemsPerPageOptions"

@@ -29,6 +29,7 @@
         }}</span>
       </v-tooltip>
       <lock-filter-button v-model="lockFilter"></lock-filter-button>
+      <favorite-filter-button v-model="favoriteFilter"></favorite-filter-button>
     </div>
 
     <div class="cheat-filter-row">
@@ -58,7 +59,7 @@
       :headers="tableHeaders"
       :items="filteredTableItems"
       v-model:page="pagination.page"
-      v-model:items-per-page="pagination.itemsPerPage"
+      :items-per-page="resolvedItemsPerPage"
       :items-per-page-options="itemsPerPageOptions"
     >
       <template #item.value="{ item }">
@@ -128,6 +129,7 @@
         <pagination-footer
           v-model:page="pagination.page"
           v-model:items-per-page="pagination.itemsPerPage"
+          :auto-items-per-page="autoItemsPerPage"
           :total="totalCount"
           :page-count="pageCount"
           :items-per-page-options="itemsPerPageOptions"
@@ -178,12 +180,13 @@
 
 <script lang="ts">
 import LockFilterButton from "../components/LockFilterButton.vue";
+import FavoriteFilterButton from "../components/FavoriteFilterButton.vue";
 import PaginationFooter from "../components/PaginationFooter.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
 import { lockTableMixin } from "../js/LockTableMixin.js";
-import { sortRowsByFavorite } from "../js/FavoriteService.js";
+import { matchesFavoriteFilter } from "../js/FavoriteFilter.js";
 import { isVariablesReady, requireVariablesReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { matchesLockFilter } from "../js/LockFilter.js";
@@ -197,6 +200,7 @@ export default defineComponent({
   mixins: [lockTableMixin, gameDataWatcherMixin],
 
   components: {
+    FavoriteFilterButton,
     LockFilterButton,
     PaginationFooter,
     PanelHeader,
@@ -208,7 +212,12 @@ export default defineComponent({
     return {
       lockKind: "variable",
       valueFilter: "all",
-      panelStateExtraKeys: ["excludeNameless", "lockFilter", "valueFilter"],
+      panelStateExtraKeys: [
+        "excludeNameless",
+        "lockFilter",
+        "favoriteFilter",
+        "valueFilter",
+      ],
       // 变量最多 5000 个，去掉「全部」避免一次渲染全部行。
       allItemsPerPageOption: false,
       jsonDialog: {
@@ -269,33 +278,35 @@ export default defineComponent({
       const search = this.search;
       const hasSearch = String(search ?? "").trim().length > 0;
 
-      return sortRowsByFavorite(
-        this.tableItems.filter((item) => {
-          if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
-            return false;
-          }
+      return this.tableItems.filter((item) => {
+        if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
+          return false;
+        }
 
-          if (this.excludeNameless && !item.name) {
-            return false;
-          }
+        if (!matchesFavoriteFilter(this.favoriteFilter, item.favorite)) {
+          return false;
+        }
 
-          if (!this.matchesValueFilter(item.value)) {
-            return false;
-          }
+        if (this.excludeNameless && !item.name) {
+          return false;
+        }
 
-          if (!hasSearch) {
-            return true;
-          }
+        if (!this.matchesValueFilter(item.value)) {
+          return false;
+        }
 
-          // 复杂变量要 JSON.stringify 才能搜索。没有搜索词时不要为每一行
-          // 都序列化一遍，否则面板一刷新就白白遍历所有对象变量。
-          return matchesKeyword(
-            search,
-            item.name,
-            this.formatValueForSearch(item.value),
-          );
-        }),
-      );
+        if (!hasSearch) {
+          return true;
+        }
+
+        // 复杂变量要 JSON.stringify 才能搜索。没有搜索词时不要为每一行
+        // 都序列化一遍，否则面板一刷新就白白遍历所有对象变量。
+        return matchesKeyword(
+          search,
+          item.name,
+          this.formatValueForSearch(item.value),
+        );
+      });
     },
   },
 

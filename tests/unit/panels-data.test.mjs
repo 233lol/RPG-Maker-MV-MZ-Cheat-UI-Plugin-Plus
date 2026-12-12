@@ -1051,7 +1051,7 @@ test("SkillSettingPanel.extractSkillData / extractActorData：整理技能与角
   assert.equal(data.name, "Mage");
   assert.equal(data.level, 7);
   assert.deepEqual(data.learnedSkillIds, [1, 2]);
-  assert.deepEqual(data.pagination, { page: 1, itemsPerPage: 5 });
+  assert.deepEqual(data.pagination, { page: 1, itemsPerPage: -2 });
 });
 
 test("SkillSettingPanel.getFilteredSkills：只学 / 搜索 / 缓存失效", () => {
@@ -1211,6 +1211,7 @@ test("SkillSettingPanel：面板状态保存 / 恢复每个角色的筛选与分
 
   assert.deepEqual(panel.getPanelStateSnapshot(), {
     selectedTab: 1,
+    paginationVersion: 2,
     actors: [
       {
         id: 1,

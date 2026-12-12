@@ -86,10 +86,15 @@ test("lockTableMixin.data：默认字段与面板状态额外键", () => {
   assert.equal(data.lockKind, "switch");
   assert.equal(data.excludeNameless, true);
   assert.equal(data.lockFilter, "all");
+  assert.equal(data.favoriteFilter, "all");
   assert.deepEqual(data.names, []);
   assert.deepEqual(data.tableItems, []);
   assert.deepEqual(data.persistedLockMap, {});
-  assert.deepEqual(data.panelStateExtraKeys, ["excludeNameless", "lockFilter"]);
+  assert.deepEqual(data.panelStateExtraKeys, [
+    "excludeNameless",
+    "lockFilter",
+    "favoriteFilter",
+  ]);
 });
 
 test("allFilteredLocked：忽略占位项，空列表不算全锁", () => {

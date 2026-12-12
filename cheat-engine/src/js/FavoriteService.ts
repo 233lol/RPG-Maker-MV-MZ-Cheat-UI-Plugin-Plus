@@ -1,7 +1,8 @@
 // 开关 / 变量收藏。
 //
-// 收藏只影响列表排序，不改变游戏数据；持久化到 cheat-settings/favorites.json，
-// 与锁定表分开，避免“收藏”被当成“锁定”写回游戏。
+// 收藏只是列表的过滤条件，不改变游戏数据，也不重排列表；
+// 持久化到 cheat-settings/favorites.json，与锁定表分开，避免“收藏”被当成
+// “锁定”写回游戏。
 import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
 import {
@@ -77,19 +78,6 @@ export function toggleFavoriteKey(
   }
 
   return list;
-}
-
-export function sortRowsByFavorite<T extends { favorite?: boolean }>(
-  rows: readonly T[],
-): T[] {
-  return rows
-    .map((row, index) => ({ row, index }))
-    .sort((a, b) => {
-      const favoriteDelta = Number(!!b.row.favorite) - Number(!!a.row.favorite);
-
-      return favoriteDelta || a.index - b.index;
-    })
-    .map((entry) => entry.row);
 }
 
 export class FavoriteService {

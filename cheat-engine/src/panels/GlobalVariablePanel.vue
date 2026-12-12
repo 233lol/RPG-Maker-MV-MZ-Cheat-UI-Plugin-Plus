@@ -552,6 +552,9 @@ export default defineComponent({
       entries: [] as any[],
       highlightKey: null as any,
 
+      // 全局变量面板用自己的列表高度规则，不参与「每页自动」。
+      autoPageSizeEnabled: false,
+
       // 收藏（完整路径）与「只看收藏」视图
       favoritePaths: [] as any[],
       showFavoritesOnly: false,
@@ -691,7 +694,7 @@ export default defineComponent({
     },
 
     itemsPerPageOptions() {
-      return getItemsPerPageOptions(false);
+      return getItemsPerPageOptions(false, false);
     },
 
     isRoot() {

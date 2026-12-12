@@ -81,24 +81,30 @@ test("paginate：返回当前页切片，All 返回全部", () => {
   assert.deepEqual(paginate(null, 1, 5), []);
 });
 
-test("getItemsPerPageOptions 末项为「全部」", () => {
-  const last = getItemsPerPageOptions().at(-1);
+test("getItemsPerPageOptions 首项为「自动」、末项为「全部」", () => {
+  const options = getItemsPerPageOptions();
+  const last = options.at(-1);
 
+  assert.deepEqual(options[0], { title: "自动", value: -2 });
   assert.equal(last.value, -1);
   assert.equal(last.title, "全部");
-  assert.deepEqual(
-    getItemsPerPageOptions().slice(0, 6),
-    [5, 10, 15, 20, 50, 100],
-  );
+  assert.deepEqual(options.slice(1, 7), [5, 10, 15, 20, 50, 100]);
 });
 
 test("getItemsPerPageOptions(false)：大表格不提供「全部」", () => {
   const options = getItemsPerPageOptions(false);
 
-  assert.deepEqual(options, [5, 10, 15, 20, 50, 100]);
+  assert.deepEqual(options.slice(1), [5, 10, 15, 20, 50, 100]);
   assert.equal(
     options.some((option) => typeof option === "object" && option.value === -1),
     false,
+  );
+});
+
+test("getItemsPerPageOptions(false, false)：全局变量面板不提供自动 / 全部", () => {
+  assert.deepEqual(
+    getItemsPerPageOptions(false, false),
+    [5, 10, 15, 20, 50, 100],
   );
 });
 

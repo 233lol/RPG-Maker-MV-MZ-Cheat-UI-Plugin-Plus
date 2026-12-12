@@ -58,7 +58,7 @@
       v-model:expanded="tableExpanded"
       :items="filteredShortcuts"
       v-model:page="pagination.page"
-      v-model:items-per-page="pagination.itemsPerPage"
+      :items-per-page="resolvedItemsPerPage"
       :items-per-page-options="itemsPerPageOptions"
     >
       <template #item.shortcut="{ item }">
@@ -128,10 +128,11 @@
         <pagination-footer
           v-model:page="pagination.page"
           v-model:items-per-page="pagination.itemsPerPage"
+          :auto-items-per-page="autoItemsPerPage"
           :total="totalCount"
           :page-count="pageCount"
           :items-per-page-options="itemsPerPageOptions"
-          select-width="70px"
+          select-width="84px"
           @jump="jumpToPage"
         >
         </pagination-footer>

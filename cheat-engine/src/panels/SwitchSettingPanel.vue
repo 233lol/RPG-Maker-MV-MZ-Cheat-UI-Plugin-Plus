@@ -46,6 +46,7 @@
         }}</span>
       </v-tooltip>
       <lock-filter-button v-model="lockFilter"></lock-filter-button>
+      <favorite-filter-button v-model="favoriteFilter"></favorite-filter-button>
     </div>
 
     <div class="cheat-filter-row">
@@ -65,7 +66,7 @@
       :headers="tableHeaders"
       :items="filteredTableItems"
       v-model:page="pagination.page"
-      v-model:items-per-page="pagination.itemsPerPage"
+      :items-per-page="resolvedItemsPerPage"
       :items-per-page-options="itemsPerPageOptions"
     >
       <template #item.value="{ item }">
@@ -112,10 +113,11 @@
         <pagination-footer
           v-model:page="pagination.page"
           v-model:items-per-page="pagination.itemsPerPage"
+          :auto-items-per-page="autoItemsPerPage"
           :total="totalCount"
           :page-count="pageCount"
           :items-per-page-options="itemsPerPageOptions"
-          select-width="70px"
+          select-width="84px"
           @jump="jumpToPage"
         >
         </pagination-footer>
@@ -126,12 +128,13 @@
 
 <script lang="ts">
 import LockFilterButton from "../components/LockFilterButton.vue";
+import FavoriteFilterButton from "../components/FavoriteFilterButton.vue";
 import PaginationFooter from "../components/PaginationFooter.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
 import { ConfirmDialog } from "../js/DialogHelper.js";
-import { sortRowsByFavorite } from "../js/FavoriteService.js";
+import { matchesFavoriteFilter } from "../js/FavoriteFilter.js";
 import { lockTableMixin } from "../js/LockTableMixin.js";
 import { isSwitchesReady, requireSwitchesReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -146,6 +149,7 @@ export default defineComponent({
   mixins: [lockTableMixin, gameDataWatcherMixin],
 
   components: {
+    FavoriteFilterButton,
     LockFilterButton,
     PaginationFooter,
     PanelHeader,
@@ -197,14 +201,13 @@ export default defineComponent({
     },
 
     filteredTableItems(): any[] {
-      return sortRowsByFavorite(
-        this.tableItems.filter(
-          (item) =>
-            item.id !== 0 &&
-            !(this.excludeNameless && !item.name) &&
-            matchesLockFilter(this.lockFilter, item.lockEnabled) &&
-            matchesKeyword(this.search, item.name),
-        ),
+      return this.tableItems.filter(
+        (item) =>
+          item.id !== 0 &&
+          !(this.excludeNameless && !item.name) &&
+          matchesLockFilter(this.lockFilter, item.lockEnabled) &&
+          matchesFavoriteFilter(this.favoriteFilter, item.favorite) &&
+          matchesKeyword(this.search, item.name),
       );
     },
 

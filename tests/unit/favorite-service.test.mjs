@@ -5,7 +5,6 @@ import {
   FavoriteService,
   favoriteKey,
   normalizeFavoriteKeys,
-  sortRowsByFavorite,
   toggleFavoriteKey,
 } from "../../cheat-engine/www/cheat/js/FavoriteService.js";
 
@@ -46,21 +45,6 @@ test("toggleFavoriteKey：添加 / 移除且不修改原数组", () => {
   assert.deepEqual(toggleFavoriteKey(original, "switch", 1), []);
   assert.deepEqual(original, ["switch:1"]);
   assert.deepEqual(toggleFavoriteKey(original, "switch", 0), ["switch:1"]);
-});
-
-test("sortRowsByFavorite：收藏置顶且保持组内原顺序", () => {
-  const rows = [
-    { id: 1 },
-    { id: 2, favorite: true },
-    { id: 3 },
-    { id: 4, favorite: true },
-  ];
-
-  assert.deepEqual(
-    sortRowsByFavorite(rows).map((row) => row.id),
-    [2, 4, 1, 3],
-  );
-  assert.deepEqual(sortRowsByFavorite([]), []);
 });
 
 test("FavoriteService：设置 / 查询 / 切换收藏", () => {
