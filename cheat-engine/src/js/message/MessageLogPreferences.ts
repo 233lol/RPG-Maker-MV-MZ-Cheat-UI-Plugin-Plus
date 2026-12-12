@@ -1,4 +1,5 @@
 import { KEY_VALUE_STORAGE } from "../KeyValueStorage.js";
+import { notifySettingsChanged } from "../CrossWindowState.js";
 import { messageTextStyle } from "./MessagePresentation.js";
 
 export const PLUGIN_LOG_FONT = '"Roboto", sans-serif';
@@ -88,6 +89,26 @@ export function readMessageLogPreferences(
   }
 }
 
+// 另一个窗口刚写入时绕过 KeyValueStorage 的模块缓存重新读盘。
+export function readMessageLogPreferencesFresh(): MessageLogPreferences {
+  try {
+    const store: any = KEY_VALUE_STORAGE;
+    const raw =
+      typeof store.getItemFresh === "function"
+        ? store.getItemFresh(MESSAGE_LOG_STORAGE_KEY)
+        : store.getItem(MESSAGE_LOG_STORAGE_KEY);
+
+    if (!raw) {
+      return normalizeMessageLogPreferences(null);
+    }
+
+    return normalizeMessageLogPreferences(JSON.parse(raw));
+  } catch (error: any) {
+    console.warn("[cheat plugin] 重新读取消息记录设置失败", error);
+    return normalizeMessageLogPreferences(null);
+  }
+}
+
 export function writeMessageLogPreferences(
   patch: Partial<MessageLogPreferences> = {},
   store = KEY_VALUE_STORAGE,
@@ -102,6 +123,8 @@ export function writeMessageLogPreferences(
   } catch (error: any) {
     console.warn("[cheat plugin] 保存消息记录设置失败", error);
   }
+
+  notifySettingsChanged("message-log");
 
   return next;
 }

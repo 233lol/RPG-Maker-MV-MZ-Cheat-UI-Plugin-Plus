@@ -3,6 +3,10 @@
 // 只保存类型和 ID，不保存值；值始终从当前游戏读取，避免监视面板和游戏脱节。
 import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
+import {
+  notifySettingsChanged,
+  subscribeSettingsChanged,
+} from "./CrossWindowState.js";
 
 const STORAGE_KEY = "data";
 const MAX_ENTRIES = 100;
@@ -125,12 +129,35 @@ export class WatchService {
     }
   }
 
+  // 另一个窗口刚写入时绕过 KeyValueStorage 的模块缓存。
+  static readStorageFresh(): unknown {
+    try {
+      const raw =
+        typeof this.storage.getItemFresh === "function"
+          ? this.storage.getItemFresh(STORAGE_KEY)
+          : this.storage.getItem(STORAGE_KEY);
+
+      return raw ? JSON.parse(raw) : [];
+    } catch (error: any) {
+      console.warn("[cheat plugin] 重新读取监视列表失败，按空列表处理", error);
+      return [];
+    }
+  }
+
   static writeStorage() {
     try {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(this.entries));
     } catch (error: any) {
       console.warn("[cheat plugin] 写入监视列表失败", error);
     }
+
+    notifySettingsChanged("watch-list");
+  }
+
+  static reload() {
+    this.ensureLoaded();
+    this.entries = normalizeWatchEntries(this.readStorageFresh());
+    return this;
   }
 
   static getEntries(): WatchEntry[] {
@@ -182,3 +209,12 @@ export class WatchService {
 }
 
 WatchService.ensureLoaded();
+
+// 另一个窗口修改监视列表后重新读取，面板下次轮询就能看到新数据。
+subscribeSettingsChanged((kind) => {
+  if (kind !== "watch-list") {
+    return;
+  }
+
+  WatchService.reload();
+});

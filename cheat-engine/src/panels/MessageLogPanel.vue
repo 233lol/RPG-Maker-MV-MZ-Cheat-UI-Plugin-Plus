@@ -225,6 +225,7 @@ import {
   MESSAGE_LOG_RETENTION_MIN,
   messageLogStyle,
   readMessageLogPreferences,
+  readMessageLogPreferencesFresh,
   writeMessageLogPreferences,
 } from "../js/message/MessageLogPreferences.js";
 import {
@@ -235,6 +236,7 @@ import {
   writeMessageLogViewState,
 } from "../js/message/MessageLogScroll.js";
 import { getMessageHistory } from "../js/message/MessageLogRuntime.js";
+import { subscribeSettingsChanged } from "../js/CrossWindowState.js";
 
 interface MessageLogData {
   search: string;
@@ -255,6 +257,7 @@ interface MessageLogPrivate {
   _lastVersion: number | null;
   _lastSearch: string;
   _timer: ReturnType<typeof setInterval> | null;
+  _unsubscribeSettings: (() => void) | null;
 }
 
 export default defineComponent({
@@ -285,6 +288,13 @@ export default defineComponent({
   created() {
     this._lastVersion = null;
     this._lastSearch = "";
+    this._unsubscribeSettings = subscribeSettingsChanged((kind) => {
+      if (kind !== "message-log") {
+        return;
+      }
+
+      this.preferences = readMessageLogPreferencesFresh();
+    });
   },
 
   computed: {
@@ -346,6 +356,11 @@ export default defineComponent({
   beforeUnmount() {
     this.stopPolling();
     this.persistScrollPosition();
+
+    if (this._unsubscribeSettings) {
+      this._unsubscribeSettings();
+      this._unsubscribeSettings = null;
+    }
   },
 
   methods: {

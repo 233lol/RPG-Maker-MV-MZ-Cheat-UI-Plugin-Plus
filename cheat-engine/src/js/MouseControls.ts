@@ -6,6 +6,10 @@ import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
 import { callEngine, registerEngineHandler } from "./EngineBridge.js";
 import { isChildCheatWindow } from "./WindowRole.js";
+import {
+  notifySettingsChanged,
+  subscribeSettingsChanged,
+} from "./CrossWindowState.js";
 
 const STORAGE_KEY = "data";
 
@@ -55,6 +59,28 @@ function writeSetting(): void {
   } catch (error: any) {
     console.warn("[cheat plugin] 保存鼠标控制设置失败", error);
   }
+}
+
+// 另一个窗口改了设置：绕过模块缓存重新读盘，并在游戏窗口里重新应用补丁。
+function reloadSetting(): boolean {
+  loaded = true;
+
+  try {
+    const raw = getStorage().getItemFresh(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+
+    if (parsed && typeof parsed.enabled === "boolean") {
+      enabled = parsed.enabled;
+    }
+  } catch (error: any) {
+    console.warn("[cheat plugin] 重新读取鼠标控制设置失败", error);
+  }
+
+  if (!isChildCheatWindow()) {
+    apply(enabled);
+  }
+
+  return enabled;
 }
 
 function targetWindow(): any {
@@ -312,6 +338,7 @@ export function setMouseControlsEnabled(value: any): boolean {
   }
 
   apply(enabled);
+  notifySettingsChanged("mouse-controls");
   return enabled;
 }
 
@@ -334,6 +361,19 @@ export function stopMouseControls(): void {
   apply(false);
   enabled = false;
 }
+
+// 另一个窗口切换后，本窗口的 UI / 补丁也要跟着更新。
+subscribeSettingsChanged((kind) => {
+  if (kind !== "mouse-controls") {
+    return;
+  }
+
+  try {
+    reloadSetting();
+  } catch (error: any) {
+    console.warn("[cheat plugin] 同步鼠标控制设置失败", error);
+  }
+});
 
 // 游戏窗口里的实际开关；子窗口通过 EngineBridge 调到这里。
 registerEngineHandler("setMouseControls", (value) => {

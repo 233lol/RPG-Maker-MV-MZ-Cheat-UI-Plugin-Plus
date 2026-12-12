@@ -7,6 +7,10 @@ import { getCheatSettingsPath } from "./SettingsPath.js";
 import { GameSpeedCheat } from "./cheat/game-speed.js";
 import { callEngine, registerEngineHandler } from "./EngineBridge.js";
 import { isChildCheatWindow } from "./WindowRole.js";
+import {
+  notifySettingsChanged,
+  subscribeSettingsChanged,
+} from "./CrossWindowState.js";
 
 const STORAGE_KEY = "data";
 const HOLD_DELAY_MS = 200;
@@ -61,6 +65,33 @@ function writeSetting(): void {
   } catch (error: any) {
     console.warn("[cheat plugin] 保存 Ctrl 加速设置失败", error);
   }
+}
+
+// 另一个窗口改了设置：绕过模块缓存重新读盘，并在游戏窗口里重新挂 / 摘监听。
+function reloadSetting(): boolean {
+  loaded = true;
+
+  try {
+    const raw = getStorage().getItemFresh(STORAGE_KEY);
+    const parsed = raw ? JSON.parse(raw) : null;
+
+    if (parsed && typeof parsed.enabled === "boolean") {
+      enabled = parsed.enabled;
+    }
+  } catch (error: any) {
+    console.warn("[cheat plugin] 重新读取 Ctrl 加速设置失败", error);
+  }
+
+  if (!isChildCheatWindow()) {
+    if (enabled) {
+      attach();
+    } else {
+      restoreBoost();
+      detach();
+    }
+  }
+
+  return enabled;
 }
 
 export function boostRate(rate: number): number {
@@ -224,6 +255,8 @@ export function setHoldSpeedBoostEnabled(value: any): boolean {
     detach();
   }
 
+  notifySettingsChanged("hold-speed-boost");
+
   return enabled;
 }
 
@@ -231,6 +264,19 @@ export function stopHoldSpeedBoost(): void {
   restoreBoost();
   detach();
 }
+
+// 另一个窗口切换后，本窗口的 UI / 监听也要跟着更新。
+subscribeSettingsChanged((kind) => {
+  if (kind !== "hold-speed-boost") {
+    return;
+  }
+
+  try {
+    reloadSetting();
+  } catch (error: any) {
+    console.warn("[cheat plugin] 同步 Ctrl 加速设置失败", error);
+  }
+});
 
 // 游戏窗口里的实际开关；子窗口通过 EngineBridge 调到这里。
 registerEngineHandler("setHoldSpeedBoost", (value) => {

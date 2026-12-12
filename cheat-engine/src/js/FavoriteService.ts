@@ -4,6 +4,10 @@
 // 与锁定表分开，避免“收藏”被当成“锁定”写回游戏。
 import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
+import {
+  notifySettingsChanged,
+  subscribeSettingsChanged,
+} from "./CrossWindowState.js";
 
 const STORAGE_KEY = "data";
 const VALID_KINDS = ["switch", "variable"] as const;
@@ -116,12 +120,35 @@ export class FavoriteService {
     }
   }
 
+  // 另一个窗口刚写入时绕过 KeyValueStorage 的模块缓存。
+  static readStorageFresh(): unknown {
+    try {
+      const raw =
+        typeof this.storage.getItemFresh === "function"
+          ? this.storage.getItemFresh(STORAGE_KEY)
+          : this.storage.getItem(STORAGE_KEY);
+
+      return raw ? JSON.parse(raw) : [];
+    } catch (error: any) {
+      console.warn("[cheat plugin] 重新读取收藏设置失败", error);
+      return [];
+    }
+  }
+
   static writeStorage() {
     try {
       this.storage.setItem(STORAGE_KEY, JSON.stringify(this.keys));
     } catch (error: any) {
       console.warn("[cheat plugin] 写入收藏设置失败", error);
     }
+
+    notifySettingsChanged("favorites");
+  }
+
+  static reload() {
+    this.ensureLoaded();
+    this.keys = normalizeFavoriteKeys(this.readStorageFresh());
+    return this;
   }
 
   static getKeys(): string[] {
@@ -158,3 +185,12 @@ export class FavoriteService {
 }
 
 FavoriteService.ensureLoaded();
+
+// 另一个窗口修改收藏后重新读取；表格面板再据此刷新行上的收藏标记。
+subscribeSettingsChanged((kind) => {
+  if (kind !== "favorites") {
+    return;
+  }
+
+  FavoriteService.reload();
+});

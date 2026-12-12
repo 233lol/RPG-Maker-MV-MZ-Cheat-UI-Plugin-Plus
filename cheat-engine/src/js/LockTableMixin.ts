@@ -92,6 +92,13 @@ export const lockTableMixin = {
     this.initializeVariables();
     // 另一个窗口改了锁定表：同步本面板的锁定开关和锁定值。
     this.__unsubscribeLockSettings = subscribeSettingsChanged((kind) => {
+      if (kind === "favorites") {
+        // 收藏只影响排序；重新取值后 computed 会重新排序。
+        FavoriteService.reload();
+        this.syncFavoriteFlags();
+        return;
+      }
+
       if (kind !== "locks") {
         return;
       }
@@ -289,6 +296,16 @@ export const lockTableMixin = {
       }
 
       item.favorite = FavoriteService.toggle(this.lockKind, item.id);
+    },
+
+    syncFavoriteFlags() {
+      if (!Array.isArray(this.tableItems)) {
+        return;
+      }
+
+      for (const item of this.tableItems) {
+        item.favorite = FavoriteService.has(this.lockKind, item.id);
+      }
     },
 
     toggleAllFilteredLocks() {
