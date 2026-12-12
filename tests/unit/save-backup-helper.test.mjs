@@ -751,6 +751,7 @@ test("SaveBackupCheat.backfillFromSavefileInfo：用存档头补时长 / 存档�
     const meta = SaveBackupCheat.readMeta(snapshot.id);
     assert.equal(meta.playtimeFrames, 3600);
     assert.equal(meta.savefileTime, 1700000000000);
+    assert.equal(meta.backfillChecked, true);
   });
 });
 
@@ -922,13 +923,19 @@ test("SaveBackupCheat.backfillMapFromIndex：跳过已检查 / 字段齐全 / �
     const entries = SaveBackupCheat.readIndex();
     const untouched = complete.id;
 
-    assert.equal(SaveBackupCheat.backfillMapFromIndex(entries), false);
+    assert.equal(SaveBackupCheat.backfillMapFromIndex(entries), true);
     assert.equal(findIndexEntry(checked.id).mapId, 0);
     assert.equal(findIndexEntry(untouched).mapId, 1);
+    assert.ok(
+      Number(
+        entries.find((item) => item.id === missing.id).payloadBackfillFailedAt,
+      ) > 0,
+      "载荷缺失时应记录失败时间",
+    );
   });
 });
 
-test("SaveBackupCheat.backfillMapFromIndex：载荷无法解析时只警告不标记", () => {
+test("SaveBackupCheat.backfillMapFromIndex：载荷无法解析时记录失败而不是永久标记", () => {
   withTempCwd(() => {
     writeSaveFile(1);
     const snapshot = SaveBackupCheat.createSnapshot(1, "manual");
@@ -937,12 +944,19 @@ test("SaveBackupCheat.backfillMapFromIndex：载荷无法解析时只警告不�
     // 覆盖载荷内容为不可解析的文本
     fs.writeFileSync(snapshot.payloadFile, "not-json", "utf8");
 
+    const entries = SaveBackupCheat.readIndex();
     const { result, warnings } = silenceWarn(() =>
-      SaveBackupCheat.backfillMapFromIndex(SaveBackupCheat.readIndex()),
+      SaveBackupCheat.backfillMapFromIndex(entries),
     );
 
-    assert.equal(result, false);
-    assert.equal(findIndexEntry(snapshot.id).payloadBackfillChecked, undefined);
+    assert.equal(result, true);
+    const entry = entries.find((item) => item.id === snapshot.id);
+    assert.equal(entry.payloadBackfillChecked, undefined);
+    assert.ok(Number(entry.payloadBackfillFailedAt) > 0);
+    assert.equal(
+      Number(SaveBackupCheat.readMeta(snapshot.id).payloadBackfillFailedAt) > 0,
+      true,
+    );
     assert.ok(warnings.length > 0);
   });
 });
@@ -1553,9 +1567,12 @@ test("SaveBackupCheat.backfillFromSavefileInfo warns on meta / index write failu
 
 test("SaveBackupCheat.backfillMapFromIndex skips missing payloads and non-object saves", () => {
   withTempCwd(() => {
+    const skipped = [{ id: "missing", slot: 1, mapId: 0 }];
+
+    assert.equal(SaveBackupCheat.backfillMapFromIndex(skipped), true);
+    assert.ok(Number(skipped[0].payloadBackfillFailedAt) > 0);
     assert.equal(
       SaveBackupCheat.backfillMapFromIndex([
-        { id: "missing", slot: 1, mapId: 0 },
         { id: "bad-slot", slot: 0, mapId: 0 },
       ]),
       false,
@@ -1572,7 +1589,8 @@ test("SaveBackupCheat.backfillMapFromIndex skips missing payloads and non-object
     entry.playtimeFrames = 0;
     entry.playtime = "";
 
-    assert.equal(SaveBackupCheat.backfillMapFromIndex([entry]), false);
+    assert.equal(SaveBackupCheat.backfillMapFromIndex([entry]), true);
+    assert.ok(Number(entry.payloadBackfillFailedAt) > 0);
   });
 });
 
@@ -1613,4 +1631,54 @@ test("SaveBackupCheat.touchBackup warns on index failures", () => {
   }
 
   assert.equal(warnings.length, 1);
+});
+
+test("backfillMapFromIndex：解码失败后记录失败时间，24 小时内不再重试", () => {
+  withTempCwd(() => {
+    writeSaveFile(1, saveText(9, 900));
+    const snapshot = SaveBackupCheat.createSnapshot(1, "manual");
+
+    patchIndexEntry(snapshot.id, {
+      mapId: 0,
+      mapName: "",
+      playtimeFrames: undefined,
+      playtime: undefined,
+    });
+
+    const entries = SaveBackupCheat.readIndex();
+    const originalReadPayload = SaveBackupCheat.readPayload;
+    let calls = 0;
+
+    SaveBackupCheat.readPayload = () => {
+      calls++;
+      throw new Error("decode failed");
+    };
+
+    const originalWarn = console.warn;
+    console.warn = () => {};
+
+    try {
+      assert.equal(SaveBackupCheat.backfillMapFromIndex(entries), true);
+      assert.equal(calls, 1);
+
+      const entry = entries.find((item) => item.id === snapshot.id);
+      assert.ok(Number(entry.payloadBackfillFailedAt) > 0);
+      assert.equal(entry.payloadBackfillChecked, undefined);
+
+      const meta = SaveBackupCheat.readMeta(snapshot.id);
+      assert.ok(Number(meta.payloadBackfillFailedAt) > 0);
+
+      // 失败标记在 24 小时内生效：第二次不再读载荷
+      SaveBackupCheat.backfillMapFromIndex(entries);
+      assert.equal(calls, 1);
+
+      // 把失败时间推到 24 小时前，允许重试一次
+      entry.payloadBackfillFailedAt = Date.now() - 25 * 60 * 60 * 1000;
+      SaveBackupCheat.backfillMapFromIndex(entries);
+      assert.equal(calls, 2);
+    } finally {
+      SaveBackupCheat.readPayload = originalReadPayload;
+      console.warn = originalWarn;
+    }
+  });
 });

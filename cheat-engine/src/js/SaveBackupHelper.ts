@@ -570,6 +570,7 @@ export class SaveBackupCheat {
           meta.playtime = entry.playtime;
           meta.savefileTime = entry.savefileTime;
           meta.savefileTimeText = entry.savefileTimeText;
+          meta.backfillChecked = true;
           this.writeMeta(meta);
         }
       } catch (error: any) {
@@ -582,7 +583,7 @@ export class SaveBackupCheat {
 
     // 地图信息存档头里没有，只能从快照自己那份存档数据里读回来。
     // 老快照的载荷是「整个存档的解压结果」，地图名往往就在里面。
-    if (this.backfillMapFromIndex(entries)) {
+    if (this.backfillMapFromIndex(entries, infoCache)) {
       patched++;
     }
 
@@ -601,8 +602,10 @@ export class SaveBackupCheat {
   //
   // 标记用 payloadBackfillChecked（旧版本叫 backfillMapChecked）：
   // 老版本只补过地图、没补过时长，如果沿用旧标记，这些快照的时长会永远补不上。
-  static backfillMapFromIndex(this: any, entries) {
+  static backfillMapFromIndex(this: any, entries, infoCache: any = null) {
     const fs = this.requireFs();
+    const BACKFILL_FAILED_RETRY_MS = 24 * 60 * 60 * 1000;
+    const now = Date.now();
     let anyChanged = false;
 
     for (const entry of entries) {
@@ -610,7 +613,13 @@ export class SaveBackupCheat {
       const needsPlaytime =
         !(Number(entry.playtimeFrames) > 0) && !entry.playtime;
 
-      if ((!needsMap && !needsPlaytime) || entry.payloadBackfillChecked) {
+      if (
+        (!needsMap && !needsPlaytime) ||
+        entry.payloadBackfillChecked ||
+        (Number(entry.payloadBackfillFailedAt) > 0 &&
+          now - Number(entry.payloadBackfillFailedAt) <
+            BACKFILL_FAILED_RETRY_MS)
+      ) {
         continue;
       }
 
@@ -624,6 +633,8 @@ export class SaveBackupCheat {
       // 旧实现要求槽位存档存在且 mtime 比快照新，导致「存档被删、只剩快照」
       // 这种最需要回填元数据的情况永远补不上。
       if (!fs.existsSync(payloadFile)) {
+        this.markPayloadBackfillFailed(entry, now);
+        anyChanged = true;
         continue;
       }
 
@@ -634,6 +645,8 @@ export class SaveBackupCheat {
         const saveObject = this.parseAnySaveData(jsonText);
 
         if (!saveObject || typeof saveObject !== "object") {
+          this.markPayloadBackfillFailed(entry, now);
+          anyChanged = true;
           continue;
         }
 
@@ -666,7 +679,18 @@ export class SaveBackupCheat {
         );
         const entryFrames = Number(entry.playtimeFrames) || 0;
         const entryHasPlaytime = entryFrames > 0 || !!entry.playtime;
-        const headerInfo = this.readSavefileInfo(slot);
+        let headerInfo;
+
+        if (infoCache && infoCache.has(slot)) {
+          headerInfo = infoCache.get(slot);
+        } else {
+          headerInfo = this.readSavefileInfo(slot);
+
+          if (infoCache) {
+            infoCache.set(slot, headerInfo);
+          }
+        }
+
         const headerFrames = headerInfo ? headerInfo.playtimeFrames : 0;
 
         if (
@@ -683,6 +707,7 @@ export class SaveBackupCheat {
         // 成功读出快照内容后，无论有没有补到字段都记上标记：
         // 老快照可能本来就没有地图 / 时长，反复解压整份存档没有意义。
         entry.payloadBackfillChecked = true;
+        delete entry.payloadBackfillFailedAt;
         anyChanged = true;
 
         const meta = this.readMeta(entry.id);
@@ -694,9 +719,13 @@ export class SaveBackupCheat {
             meta.playtime = entry.playtime;
           }
           meta.payloadBackfillChecked = true;
+          delete meta.payloadBackfillFailedAt;
           this.writeMeta(meta);
         }
       } catch (error: any) {
+        // 解码失败时记下时间，24 小时内不再反复解压同一份坏载荷。
+        this.markPayloadBackfillFailed(entry, now);
+        anyChanged = true;
         console.warn(
           "[cheat plugin] 从快照数据回填元数据失败",
           entry.id,
@@ -706,6 +735,21 @@ export class SaveBackupCheat {
     }
 
     return anyChanged;
+  }
+
+  static markPayloadBackfillFailed(this: any, entry, now = Date.now()) {
+    entry.payloadBackfillFailedAt = now;
+
+    try {
+      const meta = this.readMeta(entry.id);
+
+      if (meta) {
+        meta.payloadBackfillFailedAt = now;
+        this.writeMeta(meta);
+      }
+    } catch (error: any) {
+      // 只影响下次是否重试，不影响面板加载
+    }
   }
 
   static getStats(this: any) {
