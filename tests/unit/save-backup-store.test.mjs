@@ -61,6 +61,52 @@ test("ensureBackupDir / writeIndex / readIndex：索引往返", () => {
   });
 });
 
+test("withIndexLock：创建锁文件、可重入，异常时也会释放", () => {
+  withTempCwd(() => {
+    const dir = SaveBackupCheat.ensureBackupDir();
+    const lockFile = path.join(dir, ".index.lock");
+    let nested = false;
+
+    assert.throws(
+      () =>
+        SaveBackupCheat.withIndexLock(() => {
+          assert.equal(fs.existsSync(lockFile), true, "外层应持有锁文件");
+
+          SaveBackupCheat.withIndexLock(() => {
+            nested = true;
+            assert.equal(fs.existsSync(lockFile), true, "重入不应重复加锁");
+          });
+
+          throw new Error("boom");
+        }),
+      /boom/,
+    );
+
+    assert.equal(nested, true);
+    assert.equal(fs.existsSync(lockFile), false, "异常后应释放锁文件");
+  });
+});
+
+test("withIndexLock：过期锁文件会被清理并继续执行", () => {
+  withTempCwd(() => {
+    const dir = SaveBackupCheat.ensureBackupDir();
+    const lockFile = path.join(dir, ".index.lock");
+    const old = Date.now() / 1000 - 60;
+
+    fs.writeFileSync(lockFile, "stale", "utf8");
+    fs.utimesSync(lockFile, old, old);
+
+    let ran = false;
+
+    SaveBackupCheat.withIndexLock(() => {
+      ran = true;
+    });
+
+    assert.equal(ran, true);
+    assert.equal(fs.existsSync(lockFile), false);
+  });
+});
+
 test("readIndex：索引损坏时从 <id>.json 元数据重建", () => {
   withTempCwd(() => {
     SaveBackupCheat.ensureBackupDir();

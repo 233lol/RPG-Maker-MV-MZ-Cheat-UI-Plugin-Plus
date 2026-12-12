@@ -71,6 +71,10 @@ export class SaveBackupTransfer {
 
   // 返回 { added, skipped }；不覆盖已有快照，避免导入把现有记录冲掉
   static importFromJson(this: SaveBackupApi, text) {
+    return this.withIndexLock(() => this.importFromJsonUnlocked(text));
+  }
+
+  static importFromJsonUnlocked(this: SaveBackupApi, text) {
     if (!this.isLocalMode()) {
       throw new Error(WARN_NO_NWJS);
     }

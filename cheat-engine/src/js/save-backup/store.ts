@@ -6,6 +6,26 @@ import { writeJsonAtomic, writeTextAtomic } from "../AtomicFile.js";
 import { getBackupDir, getIndexFile } from "./constants.js";
 import { t } from "../strings.js";
 
+// 索引是 read-modify-write 的共享文件：游戏窗口的自动快照和独立窗口的
+// 手动快照可能同时读同一份 index.json。原子写只保证单次写入不会写坏，
+// 不保证两个上下文不会互相覆盖。这里用同目录锁文件把整个 RMW 序列串起来。
+const INDEX_LOCK_FILE = ".index.lock";
+const INDEX_LOCK_STALE_MS = 10_000;
+const INDEX_LOCK_TIMEOUT_MS = 2_000;
+const INDEX_LOCK_RETRY_MS = 5;
+
+let indexLockDepth = 0;
+
+function sleepSync(ms: number): void {
+  const until = Date.now() + ms;
+
+  // 锁竞争很少发生，临界区只有一次索引读写；这里用很短的空转等待，
+  // 避免引入异步 API 把整个存档流程改成 async。
+  while (Date.now() < until) {
+    // busy wait
+  }
+}
+
 export class SaveBackupStore {
   /* ----------------------------------------------------------- 索引读写 */
 
@@ -182,12 +202,103 @@ export class SaveBackupStore {
     }
   }
 
+  // 在索引锁内执行 task。同一模块实例内可重入：createSnapshot 已经持锁时，
+  // 它内部调用的 pruneAutoBackups / writeIndex 会直接执行，不会重复加锁。
+  // 等待超时后记录警告并继续无锁执行，避免因为一个残留锁文件把存档卡死。
+  static withIndexLock<T>(this: SaveBackupApi, task: () => T): T {
+    if (indexLockDepth > 0) {
+      indexLockDepth++;
+
+      try {
+        return task();
+      } finally {
+        indexLockDepth--;
+      }
+    }
+
+    let fs;
+    let lockFile;
+
+    try {
+      fs = this.requireFs();
+      const path = require("path");
+      const dir = this.ensureBackupDir();
+      lockFile = path.join(dir, INDEX_LOCK_FILE);
+    } catch (error: any) {
+      return task();
+    }
+
+    const started = Date.now();
+    let lockFd: any = null;
+
+    while (lockFd === null) {
+      try {
+        lockFd = fs.openSync(lockFile, "wx");
+        break;
+      } catch (error: any) {
+        // 锁文件残留（进程崩溃 / 断电）：超过 stale 时间就直接清掉。
+        try {
+          if (
+            Date.now() - fs.statSync(lockFile).mtimeMs >
+            INDEX_LOCK_STALE_MS
+          ) {
+            fs.unlinkSync(lockFile);
+            continue;
+          }
+        } catch (statError: any) {
+          // 锁刚好被释放，立即重试
+          continue;
+        }
+
+        if (Date.now() - started >= INDEX_LOCK_TIMEOUT_MS) {
+          console.warn("[cheat plugin] 等待快照索引锁超时，继续无锁写入");
+          break;
+        }
+
+        sleepSync(INDEX_LOCK_RETRY_MS);
+      }
+    }
+
+    indexLockDepth = 1;
+
+    try {
+      if (lockFd !== null) {
+        // 写入 pid / 时间，便于排查是谁留下的锁。
+        try {
+          fs.writeFileSync(lockFd, `${process.pid}:${Date.now()}`);
+        } catch (error: any) {
+          // 写不进锁内容不影响加锁本身
+        }
+      }
+
+      return task();
+    } finally {
+      indexLockDepth = 0;
+
+      if (lockFd !== null) {
+        try {
+          fs.closeSync(lockFd);
+        } catch (error: any) {
+          // ignore
+        }
+
+        try {
+          fs.unlinkSync(lockFile);
+        } catch (error: any) {
+          // ignore
+        }
+      }
+    }
+  }
+
   static writeIndex(this: SaveBackupApi, entries) {
-    this.ensureBackupDir();
+    this.withIndexLock(() => {
+      this.ensureBackupDir();
 
-    const data = Array.isArray(entries) ? entries : [];
+      const data = Array.isArray(entries) ? entries : [];
 
-    writeJsonAtomic(getIndexFile(), data);
+      writeJsonAtomic(getIndexFile(), data);
+    });
   }
 
   static getMetaPath(this: SaveBackupApi, id) {

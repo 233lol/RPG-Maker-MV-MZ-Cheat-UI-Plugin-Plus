@@ -482,6 +482,10 @@ export class SaveBackupCheat {
       return 0;
     }
 
+    return this.withIndexLock(() => this.backfillFromSavefileInfoUnlocked());
+  }
+
+  static backfillFromSavefileInfoUnlocked(this: any) {
     const fs = this.requireFs();
     const entries = this.readIndex();
     const infoCache = new Map();
@@ -745,6 +749,18 @@ export class SaveBackupCheat {
     label = "",
     options: any = {},
   ) {
+    return this.withIndexLock(() =>
+      this.createSnapshotUnlocked(slot, kind, label, options),
+    );
+  }
+
+  static createSnapshotUnlocked(
+    this: any,
+    slot,
+    kind = BACKUP_KIND_MANUAL,
+    label = "",
+    options: any = {},
+  ) {
     slot = Number(slot);
 
     if (!this.isLocalMode()) {
@@ -830,6 +846,10 @@ export class SaveBackupCheat {
   // 每个槽只保留最近 N 份自动快照（N 取自设置），超出部分连磁盘文件一起删。
   // 按槽分别裁剪，手动快照永远不会被自动清理。
   static pruneAutoBackups(this: any, slot) {
+    return this.withIndexLock(() => this.pruneAutoBackupsUnlocked(slot));
+  }
+
+  static pruneAutoBackupsUnlocked(this: any, slot) {
     const keepCount = this.getSettings().autoKeep;
     const all = this.readIndex();
     const autos = all
@@ -874,6 +894,10 @@ export class SaveBackupCheat {
   }
 
   static renameBackup(this: any, id, newLabel) {
+    return this.withIndexLock(() => this.renameBackupUnlocked(id, newLabel));
+  }
+
+  static renameBackupUnlocked(this: any, id, newLabel) {
     const label = String(newLabel || "")
       .trim()
       .slice(0, MAX_NAME_LENGTH);
@@ -902,6 +926,10 @@ export class SaveBackupCheat {
   }
 
   static deleteBackup(this: any, id) {
+    return this.withIndexLock(() => this.deleteBackupUnlocked(id));
+  }
+
+  static deleteBackupUnlocked(this: any, id) {
     if (!this.isLocalMode()) {
       throw new Error(WARN_NO_NWJS);
     }
@@ -918,6 +946,10 @@ export class SaveBackupCheat {
   }
 
   static clearBackups(this: any, kind = null) {
+    return this.withIndexLock(() => this.clearBackupsUnlocked(kind));
+  }
+
+  static clearBackupsUnlocked(this: any, kind = null) {
     if (!this.isLocalMode()) {
       throw new Error(WARN_NO_NWJS);
     }
@@ -1181,6 +1213,10 @@ export class SaveBackupCheat {
   }
 
   static touchBackup(this: any, id) {
+    return this.withIndexLock(() => this.touchBackupUnlocked(id));
+  }
+
+  static touchBackupUnlocked(this: any, id) {
     try {
       const entries = this.readIndex();
       const entry = entries.find((item) => item.id === id);
