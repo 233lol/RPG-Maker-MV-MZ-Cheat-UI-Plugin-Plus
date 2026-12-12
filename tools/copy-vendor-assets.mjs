@@ -98,6 +98,7 @@ const MDI_ICON_RULE =
 let mdiTotal = 0;
 let mdiKept = 0;
 const mdiCodePoints = new Set();
+const knownMdi = new Set();
 {
   let out = "";
   let cursor = 0;
@@ -105,6 +106,7 @@ const mdiCodePoints = new Set();
   for (const m of mdiCss.matchAll(MDI_ICON_RULE)) {
     out += mdiCss.slice(cursor, m.index);
     mdiTotal++;
+    knownMdi.add(m[1]);
     if (usedMdi.has(m[1])) {
       out += m[0];
       mdiKept++;
@@ -118,6 +120,20 @@ const mdiCodePoints = new Set();
 
   out += mdiCss.slice(cursor);
   mdiCss = out;
+}
+
+// 源码里写了字体包中不存在的图标时，构建仍然会成功，但运行时只会显示
+// 空白方框。这里显式告警，避免再出现 mdi-chart-radar 这种拼写。
+const MDI_TOOL_CLASS_RE =
+  /^mdi-(?:18px|24px|36px|48px|dark|light|spin|pulse|set|rotate-|flip-)/;
+const unknownMdi = [...usedMdi]
+  .filter((name) => !knownMdi.has(name) && !MDI_TOOL_CLASS_RE.test(name))
+  .sort();
+
+if (unknownMdi.length > 0) {
+  console.warn(
+    `WARNING: 以下 mdi 图标在 @mdi/font 中不存在，运行时会是空白：${unknownMdi.join(", ")}`,
+  );
 }
 
 // Strip non-woff2 font formats, keep only woff2

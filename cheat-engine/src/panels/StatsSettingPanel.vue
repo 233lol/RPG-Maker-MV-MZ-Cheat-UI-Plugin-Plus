@@ -143,7 +143,7 @@
               </v-row>
             </section-card>
 
-            <section-card :title="t('stats.params')" icon="mdi-chart-radar">
+            <section-card :title="t('stats.params')" icon="mdi-radar">
               <v-row dense>
                 <v-col
                   v-for="(_, paramIdx) in actor.param.length"

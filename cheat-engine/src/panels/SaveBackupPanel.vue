@@ -5,7 +5,7 @@
 
     <section-card
       :title="t('saveBackup.current')"
-      icon="mdi-content-save-clock-outline"
+      icon="mdi-content-save-outline"
     >
       <!-- 第 1 行：当前存档 + 计数 + 刷新 -->
       <div class="d-flex align-center">
