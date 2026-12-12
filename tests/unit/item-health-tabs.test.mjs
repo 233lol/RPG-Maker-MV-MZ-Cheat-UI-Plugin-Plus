@@ -259,7 +259,7 @@ test("ItemTableTab.tableHeaders：价格 / 效果 / 参数列可独立开关", (
 
   assert.deepEqual(
     panel.tableHeaders.map((header) => header.key),
-    ["name", "desc", "amount", "lock"],
+    ["name", "desc", "amount", "watch", "lock"],
   );
 
   panel.showPrice = true;
@@ -268,7 +268,7 @@ test("ItemTableTab.tableHeaders：价格 / 效果 / 参数列可独立开关", (
 
   assert.deepEqual(
     panel.tableHeaders.map((header) => header.key),
-    ["name", "desc", "price", "effects", "params", "amount", "lock"],
+    ["name", "desc", "price", "effects", "params", "amount", "watch", "lock"],
   );
 });
 
@@ -279,7 +279,7 @@ test("ItemTableTab.initializeVariables：队伍未就绪时只准备表头", () 
 
   assert.deepEqual(
     panel.tableHeaders.map((header) => header.key),
-    ["name", "amount", "lock"],
+    ["name", "amount", "watch", "lock"],
   );
   assert.deepEqual(panel.tableItems, []);
 });
@@ -313,7 +313,7 @@ test("ItemTableTab.initializeVariables：过滤空条目并同步持有数量", 
   // 每次刷新都追加 amount 表头，不应该重复
   assert.deepEqual(
     panel.tableHeaders.map((header) => header.key),
-    ["name", "amount", "lock"],
+    ["name", "amount", "watch", "lock"],
   );
 });
 

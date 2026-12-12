@@ -73,7 +73,7 @@ test("WatcherOverlay.data / computed / props", () => {
 
   assert.deepEqual(
     WatcherOverlay.computed.overlayStyle.call({ settings: { opacity: 0.5 } }),
-    { opacity: "0.5" },
+    { opacity: "0.5", left: "8px", top: "8px" },
   );
   assert.equal(WatcherOverlay.props.hideWhileModal.default, false);
 });
@@ -151,7 +151,7 @@ test("WatcherOverlay.refresh：关闭时清空，开启时读取监视行并去�
   const firstRows = panel.rows;
   assert.equal(
     panel.lastSnapshot,
-    `switch:1=${t("watch.on")}\u0000variable:1=42`,
+    `switch:1=Switch A=${t("watch.on")}\u0000variable:1=Variable A=42`,
   );
 
   // 值没变时复用同一个数组，避免整段重渲染
@@ -183,7 +183,7 @@ test("WatcherOverlay 生命周期：created 订阅设置，activated / beforeUnm
   WatcherOverlay.mounted.call(panel);
   WatcherOverlay.activated.call(panel);
   assert.equal(panel.started, 2);
-  assert.equal(panel.refreshed, 2);
+  assert.equal(panel.refreshed, 3);
 
   WatcherOverlay.deactivated.call(panel);
   assert.equal(panel.stopped, 1);

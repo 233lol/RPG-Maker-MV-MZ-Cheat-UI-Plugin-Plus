@@ -114,7 +114,12 @@
         >
       </div>
       <div v-if="party && party.length > 0" class="mt-2">
-        <health-setting-tab :items="party" @change="onDetailChange">
+        <health-setting-tab
+          :items="party"
+          :focus-actor-id="initialActorId"
+          :focus-stat="initialStat"
+          @change="onDetailChange"
+        >
         </health-setting-tab>
       </div>
     </section-card>
@@ -207,6 +212,17 @@ export default defineComponent({
     RefreshButton,
     PanelHeader,
     SectionCard,
+  },
+
+  props: {
+    initialActorId: {
+      type: Number,
+      default: 0,
+    },
+    initialStat: {
+      type: String,
+      default: "",
+    },
   },
 
   data() {

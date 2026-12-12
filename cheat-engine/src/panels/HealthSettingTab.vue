@@ -12,7 +12,11 @@
         <span class="text-body-small">{{ item.name }}</span>
       </template>
       <template #item.hp="{ item }">
-        <div class="d-flex align-center" style="gap: 2px; white-space: nowrap">
+        <div
+          class="d-flex align-center"
+          style="gap: 2px; white-space: nowrap"
+          :class="{ 'cheat-watch-highlight': isFocused(item, 'hp') }"
+        >
           <v-text-field
             class="inline-field"
             style="width: 70px; flex: none"
@@ -26,10 +30,19 @@
           <span class="text-body-small" style="flex: none"
             >/ {{ item.hp.mhp }}</span
           >
+          <watch-toggle-button
+            v-if="item.actorId"
+            :watched="isActorStatWatched(item.actorId, 'hp')"
+            @toggle="toggleActorStat(item.actorId, 'hp')"
+          />
         </div>
       </template>
       <template #item.mp="{ item }">
-        <div class="d-flex align-center" style="gap: 2px; white-space: nowrap">
+        <div
+          class="d-flex align-center"
+          style="gap: 2px; white-space: nowrap"
+          :class="{ 'cheat-watch-highlight': isFocused(item, 'mp') }"
+        >
           <v-text-field
             class="inline-field"
             style="width: 70px; flex: none"
@@ -43,10 +56,19 @@
           <span class="text-body-small" style="flex: none"
             >/ {{ item.mp.mmp }}</span
           >
+          <watch-toggle-button
+            v-if="item.actorId"
+            :watched="isActorStatWatched(item.actorId, 'mp')"
+            @toggle="toggleActorStat(item.actorId, 'mp')"
+          />
         </div>
       </template>
       <template #item.tp="{ item }">
-        <div class="d-flex align-center" style="gap: 2px; white-space: nowrap">
+        <div
+          class="d-flex align-center"
+          style="gap: 2px; white-space: nowrap"
+          :class="{ 'cheat-watch-highlight': isFocused(item, 'tp') }"
+        >
           <v-text-field
             class="inline-field"
             style="width: 70px; flex: none"
@@ -60,6 +82,11 @@
           <span class="text-body-small" style="flex: none"
             >/ {{ item.tp.maxTp }}</span
           >
+          <watch-toggle-button
+            v-if="item.actorId"
+            :watched="isActorStatWatched(item.actorId, 'tp')"
+            @toggle="toggleActorStat(item.actorId, 'tp')"
+          />
         </div>
       </template>
     </v-data-table>
@@ -68,10 +95,16 @@
 
 <script lang="ts">
 import { defineComponent, markRaw } from "../libs/vue.js";
+import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { t } from "../js/strings.js";
+import { watchListMixin } from "../js/WatchListMixin.js";
 
 export default defineComponent({
   name: "HealthSettingTab",
+
+  mixins: [watchListMixin],
+
+  components: { WatchToggleButton },
 
   data() {
     return {
@@ -107,6 +140,14 @@ export default defineComponent({
       type: Array,
       default: () => [],
     },
+    focusActorId: {
+      type: Number,
+      default: 0,
+    },
+    focusStat: {
+      type: String,
+      default: "",
+    },
   },
 
   watch: {
@@ -121,6 +162,10 @@ export default defineComponent({
 
           return {
             _member: markRaw(member),
+            actorId:
+              typeof member.actorId === "function"
+                ? Number(member.actorId()) || 0
+                : Number(member._actorId) || 0,
             name: member.name(),
             hp: {
               hp: Number(member.hp),
@@ -142,6 +187,26 @@ export default defineComponent({
 
   methods: {
     t,
+
+    isFocused(item: any, field: string): boolean {
+      return (
+        item &&
+        Number(item.actorId) === Number(this.focusActorId) &&
+        this.focusStat === field
+      );
+    },
+
+    isActorStatWatched(actorId: number, field: string): boolean {
+      return this.isWatched("actor", actorId, { field });
+    },
+
+    toggleActorStat(actorId: number, field: string) {
+      if (!actorId || !field) {
+        return;
+      }
+
+      this.toggleWatch("actor", actorId, { field });
+    },
 
     onDataChange() {
       if (!Array.isArray(this.editingItems)) return;

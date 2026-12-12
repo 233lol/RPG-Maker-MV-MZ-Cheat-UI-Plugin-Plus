@@ -42,6 +42,42 @@
               >
             </td>
             <td class="text-no-wrap text-right">
+              <v-menu location="bottom">
+                <template #activator="{ props }">
+                  <v-btn
+                    v-bind="props"
+                    icon
+                    size="x-small"
+                    variant="text"
+                    :color="rowWatched(row) ? 'warning' : 'grey'"
+                    :title="t('watch.toggleOn')"
+                    :aria-label="t('watch.toggleOn')"
+                    @click.stop
+                  >
+                    <v-icon size="small">{{
+                      rowWatched(row) ? "mdi-eye" : "mdi-eye-outline"
+                    }}</v-icon>
+                  </v-btn>
+                </template>
+                <v-list density="compact">
+                  <v-list-item
+                    v-for="field in partyWatchFields"
+                    :key="field"
+                    @click.stop="togglePartyWatch(row, field)"
+                  >
+                    <template #prepend>
+                      <v-icon size="small">{{
+                        isActorStatWatched(row.id, field)
+                          ? "mdi-eye"
+                          : "mdi-eye-outline"
+                      }}</v-icon>
+                    </template>
+                    <v-list-item-title>{{
+                      actorFieldLabel(field)
+                    }}</v-list-item-title>
+                  </v-list-item>
+                </v-list>
+              </v-menu>
               <v-btn
                 icon
                 size="x-small"
@@ -144,6 +180,8 @@ import {
   getPartyRows,
   getSwapTargetIndex,
 } from "../js/actor/party.js";
+import { watchListMixin } from "../js/WatchListMixin.js";
+import { actorFieldLabel } from "../js/watch/WatchSources.js";
 import { defineComponent } from "../libs/vue.js";
 
 type PartyRow = ReturnType<typeof getPartyRows>[number];
@@ -152,7 +190,7 @@ type AvailableActor = ReturnType<typeof getAvailableActors>[number];
 export default defineComponent({
   name: "PartyPanel",
 
-  mixins: [gameDataWatcherMixin, panelStateMixin],
+  mixins: [gameDataWatcherMixin, panelStateMixin, watchListMixin],
 
   components: {
     RefreshButton,
@@ -170,6 +208,7 @@ export default defineComponent({
       selectedAddId: null as number | null,
       profileOpen: false,
       profile: null as any,
+      partyWatchFields: ["hp", "mp", "level", "exp"] as string[],
     };
   },
 
@@ -200,6 +239,25 @@ export default defineComponent({
 
   methods: {
     t,
+    actorFieldLabel,
+
+    isActorStatWatched(actorId: number, field: string): boolean {
+      return this.isWatched("actor", actorId, { field });
+    },
+
+    togglePartyWatch(row: PartyRow, field: string) {
+      if (!row || !field) {
+        return;
+      }
+
+      this.toggleWatch("actor", row.id, { field });
+    },
+
+    rowWatched(row: PartyRow): boolean {
+      return this.partyWatchFields.some((field) =>
+        this.isActorStatWatched(row.id, field),
+      );
+    },
 
     getPanelStateSnapshot() {
       return {

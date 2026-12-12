@@ -57,6 +57,13 @@
         :label="t('switch.hideNameless')"
       >
       </v-checkbox>
+      <v-checkbox
+        v-model="watchFilter"
+        density="compact"
+        hide-details
+        :label="t('watch.onlyWatched')"
+      >
+      </v-checkbox>
     </div>
 
     <v-data-table
@@ -69,6 +76,11 @@
       :items-per-page="resolvedItemsPerPage"
       :items-per-page-options="itemsPerPageOptions"
     >
+      <template #item.name="{ item }">
+        <span :class="{ 'cheat-watch-highlight': item.id === highlightId }">{{
+          item.name
+        }}</span>
+      </template>
       <template #item.value="{ item }">
         <v-switch
           v-model="item.value"
@@ -78,6 +90,12 @@
           @change="onItemChange(item)"
         >
         </v-switch>
+      </template>
+      <template #item.watch="{ item }">
+        <watch-toggle-button
+          :watched="isWatched('switch', item.id)"
+          @toggle="toggleWatch('switch', item.id)"
+        />
       </template>
       <template #item.lock="{ item }">
         <v-btn
@@ -133,6 +151,7 @@ import PaginationFooter from "../components/PaginationFooter.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
+import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { ConfirmDialog } from "../js/DialogHelper.js";
 import { matchesFavoriteFilter } from "../js/FavoriteFilter.js";
 import { lockTableMixin } from "../js/LockTableMixin.js";
@@ -141,12 +160,13 @@ import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { matchesLockFilter } from "../js/LockFilter.js";
 import { matchesKeyword } from "../js/SearchFilter.js";
 import { t } from "../js/strings.js";
+import { watchListMixin } from "../js/WatchListMixin.js";
 import { defineComponent } from "../libs/vue.js";
 
 export default defineComponent({
   name: "SwitchSettingPanel",
 
-  mixins: [lockTableMixin, gameDataWatcherMixin],
+  mixins: [lockTableMixin, gameDataWatcherMixin, watchListMixin],
 
   components: {
     FavoriteFilterButton,
@@ -155,6 +175,14 @@ export default defineComponent({
     PanelHeader,
     RefreshButton,
     SearchField,
+    WatchToggleButton,
+  },
+
+  props: {
+    initialSwitchId: {
+      type: Number,
+      default: 0,
+    },
   },
 
   data() {
@@ -162,7 +190,42 @@ export default defineComponent({
       lockKind: "switch",
       // 开关最多 5000 个，去掉「全部」避免一次渲染全部行。
       allItemsPerPageOption: false,
+      watchFilter: false,
+      highlightId: 0,
+      highlightTimer: null as ReturnType<typeof setTimeout> | null,
+      panelStateExtraKeys: [
+        "excludeNameless",
+        "lockFilter",
+        "favoriteFilter",
+        "watchFilter",
+      ],
     };
+  },
+
+  created() {
+    if (typeof this.focusInitialId === "function") {
+      this.focusInitialId(this.initialSwitchId);
+    }
+  },
+
+  mounted() {
+    if (typeof this.focusInitialId === "function") {
+      this.focusInitialId(this.initialSwitchId);
+    }
+  },
+
+  deactivated() {
+    this.clearHighlight();
+  },
+
+  beforeUnmount() {
+    this.clearHighlight();
+  },
+
+  watch: {
+    initialSwitchId(value: number) {
+      this.focusInitialId(value);
+    },
   },
 
   computed: {
@@ -179,6 +242,12 @@ export default defineComponent({
         {
           title: t("switch.value"),
           key: "value",
+        },
+        {
+          title: "",
+          key: "watch",
+          sortable: false,
+          width: 44,
         },
         {
           title: t("common.favorite"),
@@ -207,6 +276,7 @@ export default defineComponent({
           !(this.excludeNameless && !item.name) &&
           matchesLockFilter(this.lockFilter, item.lockEnabled) &&
           matchesFavoriteFilter(this.favoriteFilter, item.favorite) &&
+          (!this.watchFilter || this.isWatched("switch", item.id)) &&
           matchesKeyword(this.search, item.name),
       );
     },
@@ -251,6 +321,47 @@ export default defineComponent({
 
     normalizeValue(value: any) {
       return !!value;
+    },
+
+    focusInitialId(value?: number) {
+      const id = Number(value ?? this.initialSwitchId);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return;
+      }
+
+      this.search = "";
+      this.watchFilter = false;
+      this.excludeNameless = false;
+      this.$nextTick(() => {
+        const items: any[] = this.filteredTableItems;
+        const index = items.findIndex((item) => item.id === id);
+        const perPage =
+          this.resolvedItemsPerPage || this.pagination.itemsPerPage;
+
+        if (index >= 0 && perPage > 0) {
+          this.pagination.page = Math.floor(index / perPage) + 1;
+        }
+
+        this.highlightId = id;
+        this.clearHighlightTimer();
+        this.highlightTimer = setTimeout(() => {
+          this.highlightId = 0;
+          this.highlightTimer = null;
+        }, 2500);
+      });
+    },
+
+    clearHighlightTimer() {
+      if (this.highlightTimer) {
+        clearTimeout(this.highlightTimer);
+        this.highlightTimer = null;
+      }
+    },
+
+    clearHighlight() {
+      this.clearHighlightTimer();
+      this.highlightId = 0;
     },
 
     /* ------------------------------ 面板操作 ------------------------------ */

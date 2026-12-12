@@ -714,6 +714,7 @@ test("PartyPanel.data / computed / created 展开默认值", () => {
     selectedAddId: null,
     profileOpen: false,
     profile: null,
+    partyWatchFields: ["hp", "mp", "level", "exp"],
   });
 
   assert.equal(PartyPanel.computed.panelStateId.call({}), "party");

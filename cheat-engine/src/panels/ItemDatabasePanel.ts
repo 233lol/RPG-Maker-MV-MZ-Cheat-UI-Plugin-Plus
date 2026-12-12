@@ -103,6 +103,13 @@ export function createItemDatabasePanel({
 
     components: { ItemTableTab },
 
+    props: {
+      initialItemId: {
+        type: Number,
+        default: 0,
+      },
+    },
+
     // 三个面板结构完全一致，模板用 render 函数描述，避免工厂再维护字符串模板。
     render(this: any) {
       return h(
@@ -119,6 +126,7 @@ export function createItemDatabasePanel({
               headers: this.headers,
               asTableData: this.convertToTableData,
               searchableAttrs: ["name", "desc"],
+              initialItemId: this.initialItemId,
             }),
         },
       );

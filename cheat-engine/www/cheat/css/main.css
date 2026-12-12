@@ -1309,16 +1309,14 @@ body > .v-overlay__content {
   text-align: center;
 }
 
-/* 游戏内监视浮层：只读，不拦截鼠标，避免挡住在游戏里点选。 */
+/* 游戏内监视浮层：默认点击穿透；开启“允许点击”后拦截鼠标，用于打开监视面板。 */
 .cheat-watcher-overlay {
   position: fixed !important;
-  top: 8px;
-  left: 8px;
   z-index: 99997 !important;
-  width: min(260px, 42vw);
-  max-height: 45vh;
+  width: min(280px, 46vw);
+  max-height: 50vh;
   overflow: hidden;
-  padding: 6px 8px;
+  padding: 4px 6px 6px;
   pointer-events: none;
   border: 1px solid var(--cheat-divider-strong);
   border-radius: var(--cheat-radius-sm);
@@ -1327,19 +1325,66 @@ body > .v-overlay__content {
   box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
 }
 
-.cheat-watcher-overlay__title {
+.cheat-watcher-overlay--interactive {
+  pointer-events: auto;
+}
+
+.cheat-watcher-overlay--collapsed {
+  width: auto;
+  max-width: min(280px, 46vw);
+}
+
+.cheat-watcher-overlay__bar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
   margin-bottom: 3px;
+  padding: 1px 2px;
+  pointer-events: auto;
+  cursor: move;
+  user-select: none;
+}
+
+.cheat-watcher-overlay__title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 11px;
   font-weight: 700;
   opacity: 0.75;
+}
+
+.cheat-watcher-overlay__rows {
+  max-height: calc(50vh - 40px);
+  overflow-y: auto;
 }
 
 .cheat-watcher-overlay__row {
   display: flex;
   gap: 8px;
   align-items: center;
+  width: 100%;
+  padding: 1px 2px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
   font-size: 12px;
   line-height: 1.45;
+  text-align: left;
+  pointer-events: none;
+}
+
+.cheat-watcher-overlay--interactive .cheat-watcher-overlay__row {
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.cheat-watcher-overlay--interactive .cheat-watcher-overlay__row:hover {
+  background: rgba(255, 255, 255, 0.08);
 }
 
 .cheat-watcher-overlay__name {
@@ -1358,6 +1403,32 @@ body > .v-overlay__content {
   text-overflow: ellipsis;
   white-space: nowrap;
   font-weight: 700;
+}
+
+.watch-name-cell {
+  min-width: 160px;
+}
+
+.cheat-watch-highlight {
+  padding: 0 4px;
+  border-radius: 3px;
+  animation: cheat-watch-highlight 2.4s ease-out;
+}
+
+.cheat-watch-changed {
+  color: #ffb74d !important;
+  font-weight: 700;
+}
+
+@keyframes cheat-watch-highlight {
+  0%,
+  20% {
+    background: rgba(255, 193, 7, 0.35);
+  }
+
+  100% {
+    background: transparent;
+  }
 }
 
 /* ============================================================================

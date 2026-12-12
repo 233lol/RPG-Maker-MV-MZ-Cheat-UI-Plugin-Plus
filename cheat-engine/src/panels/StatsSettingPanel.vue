@@ -121,24 +121,48 @@
             >
               <v-row dense>
                 <v-col cols="12" sm="6">
-                  <v-text-field
-                    :label="t('stats.level')"
-                    v-model="actor.level"
-                    hide-details
-                    @change="onLevelChange(actor)"
-                    @focus="$event.target.select()"
-                    @keydown.stop
-                  ></v-text-field>
+                  <div
+                    class="d-flex align-center ga-1"
+                    :class="{
+                      'cheat-watch-highlight': highlightStat === 'level',
+                    }"
+                  >
+                    <v-text-field
+                      :label="t('stats.level')"
+                      v-model="actor.level"
+                      hide-details
+                      class="flex-grow-1"
+                      @change="onLevelChange(actor)"
+                      @focus="$event.target.select()"
+                      @keydown.stop
+                    ></v-text-field>
+                    <watch-toggle-button
+                      :watched="isActorStatWatched(actor.id, 'level')"
+                      @toggle="toggleActorStat(actor.id, 'level')"
+                    />
+                  </div>
                 </v-col>
                 <v-col cols="12" sm="6">
-                  <v-text-field
-                    :label="t('stats.exp')"
-                    v-model="actor.exp"
-                    hide-details
-                    @change="onExpChange(actor)"
-                    @focus="$event.target.select()"
-                    @keydown.stop
-                  ></v-text-field>
+                  <div
+                    class="d-flex align-center ga-1"
+                    :class="{
+                      'cheat-watch-highlight': highlightStat === 'exp',
+                    }"
+                  >
+                    <v-text-field
+                      :label="t('stats.exp')"
+                      v-model="actor.exp"
+                      hide-details
+                      class="flex-grow-1"
+                      @change="onExpChange(actor)"
+                      @focus="$event.target.select()"
+                      @keydown.stop
+                    ></v-text-field>
+                    <watch-toggle-button
+                      :watched="isActorStatWatched(actor.id, 'exp')"
+                      @toggle="toggleActorStat(actor.id, 'exp')"
+                    />
+                  </div>
                 </v-col>
               </v-row>
             </section-card>
@@ -151,15 +175,30 @@
                   cols="12"
                   sm="6"
                 >
-                  <v-text-field
-                    :label="paramNames[paramIdx]"
-                    v-model="actor.param[paramIdx]"
-                    hide-details
-                    class="mt-1"
-                    @change="onParamChange(actor, paramIdx)"
-                    @focus="$event.target.select()"
-                    @keydown.stop
-                  ></v-text-field>
+                  <div
+                    class="d-flex align-center ga-1 mt-1"
+                    :class="{
+                      'cheat-watch-highlight':
+                        highlightStat === paramField(paramIdx),
+                    }"
+                  >
+                    <v-text-field
+                      :label="paramNames[paramIdx]"
+                      v-model="actor.param[paramIdx]"
+                      hide-details
+                      class="flex-grow-1"
+                      @change="onParamChange(actor, paramIdx)"
+                      @focus="$event.target.select()"
+                      @keydown.stop
+                    ></v-text-field>
+                    <watch-toggle-button
+                      v-if="paramField(paramIdx)"
+                      :watched="
+                        isActorStatWatched(actor.id, paramField(paramIdx))
+                      "
+                      @toggle="toggleActorStat(actor.id, paramField(paramIdx))"
+                    />
+                  </div>
                 </v-col>
               </v-row>
             </section-card>
@@ -292,12 +331,14 @@ import SectionCard from "../components/SectionCard.vue";
 import EmptyHint from "../components/EmptyHint.vue";
 import ActorProfileDialog from "../components/ActorProfileDialog.vue";
 import TcgCardTooltip from "../components/TcgCardTooltip.vue";
+import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { readActorProfile } from "../js/profile/ActorProfile.js";
 import { GeneralCheat } from "../js/CheatHelper.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { LockService } from "../js/LockService.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { panelStateMixin } from "../js/PanelState.js";
+import { watchListMixin } from "../js/WatchListMixin.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
 import { getClassOptions } from "../js/actor/actors.js";
@@ -306,6 +347,16 @@ import { getActiveStates, getAvailableStates } from "../js/actor/states.js";
 import { parseNumberInput } from "../js/Tools.js";
 
 const SUB_TABS = ["attributes", "equipment", "states"];
+const ACTOR_PARAM_FIELDS = [
+  "mhp",
+  "mmp",
+  "atk",
+  "def",
+  "mat",
+  "mdf",
+  "agi",
+  "luk",
+];
 
 type StatsActorRow = {
   _actor: any;
@@ -343,17 +394,22 @@ type StatsSettingData = {
   actors: StatsActorRow[];
   profileOpen: boolean;
   profile: any;
+  highlightStat: string;
 };
 
 export default defineComponent({
   name: "StatsSettingPanel",
 
-  mixins: [gameDataWatcherMixin, panelStateMixin],
+  mixins: [gameDataWatcherMixin, panelStateMixin, watchListMixin],
 
   props: {
     initialActorId: {
       type: Number,
       default: 0,
+    },
+    initialStat: {
+      type: String,
+      default: "",
     },
   },
 
@@ -364,6 +420,7 @@ export default defineComponent({
     EmptyHint,
     ActorProfileDialog,
     TcgCardTooltip,
+    WatchToggleButton,
   },
 
   data(): StatsSettingData {
@@ -375,6 +432,7 @@ export default defineComponent({
       actors: [] as any[],
       profileOpen: false,
       profile: null as any,
+      highlightStat: "",
     };
   },
 
@@ -384,12 +442,25 @@ export default defineComponent({
     if (typeof this.selectActor === "function") {
       this.selectActor(this.initialActorId);
     }
+
+    if (typeof this.focusInitialStat === "function") {
+      this.focusInitialStat(this.initialStat);
+    }
   },
 
   watch: {
     initialActorId(value: number) {
       this.selectActor(value);
     },
+    initialStat(value: string) {
+      this.focusInitialStat(value);
+    },
+  },
+
+  mounted() {
+    if (typeof this.focusInitialStat === "function") {
+      this.focusInitialStat(this.initialStat);
+    }
   },
 
   deactivated() {
@@ -506,6 +577,33 @@ export default defineComponent({
       if (this.actors.some((actor) => actor.id === id)) {
         this.selectedTab = id;
       }
+    },
+
+    paramField(index: unknown): string {
+      return ACTOR_PARAM_FIELDS[Number(index)] || "";
+    },
+
+    isActorStatWatched(actorId: number, field: string): boolean {
+      return this.isWatched("actor", actorId, { field });
+    },
+
+    toggleActorStat(actorId: number, field: string) {
+      if (!field) {
+        return;
+      }
+
+      this.toggleWatch("actor", actorId, { field });
+    },
+
+    focusInitialStat(stat: string) {
+      const field = String(stat || "").trim();
+
+      if (!field) {
+        return;
+      }
+
+      this.selectedSubTab = "attributes";
+      this.highlightStat = field;
     },
 
     openActorProfile() {

@@ -40,6 +40,13 @@
         :label="t('variable.hideNameless')"
       >
       </v-checkbox>
+      <v-checkbox
+        v-model="watchFilter"
+        density="compact"
+        hide-details
+        :label="t('watch.onlyWatched')"
+      >
+      </v-checkbox>
       <v-select
         v-model="valueFilter"
         :items="valueFilterOptions"
@@ -62,6 +69,11 @@
       :items-per-page="resolvedItemsPerPage"
       :items-per-page-options="itemsPerPageOptions"
     >
+      <template #item.name="{ item }">
+        <span :class="{ 'cheat-watch-highlight': item.id === highlightId }">{{
+          item.name
+        }}</span>
+      </template>
       <template #item.value="{ item }">
         <div
           v-if="isComplexValue(item.value)"
@@ -107,6 +119,12 @@
             item.lockEnabled ? "mdi-lock" : "mdi-lock-open-variant"
           }}</v-icon>
         </v-btn>
+      </template>
+      <template #item.watch="{ item }">
+        <watch-toggle-button
+          :watched="isWatched('variable', item.id)"
+          @toggle="toggleWatch('variable', item.id)"
+        />
       </template>
       <template #item.favorite="{ item }">
         <v-btn
@@ -185,6 +203,7 @@ import PaginationFooter from "../components/PaginationFooter.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
+import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { lockTableMixin } from "../js/LockTableMixin.js";
 import { matchesFavoriteFilter } from "../js/FavoriteFilter.js";
 import { isVariablesReady, requireVariablesReady } from "../js/GameState.js";
@@ -193,11 +212,12 @@ import { matchesLockFilter } from "../js/LockFilter.js";
 import { matchesKeyword } from "../js/SearchFilter.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
+import { watchListMixin } from "../js/WatchListMixin.js";
 
 export default defineComponent({
   name: "VariableSettingPanel",
 
-  mixins: [lockTableMixin, gameDataWatcherMixin],
+  mixins: [lockTableMixin, gameDataWatcherMixin, watchListMixin],
 
   components: {
     FavoriteFilterButton,
@@ -206,17 +226,29 @@ export default defineComponent({
     PanelHeader,
     RefreshButton,
     SearchField,
+    WatchToggleButton,
+  },
+
+  props: {
+    initialVariableId: {
+      type: Number,
+      default: 0,
+    },
   },
 
   data() {
     return {
       lockKind: "variable",
       valueFilter: "all",
+      watchFilter: false,
+      highlightId: 0,
+      highlightTimer: null as ReturnType<typeof setTimeout> | null,
       panelStateExtraKeys: [
         "excludeNameless",
         "lockFilter",
         "favoriteFilter",
         "valueFilter",
+        "watchFilter",
       ],
       // 变量最多 5000 个，去掉「全部」避免一次渲染全部行。
       allItemsPerPageOption: false,
@@ -228,6 +260,32 @@ export default defineComponent({
         error: "",
       },
     };
+  },
+
+  created() {
+    if (typeof this.focusInitialId === "function") {
+      this.focusInitialId(this.initialVariableId);
+    }
+  },
+
+  mounted() {
+    if (typeof this.focusInitialId === "function") {
+      this.focusInitialId(this.initialVariableId);
+    }
+  },
+
+  deactivated() {
+    this.clearHighlight();
+  },
+
+  beforeUnmount() {
+    this.clearHighlight();
+  },
+
+  watch: {
+    initialVariableId(value: number) {
+      this.focusInitialId(value);
+    },
   },
 
   computed: {
@@ -244,6 +302,12 @@ export default defineComponent({
         {
           title: t("variable.value"),
           key: "value",
+        },
+        {
+          title: "",
+          key: "watch",
+          sortable: false,
+          width: 44,
         },
         {
           title: t("common.favorite"),
@@ -284,6 +348,10 @@ export default defineComponent({
         }
 
         if (!matchesFavoriteFilter(this.favoriteFilter, item.favorite)) {
+          return false;
+        }
+
+        if (this.watchFilter && !this.isWatched("variable", item.id)) {
           return false;
         }
 
@@ -339,6 +407,47 @@ export default defineComponent({
 
     normalizeValue(value: any) {
       return this.markValueForDisplay(value);
+    },
+
+    focusInitialId(value?: number) {
+      const id = Number(value ?? this.initialVariableId);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return;
+      }
+
+      this.search = "";
+      this.watchFilter = false;
+      this.excludeNameless = false;
+      this.$nextTick(() => {
+        const items: any[] = this.filteredTableItems;
+        const index = items.findIndex((item) => item.id === id);
+        const perPage =
+          this.resolvedItemsPerPage || this.pagination.itemsPerPage;
+
+        if (index >= 0 && perPage > 0) {
+          this.pagination.page = Math.floor(index / perPage) + 1;
+        }
+
+        this.highlightId = id;
+        this.clearHighlightTimer();
+        this.highlightTimer = setTimeout(() => {
+          this.highlightId = 0;
+          this.highlightTimer = null;
+        }, 2500);
+      });
+    },
+
+    clearHighlightTimer() {
+      if (this.highlightTimer) {
+        clearTimeout(this.highlightTimer);
+        this.highlightTimer = null;
+      }
+    },
+
+    clearHighlight() {
+      this.clearHighlightTimer();
+      this.highlightId = 0;
     },
 
     matchesValueFilter(value: any) {

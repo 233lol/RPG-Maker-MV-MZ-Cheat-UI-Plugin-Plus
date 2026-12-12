@@ -288,27 +288,10 @@
                   <span>{{ row.label }}</span>
                   <small>{{ row.source }}</small>
                 </div>
-                <v-btn
-                  icon
-                  size="x-small"
-                  variant="text"
-                  :color="row.watched ? 'warning' : 'grey'"
-                  :title="
-                    row.watched
-                      ? t('eventAnalyzer.unwatch')
-                      : t('eventAnalyzer.watch')
-                  "
-                  :aria-label="
-                    row.watched
-                      ? t('eventAnalyzer.unwatch')
-                      : t('eventAnalyzer.watch')
-                  "
-                  @click.stop="toggleWatch(row)"
-                >
-                  <v-icon size="small">{{
-                    row.watched ? "mdi-eye" : "mdi-eye-outline"
-                  }}</v-icon>
-                </v-btn>
+                <watch-toggle-button
+                  :watched="row.watched"
+                  @toggle="toggleWatch(row)"
+                />
                 <v-checkbox
                   v-if="row.type !== 'variable'"
                   :model-value="!!row.value"
@@ -437,6 +420,8 @@ import { SequenceTracer } from "../js/event-analyzer/SequenceTracer.js";
 import { runEventCommands } from "../js/event-analyzer/EventRunner.js";
 import { readEnemyProfile } from "../js/profile/EnemyProfile.js";
 import { WatchService } from "../js/WatchService.js";
+import { watchListMixin } from "../js/WatchListMixin.js";
+import WatchToggleButton from "../components/WatchToggleButton.vue";
 import {
   battleConditionLines,
   extractReferences,
@@ -559,9 +544,14 @@ type EventAnalyzerData = {
 export default defineComponent({
   name: "EventAnalyzerPanel",
 
-  mixins: [gameDataWatcherMixin],
+  mixins: [gameDataWatcherMixin, watchListMixin],
 
-  components: { PanelHeader, SearchField, EnemyProfileDialog },
+  components: {
+    PanelHeader,
+    SearchField,
+    EnemyProfileDialog,
+    WatchToggleButton,
+  },
 
   data(): EventAnalyzerData {
     return {
@@ -1092,6 +1082,16 @@ export default defineComponent({
       }
 
       row.watched = WatchService.toggle(row.type, row.id);
+
+      if (typeof this.refreshWatchKeys === "function") {
+        this.refreshWatchKeys();
+      }
+    },
+
+    onWatchListChanged() {
+      for (const row of this.referenceRows) {
+        row.watched = this.isWatched(row.type, row.id);
+      }
     },
 
     async preloadAllMaps() {

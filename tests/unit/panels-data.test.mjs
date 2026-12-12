@@ -187,6 +187,7 @@ test("createItemDatabasePanel：render 把状态与表格属性转发给 ItemTab
     items,
     headers,
     convertToTableData,
+    initialItemId: 5,
   };
 
   assert.equal(typeof Panel.data, "function");
@@ -207,6 +208,7 @@ test("createItemDatabasePanel：render 把状态与表格属性转发给 ItemTab
     headers,
     asTableData: convertToTableData,
     searchableAttrs: ["name", "desc"],
+    initialItemId: 5,
   });
 });
 
@@ -1736,7 +1738,7 @@ test("设置类面板 data / created / panelStateId 默认值", () => {
     SwitchSettingPanel.computed.tableHeaders
       .call(switches)
       .map((header) => header.key),
-    ["name", "value", "favorite", "lock"],
+    ["name", "value", "watch", "favorite", "lock"],
   );
   assert.equal(SwitchSettingPanel.computed.panelStateId.call({}), "switches");
   assert.deepEqual(
@@ -1750,7 +1752,7 @@ test("设置类面板 data / created / panelStateId 默认值", () => {
     VariableSettingPanel.computed.tableHeaders
       .call(variables)
       .map((header) => header.key),
-    ["name", "value", "favorite", "lock"],
+    ["name", "value", "watch", "favorite", "lock"],
   );
   assert.deepEqual(variables.jsonDialog, {
     show: false,
@@ -1805,6 +1807,7 @@ test("设置类面板 data / created / panelStateId 默认值", () => {
     actors: [],
     profileOpen: false,
     profile: null,
+    highlightStat: "",
   });
   assert.equal(StatsSettingPanel.computed.panelStateId.call({}), "stats");
 

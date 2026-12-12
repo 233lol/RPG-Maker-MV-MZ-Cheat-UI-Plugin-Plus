@@ -175,6 +175,23 @@
           </v-btn>
         </div>
       </section-card>
+
+      <section-card :title="t('watch.title')" icon="mdi-eye-outline">
+        <div class="d-flex flex-wrap ga-2">
+          <v-chip
+            v-for="field in systemWatchFields"
+            :key="field"
+            :color="isSystemWatched(field) ? 'warning' : undefined"
+            :class="{ 'cheat-watch-highlight': highlightField === field }"
+            @click="toggleSystemWatch(field)"
+          >
+            <v-icon start size="small">{{
+              isSystemWatched(field) ? "mdi-eye" : "mdi-eye-outline"
+            }}</v-icon>
+            {{ systemFieldLabel(field) }}
+          </v-chip>
+        </div>
+      </section-card>
     </template>
   </v-card>
 </template>
@@ -198,17 +215,31 @@ import {
   writeSteps,
 } from "../js/game-system/stats.js";
 import { t } from "../js/strings.js";
+import { watchListMixin } from "../js/WatchListMixin.js";
+import {
+  SYSTEM_WATCH_FIELDS,
+  systemFieldLabel,
+} from "../js/watch/WatchSources.js";
 
 export default defineComponent({
   name: "GameSystemPanel",
 
-  mixins: [gameDataWatcherMixin],
+  mixins: [gameDataWatcherMixin, watchListMixin],
 
   components: { RefreshButton, PanelHeader, SectionCard },
+
+  props: {
+    initialField: {
+      type: String,
+      default: "",
+    },
+  },
 
   data() {
     return {
       ready: false,
+      systemWatchFields: SYSTEM_WATCH_FIELDS.slice(),
+      highlightField: "",
       playtimeSeconds: 0,
       playtimeText: "00:00:00",
       steps: 0,
@@ -229,6 +260,16 @@ export default defineComponent({
 
   created() {
     this.initializeVariables();
+
+    if (typeof this.focusInitialField === "function") {
+      this.focusInitialField(this.initialField);
+    }
+  },
+
+  watch: {
+    initialField(value: string) {
+      this.focusInitialField(value);
+    },
   },
 
   computed: {
@@ -254,6 +295,29 @@ export default defineComponent({
 
   methods: {
     t,
+    systemFieldLabel,
+
+    isSystemWatched(field: string): boolean {
+      return this.isWatched("system", undefined, { field });
+    },
+
+    toggleSystemWatch(field: string) {
+      if (!field) {
+        return;
+      }
+
+      this.toggleWatch("system", undefined, { field });
+    },
+
+    focusInitialField(field: string) {
+      const value = String(field || "").trim();
+
+      if (!value) {
+        return;
+      }
+
+      this.highlightField = value;
+    },
 
     getGameEnv() {
       return {

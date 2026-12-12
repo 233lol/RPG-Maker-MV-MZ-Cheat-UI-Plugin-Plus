@@ -5,6 +5,7 @@
 // 如果只按 #cheat-modal 的矩形判断，这些弹层上的点击会继续传给游戏。
 const CHEAT_UI_SELECTORS = [
   "#cheat-modal",
+  ".cheat-watcher-overlay",
   ".v-overlay",
   ".v-overlay__content",
   ".v-overlay__scrim",

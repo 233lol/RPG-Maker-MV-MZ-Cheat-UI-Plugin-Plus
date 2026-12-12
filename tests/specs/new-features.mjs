@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 
 // 针对真实 MV / MZ 游戏的新功能回归：
-// 便携设置、功能搜索、监视浮层、小地图拖拽、真实行走图 / 保存点图层、
+// 便携设置、功能搜索、监视浮层 / 监视联动、小地图拖拽、真实行走图 / 保存点图层、
 // 地图角色联动，以及敌群主动战斗与增援。
 //
 // 所有会写入设置或改变游戏状态的步骤都在 finally / 测试末尾恢复。
@@ -329,6 +329,97 @@ export function registerNewFeatures({ test, page }) {
     assert.equal(result.changed, true, "开关变化后浮层值没有刷新");
     assert.equal(result.hiddenWhileModal, true, "作弊窗口打开时浮层没有隐藏");
     assert.equal(result.dom, true, "没有渲染出监视浮层 DOM");
+  });
+
+  test("监视联动：开关面板一键监视并跳回来源", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const main = api.main();
+      const switches = $dataSystem.switches || [];
+      let switchId = 0;
+
+      for (let id = 1; id < switches.length; id++) {
+        if (switches[id] && !/^\s*$/.test(switches[id])) {
+          switchId = id;
+          break;
+        }
+      }
+
+      if (!switchId) {
+        throw new Error("测试游戏没有可添加的开关");
+      }
+
+      const switchPanel = await api.openPanel(
+        "switch-setting-panel",
+        "SwitchSettingPanel",
+      );
+      await api.waitFor(() => switchPanel.tableItems.length > 0, 5000, 50);
+      const initiallyWatched = switchPanel.isWatched("switch", switchId);
+
+      try {
+        if (!initiallyWatched) {
+          switchPanel.toggleWatch("switch", switchId);
+        }
+
+        const watched = switchPanel.isWatched("switch", switchId);
+
+        main.openCheatModal("watcher-panel");
+        const watcher = await api.waitFor(
+          () => api.panel("WatcherPanel"),
+          5000,
+          50,
+        );
+
+        if (!watcher) {
+          throw new Error("监视面板没有挂载");
+        }
+
+        const found = await api.waitFor(
+          () =>
+            watcher.rows.some(
+              (row) => row.type === "switch" && row.id === switchId,
+            ),
+          5000,
+          50,
+        );
+        const row = watcher.rows.find(
+          (item) => item.type === "switch" && item.id === switchId,
+        );
+
+        watcher.openSource(row);
+
+        const source = await api.waitFor(
+          () => api.panel("SwitchSettingPanel"),
+          5000,
+          50,
+        );
+        const highlighted = await api.waitFor(
+          () => source && source.highlightId === switchId,
+          3000,
+          50,
+        );
+
+        return {
+          watched,
+          found: !!found,
+          sourcePanel: main.currentComponentName,
+          highlighted: !!highlighted,
+        };
+      } finally {
+        if (!initiallyWatched && switchPanel.isWatched("switch", switchId)) {
+          switchPanel.toggleWatch("switch", switchId);
+        }
+      }
+    });
+
+    assert.equal(result.watched, true, "开关面板没有加入监视");
+    assert.equal(result.found, true, "监视面板没有显示开关");
+    assert.equal(
+      result.sourcePanel,
+      "switch-setting-panel",
+      "没有跳回开关面板",
+    );
+    assert.equal(result.highlighted, true, "来源面板没有高亮目标行");
   });
 
   test("小地图：移动模式、键盘微调、拖拽与重置位置", async () => {

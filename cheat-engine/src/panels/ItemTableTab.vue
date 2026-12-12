@@ -96,7 +96,9 @@
           :record-id="item.id"
           :label="item.name"
         >
-          {{ item.name }}
+          <span :class="{ 'cheat-watch-highlight': item.id === highlightId }">{{
+            item.name
+          }}</span>
         </tcg-card-tooltip>
       </template>
       <template #item.amount="{ item }">
@@ -125,6 +127,12 @@
           }}</v-icon>
         </v-btn>
       </template>
+      <template #item.watch="{ item }">
+        <watch-toggle-button
+          :watched="isWatched(item.kind, item.id)"
+          @toggle="toggleWatch(item.kind, item.id)"
+        />
+      </template>
       <template #bottom>
         <pagination-footer
           v-model:page="pagination.page"
@@ -149,9 +157,11 @@ import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
 import TcgCardTooltip from "../components/TcgCardTooltip.vue";
+import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { defineComponent, markRaw, toRaw } from "../libs/vue.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
+import { watchListMixin } from "../js/WatchListMixin.js";
 import {
   buildItemLocksPayload,
   itemLockKey,
@@ -189,6 +199,8 @@ type ItemTableData = {
   tableItems: any[];
   allItemsPerPageOption: boolean;
   panelStateExtraKeys: string[];
+  highlightId: number;
+  highlightTimer: ReturnType<typeof setTimeout> | null;
   // 由 startLockSync / stopLockSync 在运行时挂到组件实例上，不属于 data。
   __itemLockSyncTimer?: number | null;
   __unsubscribeLockSettings?: (() => void) | null;
@@ -201,7 +213,7 @@ type ItemTableData = {
 export default defineComponent({
   name: "ItemTableTab",
 
-  mixins: [tablePanelMixin, gameDataWatcherMixin],
+  mixins: [tablePanelMixin, gameDataWatcherMixin, watchListMixin],
 
   components: {
     LockFilterButton,
@@ -210,6 +222,7 @@ export default defineComponent({
     RefreshButton,
     SearchField,
     TcgCardTooltip,
+    WatchToggleButton,
   },
 
   data(): ItemTableData {
@@ -222,6 +235,8 @@ export default defineComponent({
       lockFilter: LOCK_FILTER_ALL,
       typeFilter: ITEM_TYPE_ALL,
       tableItems: [] as any[],
+      highlightId: 0,
+      highlightTimer: null as ReturnType<typeof setTimeout> | null,
       // 物品数据库可以有上千条，去掉「全部」避免一次渲染全部行。
       allItemsPerPageOption: false,
       panelStateExtraKeys: [
@@ -264,6 +279,10 @@ export default defineComponent({
       type: Array,
       default: () => [],
     },
+    initialItemId: {
+      type: Number,
+      default: 0,
+    },
   },
 
   watch: {
@@ -273,6 +292,9 @@ export default defineComponent({
         this.initializeVariables();
       },
     },
+    initialItemId(value: number) {
+      this.focusInitialItem(value);
+    },
   },
 
   mounted() {
@@ -280,6 +302,10 @@ export default defineComponent({
     // 面板状态在 mixin 的 mounted 里恢复；这里再校验一次类型筛选是否还存在于
     // 当前数据（例如换了游戏 / 数据被插件改写）。
     this.ensureTypeFilter();
+
+    if (typeof this.focusInitialItem === "function") {
+      this.focusInitialItem(this.initialItemId);
+    }
   },
 
   created() {
@@ -289,12 +315,17 @@ export default defineComponent({
         this.initializeVariables();
       }
     });
+
+    if (typeof this.focusInitialItem === "function") {
+      this.focusInitialItem(this.initialItemId);
+    }
   },
 
   // ItemTableTab 是 keep-alive 面板的子组件，不会收到 activated / deactivated；
   // 父面板 ItemDatabasePanel 会在自己的生命周期里转发 startLockSync / stopLockSync。
   beforeUnmount() {
     this.stopLockSync();
+    this.clearInitialHighlight();
 
     if (this.__unsubscribeLockSettings) {
       this.__unsubscribeLockSettings();
@@ -315,6 +346,12 @@ export default defineComponent({
         {
           title: t("items.amount"),
           key: "amount",
+        },
+        {
+          title: "",
+          key: "watch",
+          sortable: false,
+          width: 44,
         },
         {
           title: t("items.lock"),
@@ -374,6 +411,45 @@ export default defineComponent({
 
   methods: {
     t,
+
+    focusInitialItem(value?: number) {
+      const id = Number(value ?? this.initialItemId);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return;
+      }
+
+      this.search = "";
+      this.onlyOwnedItems = false;
+      this.excludeNameless = false;
+      this.typeFilter = ITEM_TYPE_ALL;
+      this.$nextTick(() => {
+        const items: any[] = this.filteredTableItems;
+        const index = items.findIndex((item) => item.id === id);
+        const perPage =
+          this.resolvedItemsPerPage || this.pagination.itemsPerPage;
+
+        if (index >= 0 && perPage > 0) {
+          this.pagination.page = Math.floor(index / perPage) + 1;
+        }
+
+        this.clearInitialHighlight();
+        this.highlightId = id;
+        this.highlightTimer = setTimeout(() => {
+          this.highlightId = 0;
+          this.highlightTimer = null;
+        }, 2500);
+      });
+    },
+
+    clearInitialHighlight() {
+      if (this.highlightTimer) {
+        clearTimeout(this.highlightTimer);
+        this.highlightTimer = null;
+      }
+
+      this.highlightId = 0;
+    },
 
     // 子组件不会收到 keep-alive 的 activated / deactivated，由
     // ItemDatabasePanel 转发：隐藏时暂停游戏数据订阅，切回时补一次刷新。

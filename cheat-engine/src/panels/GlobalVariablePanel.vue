@@ -267,7 +267,7 @@
             }}</span>
           </template>
         </div>
-        <div class="d-flex align-center justify-end" style="width: 122px">
+        <div class="d-flex align-center justify-end" style="width: 176px">
           <v-btn
             v-if="item.fullPath"
             :title="t('globalVariable.jumpToEntry')"
@@ -331,6 +331,19 @@
           >
             <v-icon size="small">{{
               isEntryFavorite(item) ? "mdi-star" : "mdi-star-outline"
+            }}</v-icon>
+          </v-btn>
+          <v-btn
+            :title="
+              isGlobalWatched(item) ? t('watch.toggleOff') : t('watch.toggleOn')
+            "
+            icon
+            size="x-small"
+            :color="isGlobalWatched(item) ? 'warning' : 'grey'"
+            @click.stop="toggleGlobalWatch(item)"
+          >
+            <v-icon size="small">{{
+              isGlobalWatched(item) ? "mdi-eye" : "mdi-eye-outline"
             }}</v-icon>
           </v-btn>
         </div>
@@ -462,6 +475,8 @@ import { getCheatSettingsPath } from "../js/SettingsPath.js";
 import { getItemsPerPageOptions, paginate } from "../js/PaginationHelper.js";
 import { t } from "../js/strings.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
+import { watchListMixin } from "../js/WatchListMixin.js";
+import { resolveGameWindow } from "../js/WatchService.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import {
   ROOT_FILTERS,
@@ -493,6 +508,11 @@ function nowMs() {
     : 0;
 }
 
+// 独立作弊窗口里 window 是子窗口；全局变量面板始终以游戏窗口为根。
+function globalRoot() {
+  return resolveGameWindow() || (typeof window !== "undefined" ? window : {});
+}
+
 // 轻量耗时统计：在 DevTools Performance 面板里能看到对应的 measure，
 // 用于对比优化前后的点击耗时构成。
 function measureFrom(name, startMs) {
@@ -514,7 +534,7 @@ function measureFrom(name, startMs) {
 export default defineComponent({
   name: "GlobalVariablePanel",
 
-  mixins: [tablePanelMixin],
+  mixins: [tablePanelMixin, watchListMixin],
 
   components: {
     GlobalVariableJsonDialog,
@@ -523,6 +543,13 @@ export default defineComponent({
     PanelHeader,
     RefreshButton,
     SearchField,
+  },
+
+  props: {
+    initialPath: {
+      type: Array,
+      default: () => [],
+    },
   },
 
   data() {
@@ -607,7 +634,7 @@ export default defineComponent({
     this.limitStorage = new KeyValueStorage(
       getCheatSettingsPath("global-search.json"),
     );
-    this.container = markRaw(window);
+    this.container = markRaw(globalRoot());
     // 注意：设置文件读取 / window 扫描 / 构建列表都不在 created 里做，
     // 见 scheduleInitialLoad —— 重活推迟到首帧之后的空闲任务。
   },
@@ -675,6 +702,10 @@ export default defineComponent({
       this.restartAutoRefresh();
     },
 
+    initialPath(value: unknown) {
+      this.focusInitialPath(value);
+    },
+
     refreshIntervalMs() {
       this.restartAutoRefresh();
     },
@@ -733,10 +764,7 @@ export default defineComponent({
     favoriteRows() {
       // 显式依赖 favoritesTick，让自动刷新后的当前值进入重算。
       void this.favoritesTick;
-      return buildFavoriteRows(
-        this.favoritePaths,
-        typeof window !== "undefined" ? window : {},
-      );
+      return buildFavoriteRows(this.favoritePaths, globalRoot());
     },
 
     filteredFavoriteRows() {
@@ -841,6 +869,10 @@ export default defineComponent({
         this.rebuildEntries();
         this.restartAutoRefresh();
 
+        if (typeof this.focusInitialPath === "function") {
+          this.focusInitialPath(this.initialPath);
+        }
+
         // 加载期间用户已经在搜索框输入了内容时补一次深度搜索
         if (this.searchActive) {
           this.scheduleSearch();
@@ -862,7 +894,7 @@ export default defineComponent({
         invalidateRootScanCache();
       }
 
-      this.rootScan = scanRootGlobalsCached(window);
+      this.rootScan = scanRootGlobalsCached(globalRoot());
 
       const map = {};
       this.rootScan.plugin.forEach((name) => {
@@ -878,9 +910,9 @@ export default defineComponent({
       Alert.success(t("globalVariable.reloaded"));
     },
 
-    // 把当前路径解析成真实对象（window 为根）
+    // 把当前路径解析成真实对象（游戏窗口为根）
     resolveContainer() {
-      const result = resolvePathValue(window, this.path);
+      const result = resolvePathValue(globalRoot(), this.path);
 
       if (!result.ok) {
         this.containerError = t("globalVariable.pathUnreadable", {
@@ -992,6 +1024,41 @@ export default defineComponent({
       }
 
       this.navigateTo([...this.path, entry.key]);
+    },
+
+    globalEntryPath(item: any): string[] {
+      const full =
+        item && Array.isArray(item.fullPath)
+          ? item.fullPath
+          : [...this.path, item && item.key];
+
+      return full.map((key) => String(key));
+    },
+
+    isGlobalWatched(item: any): boolean {
+      return this.isWatched("global", undefined, {
+        path: this.globalEntryPath(item),
+      });
+    },
+
+    toggleGlobalWatch(item: any) {
+      this.toggleWatch("global", undefined, {
+        path: this.globalEntryPath(item),
+      });
+    },
+
+    focusInitialPath(value: unknown) {
+      const path = Array.isArray(value)
+        ? value.map((key) => String(key)).filter((key) => key.length > 0)
+        : [];
+
+      if (path.length === 0) {
+        return;
+      }
+
+      this.navigateTo(path.slice(0, -1), {
+        highlightKey: path[path.length - 1],
+      });
     },
 
     // 重新读取当前层的值（force=true 时忽略输入框焦点保护）
