@@ -111,3 +111,23 @@ test("revertHistoryEntry：保留复杂旧值的引用", () => {
 
   assert.equal(root.value, oldValue);
 });
+
+test("revertHistoryEntry：恢复数组元素时 splice 失败返回错误", () => {
+  const root = { arr: [1, 2] };
+  root.arr.splice = () => {
+    throw new Error("splice boom");
+  };
+
+  assert.deepEqual(
+    revertHistoryEntry(root, buildDeleteHistoryEntry(["arr"], "0", 1, true)),
+    { ok: false, message: "splice boom" },
+  );
+
+  assert.deepEqual(
+    revertHistoryEntry(5, buildSetHistoryEntry([], "a", 1, true)),
+    {
+      ok: false,
+      message: "history target is not writable",
+    },
+  );
+});

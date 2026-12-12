@@ -163,6 +163,147 @@ test("applyAppearanceTheme：缺少 colors / 未知主题名时安全返回", ()
   );
 });
 
+test("applyAppearanceTheme：主题访问抛错时记录警告并继续应用强调色", () => {
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+
+  const styled = [];
+  globalThis.document = {
+    documentElement: {
+      style: {
+        setProperty() {},
+        removeProperty() {},
+      },
+    },
+    querySelectorAll(selector) {
+      assert.equal(selector, ".v-application");
+      return [
+        null,
+        {},
+        { style: { setProperty: (...args) => styled.push(args) } },
+      ];
+    },
+    getElementById: () => null,
+    styleSheets: [],
+    baseURI: "file:///game/",
+  };
+
+  try {
+    setAppearance({ accent: "#000000" });
+
+    assert.doesNotThrow(() =>
+      applyAppearanceTheme({
+        get global() {
+          throw new Error("global boom");
+        },
+        get themes() {
+          throw new Error("themes boom");
+        },
+      }),
+    );
+
+    assert.ok(
+      warnings.some((entry) => String(entry[0]).includes("切换界面主题失败")),
+    );
+    assert.ok(
+      warnings.some((entry) => String(entry[0]).includes("应用强调色失败")),
+    );
+    assert.deepEqual(
+      styled.find((entry) => entry[0] === "--v-theme-primary"),
+      ["--v-theme-primary", "0,0,0"],
+    );
+    assert.deepEqual(
+      styled.find((entry) => entry[0] === "--v-theme-on-primary"),
+      ["--v-theme-on-primary", "255,255,255"],
+    );
+  } finally {
+    console.warn = originalWarn;
+    delete globalThis.document;
+  }
+});
+
+test("外观写入失败 / 缺少 document / 字体复制边界都安全返回", () => {
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+
+  try {
+    delete globalThis.document;
+    setAppearance({ gameFont: true });
+    assert.doesNotThrow(() => applyGameFontToDom());
+
+    globalThis.window = {};
+    globalThis.localStorage = {
+      getItem() {
+        return null;
+      },
+      setItem() {
+        throw new Error("write failed");
+      },
+    };
+
+    setAppearance({ opacity: 0.5 });
+    assert.ok(
+      warnings.some((entry) => String(entry[0]).includes("保存外观设置失败")),
+    );
+
+    globalThis.document = {
+      documentElement: {
+        style: {
+          setProperty() {},
+          removeProperty() {},
+        },
+      },
+      querySelectorAll() {
+        throw new Error("dom query failed");
+      },
+      getElementById: () => null,
+      styleSheets: [],
+      baseURI: "file:///game/",
+    };
+    globalThis.window = {};
+
+    assert.doesNotThrow(() =>
+      applyAppearanceTheme({
+        global: { name: { value: "dark" } },
+        themes: { dark: { colors: {} } },
+      }),
+    );
+    assert.doesNotThrow(() => applyGameFontToDom());
+
+    // 字体规则存在但插入 style 失败
+    globalThis.document = {
+      documentElement: {
+        style: {
+          setProperty() {},
+          removeProperty() {},
+        },
+      },
+      querySelectorAll: () => [],
+      getElementById: () => null,
+      styleSheets: [
+        { cssRules: [{ type: 3, cssText: "@charset" }] },
+        { cssRules: [{ type: 5, cssText: "@font-face{}" }] },
+      ],
+      createElement: () => ({ id: "", textContent: "" }),
+      head: {
+        appendChild() {
+          throw new Error("append failed");
+        },
+      },
+      baseURI: "file:///game/",
+    };
+
+    assert.doesNotThrow(() => applyGameFontToDom());
+  } finally {
+    console.warn = originalWarn;
+    delete globalThis.window;
+    delete globalThis.document;
+    delete globalThis.localStorage;
+  }
+});
+
 test("applyGameFontToDom：读取游戏字体并在关闭时清理", () => {
   const properties = [];
   const removed = [];

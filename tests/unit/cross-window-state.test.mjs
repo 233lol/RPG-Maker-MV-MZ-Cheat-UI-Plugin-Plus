@@ -110,3 +110,114 @@ test("getSettingsWindowSource 返回稳定的非空标识", () => {
   assert.ok(source.length > 0);
   assert.equal(source, getSettingsWindowSource());
 });
+
+test("非法订阅者 / 空 kind / 损坏 detail 都安全忽略", () => {
+  assert.equal(typeof subscribeSettingsChanged(null), "function");
+
+  const seen = [];
+  const unsubscribe = subscribeSettingsChanged((kind) => seen.push(kind));
+
+  try {
+    notifySettingsChanged("");
+
+    const broken = new CustomEvent("cheat:settings-changed");
+    Object.defineProperty(broken, "detail", {
+      get() {
+        throw new Error("detail unavailable");
+      },
+    });
+    childWindow.dispatchEvent(broken);
+
+    assert.deepEqual(seen, [], "空 kind 和无法读取的 detail 不应触发订阅者");
+  } finally {
+    unsubscribe();
+  }
+});
+
+test("订阅者抛错时记录警告并继续通知其它订阅者", () => {
+  const originalWarn = console.warn;
+  const warnings = [];
+  const seen = [];
+  console.warn = (...args) => warnings.push(args);
+
+  const unsubscribeBad = subscribeSettingsChanged(() => {
+    throw new Error("listener boom");
+  });
+  const unsubscribeGood = subscribeSettingsChanged((kind) => seen.push(kind));
+
+  try {
+    childWindow.dispatchEvent(
+      new CustomEvent("cheat:settings-changed", {
+        detail: { kind: "listener-error", source: "other-window" },
+      }),
+    );
+
+    assert.deepEqual(seen, ["listener-error"]);
+    assert.ok(
+      warnings.some((entry) => String(entry[0]).includes("监听器执行失败")),
+    );
+  } finally {
+    unsubscribeBad();
+    unsubscribeGood();
+    console.warn = originalWarn;
+  }
+});
+
+test("子窗口广播到 opener 失败时记录警告", () => {
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+
+  childWindow.__CHEAT_STANDALONE__ = true;
+  childWindow.opener = {
+    dispatchEvent() {
+      throw new Error("opener closed");
+    },
+  };
+
+  try {
+    notifySettingsChanged("from-child");
+    assert.ok(
+      warnings.some((entry) => String(entry[0]).includes("广播设置变更")),
+    );
+  } finally {
+    childWindow.__CHEAT_STANDALONE__ = false;
+    delete childWindow.opener;
+    console.warn = originalWarn;
+  }
+});
+
+test("installSettingsBridge：无 opener 时忽略，CustomEvent 不可用时直接调用订阅者", () => {
+  assert.doesNotThrow(() => installSettingsBridge(null));
+  assert.doesNotThrow(() => installSettingsBridge({}));
+
+  const OriginalCustomEvent = globalThis.CustomEvent;
+  const seen = [];
+  const unsubscribe = subscribeSettingsChanged((kind) => seen.push(kind));
+
+  globalThis.CustomEvent = undefined;
+
+  try {
+    openerWindow.dispatchEvent(
+      new OriginalCustomEvent("cheat:settings-changed", {
+        detail: { kind: "fallback-kind", source: "game-window" },
+      }),
+    );
+
+    assert.deepEqual(seen, ["fallback-kind"]);
+  } finally {
+    globalThis.CustomEvent = OriginalCustomEvent;
+    unsubscribe();
+  }
+});
+
+test("没有窗口时 notifySettingsChanged 直接返回", () => {
+  const originalWindow = globalThis.window;
+  delete globalThis.window;
+
+  try {
+    assert.doesNotThrow(() => notifySettingsChanged("no-window"));
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});

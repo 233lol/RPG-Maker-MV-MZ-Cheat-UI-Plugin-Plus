@@ -578,6 +578,11 @@ test("ConfirmDialog.copyObjectProps：递归合并对象、数组整体替换", 
   });
 });
 
+test("DialogHelper：占位 show / close 可安全调用", () => {
+  assert.doesNotThrow(() => ConfirmDialogService.show({}));
+  assert.doesNotThrow(() => ConfirmDialogService.close());
+});
+
 test("ConfirmDialog：挂载时接管静态服务，卸载时只清理自己的回调", () => {
   const panel = {
     ...ConfirmDialog.methods,

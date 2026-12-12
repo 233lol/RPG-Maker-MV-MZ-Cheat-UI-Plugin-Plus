@@ -17,11 +17,11 @@
 
 - [ ] **类型覆盖**：约 1600 处 `any`，`strict: false` / `noImplicitAny` 关闭；建议先在 `js/` 纯逻辑层打开 `noImplicitAny`。
 - [ ] **ESLint 不检查 `cheat-engine/src`**：typescript-eslint 与 TS 7 不兼容，目前缺少 `no-floating-promises`、`no-explicit-any` 等规则。
-- [ ] **E2E 进 CI（暂缓，保持本地手动运行）**：本地 `pnpm test:mv` / `pnpm test:mz` 已各 62 项全部通过；`mv/`、`mz/` 含引擎本体且被 `.gitignore` 忽略，暂不接入 CI。以后若要接，需要维护者提供可下载的测试游戏包（私有 Release / 自托管 runner）。
+- [ ] **E2E 进 CI（暂缓，保持本地手动运行）**：本地 `pnpm test:mv` / `pnpm test:mz` 已各 64 项全部通过；`mv/`、`mz/` 含引擎本体且被 `.gitignore` 忽略，暂不接入 CI。以后若要接，需要维护者提供可下载的测试游戏包（私有 Release / 自托管 runner）。
   - [x] 打开 popout → 关闭 → 存档 / 读档；
   - [x] popout 启动时无敌 / 一击必杀 / 随机遇敌 / 鼠标传送状态正确；
-  - [ ] 打开 popout → 关闭 → 新游戏 / 切地图（跨 realm 钩子）；
-  - [ ] 两个窗口同时修改快捷键 / 锁定 / 小地图。
+  - [x] 打开 popout → 关闭 → 新游戏 / 切地图（跨 realm 钩子）；
+  - [x] 两个窗口同时修改快捷键 / 锁定 / 小地图。
 - [ ] **大文件拆分**：`MapEventPanel.vue`（约 1266 行）、`EventAnalyzerPanel.vue`（1169）、`DatabaseEditorPanel.vue`（1009）、`SaveBackupPanel.vue`（967）、`GlobalVariablePanel.vue`（970）等可继续拆子组件。
 
 ## 已修复（仅回溯）
@@ -59,4 +59,6 @@
 - `AGENTS.md` 补充独立窗口相关模块说明。
 - 子窗口入口先安装 opener 代理再加载 shared chunk（修复独立窗口加载超时 / 打包检查）。
 - E2E 补充 popout 运行时状态同步、关闭 popout 后存读档回归。
+- E2E 补充关闭 popout 后新游戏 / 切地图的跨 realm 钩子，以及双窗口交替修改快捷键 / 锁定 / 小地图。
+- 单元测试补齐 PanelState 旧数据迁移、地图图层 / 小地图跨窗口刷新、引擎桥与跨窗口状态异常分支，覆盖率回到 97% / 90% / 94% 门槛以上。
 - 移除 `MinimapOverlay.vue` 中不会执行的 standalone 分支。

@@ -81,3 +81,61 @@ test("EngineBridge：opener 缺少桥或调用抛错时安全返回", () => {
     console.warn = originalWarn;
   }
 });
+
+test("EngineBridge：非法 handler / 未知动作 / handler 抛错都安全返回", () => {
+  globalThis.window = {};
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+
+  try {
+    assert.equal(
+      registerEngineHandler("", () => 1),
+      false,
+    );
+    assert.equal(registerEngineHandler("test.invalid", null), false);
+    assert.equal(callEngine("test.unknown"), undefined);
+
+    assert.equal(
+      registerEngineHandler("test.throws", () => {
+        throw new Error("handler boom");
+      }),
+      true,
+    );
+    assert.equal(
+      globalThis.window.__CHEAT_ENGINE_BRIDGE__.call("test.unknown"),
+      undefined,
+    );
+    assert.equal(callEngine("test.throws"), undefined);
+    assert.ok(
+      warnings.some((entry) => String(entry[0]).includes("执行引擎动作")),
+    );
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test("EngineBridge：没有窗口或 window 不可写时注册失败", () => {
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+
+  try {
+    delete globalThis.window;
+    assert.equal(
+      registerEngineHandler("test.no-window", () => 1),
+      false,
+    );
+
+    globalThis.window = Object.freeze({});
+    assert.equal(
+      registerEngineHandler("test.frozen", () => 1),
+      false,
+    );
+    assert.ok(
+      warnings.some((entry) => String(entry[0]).includes("注册引擎桥失败")),
+    );
+  } finally {
+    console.warn = originalWarn;
+  }
+});

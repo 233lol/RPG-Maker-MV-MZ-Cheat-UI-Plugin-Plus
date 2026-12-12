@@ -246,3 +246,71 @@ test("引擎全局缺失时全部安全返回", () => {
   assert.equal(UtilityCheat.setTimer(1, true), false);
   assert.equal(UtilityCheat.stopTimer(), false);
 });
+
+test("引擎方法抛错时记录警告并返回安全值", () => {
+  globalThis.$gameScreen = {
+    picture() {
+      throw new Error("picture boom");
+    },
+    erasePicture() {
+      throw new Error("erase boom");
+    },
+    clearPictures() {
+      throw new Error("clear boom");
+    },
+    clearFade() {
+      throw new Error("fade boom");
+    },
+  };
+  globalThis.AudioManager = {
+    stopBgm() {
+      throw new Error("audio boom");
+    },
+    stopAll() {
+      throw new Error("stop all boom");
+    },
+  };
+  globalThis.$gameTimer = {
+    start() {
+      throw new Error("timer boom");
+    },
+    stop() {
+      throw new Error("stop timer boom");
+    },
+  };
+
+  assert.deepEqual(UtilityCheat.listPictures(), []);
+  assert.equal(UtilityCheat.erasePicture(1), false);
+  assert.equal(UtilityCheat.eraseAllPictures(), false);
+  assert.equal(UtilityCheat.clearScreenEffect("fade"), false);
+  assert.equal(UtilityCheat.stopAudio("bgm"), false);
+  assert.equal(UtilityCheat.stopAllAudio(), false);
+  assert.equal(UtilityCheat.setTimer(1, true), false);
+  assert.equal(UtilityCheat.stopTimer(), false);
+});
+
+test("引擎对象存在但缺少方法时安全返回", () => {
+  globalThis.$gameScreen = {};
+  globalThis.AudioManager = {};
+
+  assert.deepEqual(UtilityCheat.listPictures(), []);
+  assert.equal(UtilityCheat.clearScreenEffect("fade"), false);
+  assert.equal(UtilityCheat.stopAudio("bgm"), false);
+});
+
+test("计时器字段缺失时用 frames / _working 回退，且可只写字段", () => {
+  globalThis.$gameTimer = { _frames: 125, _working: true };
+
+  assert.deepEqual(UtilityCheat.getTimerState(), {
+    seconds: 2,
+    frames: 125,
+    working: true,
+  });
+
+  assert.equal(UtilityCheat.setTimer(2, false), true);
+  assert.equal(globalThis.$gameTimer._frames, 120);
+  assert.equal(globalThis.$gameTimer._working, false);
+
+  assert.equal(UtilityCheat.stopTimer(), true);
+  assert.equal(globalThis.$gameTimer._working, false);
+});

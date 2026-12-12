@@ -24,3 +24,15 @@ test("isChildCheatWindow：完整独立窗口与地图窗口都算子窗口", ()
   globalThis.window = { __CHEAT_PREVIEW__: true };
   assert.equal(isChildCheatWindow(), false);
 });
+
+test("isChildCheatWindow：窗口为 null 或读取标记抛错时返回 false", () => {
+  globalThis.window = null;
+  assert.equal(isChildCheatWindow(), false);
+
+  globalThis.window = {
+    get __CHEAT_STANDALONE__() {
+      throw new Error("window closed");
+    },
+  };
+  assert.equal(isChildCheatWindow(), false);
+});
