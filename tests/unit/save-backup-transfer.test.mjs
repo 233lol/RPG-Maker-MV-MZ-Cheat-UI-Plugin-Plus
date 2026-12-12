@@ -288,6 +288,48 @@ test("exportBackups：读取失败的单条快照仍会导出（data 为 null）
   });
 });
 
+test("importFromJson：写 payload 时不持有索引锁", () => {
+  withTempCwd(() => {
+    const originalLock = SaveBackupCheat.withIndexLock;
+    const originalWritePayload = SaveBackupCheat.writePayload;
+    let depth = 0;
+    const depths = [];
+
+    SaveBackupCheat.withIndexLock = function (task) {
+      depth++;
+      try {
+        return originalLock.call(this, task);
+      } finally {
+        depth--;
+      }
+    };
+    SaveBackupCheat.writePayload = function (...args) {
+      depths.push(depth);
+      return originalWritePayload.apply(this, args);
+    };
+
+    try {
+      const imported = {
+        format: "cheat-save-backups",
+        version: 1,
+        backups: [
+          { meta: { slot: 1, kind: "manual", label: "a" }, data: saveText(1) },
+          { meta: { slot: 2, kind: "manual", label: "b" }, data: saveText(2) },
+        ],
+      };
+
+      const result = SaveBackupCheat.importFromJson(JSON.stringify(imported));
+
+      assert.deepEqual(result, { added: 2, skipped: 0 });
+      assert.deepEqual(depths, [0, 0], "写 payload 时不应持有索引锁");
+      assert.equal(SaveBackupCheat.readIndex().length, 2);
+    } finally {
+      SaveBackupCheat.withIndexLock = originalLock;
+      SaveBackupCheat.writePayload = originalWritePayload;
+    }
+  });
+});
+
 test("importFromJson：自动快照导入后按 autoKeep 裁剪", () => {
   withTempCwd(() => {
     SaveBackupCheat.writeSettings({ autoKeep: 2 });

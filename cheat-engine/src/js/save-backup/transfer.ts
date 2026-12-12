@@ -70,8 +70,11 @@ export class SaveBackupTransfer {
   }
 
   // 返回 { added, skipped }；不覆盖已有快照，避免导入把现有记录冲掉
+  //
+  // 解析 / 校验 / 写 payload 都在索引锁外完成，最后只锁住「读索引 + 合并」
+  // 这一小段。大文件导入时另一个窗口的自动快照不必等整个压缩过程。
   static importFromJson(this: SaveBackupApi, text) {
-    return this.withIndexLock(() => this.importFromJsonUnlocked(text));
+    return this.importFromJsonUnlocked(text);
   }
 
   static importFromJsonUnlocked(this: SaveBackupApi, text) {
@@ -130,11 +133,25 @@ export class SaveBackupTransfer {
       );
     }
 
-    const entries = this.readIndex();
-    const knownIds = new Set(entries.map((entry) => entry.id));
+    // 先读一次索引生成不冲突的 id；同时确保索引文件存在 —— 否则下面写
+    // payload 元数据后，合并阶段的 readIndex 会把它们当成「索引丢失后从
+    // 元数据重建」的既有条目，从而把本次导入全部跳过。
+    const knownIds = new Set<string>();
+
+    this.withIndexLock(() => {
+      const entries = this.readIndex();
+
+      for (const entry of entries) {
+        knownIds.add(String(entry.id));
+      }
+
+      this.writeIndex(entries);
+    });
+
+    const prepared: any[] = [];
     const autoSlots = new Set();
-    let added = 0;
     let skipped = 0;
+    let failure: any = null;
 
     try {
       for (const item of parsed.backups) {
@@ -209,7 +226,7 @@ export class SaveBackupTransfer {
 
         this.writePayload(meta, item.data);
 
-        entries.push({
+        prepared.push({
           ...meta,
           payloadFile: meta.payloadFile,
         });
@@ -217,17 +234,36 @@ export class SaveBackupTransfer {
         if (meta.kind === BACKUP_KIND_AUTO) {
           autoSlots.add(slot);
         }
+      }
+    } catch (error: any) {
+      // 中途某条写入失败时，已经成功的 payload 也要登记进索引，否则会变成
+      // 永远找不到的孤儿文件；等合并完再把异常抛给调用方。
+      failure = error;
+    }
 
-        added++;
-      }
-    } finally {
-      // 中途某条写入失败时，已经成功的 payload 也必须登记进索引，
-      // 否则会变成永远找不到的孤儿文件。
-      try {
+    let added = 0;
+
+    try {
+      this.withIndexLock(() => {
+        const entries = this.readIndex();
+        const existingIds = new Set(entries.map((entry) => entry.id));
+
+        for (const entry of prepared) {
+          if (existingIds.has(entry.id)) {
+            // 另一个窗口刚好生成了同一个 id（概率极低）：跳过而不是覆盖。
+            skipped++;
+            continue;
+          }
+
+          existingIds.add(entry.id);
+          entries.push(entry);
+          added++;
+        }
+
         this.writeIndex(entries);
-      } catch (error: any) {
-        console.warn("[cheat plugin] 写入导入后的索引失败", error);
-      }
+      });
+    } catch (error: any) {
+      console.warn("[cheat plugin] 写入导入后的索引失败", error);
     }
 
     // 导入的自动快照同样要受每个槽位的 autoKeep 上限约束，否则可以借
@@ -238,6 +274,10 @@ export class SaveBackupTransfer {
       } catch (error: any) {
         console.warn("[cheat plugin] 裁剪导入的自动快照失败", slot, error);
       }
+    }
+
+    if (failure) {
+      throw failure;
     }
 
     return { added: added, skipped: skipped };
