@@ -9,17 +9,12 @@
 
 ## P2 — 性能
 
-- [ ] **索引锁的同步忙等**：`save-backup/store.ts` 的 `withIndexLock` 最多忙等 2s；极端锁竞争 / 长导入时会阻塞主线程。
+- [ ] **索引锁的同步忙等**：`save-backup/store.ts` 的 `withIndexLock` 最多忙等 2s；锁持有时间已经缩短，但极端锁竞争时仍会阻塞主线程。彻底解决需要把索引读写改成异步。
 - [ ] **消息记录仍整份 `JSON.stringify`**：异步写只解决了磁盘 I/O；保留 5000 条时序列化仍在主线程。可考虑增量 / 列式存储或降低默认保留数。
-- [ ] **`MessageLogStorage.save` 每次写都 `fs.mkdirSync`**：目录已存在时也有一次系统调用，可缓存目录是否已创建。
-- [ ] **雷达 `drawWalkableBoundaries` 仍是逐格 `stroke`**：`drawMapGrid` 的 1px 路径已优化，边界绘制在中型地图上仍可能偏重。
-- [ ] **启动期同步读盘**：`shortcuts.json`、`locale.json`、5 个锁定文件、`panel-state.json` 等约 7 次同步读取发生在首帧前；锁定文件可延后到 `mounted` 后。
-- [ ] **`SaveBackupPanel` / `SaveSlotPanel` 在语言切换时重建**：即使面板被 keep-alive 隐藏也会触发磁盘读取，可只标记脏、切回时再刷新。
-- [ ] **`save-backup` 压缩仍在索引锁内**：`createSnapshot` 的 `writePayload`（MZ pako inflate/deflate）包在锁里，可先生成 id、写 payload，再短暂锁索引。
+- [ ] **启动期同步读盘**：`shortcuts.json`、`locale.json`、5 个锁定文件、`panel-state.json` 等约 7 次同步读取发生在首帧前；锁定文件可考虑延后到首帧后再读（需保证锁定仍然及时生效）。
 
 ## P3 — 可维护性 / 工具链
 
-- [ ] **主题色重复定义**：`init/setup.ts` 的 `cheatThemes` 与 `js/Appearance.ts` 的 `CURRENT_THEME_COLORS` / `LEGACY_THEME_COLORS` 是同一组值，建议单一来源。
 - [ ] **类型覆盖**：约 1600 处 `any`，`strict: false` / `noImplicitAny` 关闭；建议先在 `js/` 纯逻辑层打开 `noImplicitAny`。
 - [ ] **ESLint 不检查 `cheat-engine/src`**：typescript-eslint 与 TS 7 不兼容，目前缺少 `no-floating-promises`、`no-explicit-any` 等规则。
 - [ ] **E2E 不在 CI**：`tests/specs/*` 依赖本地 `mv/`、`mz/` 和 nwjs-sdk。建议加夜间 / 手动 workflow，并补以下回归：
@@ -27,18 +22,8 @@
   - 两个窗口同时修改快捷键 / 锁定 / 小地图；
   - popout 启动时无敌 / 一击必杀 / 鼠标传送状态正确；
   - 关闭 popout 后游戏仍能正常存档 / 读档。
-- [ ] **`tools/pack.mjs` 跳过符号链接**：`entry.isDirectory()/isFile()` 对 symlink 返回 false；dev 环境用软链放 vendor 文件时会静默漏打包。
-- [ ] **`tools/gen-version.mjs` 依赖当前目录**：应像其它脚本一样从 `import.meta.url` 推导仓库根。
-- [ ] **预览服务器的符号链接**：`tools/preview-server.mjs` 只做路径前缀 / `path.resolve` 检查，`--host 0.0.0.0` 时软链仍可能指向允许目录之外；低风险。
-- [ ] **`PanelState` 旧 `panels` key 不清理**：迁移到 `panel:<id>` 后旧 key 永久保留一份冗余数据。
-- [ ] **死代码 / 启动顺序**：
-  - `components/MinimapOverlay.vue` 的 standalone 分支（该组件在 standalone 不挂载）；
-  - `init/import.ts` 在 `setup.js` 加载前就置 `__CHEAT_APPLIED__`，加载失败后无法重试。
-- [ ] **`CommandParser._parseShowChoices` 未判空指令**：事件指令列表里出现 `null` 会让整个事件解析失败（同文件其它解析器有判空）。
-- [ ] **`save-backup/codec.ts` Base64 fallback O(n²)**：逐字节 `binary +=`，LZString/pako 不可用时几 MB 存档会卡数秒。
-- [ ] **`map/MapPreview.ts` 大图裁剪**：`unit` 被钳到 `>= 1`，地图大于画布时只显示中心区域，与「整图缩放」注释不符。
+- [ ] **死代码**：`components/MinimapOverlay.vue` 的 standalone 分支（该组件在 standalone 不挂载）。
 - [ ] **大文件拆分**：`MapEventPanel.vue`（约 1266 行）、`EventAnalyzerPanel.vue`（1169）、`DatabaseEditorPanel.vue`（1009）、`SaveBackupPanel.vue`（967）、`GlobalVariablePanel.vue`（970）等可继续拆子组件。
-- [ ] **文档同步**：`AGENTS.md` 的目录表补上 `WindowRole` / `EngineBridge` / `CrossWindowState` / `EngineStateSync`；`README` 如涉及独立窗口 / 测试也同步更新。
 
 ## 已修复（仅回溯）
 
@@ -61,3 +46,15 @@
 - 消息记录 `dispose` 前同步落盘。
 - 快照导入缩短索引锁持有时间。
 - 快捷键坏条目首次发现时备份原文件。
+- 快照创建把压缩 / payload 写入移出索引锁；导入同样缩短锁持有。
+- 消息记录目录只创建一次。
+- 雷达可通行边界合并为一条路径描边。
+- 存档槽面板隐藏时语言切换不再立即读盘。
+- 选项块遇到空指令安全结束。
+- base64 兜底编码改为分块转换。
+- 地图预览的大地图按小数比例缩放整图。
+- `gen-version` 从脚本位置推导仓库根；`pack.mjs` 跟随符号链接；预览服务器校验软链目标。
+- 旧 `panels` 全部迁移后删除冗余 key。
+- `setup.js` 加载失败时允许重新初始化。
+- Vuetify 主题背景色复用 `Appearance` 的单一来源。
+- `AGENTS.md` 补充独立窗口相关模块说明。
