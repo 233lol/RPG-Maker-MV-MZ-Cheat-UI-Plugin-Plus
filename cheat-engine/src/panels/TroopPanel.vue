@@ -144,6 +144,7 @@ import SectionCard from "../components/SectionCard.vue";
 import SearchField from "../components/SearchField.vue";
 import EmptyHint from "../components/EmptyHint.vue";
 import { Alert } from "../js/AlertHelper.js";
+import { GeneralCheat } from "../js/CheatHelper.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
 import { t } from "../js/strings.js";
@@ -411,6 +412,7 @@ export default defineComponent({
       if (result.ok) {
         Alert.success(t("troop.started", { name: troop.name }));
         this.refresh();
+        GeneralCheat.closeCheatModal();
         return;
       }
 
@@ -464,6 +466,7 @@ export default defineComponent({
       if (result.ok) {
         Alert.success(t("troop.customStarted"));
         this.refresh();
+        GeneralCheat.closeCheatModal();
         return;
       }
 
@@ -509,6 +512,7 @@ export default defineComponent({
 
       if (result.ok) {
         Alert.success(t("troop.eventStarted", { event: row.name }));
+        GeneralCheat.closeCheatModal();
         return;
       }
 
