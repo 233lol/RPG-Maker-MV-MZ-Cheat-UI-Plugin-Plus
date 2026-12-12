@@ -68,6 +68,7 @@ export class MessageLogStorage {
   declare getPath: () => any;
   declare now: () => number;
   declare writeToken: number;
+  declare directoryReady: boolean;
 
   constructor(
     filePath: string,
@@ -90,6 +91,7 @@ export class MessageLogStorage {
       });
     this.now = dependencies.now || (() => Date.now());
     this.writeToken = 0;
+    this.directoryReady = false;
   }
 
   __dependencies(): { fs: any; path: any } {
@@ -142,7 +144,11 @@ export class MessageLogStorage {
       const payload = JSON.stringify(rows.slice(-keep));
       const dir = path.dirname(this.filePath);
 
-      fs.mkdirSync(dir, { recursive: true });
+      // 目录通常只在第一次写时创建；每 800ms 的防抖写不必重复系统调用。
+      if (!this.directoryReady) {
+        fs.mkdirSync(dir, { recursive: true });
+        this.directoryReady = true;
+      }
 
       const token = ++this.writeToken;
       const tmpFile = `${this.filePath}.${process.pid}.${this.now()}.${token}.tmp`;
@@ -158,6 +164,8 @@ export class MessageLogStorage {
         fs.writeFile(tmpFile, payload, "utf-8", (writeError: any) => {
           if (writeError) {
             console.warn("[cheat plugin] 写入消息记录文件失败", writeError);
+            // 目录可能被外部删掉：下次写重新创建。
+            this.directoryReady = false;
             try {
               fs.unlinkSync(tmpFile);
             } catch (error: any) {
@@ -181,6 +189,7 @@ export class MessageLogStorage {
           fs.rename(tmpFile, this.filePath, (renameError: any) => {
             if (renameError) {
               console.warn("[cheat plugin] 写入消息记录文件失败", renameError);
+              this.directoryReady = false;
               try {
                 fs.unlinkSync(tmpFile);
               } catch (error: any) {
@@ -194,6 +203,7 @@ export class MessageLogStorage {
       });
     } catch (error: any) {
       console.warn("[cheat plugin] 写入消息记录文件失败", error);
+      this.directoryReady = false;
       return null;
     }
   }

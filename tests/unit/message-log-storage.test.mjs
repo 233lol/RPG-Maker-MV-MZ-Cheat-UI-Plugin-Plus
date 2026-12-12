@@ -132,6 +132,63 @@ test("写入失败不会抛出", () => {
   assert.doesNotThrow(() => broken.save([row(1, "a")], 10));
 });
 
+test("save：目录已创建后不再重复 mkdir", () => {
+  let mkdirCalls = 0;
+  const storage = new MessageLogStorage(
+    path.join(tempDir, "cached", "log.json"),
+    {
+      getFs: () => ({
+        mkdirSync() {
+          mkdirCalls++;
+        },
+        writeFileSync() {},
+        renameSync() {},
+        existsSync: () => false,
+      }),
+      getPath: () => path,
+    },
+  );
+
+  storage.save([row(1, "a")], 10);
+  storage.save([row(2, "b")], 10);
+
+  assert.equal(mkdirCalls, 1);
+});
+
+test("save：目录创建失败后下次会重新尝试", () => {
+  let mkdirCalls = 0;
+  const storage = new MessageLogStorage(
+    path.join(tempDir, "retry", "log.json"),
+    {
+      getFs: () => ({
+        mkdirSync() {
+          mkdirCalls++;
+
+          if (mkdirCalls === 1) {
+            throw new Error("temporary");
+          }
+        },
+        writeFileSync() {},
+        renameSync() {},
+        existsSync: () => false,
+      }),
+      getPath: () => path,
+    },
+  );
+
+  const originalWarn = console.warn;
+  console.warn = () => {};
+
+  try {
+    storage.save([row(1, "a")], 10);
+    storage.save([row(2, "b")], 10);
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  assert.equal(mkdirCalls, 2);
+});
+
 test("async save：不阻塞写入，旧写入不会覆盖新快照", async () => {
   const storage = storageFor("async.json");
 
