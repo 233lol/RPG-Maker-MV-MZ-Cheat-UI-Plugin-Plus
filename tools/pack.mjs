@@ -1,4 +1,10 @@
-import { readFileSync, readdirSync, writeFileSync } from "node:fs";
+import {
+  readFileSync,
+  readdirSync,
+  realpathSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { fileURLToPath } from "node:url";
 import { zipSync } from "fflate";
 import path from "node:path";
@@ -29,14 +35,45 @@ const JUNK = new Set([
 ]);
 const isJunk = (name) => JUNK.has(name.toLowerCase());
 
-function addDir(dir, archiveDir) {
+function addDir(dir, archiveDir, seen = new Set()) {
+  // 目录本身可能是软链；用 realpath 去重，避免指向同一目标时重复打包
+  // 或软链环导致无限递归。
+  let realDir;
+
+  try {
+    realDir = realpathSync(dir);
+  } catch (error) {
+    return;
+  }
+
+  if (seen.has(realDir)) {
+    return;
+  }
+
+  seen.add(realDir);
+
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (isJunk(entry.name)) continue;
     const fullPath = path.join(dir, entry.name);
     const archivePath = archiveDir + entry.name;
-    if (entry.isDirectory()) {
-      addDir(fullPath, archivePath + "/");
-    } else if (entry.isFile()) {
+    let isDirectory = entry.isDirectory();
+    let isFile = entry.isFile();
+
+    // readdir 的 Dirent 对符号链接两个都返回 false；dev 环境用软链放
+    // vendor 文件时会静默漏打包。这里补一次 stat。
+    if (entry.isSymbolicLink()) {
+      try {
+        const stats = statSync(fullPath);
+        isDirectory = stats.isDirectory();
+        isFile = stats.isFile();
+      } catch (error) {
+        continue; // 断链
+      }
+    }
+
+    if (isDirectory) {
+      addDir(fullPath, archivePath + "/", seen);
+    } else if (isFile) {
       entries[archivePath] = readFileSync(fullPath);
     }
   }
