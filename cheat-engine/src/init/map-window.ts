@@ -3,7 +3,6 @@
 // 与完整独立窗口一样，把子窗口的引擎全局代理到 `window.opener`（游戏窗口），
 // 让真实地图渲染、点击传送、事件工具仍然读写同一份游戏数据。
 import { installOpenerProxies } from "./OpenerGlobals.js";
-import { installSettingsBridge } from "../js/CrossWindowState.js";
 
 const MAP_WINDOW_FLAG = "__CHEAT_MAP_WINDOW__";
 
@@ -18,7 +17,15 @@ async function main() {
 
   window[MAP_WINDOW_FLAG] = true;
   installOpenerProxies(openerWindow);
-  installSettingsBridge(openerWindow);
+
+  // 必须在代理安装之后再加载 shared chunk：CrossWindowState 会连带执行
+  // 模块顶层代码，提前加载会读到未代理的引擎全局。
+  try {
+    const { installSettingsBridge } = await import("../js/CrossWindowState.js");
+    installSettingsBridge(openerWindow);
+  } catch (error: any) {
+    console.warn("[cheat plugin] 地图窗口无法安装设置同步桥", error);
+  }
 
   try {
     // 游戏窗口通过 window 事件广播数据变化；子窗口转成自己模块实例的通知，
