@@ -800,9 +800,9 @@ export class SaveBackupCheat {
     label = "",
     options: any = {},
   ) {
-    return this.withIndexLock(() =>
-      this.createSnapshotUnlocked(slot, kind, label, options),
-    );
+    // 压缩 / 写 payload 可能很慢（MZ pako），放到索引锁外；只在读索引
+    // 生成 id、合并索引和裁剪时短暂持锁。
+    return this.createSnapshotUnlocked(slot, kind, label, options);
   }
 
   static createSnapshotUnlocked(
@@ -828,10 +828,24 @@ export class SaveBackupCheat {
     }
 
     const saveMeta = this.parseSaveMeta(slot, text);
-    const entries = this.readIndex();
+
+    // 生成不冲突的 id，并确保索引文件存在：否则下面写 payload 元数据后，
+    // 合并阶段的 readIndex 会把它当成「索引丢失后从元数据重建」的既有条目。
+    const knownIds = new Set<string>();
+
+    this.withIndexLock(() => {
+      const entries = this.readIndex();
+
+      for (const entry of entries) {
+        knownIds.add(String(entry.id));
+      }
+
+      this.writeIndex(entries);
+    });
+
     const codec = this.getSnapshotCodec();
     const meta: Record<string, any> = {
-      id: this.generateId(kind, slot, new Set(entries.map((e) => e.id))),
+      id: this.generateId(kind, slot, knownIds),
       slot: slot,
       kind: kind,
       createdAt: Date.now(),
@@ -857,7 +871,7 @@ export class SaveBackupCheat {
 
     this.writePayload(meta, text);
 
-    entries.push({
+    const entry = {
       id: meta.id,
       slot: meta.slot,
       kind: meta.kind,
@@ -875,9 +889,18 @@ export class SaveBackupCheat {
       gameVersion: meta.gameVersion,
       saveCount: meta.saveCount,
       payloadFile: meta.payloadFile,
+    };
+
+    this.withIndexLock(() => {
+      const entries = this.readIndex();
+
+      // 另一个窗口刚好生成了同一个 id（概率极低）：不要覆盖。
+      if (!entries.some((item) => item.id === meta.id)) {
+        entries.push(entry);
+        this.writeIndex(entries);
+      }
     });
 
-    this.writeIndex(entries);
     this.pruneAutoBackups(slot);
 
     return meta;

@@ -378,6 +378,41 @@ test("SaveBackupCheat.createSnapshot / readPayload / listBackups / getStats", ()
   });
 });
 
+test("createSnapshot：压缩 / 写 payload 时不持有索引锁", () => {
+  withTempCwd(() => {
+    writeSaveFile(1);
+
+    const originalLock = SaveBackupCheat.withIndexLock;
+    const originalWritePayload = SaveBackupCheat.writePayload;
+    let depth = 0;
+    const depths = [];
+
+    SaveBackupCheat.withIndexLock = function (task) {
+      depth++;
+      try {
+        return originalLock.call(this, task);
+      } finally {
+        depth--;
+      }
+    };
+    SaveBackupCheat.writePayload = function (...args) {
+      depths.push(depth);
+      return originalWritePayload.apply(this, args);
+    };
+
+    try {
+      const meta = SaveBackupCheat.createSnapshot(1, "manual", "no-lock");
+
+      assert.deepEqual(depths, [0], "写 payload 时不应持有索引锁");
+      assert.equal(SaveBackupCheat.readIndex().length, 1);
+      assert.equal(meta.label, "no-lock");
+    } finally {
+      SaveBackupCheat.withIndexLock = originalLock;
+      SaveBackupCheat.writePayload = originalWritePayload;
+    }
+  });
+});
+
 test("SaveBackupCheat.createSnapshot：非法槽位 / 无存档 / 非本地模式", () => {
   withTempCwd(() => {
     assert.throws(() => SaveBackupCheat.createSnapshot(0), /槽|slot/i);
