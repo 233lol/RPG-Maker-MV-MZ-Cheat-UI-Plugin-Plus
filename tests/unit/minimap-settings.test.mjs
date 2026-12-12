@@ -65,6 +65,10 @@ test("normalizeMinimapSettings：手动位置与移动模式", () => {
   const fallback = normalizeMinimapSettings({ x: "abc", y: Infinity });
   assert.equal(fallback.x, null);
   assert.equal(fallback.y, null);
+
+  const cleared = normalizeMinimapSettings({ x: null, y: "" });
+  assert.equal(cleared.x, null);
+  assert.equal(cleared.y, null);
 });
 
 test("read / write / toggle / subscribe", () => {

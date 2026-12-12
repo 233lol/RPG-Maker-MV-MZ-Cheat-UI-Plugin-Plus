@@ -18,12 +18,28 @@ import {
 class Scene_Map {}
 class Scene_Battle {}
 
+class Game_Enemy {
+  constructor(enemyId, x, y) {
+    this.enemyId = enemyId;
+    this.x = x;
+    this.y = y;
+  }
+}
+
 function makeGame(overrides = {}) {
   const pushed = [];
   const setup = [];
+  const troop = {
+    _enemies: [],
+    members() {
+      return this._enemies;
+    },
+    makeUniqueNames() {},
+  };
   const game = {
     Scene_Map,
     Scene_Battle,
+    Game_Enemy,
     SceneManager: {
       _scene: new Scene_Map(),
       push: (scene) => pushed.push(scene),
@@ -42,10 +58,7 @@ function makeGame(overrides = {}) {
       makeEncounterCount() {},
     },
     $gameMessage: { isBusy: () => false },
-    $gameTroop: {
-      members: () => [],
-      addEnemy: (...args) => pushed.push(["addEnemy", ...args]),
-    },
+    $gameTroop: troop,
     $dataTroops: [
       null,
       {
@@ -195,8 +208,8 @@ test("startCustomBattle：注入临时敌群并在失败时清理", () => {
   assert.equal(blocked.game.$dataTroops[-1], undefined);
 });
 
-test("reinforceEnemy：只允许安全阶段并调用 addEnemy", () => {
-  const { game, pushed } = makeGame();
+test("reinforceEnemy：只允许安全阶段并加入新的 Game_Enemy", () => {
+  const { game } = makeGame();
 
   assert.equal(canReinforce(game), false);
   assert.deepEqual(reinforceEnemy(game, 1), {
@@ -215,7 +228,15 @@ test("reinforceEnemy：只允许安全阶段并调用 addEnemy", () => {
   game.BattleManager._phase = "input";
   assert.equal(canReinforce(game), true);
   assert.deepEqual(reinforceEnemy(game, 2), { ok: true, reason: "ok" });
-  assert.deepEqual(pushed.at(-1), ["addEnemy", 2, 260, 300]);
+  assert.equal(game.$gameTroop.members().length, 1);
+  assert.deepEqual(
+    {
+      enemyId: game.$gameTroop.members()[0].enemyId,
+      x: game.$gameTroop.members()[0].x,
+      y: game.$gameTroop.members()[0].y,
+    },
+    { enemyId: 2, x: 260, y: 300 },
+  );
 });
 
 test("runMapBattleEvent：运行匹配的原版战斗事件", () => {

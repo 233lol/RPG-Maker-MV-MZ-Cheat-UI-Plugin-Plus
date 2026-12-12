@@ -73,6 +73,10 @@ function integer(
 }
 
 function position(value: unknown): number | null {
+  if (value === null || value === undefined || value === "") {
+    return null;
+  }
+
   const number = Number(value);
 
   if (!Number.isFinite(number) || number < 0) {

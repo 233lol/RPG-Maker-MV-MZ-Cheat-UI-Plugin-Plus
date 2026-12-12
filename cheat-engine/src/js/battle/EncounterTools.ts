@@ -438,8 +438,13 @@ export function reinforceEnemy(game: any, enemyId: number): BattleActionResult {
 
   try {
     const troop = game.$gameTroop;
+    const EnemyClass = game.Game_Enemy;
 
-    if (!troop || typeof troop.addEnemy !== "function") {
+    if (
+      !troop ||
+      !Array.isArray(troop._enemies) ||
+      typeof EnemyClass !== "function"
+    ) {
       return { ok: false, reason: "no-troop" };
     }
 
@@ -447,8 +452,43 @@ export function reinforceEnemy(game: any, enemyId: number): BattleActionResult {
       typeof troop.members === "function" ? troop.members().length : 0;
     const x = 400 + ((count % 3) - 1) * 140;
     const y = 300 + Math.floor(count / 3) * 110;
+    const enemy = new EnemyClass(id, x, y);
 
-    troop.addEnemy(id, x, y);
+    troop._enemies.push(enemy);
+
+    if (typeof troop.makeUniqueNames === "function") {
+      troop.makeUniqueNames();
+    }
+
+    // 尽力补一个战斗精灵；插件自定义 Spriteset 时失败不影响战斗逻辑。
+    try {
+      const spriteset = game.BattleManager && game.BattleManager._spriteset;
+      const SpriteClass = game.Sprite_Enemy;
+
+      if (
+        spriteset &&
+        Array.isArray(spriteset._enemySprites) &&
+        typeof SpriteClass === "function"
+      ) {
+        const sprite = new SpriteClass(enemy);
+        spriteset._enemySprites.push(sprite);
+
+        if (typeof spriteset.addChild === "function") {
+          spriteset.addChild(sprite);
+        }
+      }
+
+      if (
+        game.SceneManager &&
+        game.SceneManager._scene &&
+        typeof game.SceneManager._scene.refreshStatus === "function"
+      ) {
+        game.SceneManager._scene.refreshStatus();
+      }
+    } catch (error: any) {
+      // 视觉刷新失败时仍保留已经加入的敌群成员
+    }
+
     return { ok: true, reason: "ok" };
   } catch (error: any) {
     console.warn("[cheat plugin] 召唤增援失败", error);
