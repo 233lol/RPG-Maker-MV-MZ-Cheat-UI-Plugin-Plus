@@ -23,6 +23,8 @@ let storage: KeyValueStorage | null = null;
 let cache: Record<string, any> | null = null;
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 let legacyDataLoaded = false;
+let legacyPanelIds = new Set<string>();
+let processedLegacyIds = new Set<string>();
 const pendingPanelIds = new Set<string>();
 
 function getStorage(): KeyValueStorage {
@@ -40,13 +42,17 @@ function readAll(): Record<string, any> {
 
   try {
     const raw = getStorage().getItemFresh(STORAGE_KEY);
-    const parsed = raw ? JSON.parse(raw) : {};
-    legacyDataLoaded = !!raw;
+    const parsed = raw ? JSON.parse(raw) : null;
 
-    cache =
-      parsed && typeof parsed === "object" && !Array.isArray(parsed)
-        ? parsed
-        : {};
+    if (raw && parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      cache = parsed;
+      legacyDataLoaded = true;
+      legacyPanelIds = new Set(Object.keys(parsed));
+    } else {
+      cache = {};
+      legacyDataLoaded = false;
+      legacyPanelIds = new Set();
+    }
   } catch (error: any) {
     console.warn("[cheat plugin] 读取面板状态失败，按空状态处理", error);
     cache = {};
@@ -152,26 +158,58 @@ export function flushPanelState(): void {
     writeTimer = null;
   }
 
-  if (!cache || pendingPanelIds.size === 0) {
+  if (cache && pendingPanelIds.size > 0) {
+    try {
+      const values: Record<string, string> = {};
+
+      for (const panelId of pendingPanelIds) {
+        values[`${PANEL_KEY_PREFIX}${panelId}`] = JSON.stringify(
+          cache[panelId] ?? {},
+        );
+      }
+
+      // 一次读盘 + 一次原子写入所有待保存面板，避免多个面板各写一遍整文件。
+      getStorage().setItems(values);
+
+      for (const panelId of pendingPanelIds) {
+        if (legacyPanelIds.has(panelId)) {
+          processedLegacyIds.add(panelId);
+        }
+      }
+
+      pendingPanelIds.clear();
+    } catch (error: any) {
+      // 保留 pendingPanelIds，下次 flush 可以重试
+      console.warn("[cheat plugin] 写入面板状态失败", error);
+    }
+  }
+
+  removeLegacyStateIfMigrated();
+}
+
+// 旧版 `panels` 里的条目全部处理完（迁移或确认无需迁移）且迁移写入成功后，
+// 删除旧 key，避免新格式之外一直留着一份冗余数据。
+function removeLegacyStateIfMigrated(): void {
+  if (!legacyDataLoaded || pendingPanelIds.size > 0) {
     return;
   }
 
-  try {
-    const values: Record<string, string> = {};
-
-    for (const panelId of pendingPanelIds) {
-      values[`${PANEL_KEY_PREFIX}${panelId}`] = JSON.stringify(
-        cache[panelId] ?? {},
-      );
+  for (const panelId of legacyPanelIds) {
+    if (!processedLegacyIds.has(panelId)) {
+      return;
     }
-
-    // 一次读盘 + 一次原子写入所有待保存面板，避免多个面板各写一遍整文件。
-    getStorage().setItems(values);
-    pendingPanelIds.clear();
-  } catch (error: any) {
-    // 保留 pendingPanelIds，下次 flush 可以重试
-    console.warn("[cheat plugin] 写入面板状态失败", error);
   }
+
+  try {
+    getStorage().removeItem(STORAGE_KEY);
+  } catch (error: any) {
+    console.warn("[cheat plugin] 清理旧面板状态失败", error);
+    return;
+  }
+
+  legacyDataLoaded = false;
+  legacyPanelIds = new Set();
+  processedLegacyIds = new Set();
 }
 
 function scheduleWrite(): void {
@@ -199,12 +237,18 @@ export function loadPanelState(
   if (stored.found) {
     // 同步到本窗口缓存，避免之后整份写回时又用旧值覆盖它。
     all[panelId] = cloneJson(stored.value);
+    processedLegacyIds.add(panelId);
     return sanitizeValue(stored.value, defaults);
   }
 
   const saved = all[panelId];
 
   if (!saved || typeof saved !== "object" || Array.isArray(saved)) {
+    // 旧格式里的非对象条目无法迁移，但已经确认处理过，可以随后清理。
+    if (legacyPanelIds.has(panelId)) {
+      processedLegacyIds.add(panelId);
+    }
+
     return cloneJson(defaults);
   }
 

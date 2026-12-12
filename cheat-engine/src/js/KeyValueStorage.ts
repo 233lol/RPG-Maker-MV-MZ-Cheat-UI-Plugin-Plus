@@ -106,6 +106,29 @@ export class KeyValueStorage {
     this.__setItemToFile(key, value);
   }
 
+  // 删除单个 key（用于清理已迁移完成的旧格式数据）。
+  removeItem(key: string): void {
+    if (!isNwjs()) {
+      if (
+        typeof window !== "undefined" &&
+        typeof localStorage !== "undefined"
+      ) {
+        localStorage.removeItem(this.__browserStorageKey(key));
+      }
+      return;
+    }
+
+    const data = this.__readFileFromDisk();
+
+    if (!Object.prototype.hasOwnProperty.call(data, key)) {
+      return;
+    }
+
+    delete data[key];
+    writeJsonAtomic(this.filePath, data);
+    fileCache.set(this.filePath, data);
+  }
+
   // 一次读盘 + 一次原子写入多个 key。多窗口 / 多面板同时落盘时，
   // 避免每个 key 都整文件读写一遍，也减少互相覆盖的窗口期。
   setItems(values: Record<string, string>): void {

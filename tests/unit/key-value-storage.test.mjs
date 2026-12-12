@@ -81,6 +81,34 @@ test("KeyValueStorage：setItems 合并写入，getItemFresh 绕过缓存读盘"
   }
 });
 
+test("KeyValueStorage：removeItem 删除 key 并同步缓存", async () => {
+  const dir = tempDir();
+  const file = path.join(dir, "remove.json");
+
+  try {
+    setNwjs(true);
+
+    const { KeyValueStorage } =
+      await import("../../cheat-engine/www/cheat/js/KeyValueStorage.js");
+    const storage = new KeyValueStorage(file);
+
+    storage.setItem("a", "1");
+    storage.setItem("b", "2");
+    storage.removeItem("a");
+
+    assert.equal(storage.getItem("a"), undefined);
+    assert.equal(storage.getItem("b"), "2");
+    assert.deepEqual(readJson(file), { b: "2" });
+
+    // 不存在的 key 直接返回，不产生额外写入
+    storage.removeItem("missing");
+    assert.deepEqual(readJson(file), { b: "2" });
+  } finally {
+    setNwjs(false);
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("KeyValueStorage：nw.js 下只写文件，不读写 localStorage", async () => {
   const dir = tempDir();
   const file = path.join(dir, "nwjs.json");

@@ -130,6 +130,13 @@ test("PanelState：按面板 key 读取抛错时回退到旧格式且不重复�
   assert.deepEqual(readPanelKey("throwing"), throwingLegacy);
 });
 
+test("PanelState：旧 panels 全部处理完后清理冗余 key", () => {
+  // 前面的用例已经依次打开旧格式里的 legacy / notObject / array /
+  // corrupt / nonObject / throwing；最后一次 flush 应删除旧 key。
+  flushPanelState();
+  assert.equal(storage.getItem("panels"), null);
+});
+
 test("PanelState：默认状态无法 JSON 序列化时原样返回", () => {
   const circular = { search: "" };
   circular.self = circular;
