@@ -431,6 +431,7 @@ import {
   isMouseControlsEnabled,
   setMouseControlsEnabled,
 } from "../js/MouseControls.js";
+import { subscribeGameSpeed } from "../js/cheat/game-speed.js";
 import interpretCodes from "../js/eventCodes.js";
 import { writeGold } from "../js/game-system/stats.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -512,6 +513,12 @@ export default defineComponent({
 
   created() {
     this.initializeVariables();
+    // 另一个窗口改了基础倍速时同步滑杆显示（本地修改由面板自己更新）。
+    this.__unsubscribeGameSpeed = subscribeGameSpeed((rate, sceneKey) => {
+      this.gameSpeed = Number(rate) || 1;
+      this.applyAllForGameSpeed = sceneKey === "all";
+      this.applyBattleForGameSpeed = sceneKey === "battle";
+    });
   },
 
   deactivated() {
@@ -542,6 +549,11 @@ export default defineComponent({
   beforeUnmount() {
     this.disableReplGlobalKeyGuard();
     this.disablePopupEscapeKeyGuard();
+
+    if (this.__unsubscribeGameSpeed) {
+      this.__unsubscribeGameSpeed();
+      this.__unsubscribeGameSpeed = null;
+    }
   },
 
   methods: {

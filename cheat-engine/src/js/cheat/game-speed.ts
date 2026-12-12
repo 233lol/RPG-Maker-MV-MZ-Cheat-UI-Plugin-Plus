@@ -2,6 +2,42 @@ import { KeyValueStorage } from "../KeyValueStorage.js";
 import { getCheatSettingsPath } from "../SettingsPath.js";
 import { callEngine, registerEngineHandler } from "../EngineBridge.js";
 import { isChildCheatWindow } from "../WindowRole.js";
+import {
+  notifySettingsChanged,
+  subscribeSettingsChanged,
+} from "../CrossWindowState.js";
+
+// 面板订阅基础倍速变化：游戏窗口改倍速后已经打开的独立窗口也能刷新。
+const rateListeners = new Set<
+  (rate: number, sceneKey: "all" | "battle") => void
+>();
+
+function emitGameSpeedChanged(): void {
+  const rate = GameSpeedCheat.getRate();
+  const sceneKey = GameSpeedCheat.sceneOptionKey() as "all" | "battle";
+
+  for (const listener of rateListeners) {
+    try {
+      listener(rate, sceneKey);
+    } catch (error: any) {
+      console.warn("[cheat plugin] 倍速变更监听器执行失败", error);
+    }
+  }
+}
+
+export function subscribeGameSpeed(
+  listener: (rate: number, sceneKey: "all" | "battle") => void,
+): () => void {
+  if (typeof listener !== "function") {
+    return () => {};
+  }
+
+  rateListeners.add(listener);
+
+  return () => {
+    rateListeners.delete(listener);
+  };
+}
 
 export class GameSpeedCheat {
   declare static _sceneOptions:
@@ -189,6 +225,7 @@ export class GameSpeedCheat {
     this.rate = this.normalizeRate(rate);
     this.sceneOption = this.normalizeSceneOption(sceneOption);
     this.applyEffective();
+    notifySettingsChanged("game-speed");
   }
 
   // 真正安装 / 还原 SceneManager.updateScene 包装器。rate === 1 时不包装。
@@ -321,4 +358,13 @@ registerEngineHandler("pushGameSpeedOverride", (owner, rate, sceneKey) => {
 
 registerEngineHandler("popGameSpeedOverride", (owner) => {
   GameSpeedCheat.popOverride(owner);
+});
+
+// 另一个窗口改了基础倍速：通知本窗口的面板重新读取。
+subscribeSettingsChanged((kind) => {
+  if (kind !== "game-speed") {
+    return;
+  }
+
+  emitGameSpeedChanged();
 });
