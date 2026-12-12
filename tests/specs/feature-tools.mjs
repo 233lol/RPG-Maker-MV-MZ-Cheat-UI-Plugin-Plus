@@ -455,6 +455,170 @@ export function registerFeatureTools({ test, page }) {
     );
   });
 
+  test("独立窗口：启动时同步无敌 / 一击必杀 / 随机遇敌 / 鼠标传送", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const bridge = window.__CHEAT_ENGINE_BRIDGE__;
+
+      if (!bridge) {
+        throw new Error("引擎桥未安装");
+      }
+
+      const actorId = $gameParty.members()[0].actorId();
+      let win = null;
+
+      try {
+        bridge.call("godModeOn", actorId);
+        bridge.call("setOneHitKill", true);
+        bridge.call("setDisableRandomEncounter", true);
+        bridge.call("setMouseTeleport", true);
+
+        const provided = bridge.call("getEngineState");
+
+        win = window.open(
+          "cheat/standalone.html",
+          "cheat-popout-e2e-state",
+          "width=640,height=520",
+        );
+
+        if (!win) {
+          throw new Error("window.open 返回空");
+        }
+
+        const state = await api.waitFor(
+          () => win.window && win.window.__CHEAT_ENGINE_STATE__,
+          20000,
+          100,
+        );
+
+        if (!state) {
+          throw new Error("子窗口没有同步运行时功能状态");
+        }
+
+        return { actorId, provided, state };
+      } finally {
+        bridge.call("godModeOff", actorId);
+        bridge.call("setOneHitKill", false);
+        bridge.call("setDisableRandomEncounter", false);
+        bridge.call("setMouseTeleport", false);
+
+        try {
+          if (win && !win.closed) {
+            win.close();
+          }
+        } catch (error) {
+          // 窗口已经关闭
+        }
+      }
+    });
+
+    assert.deepEqual(result.provided.godModeActorIds, [result.actorId]);
+    assert.deepEqual(result.state.godModeActorIds, [result.actorId]);
+    assert.equal(result.state.oneHitKill, true);
+    assert.equal(result.state.disableRandomEncounter, true);
+    assert.equal(result.state.mouseTeleport, true);
+  });
+
+  test("独立窗口：关闭后游戏仍能正常存档 / 读档", async () => {
+    const result = await page.evaluate(async () => {
+      const base = document.baseURI;
+      const { SceneCheat } = await import(
+        new URL("cheat/init/setup.js", base).href
+      );
+      const { SaveBackupCheat: Backups } = await import(
+        new URL("cheat/init/setup.js", base).href
+      );
+      const api = window.__cheatTest;
+      const fs = require("fs");
+      const slot = api.findFreeSlots(1)[0];
+      const originalGold = $gameParty.gold();
+      let win = null;
+
+      if (!slot) {
+        throw new Error("没有空闲存档槽用于测试");
+      }
+
+      try {
+        win = window.open(
+          "cheat/standalone.html",
+          "cheat-popout-e2e-close",
+          "width=640,height=520",
+        );
+
+        if (!win) {
+          throw new Error("window.open 返回空");
+        }
+
+        const ready = await api.waitFor(
+          () =>
+            win.window &&
+            win.window.__CHEAT_STANDALONE__ &&
+            win.window.document.querySelector(".cheat-window"),
+          20000,
+          100,
+        );
+
+        if (!ready) {
+          throw new Error("独立窗口加载超时");
+        }
+
+        win.close();
+        const closed = await api.waitFor(() => win.closed, 5000, 50);
+
+        if (!closed) {
+          throw new Error("独立窗口没有关闭");
+        }
+
+        $gameParty._gold = 777;
+        await SceneCheat.quickSave(slot);
+        await api.waitSave(slot, 15000);
+
+        $gameParty._gold = 1;
+        const loaded = await SceneCheat.quickLoad(slot);
+        await api.waitFor(() => $gameParty.gold() === 777, 15000, 100);
+
+        return { loaded, gold: $gameParty.gold(), slot };
+      } finally {
+        $gameParty._gold = originalGold;
+
+        try {
+          if (win && !win.closed) {
+            win.close();
+          }
+        } catch (error) {
+          // 窗口已经关闭
+        }
+
+        const file = Backups.getSaveFilePath(slot);
+
+        if (file) {
+          for (const candidate of [file, `${file}.bak`, `${file}_`]) {
+            try {
+              fs.unlinkSync(candidate);
+            } catch (error) {
+              // ignore
+            }
+          }
+        }
+
+        // 读档完成后等待地图真正就绪，避免后续用例在 mapId 仍为 0
+        // 的过渡期捕获消息；这里不再重新开新游戏，以免触发额外的加载流程。
+        await api.waitFor(
+          () =>
+            SceneManager._scene?.constructor?.name === "Scene_Map" &&
+            typeof $gameMap !== "undefined" &&
+            $gameMap &&
+            $gameMap.mapId() > 0,
+          15000,
+          100,
+        );
+      }
+    });
+
+    assert.equal(result.loaded, true, "关闭独立窗口后快速读档失败");
+    assert.equal(result.gold, 777, "关闭独立窗口后读档没有恢复存档金币");
+  });
+
   test("鼠标点击传送：点击画布后角色移动到目标格", async () => {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;

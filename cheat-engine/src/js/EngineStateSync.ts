@@ -73,6 +73,13 @@ export function hydrateEngineState(): void {
     return;
   }
 
+  // 便于 e2e / 排查确认子窗口确实拉到了游戏窗口的快照。
+  try {
+    (window as any).__CHEAT_ENGINE_STATE__ = state;
+  } catch (error: any) {
+    // 忽略
+  }
+
   for (const applier of appliers.values()) {
     try {
       applier(state);
