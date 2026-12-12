@@ -487,8 +487,17 @@ export const mapEventCanvasMethods = {
   },
 
   drawWalkableBoundaries(ctx, startX, startY, endX, endY) {
+    // 没有 canPass 时整张图都不会画边界，先提前返回，避免逐格判断。
+    if (!$gamePlayer || typeof $gamePlayer.canPass !== "function") {
+      return;
+    }
+
     ctx.strokeStyle = "#FFFFFF"; // white for non-walkable boundaries
     ctx.lineWidth = 2;
+
+    // 所有格子的边界段合并成一条路径，最后只 stroke 一次：逐格
+    // beginPath + stroke 在几千格的地图上会产生大量 canvas 调用。
+    ctx.beginPath();
 
     for (let x = startX; x < endX; x++) {
       for (let y = startY; y < endY; y++) {
@@ -498,44 +507,39 @@ export const mapEventCanvasMethods = {
         const canvasY = (y - startY) * this.cellSize;
 
         // Use canPass to check movement in each direction
-        if ($gamePlayer && typeof $gamePlayer.canPass === "function") {
-          // Check if player can move from this tile in each direction
-          const canMoveLeft = $gamePlayer.canPass(x, y, 4); // direction 4 = left
-          const canMoveRight = $gamePlayer.canPass(x, y, 6); // direction 6 = right
-          const canMoveUp = $gamePlayer.canPass(x, y, 8); // direction 8 = up
-          const canMoveDown = $gamePlayer.canPass(x, y, 2); // direction 2 = down
+        const canMoveLeft = $gamePlayer.canPass(x, y, 4); // direction 4 = left
+        const canMoveRight = $gamePlayer.canPass(x, y, 6); // direction 6 = right
+        const canMoveUp = $gamePlayer.canPass(x, y, 8); // direction 8 = up
+        const canMoveDown = $gamePlayer.canPass(x, y, 2); // direction 2 = down
 
-          // Draw boundary lines where movement is blocked
-          ctx.beginPath();
+        // Draw boundary lines where movement is blocked
+        if (!canMoveLeft) {
+          // Draw left border - can't move left from this tile
+          ctx.moveTo(canvasX, canvasY);
+          ctx.lineTo(canvasX, canvasY + this.cellSize);
+        }
 
-          if (!canMoveLeft) {
-            // Draw left border - can't move left from this tile
-            ctx.moveTo(canvasX, canvasY);
-            ctx.lineTo(canvasX, canvasY + this.cellSize);
-          }
+        if (!canMoveRight) {
+          // Draw right border - can't move right from this tile
+          ctx.moveTo(canvasX + this.cellSize, canvasY);
+          ctx.lineTo(canvasX + this.cellSize, canvasY + this.cellSize);
+        }
 
-          if (!canMoveRight) {
-            // Draw right border - can't move right from this tile
-            ctx.moveTo(canvasX + this.cellSize, canvasY);
-            ctx.lineTo(canvasX + this.cellSize, canvasY + this.cellSize);
-          }
+        if (!canMoveUp) {
+          // Draw top border - can't move up from this tile
+          ctx.moveTo(canvasX, canvasY);
+          ctx.lineTo(canvasX + this.cellSize, canvasY);
+        }
 
-          if (!canMoveUp) {
-            // Draw top border - can't move up from this tile
-            ctx.moveTo(canvasX, canvasY);
-            ctx.lineTo(canvasX + this.cellSize, canvasY);
-          }
-
-          if (!canMoveDown) {
-            // Draw bottom border - can't move down from this tile
-            ctx.moveTo(canvasX, canvasY + this.cellSize);
-            ctx.lineTo(canvasX + this.cellSize, canvasY + this.cellSize);
-          }
-
-          ctx.stroke();
+        if (!canMoveDown) {
+          // Draw bottom border - can't move down from this tile
+          ctx.moveTo(canvasX, canvasY + this.cellSize);
+          ctx.lineTo(canvasX + this.cellSize, canvasY + this.cellSize);
         }
       }
     }
+
+    ctx.stroke();
   },
 
   isWithinMapBounds(x, y) {

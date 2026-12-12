@@ -1047,6 +1047,27 @@ test("MapEventPanel.drawWalkableBoundaries：按 canPass 绘制四向边界", ()
   assert.equal(ctx.calls.filter(([name]) => name === "stroke").length, 1);
 });
 
+test("MapEventPanel.drawWalkableBoundaries：多格合并为一条路径", () => {
+  const ctx = createContext();
+  const panel = makePanel({
+    mapData: { width: 3, height: 3 },
+    cellSize: 10,
+    isTilePassable: () => true,
+    isWithinMapBounds: () => true,
+  });
+
+  globalThis.$gamePlayer = {
+    canPass: () => false, // 四向都不可走
+  };
+
+  panel.drawWalkableBoundaries(ctx, 0, 0, 2, 2);
+
+  assert.equal(ctx.calls.filter(([name]) => name === "beginPath").length, 1);
+  assert.equal(ctx.calls.filter(([name]) => name === "stroke").length, 1);
+  assert.equal(ctx.calls.filter(([name]) => name === "moveTo").length, 16);
+  assert.equal(ctx.calls.filter(([name]) => name === "lineTo").length, 16);
+});
+
 test("MapEventPanel.drawWalkableBoundaries：没有 canPass 时跳过该格", () => {
   const ctx = createContext();
   const panel = makePanel({
