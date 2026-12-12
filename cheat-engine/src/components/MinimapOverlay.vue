@@ -28,22 +28,6 @@ import { drawMapScene } from "../js/map/MapScene.js";
 
 const REFRESH_MS = 400;
 
-function gameWindow() {
-  try {
-    if (
-      typeof window !== "undefined" &&
-      window.__CHEAT_STANDALONE__ &&
-      window.opener
-    ) {
-      return window.opener;
-    }
-  } catch (error: any) {
-    // 跨窗口访问失败时退回当前窗口
-  }
-
-  return typeof window !== "undefined" ? window : null;
-}
-
 export default defineComponent({
   name: "MinimapOverlay",
 
@@ -131,7 +115,7 @@ export default defineComponent({
         return;
       }
 
-      const game = gameWindow();
+      const game = typeof window !== "undefined" ? window : null;
       const ctx = canvas.getContext("2d");
       const dataMap = game && game.$dataMap;
 
