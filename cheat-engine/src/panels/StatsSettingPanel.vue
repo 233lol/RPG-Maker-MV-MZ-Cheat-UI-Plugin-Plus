@@ -350,6 +350,13 @@ export default defineComponent({
 
   mixins: [gameDataWatcherMixin, panelStateMixin],
 
+  props: {
+    initialActorId: {
+      type: Number,
+      default: 0,
+    },
+  },
+
   components: {
     RefreshButton,
     PanelHeader,
@@ -373,6 +380,13 @@ export default defineComponent({
 
   created() {
     this.initializeVariables();
+    this.selectActor(this.initialActorId);
+  },
+
+  watch: {
+    initialActorId(value: number) {
+      this.selectActor(value);
+    },
   },
 
   deactivated() {
@@ -454,9 +468,7 @@ export default defineComponent({
         this.classOptions = [];
         this.actors = [];
         return;
-      }
-
-      this.paramNames =
+      }      this.paramNames =
         typeof $dataSystem !== "undefined" && $dataSystem?.terms?.params
           ? $dataSystem.terms.params
           : [];
@@ -473,6 +485,22 @@ export default defineComponent({
 
       if (!SUB_TABS.includes(this.selectedSubTab)) {
         this.selectedSubTab = "attributes";
+      }
+    },
+
+    selectActor(actorId: number) {
+      const id = Number(actorId);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return;
+      }
+
+      if (!this.actors.some((actor) => actor.id === id)) {
+        this.initializeVariables();
+      }
+
+      if (this.actors.some((actor) => actor.id === id)) {
+        this.selectedTab = id;
       }
     },
 

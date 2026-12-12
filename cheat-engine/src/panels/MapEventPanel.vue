@@ -169,11 +169,82 @@
           {{ t("mapEvent.selectedHint") }}
         </span>
         <v-spacer></v-spacer>
+        <v-btn
+          v-if="selectedMarkerActorId > 0"
+          size="small"
+          variant="tonal"
+          prepend-icon="mdi-account-edit-outline"
+          @click="openSelectedActor"
+        >
+          {{ t("mapEvent.openActor") }}
+        </v-btn>
+        <v-btn
+          v-else-if="markerCanPickActor"
+          size="small"
+          variant="tonal"
+          prepend-icon="mdi-account-search-outline"
+          @click="openActorPicker"
+        >
+          {{ t("mapEvent.chooseActor") }}
+        </v-btn>
         <v-btn size="small" color="primary" @click="teleportSelectedMarker">
           {{ t("mapEvent.teleportHere") }}
         </v-btn>
       </div>
     </v-card>
+
+    <v-dialog v-model="actorPickerOpen" max-width="560" scrollable>
+      <v-card>
+        <v-card-title>{{ t("mapEvent.actorPickerTitle") }}</v-card-title>
+        <v-card-text>
+          <v-text-field
+            v-model="actorPickerSearch"
+            :label="t('mapEvent.actorPickerSearch')"
+            hide-details
+            clearable
+            autofocus
+            class="mb-2"
+            @keydown.stop
+          >
+          </v-text-field>
+          <v-list density="compact" class="map-event__actor-list">
+            <v-list-item
+              v-for="row in actorPickerRows"
+              :key="row.id"
+              @click="openActorFromPicker(row.id)"
+            >
+              <v-list-item-title>
+                {{ row.name }}
+                <span class="text-caption text-medium-emphasis">#{{ row.id }}</span>
+              </v-list-item-title>
+              <v-list-item-subtitle>
+                {{
+                  row.inParty
+                    ? t("mapEvent.actorInParty")
+                    : t("mapEvent.actorNotInParty")
+                }}
+              </v-list-item-subtitle>
+            </v-list-item>
+          </v-list>
+          <empty-hint
+            v-if="actorPickerRows.length === 0"
+            :text="t('mapEvent.actorPickerEmpty')"
+            icon="mdi-account-off-outline"
+          ></empty-hint>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="actorPickerOpen = false">
+            {{ t("common.close") }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <actor-profile-dialog
+      v-model="actorProfileOpen"
+      :profile="actorProfile"
+    ></actor-profile-dialog>
 
     <v-card variant="tonal" class="panel-section mb-2">
       <div class="d-flex align-center flex-wrap ga-3 pa-2">
@@ -466,6 +537,9 @@
 import SearchField from "../components/SearchField.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import RefreshButton from "../components/RefreshButton.vue";
+import EmptyHint from "../components/EmptyHint.vue";
+import ActorProfileDialog from "../components/ActorProfileDialog.vue";
+import { readActorProfile } from "../js/profile/ActorProfile.js";
 import { MapEventClassifier } from "../js/map-event/classifier.js";
 import {
   SELF_SWITCH_KEYS,
@@ -566,7 +640,7 @@ function normalizeCanvasSize(value: unknown): number {
 export default defineComponent({
   name: "MapEventPanel",
 
-  components: { PanelHeader, RefreshButton, SearchField },
+  components: { PanelHeader, RefreshButton, SearchField, EmptyHint, ActorProfileDialog },
 
   data(this: any) {
     return {
@@ -584,6 +658,10 @@ export default defineComponent({
       mapLayers: readMapLayers(),
       mapSearch: "",
       selectedMarker: null as any,
+      actorPickerOpen: false,
+      actorPickerSearch: "",
+      actorProfileOpen: false,
+      actorProfile: null as any,
       followPlayer: true,
       realisticUnit: 24,
       realisticCamera: { x: 0, y: 0 },
@@ -911,6 +989,55 @@ export default defineComponent({
       });
     },
 
+    selectedMarkerActorId(): number {
+      const id = Number(this.selectedMarker && this.selectedMarker.actorId);
+
+      return Number.isInteger(id) && id > 0 ? id : 0;
+    },
+
+    markerCanPickActor(): boolean {
+      if (!this.selectedMarker) {
+        return false;
+      }
+
+      return ["npc", "enemy", "event"].includes(this.selectedMarker.kind);
+    },
+
+    actorPickerRows() {
+      const actors =
+        typeof $dataActors !== "undefined" && Array.isArray($dataActors)
+          ? $dataActors
+          : [];
+      const partyIds = new Set<number>();
+
+      try {
+        for (const member of $gameParty.members()) {
+          partyIds.add(Number(member.actorId()));
+        }
+      } catch (error: any) {
+        // 游戏未就绪时按非队伍角色处理
+      }
+
+      const words = String(this.actorPickerSearch || "")
+        .trim()
+        .toLowerCase()
+        .split(/\s+/)
+        .filter(Boolean);
+
+      return actors
+        .filter((actor: any) => actor && Number(actor.id) > 0)
+        .map((actor: any) => ({
+          id: Number(actor.id),
+          name: String(actor.name || `#${actor.id}`),
+          inParty: partyIds.has(Number(actor.id)),
+        }))
+        .filter((row) =>
+          words.every((word) =>
+            `${row.name} ${row.id}`.toLowerCase().includes(word),
+          ),
+        );
+    },
+
     eventOptions() {
       return buildEventOptions(this.mapEvents);
     },
@@ -936,6 +1063,62 @@ export default defineComponent({
     ...mapEventCanvasMethods,
     ...mapEventToolsMethods,
     t,
+
+    isActorInParty(actorId: number): boolean {
+      const id = Number(actorId);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return false;
+      }
+
+      try {
+        return $gameParty
+          .members()
+          .some((member: any) => Number(member.actorId()) === id);
+      } catch (error: any) {
+        return false;
+      }
+    },
+
+    openSelectedActor() {
+      this.openActorById(this.selectedMarkerActorId);
+    },
+
+    openActorPicker() {
+      this.actorPickerSearch = "";
+      this.actorPickerOpen = true;
+    },
+
+    openActorFromPicker(actorId: number) {
+      this.actorPickerOpen = false;
+      this.openActorById(actorId);
+    },
+
+    // 队伍内角色打开等级 / 属性编辑器；非队伍角色没有可写的 Game_Actor，
+    // 打开只读档案，避免凭空招募或改写数据库。
+    openActorById(actorId: number) {
+      const id = Number(actorId);
+
+      if (!Number.isInteger(id) || id <= 0) {
+        return;
+      }
+
+      if (this.isActorInParty(id)) {
+        GeneralCheat.openCheatModal("stats-setting-panel", {
+          initialActorId: id,
+        });
+        return;
+      }
+
+      const profile = readActorProfile(id);
+
+      if (!profile) {
+        return;
+      }
+
+      this.actorProfile = profile;
+      this.actorProfileOpen = true;
+    },
 
     // 设置读写统一走 KeyValueStorage（<游戏目录>/cheat-settings/map-event.json）。
     // NW.js 下所有游戏共用一个用户目录，localStorage 会跨游戏串设置。

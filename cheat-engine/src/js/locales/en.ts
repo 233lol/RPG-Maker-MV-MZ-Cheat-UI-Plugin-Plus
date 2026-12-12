@@ -1129,6 +1129,13 @@ export default {
     selectedTile: "Tile ({x}, {y})",
     selectedHint: "Clicking only selects; it does not teleport.",
     teleportHere: "Teleport here",
+    openActor: "Open actor",
+    chooseActor: "Actors...",
+    actorPickerTitle: "Choose an actor",
+    actorPickerSearch: "Search actor name or ID",
+    actorPickerEmpty: "No matching actors",
+    actorInParty: "Party member · opens the stat editor",
+    actorNotInParty: "Non-party actor · opens a read-only profile",
     minimapEnabled: "Floating minimap",
     minimapCornerLabel: "Position",
     minimapCorner: {

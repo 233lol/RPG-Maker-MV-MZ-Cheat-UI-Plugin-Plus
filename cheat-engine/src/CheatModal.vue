@@ -260,6 +260,10 @@ export default defineComponent({
     modelValue: {
       type: String,
     },
+    panelProps: {
+      type: Object,
+      default: () => ({}),
+    },
   },
 
   data() {
@@ -341,7 +345,12 @@ export default defineComponent({
     activePanelProps() {
       const kind = DATABASE_EDITOR_KINDS[this.modelValue];
 
-      return kind ? { kind } : {};
+      return {
+        ...(this.panelProps && typeof this.panelProps === "object"
+          ? this.panelProps
+          : {}),
+        ...(kind ? { kind } : {}),
+      };
     },
   },
 

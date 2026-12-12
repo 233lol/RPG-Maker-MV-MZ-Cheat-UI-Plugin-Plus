@@ -34,7 +34,10 @@ export class GeneralCheat {
 
   static openFeatureFinder() {}
 
-  static openCheatModal(_componentName: string | null = null) {}
+  static openCheatModal(
+    _componentName: string | null = null,
+    _props: Record<string, unknown> | null = null,
+  ) {}
 
   static closeCheatModal() {}
 

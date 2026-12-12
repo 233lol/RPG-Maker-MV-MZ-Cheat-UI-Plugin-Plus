@@ -1137,6 +1137,13 @@ export default {
     selectedTile: "座標 ({x}, {y})",
     selectedHint: "クリックは選択のみで、すぐにはテレポートしません。",
     teleportHere: "ここへテレポート",
+    openActor: "アクターを開く",
+    chooseActor: "アクター…",
+    actorPickerTitle: "アクターを選択",
+    actorPickerSearch: "アクター名または ID を検索",
+    actorPickerEmpty: "一致するアクターがいません",
+    actorInParty: "パーティー成員 · 能力エディターを開く",
+    actorNotInParty: "非パーティー · 読み取り専用プロフィールを開く",
     minimapEnabled: "フローティングミニマップ",
     minimapCornerLabel: "位置",
     minimapCorner: {

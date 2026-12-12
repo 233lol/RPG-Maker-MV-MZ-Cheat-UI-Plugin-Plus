@@ -1106,6 +1106,13 @@ export default {
     selectedTile: "坐标 ({x}, {y})",
     selectedHint: "点击只选中，不会立即传送。",
     teleportHere: "传送到这里",
+    openActor: "打开角色",
+    chooseActor: "角色…",
+    actorPickerTitle: "选择角色",
+    actorPickerSearch: "搜索角色名称或 ID",
+    actorPickerEmpty: "没有匹配的角色",
+    actorInParty: "队伍成员 · 打开属性编辑器",
+    actorNotInParty: "非队伍角色 · 打开只读档案",
     minimapEnabled: "浮动小地图",
     minimapCornerLabel: "位置",
     minimapCorner: {
