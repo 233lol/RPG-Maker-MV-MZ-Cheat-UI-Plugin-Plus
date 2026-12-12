@@ -1409,6 +1409,47 @@ body > .v-overlay__content {
   min-width: 160px;
 }
 
+.watch-compact-section.panel-section {
+  margin-bottom: 6px;
+}
+
+.watch-compact-section .panel-section__head {
+  min-height: 26px;
+  padding: 3px 8px;
+}
+
+.watch-compact-section .panel-section__body {
+  padding: 5px 8px 6px;
+}
+
+.watch-section-hint {
+  font-size: 11px;
+  line-height: 1.35;
+}
+
+.watch-opacity-control {
+  display: flex;
+  flex: 0 1 190px;
+  gap: 6px;
+  align-items: center;
+  width: 190px;
+}
+
+.watch-opacity-label {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+  opacity: 0.75;
+}
+
+.watch-opacity-control .v-slider {
+  flex: 1 1 auto;
+}
+
+.watch-overlay-settings .v-checkbox .v-label {
+  font-size: 11px;
+}
+
 .cheat-watch-highlight {
   padding: 0 4px;
   border-radius: 3px;

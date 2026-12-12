@@ -27,7 +27,11 @@
       </template>
     </panel-header>
 
-    <section-card :title="t('watch.add')" icon="mdi-plus-circle-outline">
+    <section-card
+      :title="t('watch.add')"
+      icon="mdi-plus-circle-outline"
+      class="watch-compact-section"
+    >
       <div class="d-flex flex-wrap align-center ga-2">
         <v-select
           v-model="typeToAdd"
@@ -131,13 +135,17 @@
           addCandidateName
         }}</span>
       </div>
-      <p class="text-caption text-medium-emphasis mt-2 mb-0">
+      <p class="watch-section-hint text-medium-emphasis mt-1 mb-0">
         {{ t("watch.addFromPanels") }}
       </p>
     </section-card>
 
-    <section-card :title="t('watch.overlayTitle')" icon="mdi-eye-plus-outline">
-      <div class="d-flex flex-wrap align-center ga-3">
+    <section-card
+      :title="t('watch.overlayTitle')"
+      icon="mdi-eye-plus-outline"
+      class="watch-compact-section"
+    >
+      <div class="watch-overlay-settings d-flex flex-wrap align-center ga-2">
         <v-checkbox
           v-model="overlay.enabled"
           :label="t('watch.overlayEnabled')"
@@ -145,17 +153,20 @@
           hide-details
           @update:model-value="onOverlayChange('enabled', $event)"
         ></v-checkbox>
-        <v-slider
-          v-model.number="overlay.opacity"
-          :min="0.2"
-          :max="1"
-          :step="0.05"
-          :label="t('watch.overlayOpacity')"
-          density="compact"
-          hide-details
-          style="max-width: 200px"
-          @end="onOverlayChange('opacity', overlay.opacity)"
-        ></v-slider>
+        <div class="watch-opacity-control">
+          <span class="watch-opacity-label">{{
+            t("watch.overlayOpacity")
+          }}</span>
+          <v-slider
+            v-model.number="overlay.opacity"
+            :min="0.2"
+            :max="1"
+            :step="0.05"
+            density="compact"
+            hide-details
+            @end="onOverlayChange('opacity', overlay.opacity)"
+          ></v-slider>
+        </div>
         <v-checkbox
           v-model="overlay.interactive"
           :label="t('watch.overlayInteractive')"
@@ -171,15 +182,18 @@
           @update:model-value="onOverlayChange('collapsed', $event)"
         ></v-checkbox>
         <v-btn
-          size="small"
+          icon
+          size="x-small"
           variant="text"
+          :title="t('watch.overlayResetPosition')"
+          :aria-label="t('watch.overlayResetPosition')"
           :disabled="overlay.x === null && overlay.y === null"
           @click="resetOverlayPosition"
         >
-          {{ t("watch.overlayResetPosition") }}
+          <v-icon size="small">mdi-restore</v-icon>
         </v-btn>
       </div>
-      <p class="text-caption text-medium-emphasis mt-2 mb-0">
+      <p class="watch-section-hint text-medium-emphasis mt-1 mb-0">
         {{ t("watch.overlayHint") }} · {{ t("watch.overlayInteractiveHint") }}
       </p>
     </section-card>
