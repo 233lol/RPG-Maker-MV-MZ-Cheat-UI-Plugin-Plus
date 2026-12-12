@@ -242,6 +242,21 @@ test("独立窗口：不挂监听，通过 EngineBridge 委托游戏窗口", () 
   assert.equal(MouseTeleport.isMouseTeleportEnabled(), true);
 });
 
+test("MouseTeleport：子窗口 hydrate 只更新 UI 状态", () => {
+  globalThis.window = makeWindow();
+  globalThis.window.__CHEAT_STANDALONE__ = true;
+
+  try {
+    MouseTeleport.hydrateMouseTeleportState(true);
+    assert.equal(MouseTeleport.isMouseTeleportEnabled(), true);
+
+    MouseTeleport.hydrateMouseTeleportState(false);
+    assert.equal(MouseTeleport.isMouseTeleportEnabled(), false);
+  } finally {
+    MouseTeleport.stopMouseTeleport();
+  }
+});
+
 test("坐标换算抛错时记录警告，不影响引擎继续处理点击", () => {
   const calls = makeGame();
   globalThis.window = makeWindow();

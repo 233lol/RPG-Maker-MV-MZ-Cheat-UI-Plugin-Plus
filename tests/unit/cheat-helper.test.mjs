@@ -1320,6 +1320,23 @@ test("GeneralCheat not-ready guards return early", () => {
   assert.equal(alerts.filter((item) => item.level === "success").length, 0);
 });
 
+test("GeneralCheat.hydrateGodModeState：从游戏窗口同步 UI 状态", () => {
+  const actor = new Game_Actor(1);
+
+  globalThis.$gameActors = {
+    actor(id) {
+      return Number(id) === 1 ? actor : null;
+    },
+  };
+
+  GeneralCheat.hydrateGodModeState([1]);
+  assert.equal(GeneralCheat.isGodMode(actor), true);
+  assert.deepEqual(GeneralCheat.getGodModeOnActorIds(), [1]);
+
+  GeneralCheat.hydrateGodModeState([]);
+  assert.equal(GeneralCheat.isGodMode(actor), false);
+});
+
 test("GeneralCheat.getGodModeActors ignores live actor lookup failures", () => {
   const actor = new Game_Actor(1);
   const map = GeneralCheat.getGodModeMap();

@@ -3,6 +3,11 @@ import { subscribeGameData } from "../GameDataState.js";
 import { requireGameReady } from "../GameState.js";
 import { registerEngineHandler, callEngine } from "../EngineBridge.js";
 import { isChildCheatWindow } from "../WindowRole.js";
+import {
+  publishEngineState,
+  registerEngineStateApplier,
+  registerEngineStateProvider,
+} from "../EngineStateSync.js";
 import { t } from "../strings.js";
 import { GeneralCheat } from "./general.js";
 
@@ -110,6 +115,8 @@ export class BattleCheat {
     } else {
       Alert.info(t("alerts.oneHitKillDisabled"));
     }
+
+    publishEngineState();
 
     return next;
   }
@@ -296,9 +303,13 @@ export class BattleCheat {
       return this.disableRandomEncounter;
     }
 
-    return this.disableRandomEncounter
+    const applied = this.disableRandomEncounter
       ? this.applyRandomEncounterPatch()
       : this.restoreRandomEncounterPatch();
+
+    publishEngineState();
+
+    return applied;
   }
 
   static toggleDisableRandomEncounter() {
@@ -355,6 +366,7 @@ export class BattleCheat {
 registerEngineHandler("setOneHitKill", (enabled) => {
   BattleCheat.oneHitKill = !!enabled;
   BattleCheat.applyOneHitKillPatch();
+  publishEngineState();
 });
 
 registerEngineHandler("setDisableRandomEncounter", (enabled) => {
@@ -365,4 +377,16 @@ registerEngineHandler("setDisableRandomEncounter", (enabled) => {
   } else {
     BattleCheat.restoreRandomEncounterPatch();
   }
+
+  publishEngineState();
+});
+
+registerEngineStateProvider("battle", () => ({
+  oneHitKill: BattleCheat.isOneHitKillEnabled(),
+  disableRandomEncounter: BattleCheat.isDisableRandomEncounter(),
+}));
+
+registerEngineStateApplier("battle", (state) => {
+  BattleCheat.oneHitKill = !!state.oneHitKill;
+  BattleCheat.disableRandomEncounter = !!state.disableRandomEncounter;
 });

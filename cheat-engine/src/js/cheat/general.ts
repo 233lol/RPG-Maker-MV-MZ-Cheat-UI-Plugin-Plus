@@ -2,6 +2,11 @@ import { Alert } from "../AlertHelper.js";
 import { requireGameReady } from "../GameState.js";
 import { registerEngineHandler, callEngine } from "../EngineBridge.js";
 import { isChildCheatWindow } from "../WindowRole.js";
+import {
+  publishEngineState,
+  registerEngineStateApplier,
+  registerEngineStateProvider,
+} from "../EngineStateSync.js";
 import { t } from "../strings.js";
 
 function actorById(actorId: any): any {
@@ -227,6 +232,7 @@ export class GeneralCheat {
     };
 
     this.syncGodModeInterval();
+    publishEngineState();
   }
 
   static godModeOff(actor) {
@@ -269,6 +275,7 @@ export class GeneralCheat {
     }
 
     this.syncGodModeInterval();
+    publishEngineState();
   }
 
   static toggleGodMode(actor) {
@@ -282,6 +289,43 @@ export class GeneralCheat {
   static isGodMode(actor) {
     const godModeData = this.getGodModeData(actor);
     return godModeData ? godModeData.godMode : false;
+  }
+
+  // 子窗口启动 / 游戏窗口状态变化时同步 UI 状态；不安装任何补丁。
+  static hydrateGodModeState(actorIds: any) {
+    const ids = new Set<number>();
+
+    if (Array.isArray(actorIds)) {
+      for (const id of actorIds) {
+        const value = Number(id);
+
+        if (Number.isInteger(value) && value > 0) {
+          ids.add(value);
+        }
+      }
+    }
+
+    const map = this.getGodModeMap();
+
+    for (const [actorId, data] of map) {
+      if (!ids.has(actorId)) {
+        data.godMode = false;
+      }
+    }
+
+    for (const id of ids) {
+      const actor = actorById(id);
+
+      if (!actor) {
+        continue;
+      }
+
+      const data = this.getGodModeData(actor);
+
+      if (data) {
+        data.godMode = true;
+      }
+    }
   }
 }
 
@@ -300,4 +344,12 @@ registerEngineHandler("godModeOff", (actorId) => {
   if (actor) {
     GeneralCheat.godModeOff(actor);
   }
+});
+
+registerEngineStateProvider("god-mode", () => ({
+  godModeActorIds: GeneralCheat.getGodModeOnActorIds(),
+}));
+
+registerEngineStateApplier("god-mode", (state) => {
+  GeneralCheat.hydrateGodModeState(state.godModeActorIds);
 });

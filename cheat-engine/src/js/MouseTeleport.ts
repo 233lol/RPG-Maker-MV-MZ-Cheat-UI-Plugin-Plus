@@ -7,6 +7,11 @@ import { Alert } from "./AlertHelper.js";
 import { isCheatUiTarget } from "./ClickGuard.js";
 import { isGameReady } from "./GameState.js";
 import { callEngine, registerEngineHandler } from "./EngineBridge.js";
+import {
+  publishEngineState,
+  registerEngineStateApplier,
+  registerEngineStateProvider,
+} from "./EngineStateSync.js";
 import { isChildCheatWindow } from "./WindowRole.js";
 import { t } from "./strings.js";
 
@@ -188,6 +193,15 @@ export function isMouseTeleportEnabled(): boolean {
   return enabled;
 }
 
+// 子窗口从游戏窗口拉到的运行时状态；只改 UI 标记，不安装监听。
+export function hydrateMouseTeleportState(value: any): void {
+  if (!isChildCheatWindow()) {
+    return;
+  }
+
+  enabled = !!value;
+}
+
 export function setMouseTeleportEnabled(value: any, notify = false): boolean {
   const next = !!value;
 
@@ -214,6 +228,8 @@ export function setMouseTeleportEnabled(value: any, notify = false): boolean {
   } else {
     detach();
   }
+
+  publishEngineState();
 
   if (notify) {
     Alert.success(
@@ -244,4 +260,12 @@ export function stopMouseTeleport(): void {
 // 游戏窗口里的实际开关；子窗口通过 EngineBridge 调到这里。
 registerEngineHandler("setMouseTeleport", (value) => {
   setMouseTeleportEnabled(value);
+});
+
+registerEngineStateProvider("mouse-teleport", () => ({
+  mouseTeleport: isMouseTeleportEnabled(),
+}));
+
+registerEngineStateApplier("mouse-teleport", (state) => {
+  hydrateMouseTeleportState(state.mouseTeleport);
 });

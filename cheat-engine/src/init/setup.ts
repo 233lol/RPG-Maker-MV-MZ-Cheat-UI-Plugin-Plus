@@ -20,6 +20,7 @@ import { t } from "../js/strings.js";
 import { initializeHoldSpeedBoost } from "../js/HoldSpeedBoost.js";
 import { initializeMouseControls } from "../js/MouseControls.js";
 import { isChildCheatWindow } from "../js/WindowRole.js";
+import { hydrateEngineState } from "../js/EngineStateSync.js";
 
 // 生产构建会把所有模块合并进 init/setup.js。e2e 测试直接 import 这个入口，
 // 通过下面的再导出访问内部模块，确保和游戏窗口里运行的是同一份模块实例
@@ -111,6 +112,16 @@ const CheatRoot = defineComponent({
 });
 
 const app = createApp(CheatRoot);
+
+// 子窗口在挂载面板前先拉一次游戏窗口的运行时状态（无敌 / 一击必杀 /
+// 随机遇敌 / 鼠标传送），否则面板 created 时读到的是默认关闭。
+if (isChildCheatWindow()) {
+  try {
+    hydrateEngineState();
+  } catch (error: any) {
+    console.warn("[cheat plugin] 同步游戏窗口运行时状态失败", error);
+  }
+}
 
 // 面板级错误由 PanelErrorBoundary 捕获；这里兜住边界之外的未处理异常，
 // 至少留下可追溯的日志，并用 snackbar 提示用户，而不是静默白屏。
