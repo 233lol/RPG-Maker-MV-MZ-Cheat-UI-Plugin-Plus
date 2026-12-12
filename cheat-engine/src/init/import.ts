@@ -128,22 +128,30 @@ function applyCheat(): void {
 
   ignoreResizeObserverLoopErrors();
 
-  function __addScript(type: string, src: string): void {
+  function __addScript(type: string, src: string): HTMLScriptElement {
     const cheatScript = document.createElement("script");
     cheatScript.type = type;
     cheatScript.src = src;
 
     document.body.appendChild(cheatScript);
+
+    return cheatScript;
   }
 
-  // add <div id='app'> node for vue
-  const appDiv = document.createElement("div");
+  // add <div id='app'> node for vue（重试时复用，避免出现两个 #app）
+  let appDiv =
+    typeof document.getElementById === "function"
+      ? document.getElementById("app")
+      : null;
 
-  appDiv.id = "app";
-  appDiv.style.cssText =
-    "position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9999;";
+  if (!appDiv) {
+    appDiv = document.createElement("div");
+    appDiv.id = "app";
+    appDiv.style.cssText =
+      "position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9999;";
 
-  document.body.appendChild(appDiv);
+    document.body.appendChild(appDiv);
+  }
 
   // import in head：只做增量插入，不要用 innerHTML += ——
   // 那等价于「把整个 head 序列化成字符串再整段重新解析」，游戏自带的
@@ -169,7 +177,16 @@ function applyCheat(): void {
   });
 
   // import in body
-  __addScript("module", "cheat/init/setup.js");
+  const setupScript = __addScript("module", "cheat/init/setup.js");
+
+  // setup.js 加载失败（文件缺失 / 路径错误 / 被拦截）时允许下次重新加载。
+  // 否则 __CHEAT_APPLIED__ 会一直为 true，启动器重试也不会再执行。
+  if (typeof setupScript.addEventListener === "function") {
+    setupScript.addEventListener("error", () => {
+      window.__CHEAT_APPLIED__ = false;
+      console.error("[cheat plugin] 加载 cheat/init/setup.js 失败，可重试");
+    });
+  }
 }
 
 // 版本过低只弹提示、不阻断：无论校验结果如何都继续加载 cheat（保持原有行为）

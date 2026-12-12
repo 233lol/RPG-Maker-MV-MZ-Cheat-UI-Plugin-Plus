@@ -25,6 +25,10 @@ function createElement() {
     rel: "",
     href: "",
     innerHTML: "",
+    listeners: [],
+    addEventListener(type, listener) {
+      this.listeners.push({ type, listener });
+    },
     remove() {},
   };
 }
@@ -193,6 +197,22 @@ test("import.js：ResizeObserver 循环提示被拦截，其他错误正常交�
   env.SceneManager.onError(realError);
   assert.equal(env.sceneCalls.length, 1);
   assert.equal(env.sceneCalls[0], realError);
+});
+
+test("import.js：setup.js 加载失败后清除已应用标记，允许重试", () => {
+  const env = runImport(createEnvironment());
+  const setup = env.bodyAppends.find(
+    (element) => element.src === "cheat/init/setup.js",
+  );
+
+  assert.ok(setup);
+  assert.equal(env.window.__CHEAT_APPLIED__, true);
+
+  const errorListener = setup.listeners.find((item) => item.type === "error");
+  assert.equal(typeof errorListener.listener, "function");
+
+  errorListener.listener();
+  assert.equal(env.window.__CHEAT_APPLIED__, false);
 });
 
 test("import.js：重复加载不会创建第二个 #app", () => {
