@@ -67,6 +67,42 @@ function cleanupStaleTempFiles(fs: any, path: any, filePath: string): void {
   }
 }
 
+// Windows 上杀毒 / 搜索索引会短暂占用目标文件，rename 可能返回
+// EPERM / EACCES / EBUSY。短暂重试几次，避免整次设置 / 快照写入失败。
+const RENAME_RETRYABLE = new Set(["EPERM", "EACCES", "EBUSY"]);
+const RENAME_ATTEMPTS = 5;
+
+function sleepSync(ms: number): void {
+  const until = Date.now() + ms;
+
+  while (Date.now() < until) {
+    // busy wait：只会在 rename 短暂失败时执行，总共不超过 ~150ms。
+  }
+}
+
+function renameWithRetry(fs: any, source: string, target: string): void {
+  let lastError: any = null;
+
+  for (let attempt = 0; attempt < RENAME_ATTEMPTS; attempt++) {
+    try {
+      fs.renameSync(source, target);
+      return;
+    } catch (error: any) {
+      lastError = error;
+
+      if (!RENAME_RETRYABLE.has(error && error.code)) {
+        throw error;
+      }
+
+      if (attempt < RENAME_ATTEMPTS - 1) {
+        sleepSync(10 * (attempt + 1));
+      }
+    }
+  }
+
+  throw lastError;
+}
+
 export function writeTextAtomic(
   filePath: string,
   text: string,
@@ -101,7 +137,7 @@ export function writeTextAtomic(
 
     fs.closeSync(fd);
     fd = null;
-    fs.renameSync(tmpFile, filePath);
+    renameWithRetry(fs, tmpFile, filePath);
     syncDirectory(fs, dir);
   } catch (error: any) {
     if (fd !== null) {

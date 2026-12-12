@@ -87,3 +87,31 @@ test("writeTextAtomic：清理一天前的同前缀临时文件，保留新文�
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("writeTextAtomic：rename 遇到 EBUSY 会重试", () => {
+  const dir = tempDir();
+  const target = path.join(dir, "retry.txt");
+  const originalRename = fs.renameSync;
+  let calls = 0;
+
+  fs.renameSync = function (...args) {
+    calls++;
+
+    if (calls <= 2) {
+      const error = new Error("busy");
+      error.code = "EBUSY";
+      throw error;
+    }
+
+    return originalRename.apply(fs, args);
+  };
+
+  try {
+    writeTextAtomic(target, "retried");
+    assert.equal(fs.readFileSync(target, "utf8"), "retried");
+    assert.ok(calls >= 3, `rename 只调用了 ${calls} 次`);
+  } finally {
+    fs.renameSync = originalRename;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
