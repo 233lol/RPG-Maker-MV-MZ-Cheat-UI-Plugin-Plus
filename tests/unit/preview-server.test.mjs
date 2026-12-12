@@ -1,5 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -73,6 +75,29 @@ test("preview-server.resolveRequestPath：目录补斜杠、文件与越界路�
     repoRoot,
   );
   assert.ok(lib && "filePath" in lib);
+});
+
+test("preview-server：拒绝指向仓库外的软链", (t) => {
+  const temp = fs.mkdtempSync(path.join(os.tmpdir(), "preview-symlink-"));
+
+  try {
+    const root = path.join(temp, "root");
+    const preview = path.join(root, "preview");
+    fs.mkdirSync(preview, { recursive: true });
+    const outside = path.join(temp, "secret.txt");
+    fs.writeFileSync(outside, "secret");
+
+    try {
+      fs.symlinkSync(outside, path.join(preview, "leak.txt"));
+    } catch (error) {
+      t.skip("当前环境不允许创建符号链接");
+      return;
+    }
+
+    assert.equal(resolveRequestPath("/preview/leak.txt", root), null);
+  } finally {
+    fs.rmSync(temp, { recursive: true, force: true });
+  }
 });
 
 test("preview-server：/preview 重定向到 /preview/ 后资源可加载", async () => {

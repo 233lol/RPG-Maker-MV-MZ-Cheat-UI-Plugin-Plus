@@ -6,7 +6,7 @@
 //   pnpm preview
 //   pnpm preview --port 9000
 //   pnpm preview --port 9000 --host 0.0.0.0   # 允许局域网访问
-import { createReadStream, statSync } from "node:fs";
+import { createReadStream, realpathSync, statSync } from "node:fs";
 import { createServer } from "node:http";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
@@ -117,7 +117,19 @@ export function resolveRequestPath(urlPath, root = ROOT) {
   }
 
   try {
-    const stat = statSync(candidate);
+    // 软链可能把「允许的目录」指向仓库外；对最终目标再做一次 realpath
+    // 校验，而不是只看 URL 解析后的路径。
+    const realRoot = realpathSync(root);
+    const realCandidate = realpathSync(candidate);
+
+    if (
+      realCandidate !== realRoot &&
+      !realCandidate.startsWith(realRoot + path.sep)
+    ) {
+      return null;
+    }
+
+    const stat = statSync(realCandidate);
 
     if (stat.isDirectory()) {
       if (!decoded.endsWith("/")) {
@@ -127,7 +139,7 @@ export function resolveRequestPath(urlPath, root = ROOT) {
       return resolveRequestPath(`${decoded}index.html`, root);
     }
 
-    return stat.isFile() ? { filePath: candidate } : null;
+    return stat.isFile() ? { filePath: realCandidate } : null;
   } catch (error) {
     return null;
   }
