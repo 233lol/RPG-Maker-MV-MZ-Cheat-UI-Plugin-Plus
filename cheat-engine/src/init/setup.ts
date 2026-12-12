@@ -12,6 +12,8 @@ import MainComponent from "../MainComponent.vue";
 import MapWindow from "../MapWindow.vue";
 import { Alert } from "../js/AlertHelper.js";
 import {
+  ACCENT_COLORS,
+  CURRENT_THEME_COLORS,
   applyAppearanceTheme,
   applyAppearanceToDom,
   subscribeAppearance,
@@ -40,41 +42,43 @@ export * from "../js/SaveBackupHelper.js";
 export * from "../js/SettingsPath.js";
 export * from "../js/strings.js";
 
-// 深色 / 浅色两套主题共用同一组语义色名。强调色（primary / secondary）
-// 会在运行时由 Appearance.applyAppearanceTheme() 覆盖，这里只提供默认值。
+// 深色 / 浅色两套主题共用同一组语义色名。背景 / 表面 / 文字色来自
+// Appearance.CURRENT_THEME_COLORS（与 applyAppearanceTheme 共用同一来源），
+// 这里只补 Vuetify 需要的状态色；强调色由运行时覆盖。
+const cheatThemeStatusColors = {
+  dark: {
+    success: "#3fb950",
+    warning: "#d6a12f",
+    error: "#f0616d",
+    info: "#58a6ff",
+  },
+  light: {
+    success: "#1a7f37",
+    warning: "#9a6700",
+    error: "#cf222e",
+    info: "#0969da",
+  },
+};
+
+const defaultAccent = ACCENT_COLORS[0] || "#2196f3";
+
 const cheatThemes = {
   dark: {
     dark: true,
     colors: {
-      background: "#0b1016",
-      surface: "#131a23",
-      "surface-bright": "#19222d",
-      "surface-variant": "#1e2835",
-      "on-surface": "#e6edf5",
-      "on-surface-variant": "#94a3b8",
-      primary: "#2196f3",
-      secondary: "#2196f3",
-      success: "#3fb950",
-      warning: "#d6a12f",
-      error: "#f0616d",
-      info: "#58a6ff",
+      ...CURRENT_THEME_COLORS.dark,
+      primary: defaultAccent,
+      secondary: defaultAccent,
+      ...cheatThemeStatusColors.dark,
     },
   },
   light: {
     dark: false,
     colors: {
-      background: "#eef2f7",
-      surface: "#ffffff",
-      "surface-bright": "#f7f9fc",
-      "surface-variant": "#e8eef5",
-      "on-surface": "#1c2633",
-      "on-surface-variant": "#5a6675",
-      primary: "#2196f3",
-      secondary: "#2196f3",
-      success: "#1a7f37",
-      warning: "#9a6700",
-      error: "#cf222e",
-      info: "#0969da",
+      ...CURRENT_THEME_COLORS.light,
+      primary: defaultAccent,
+      secondary: defaultAccent,
+      ...cheatThemeStatusColors.light,
     },
   },
 };
