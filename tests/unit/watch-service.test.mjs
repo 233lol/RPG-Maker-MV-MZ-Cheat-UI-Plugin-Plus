@@ -3,10 +3,14 @@ import assert from "node:assert/strict";
 
 import {
   WatchService,
+  WATCH_OVERLAY_DEFAULTS,
   normalizeWatchEntries,
+  normalizeWatchOverlaySettings,
+  readWatchRows,
   toggleWatchEntry,
   watchKey,
 } from "../../cheat-engine/www/cheat/js/WatchService.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
 test("watchKey：只接受开关 / 变量和正整数 ID", () => {
   assert.equal(watchKey("switch", 3), "switch:3");
@@ -70,6 +74,52 @@ test("WatchService：设置 / 查询 / 移除 / 清空", () => {
   WatchService.remove("bad", 1);
   WatchService.remove("switch", 0);
   assert.deepEqual(WatchService.getEntries(), []);
+});
+
+test("normalizeWatchOverlaySettings：默认关闭并限制不透明度", () => {
+  assert.deepEqual(normalizeWatchOverlaySettings(null), WATCH_OVERLAY_DEFAULTS);
+  assert.deepEqual(normalizeWatchOverlaySettings({ enabled: true }), {
+    enabled: true,
+    opacity: 0.9,
+  });
+  assert.deepEqual(
+    normalizeWatchOverlaySettings({ enabled: true, opacity: 0.1 }),
+    { enabled: true, opacity: 0.2 },
+  );
+  assert.deepEqual(
+    normalizeWatchOverlaySettings({ enabled: "yes", opacity: 5 }),
+    { enabled: false, opacity: 1 },
+  );
+});
+
+test("readWatchRows：名称 / 开关 / 变量 / 缺省值", () => {
+  const game = {
+    $dataSystem: {
+      switches: [null, "Door"],
+      variables: [null, "Unused", "Count"],
+    },
+    $gameSwitches: { value: (id) => id === 1 },
+    $gameVariables: {
+      value: (id) => (id === 2 ? { nested: true } : 0),
+    },
+  };
+
+  const rows = readWatchRows(game, [
+    { type: "switch", id: 1 },
+    { type: "variable", id: 2 },
+    { type: "switch", id: 5 },
+  ]);
+
+  assert.equal(rows.length, 3);
+  assert.equal(rows[0].name, "Door");
+  assert.equal(rows[0].value, true);
+  assert.equal(rows[0].valueText, t("watch.on"));
+  assert.equal(rows[1].name, "Count");
+  assert.equal(rows[1].valueText, '{"nested":true}');
+  assert.equal(rows[2].name, `${t("watch.typeSwitch")} 5`);
+  assert.equal(rows[2].valueText, t("watch.off"));
+
+  assert.deepEqual(readWatchRows(null), []);
 });
 
 test("WatchService：读取 / 写入失败时降级", () => {

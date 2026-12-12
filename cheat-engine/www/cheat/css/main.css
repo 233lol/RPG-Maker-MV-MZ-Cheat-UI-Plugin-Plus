@@ -1263,6 +1263,57 @@ body > .v-overlay__content {
   text-align: center;
 }
 
+/* 游戏内监视浮层：只读，不拦截鼠标，避免挡住在游戏里点选。 */
+.cheat-watcher-overlay {
+  position: fixed !important;
+  top: 8px;
+  left: 8px;
+  z-index: 99997 !important;
+  width: min(260px, 42vw);
+  max-height: 45vh;
+  overflow: hidden;
+  padding: 6px 8px;
+  pointer-events: none;
+  border: 1px solid var(--cheat-divider-strong);
+  border-radius: var(--cheat-radius-sm);
+  background: rgba(15, 23, 42, 0.82) !important;
+  color: #f8fafc;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+}
+
+.cheat-watcher-overlay__title {
+  margin-bottom: 3px;
+  font-size: 11px;
+  font-weight: 700;
+  opacity: 0.75;
+}
+
+.cheat-watcher-overlay__row {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+.cheat-watcher-overlay__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+.cheat-watcher-overlay__value {
+  flex: 0 0 auto;
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 700;
+}
+
 /* ============================================================================
    事件分析器
    ========================================================================== */

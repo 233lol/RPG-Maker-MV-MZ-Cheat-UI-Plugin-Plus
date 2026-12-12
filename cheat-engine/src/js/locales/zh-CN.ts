@@ -1229,6 +1229,12 @@ export default {
       "还没有监视项。在事件分析器的开关 / 变量列表点击眼睛图标，或在上面按 ID 添加。",
     typeSwitch: "开关",
     typeVariable: "变量",
+    on: "开",
+    off: "关",
+    overlayTitle: "游戏内监视浮层",
+    overlayEnabled: "显示浮动监视",
+    overlayOpacity: "浮层不透明度",
+    overlayHint: "关闭作弊窗口后，把监视项以小卡片显示在游戏画面上。",
   },
 
   shortcutAction: {

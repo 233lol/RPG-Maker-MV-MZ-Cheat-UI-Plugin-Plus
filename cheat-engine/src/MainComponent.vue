@@ -20,6 +20,10 @@
     <alert-snackbar></alert-snackbar>
     <confirm-dialog></confirm-dialog>
     <tcg-card-layer></tcg-card-layer>
+    <watcher-overlay
+      v-if="!standalone && !preview"
+      :hide-while-modal="show"
+    ></watcher-overlay>
     <minimap-host v-if="!standalone && !preview"></minimap-host>
   </div>
 </template>
@@ -35,6 +39,7 @@ import ConfirmDialog from "./components/ConfirmDialog.vue";
 import FeatureFinder from "./components/FeatureFinder.vue";
 import MinimapHost from "./components/MinimapHost.vue";
 import TcgCardLayer from "./components/TcgCardLayer.vue";
+import WatcherOverlay from "./components/WatcherOverlay.vue";
 import {
   clearGameInput,
   customizeRPGMakerFunctions,
@@ -89,6 +94,7 @@ export default defineComponent({
     FeatureFinder,
     MinimapHost,
     TcgCardLayer,
+    WatcherOverlay,
   },
 
   data() {

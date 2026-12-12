@@ -1265,6 +1265,13 @@ export default {
       "ウォッチ項目がありません。イベントアナライザーの参照一覧で目のアイコンを押すか、上で ID を指定して追加してください。",
     typeSwitch: "スイッチ",
     typeVariable: "変数",
+    on: "オン",
+    off: "オフ",
+    overlayTitle: "ゲーム内監視オーバーレイ",
+    overlayEnabled: "フローティング監視を表示",
+    overlayOpacity: "オーバーレイの不透明度",
+    overlayHint:
+      "チートウィンドウを閉じている間、監視項目をゲーム画面に小さく表示します。",
   },
 
   shortcutAction: {

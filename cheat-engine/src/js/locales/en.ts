@@ -1257,6 +1257,13 @@ export default {
       "No watched values yet. Use the eye icon in the Event Analyzer references list, or add one by ID above.",
     typeSwitch: "Switch",
     typeVariable: "Variable",
+    on: "ON",
+    off: "OFF",
+    overlayTitle: "In-game Watch Overlay",
+    overlayEnabled: "Show floating watch list",
+    overlayOpacity: "Overlay opacity",
+    overlayHint:
+      "Shows watched values on the game screen while the cheat window is closed.",
   },
 
   shortcutAction: {

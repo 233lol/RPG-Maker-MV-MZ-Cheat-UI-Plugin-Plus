@@ -3,19 +3,147 @@
 // 只保存类型和 ID，不保存值；值始终从当前游戏读取，避免监视面板和游戏脱节。
 import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
+import { t } from "./strings.js";
 import {
   notifySettingsChanged,
   subscribeSettingsChanged,
 } from "./CrossWindowState.js";
 
 const STORAGE_KEY = "data";
+const OVERLAY_STORAGE_KEY = "overlay";
 const MAX_ENTRIES = 100;
+const MAX_VALUE_TEXT = 64;
+
+export interface WatchOverlaySettings {
+  enabled: boolean;
+  opacity: number;
+}
+
+export const WATCH_OVERLAY_DEFAULTS: Readonly<WatchOverlaySettings> =
+  Object.freeze({
+    enabled: false,
+    opacity: 0.9,
+  });
+
+export function normalizeWatchOverlaySettings(
+  value: unknown,
+): WatchOverlaySettings {
+  const source =
+    value && typeof value === "object" && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
+  const opacity = Number(source.opacity);
+
+  return {
+    enabled: source.enabled === true,
+    opacity: Number.isFinite(opacity)
+      ? Math.min(1, Math.max(0.2, opacity))
+      : WATCH_OVERLAY_DEFAULTS.opacity,
+  };
+}
 
 export type WatchType = "switch" | "variable";
 
 export interface WatchEntry {
   type: WatchType;
   id: number;
+}
+
+const overlayListeners = new Set<(settings: WatchOverlaySettings) => void>();
+
+function emitOverlay(settings: WatchOverlaySettings): void {
+  for (const listener of overlayListeners) {
+    try {
+      listener(settings);
+    } catch (error: any) {
+      console.warn("[cheat plugin] 监视浮层监听器执行失败", error);
+    }
+  }
+}
+
+function formatWatchValue(type: WatchType, value: unknown): string {
+  if (type === "switch") {
+    return value ? t("watch.on") : t("watch.off");
+  }
+
+  if (value === null || value === undefined) {
+    return "";
+  }
+
+  if (typeof value === "object") {
+    try {
+      return JSON.stringify(value).slice(0, MAX_VALUE_TEXT);
+    } catch (error: any) {
+      return "";
+    }
+  }
+
+  return String(value).slice(0, MAX_VALUE_TEXT);
+}
+
+// 监视面板和游戏内浮层共用同一套行数据，避免两处对名称 / 值格式的处理
+// 逐渐分叉。game 可以是游戏窗口，也可以是独立窗口的 opener。
+export function readWatchRows(
+  game: any,
+  entries: readonly WatchEntry[] = WatchService.getEntries(),
+): Array<{
+  key: string;
+  type: WatchType;
+  id: number;
+  name: string;
+  value: any;
+  valueText: string;
+}> {
+  if (!game) {
+    return [];
+  }
+
+  const system = game.$dataSystem || {};
+
+  return entries.map((entry) => {
+    const names =
+      entry.type === "variable" ? system.variables : system.switches;
+    const fallback =
+      entry.type === "variable"
+        ? t("watch.typeVariable")
+        : t("watch.typeSwitch");
+    const name = (names && names[entry.id]) || `${fallback} ${entry.id}`;
+    let value: any = entry.type === "variable" ? 0 : false;
+
+    try {
+      value =
+        entry.type === "variable"
+          ? game.$gameVariables.value(entry.id)
+          : !!game.$gameSwitches.value(entry.id);
+    } catch (error: any) {
+      value = entry.type === "variable" ? 0 : false;
+    }
+
+    return {
+      key: `${entry.type}:${entry.id}`,
+      type: entry.type,
+      id: entry.id,
+      name,
+      value,
+      valueText: formatWatchValue(entry.type, value),
+    };
+  });
+}
+
+export function resolveGameWindow(): any {
+  try {
+    if (
+      typeof window !== "undefined" &&
+      (window as any).__CHEAT_STANDALONE__ &&
+      window.opener
+    ) {
+      return window.opener;
+    }
+  } catch (error: any) {
+    // 跨窗口访问失败时退回当前窗口
+  }
+
+  return typeof window !== "undefined" ? window : null;
 }
 
 export function watchKey(type: string, id: unknown): string {
@@ -160,6 +288,60 @@ export class WatchService {
     return this;
   }
 
+  static readOverlaySettings(): WatchOverlaySettings {
+    this.ensureLoaded();
+
+    try {
+      const raw = this.storage.getItem(OVERLAY_STORAGE_KEY);
+
+      return raw
+        ? normalizeWatchOverlaySettings(JSON.parse(raw))
+        : normalizeWatchOverlaySettings(null);
+    } catch (error: any) {
+      console.warn("[cheat plugin] 读取监视浮层设置失败", error);
+      return normalizeWatchOverlaySettings(null);
+    }
+  }
+
+  static readOverlaySettingsFresh(): WatchOverlaySettings {
+    this.ensureLoaded();
+
+    try {
+      const raw =
+        typeof this.storage.getItemFresh === "function"
+          ? this.storage.getItemFresh(OVERLAY_STORAGE_KEY)
+          : this.storage.getItem(OVERLAY_STORAGE_KEY);
+
+      return raw
+        ? normalizeWatchOverlaySettings(JSON.parse(raw))
+        : normalizeWatchOverlaySettings(null);
+    } catch (error: any) {
+      return normalizeWatchOverlaySettings(null);
+    }
+  }
+
+  static writeOverlaySettings(
+    patch: Partial<WatchOverlaySettings>,
+  ): WatchOverlaySettings {
+    this.ensureLoaded();
+
+    const next = normalizeWatchOverlaySettings({
+      ...this.readOverlaySettings(),
+      ...patch,
+    });
+
+    try {
+      this.storage.setItem(OVERLAY_STORAGE_KEY, JSON.stringify(next));
+    } catch (error: any) {
+      console.warn("[cheat plugin] 写入监视浮层设置失败", error);
+    }
+
+    emitOverlay(next);
+    notifySettingsChanged("watch-overlay");
+
+    return next;
+  }
+
   static getEntries(): WatchEntry[] {
     this.ensureLoaded();
 
@@ -210,11 +392,28 @@ export class WatchService {
 
 WatchService.ensureLoaded();
 
+export function subscribeWatchOverlay(
+  listener: (settings: WatchOverlaySettings) => void,
+): () => void {
+  if (typeof listener !== "function") {
+    return () => {};
+  }
+
+  overlayListeners.add(listener);
+
+  return () => {
+    overlayListeners.delete(listener);
+  };
+}
+
 // 另一个窗口修改监视列表后重新读取，面板下次轮询就能看到新数据。
 subscribeSettingsChanged((kind) => {
-  if (kind !== "watch-list") {
+  if (kind === "watch-list") {
+    WatchService.reload();
     return;
   }
 
-  WatchService.reload();
+  if (kind === "watch-overlay") {
+    emitOverlay(WatchService.readOverlaySettingsFresh());
+  }
 });

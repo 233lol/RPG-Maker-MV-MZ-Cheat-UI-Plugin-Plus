@@ -65,6 +65,32 @@
       </div>
     </section-card>
 
+    <section-card :title="t('watch.overlayTitle')" icon="mdi-eye-plus-outline">
+      <div class="d-flex flex-wrap align-center ga-3">
+        <v-checkbox
+          v-model="overlay.enabled"
+          :label="t('watch.overlayEnabled')"
+          density="compact"
+          hide-details
+          @update:model-value="onOverlayChange('enabled', $event)"
+        ></v-checkbox>
+        <v-slider
+          v-model.number="overlay.opacity"
+          :min="0.2"
+          :max="1"
+          :step="0.05"
+          :label="t('watch.overlayOpacity')"
+          density="compact"
+          hide-details
+          style="max-width: 200px"
+          @end="onOverlayChange('opacity', overlay.opacity)"
+        ></v-slider>
+        <span class="text-caption text-medium-emphasis">{{
+          t("watch.overlayHint")
+        }}</span>
+      </div>
+    </section-card>
+
     <v-data-table
       v-if="rows.length > 0"
       density="compact"
@@ -125,23 +151,12 @@ import PanelHeader from "../components/PanelHeader.vue";
 import SectionCard from "../components/SectionCard.vue";
 import EmptyHint from "../components/EmptyHint.vue";
 import { t } from "../js/strings.js";
-import { WatchService } from "../js/WatchService.js";
-
-function gameWindow() {
-  try {
-    if (
-      typeof window !== "undefined" &&
-      window.__CHEAT_STANDALONE__ &&
-      window.opener
-    ) {
-      return window.opener;
-    }
-  } catch (error: any) {
-    // 跨窗口访问失败时退回当前窗口
-  }
-
-  return typeof window !== "undefined" ? window : null;
-}
+import {
+  WatchService,
+  readWatchRows,
+  resolveGameWindow,
+  subscribeWatchOverlay,
+} from "../js/WatchService.js";
 
 export default defineComponent({
   name: "WatcherPanel",
@@ -154,6 +169,8 @@ export default defineComponent({
       typeToAdd: "switch",
       idToAdd: "",
       timer: null as ReturnType<typeof setInterval> | null,
+      overlay: WatchService.readOverlaySettings(),
+      unsubscribeOverlay: null as (() => void) | null,
     };
   },
 
@@ -184,7 +201,7 @@ export default defineComponent({
         return "";
       }
 
-      const game = gameWindow();
+      const game = resolveGameWindow();
       const id = Number(this.idToAdd);
 
       if (!game || !game.$dataSystem) {
@@ -202,6 +219,9 @@ export default defineComponent({
 
   created() {
     this.refresh();
+    this.unsubscribeOverlay = subscribeWatchOverlay((settings) => {
+      this.overlay = settings;
+    });
   },
 
   mounted() {
@@ -219,6 +239,11 @@ export default defineComponent({
 
   beforeUnmount() {
     this.stopTimer();
+
+    if (this.unsubscribeOverlay) {
+      this.unsubscribeOverlay();
+      this.unsubscribeOverlay = null;
+    }
   },
 
   methods: {
@@ -240,40 +265,11 @@ export default defineComponent({
     },
 
     refresh() {
-      const game = gameWindow();
-      const entries = WatchService.getEntries();
+      this.rows = readWatchRows(resolveGameWindow());
+    },
 
-      if (!game) {
-        this.rows = [];
-        return;
-      }
-
-      const system = game.$dataSystem || {};
-      this.rows = entries.map((entry) => {
-        const names =
-          entry.type === "variable" ? system.variables : system.switches;
-        const name =
-          (names && names[entry.id]) ||
-          `${entry.type === "variable" ? "Variable" : "Switch"} ${entry.id}`;
-        let value: any = 0;
-
-        try {
-          value =
-            entry.type === "variable"
-              ? game.$gameVariables.value(entry.id)
-              : !!game.$gameSwitches.value(entry.id);
-        } catch (error: any) {
-          value = entry.type === "variable" ? 0 : false;
-        }
-
-        return {
-          key: `${entry.type}:${entry.id}`,
-          type: entry.type,
-          id: entry.id,
-          name,
-          value,
-        };
-      });
+    onOverlayChange(key: "enabled" | "opacity", value: any) {
+      this.overlay = WatchService.writeOverlaySettings({ [key]: value });
     },
 
     typeLabel(type: string) {
@@ -306,7 +302,7 @@ export default defineComponent({
     },
 
     onValueChange(item: any, value: any) {
-      const game = gameWindow();
+      const game = resolveGameWindow();
 
       if (!game) {
         return;
