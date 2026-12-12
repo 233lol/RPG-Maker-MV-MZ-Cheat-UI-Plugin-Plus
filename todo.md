@@ -17,11 +17,11 @@
 
 - [ ] **类型覆盖**：约 1600 处 `any`，`strict: false` / `noImplicitAny` 关闭；建议先在 `js/` 纯逻辑层打开 `noImplicitAny`。
 - [ ] **ESLint 不检查 `cheat-engine/src`**：typescript-eslint 与 TS 7 不兼容，目前缺少 `no-floating-promises`、`no-explicit-any` 等规则。
-- [ ] **E2E 不在 CI**：`tests/specs/*` 依赖本地 `mv/`、`mz/` 和 nwjs-sdk。建议加夜间 / 手动 workflow，并补以下回归：
-  - 打开 popout → 关闭 → 存档 / 读档 / 新游戏 / 切地图（跨 realm 钩子）；
-  - 两个窗口同时修改快捷键 / 锁定 / 小地图；
-  - popout 启动时无敌 / 一击必杀 / 鼠标传送状态正确；
-  - 关闭 popout 后游戏仍能正常存档 / 读档。
+- [ ] **E2E 不在 CI**：本地 `pnpm test:mv` / `pnpm test:mz` 已各 62 项全部通过；CI 仍缺可合法分发的测试游戏（`mv/`、`mz/` 含引擎本体，已被 `.gitignore` 忽略）。可考虑维护者上传私有测试游戏包，再由手动 workflow 下载。
+  - [x] 打开 popout → 关闭 → 存档 / 读档；
+  - [x] popout 启动时无敌 / 一击必杀 / 随机遇敌 / 鼠标传送状态正确；
+  - [ ] 打开 popout → 关闭 → 新游戏 / 切地图（跨 realm 钩子）；
+  - [ ] 两个窗口同时修改快捷键 / 锁定 / 小地图。
 - [ ] **死代码**：`components/MinimapOverlay.vue` 的 standalone 分支（该组件在 standalone 不挂载）。
 - [ ] **大文件拆分**：`MapEventPanel.vue`（约 1266 行）、`EventAnalyzerPanel.vue`（1169）、`DatabaseEditorPanel.vue`（1009）、`SaveBackupPanel.vue`（967）、`GlobalVariablePanel.vue`（970）等可继续拆子组件。
 
@@ -58,3 +58,5 @@
 - `setup.js` 加载失败时允许重新初始化。
 - Vuetify 主题背景色复用 `Appearance` 的单一来源。
 - `AGENTS.md` 补充独立窗口相关模块说明。
+- 子窗口入口先安装 opener 代理再加载 shared chunk（修复独立窗口加载超时 / 打包检查）。
+- E2E 补充 popout 运行时状态同步、关闭 popout 后存读档回归。
