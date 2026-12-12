@@ -253,6 +253,9 @@ pnpm test:mv        # 只测 MV
 pnpm test:mz        # 只测 MZ
 ```
 
+`pnpm test` 会先用逐文件 `test` 构建跑 MV / MZ 端到端测试（e2e 直接导入内部模块），
+结束后再重新构建生产包并校验压缩包结构；`test:mv` / `test:mz` 只跑对应游戏的 e2e。
+
 | 环境变量 | 说明 |
 |---|---|
 | `NWJS_PATH` | 指定 `nw` 可执行文件；默认自动查找 scoop / PATH 中的 `nwjs-sdk` |

@@ -52,7 +52,7 @@ pnpm test:packaging # archive structure test (run `make` first for vendor files)
 pnpm run typecheck  # tsc + vue-tsc (strictNullChecks and most strict flags enabled)
 ```
 
-The e2e suite expects test games at `mv/` (with `www/index.html`) and `mz/` (with `index.html`) in the repo root, and `nwjs-sdk` installed (`NWJS_PATH` overrides discovery). It runs nw.js with `show: false` and SwiftShader WebGL by default, drives the game through CDP, and restores the settings directory (`www/cheat-settings/` for MV, `cheat-settings/` for MZ) plus `save/global.*` afterwards. Node.js >= 22 is required for the built-in `WebSocket`.
+The e2e suite expects test games at `mv/` (with `www/index.html`) and `mz/` (with `index.html`) in the repo root, and `nwjs-sdk` installed (`NWJS_PATH` overrides discovery). It runs nw.js with `show: false` and SwiftShader WebGL by default, drives the game through CDP, and restores the settings directory (`www/cheat-settings/` for MV, `cheat-settings/` for MZ) plus `save/global.*` afterwards. Node.js >= 22 is required for the built-in `WebSocket`. `pnpm test` builds the per-file `test` bundle for the e2e suite because its specs import internal modules directly, then rebuilds the production bundle before the packaging tests.
 
 Code style: `pnpm run lint` (ESLint flat config), `pnpm run format` (Prettier), `pnpm run format:check` (CI). `no-undef` is disabled for RPG Maker sources because the engine injects globals at runtime; do not list every `$gameXxx` symbol by hand.
 
