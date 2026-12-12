@@ -72,6 +72,10 @@ Code style: `pnpm run lint` (ESLint flat config), `pnpm run format` (Prettier), 
 | `cheat-engine/src/js/SearchFilter.ts` | Shared keyword matching (`matchesKeyword`, `filterByKeyword`) |
 | `cheat-engine/src/js/strings.ts` | Shared UI copy (`t("common.search")`, nav names, ...) |
 | `cheat-engine/src/js/ClickGuard.ts` | Ignore game input when clicking cheat UI / overlays |
+| `cheat-engine/src/js/WindowRole.ts` | Detect child cheat windows (popout / map window) so they skip engine patches |
+| `cheat-engine/src/js/EngineBridge.ts` | Named, primitive-only action bridge: child windows delegate engine changes to the game window |
+| `cheat-engine/src/js/CrossWindowState.ts` | Source-tagged settings-changed broadcast between the game window and child cheat windows |
+| `cheat-engine/src/js/EngineStateSync.ts` | Runtime feature state snapshot/hydration for popout panels (god mode, one-hit kill, ...) |
 | `cheat-engine/www/_cheat_initialize/mv/` | MV-specific `main.js` replacement |
 | `cheat-engine/www/_cheat_initialize/mz/` | MZ-specific `main.js` replacement |
 | `tools/` | Vendor build scripts (`build-shiki.mjs`, `copy-vue.mjs`, ...), `build-cheat.mjs` (TS/Vue → runtime JS), `pack.mjs` (zip packaging), `Makefile` helpers (`gen-version.mjs`, `link-latest.mjs`, `clean.mjs`)|
