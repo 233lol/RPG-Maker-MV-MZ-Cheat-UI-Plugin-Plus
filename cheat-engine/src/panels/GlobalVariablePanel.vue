@@ -1,5 +1,5 @@
 <template>
-  <v-card class="panel-root ma-0 pa-0" flat>
+  <v-card class="panel-root ma-0 pa-0 d-flex flex-column global-var-panel" flat>
     <panel-header :title="t('nav.globalVariable')" icon="mdi-file-tree">
     </panel-header>
 
@@ -194,11 +194,7 @@
       </div>
     </div>
 
-    <div
-      v-if="!searchActive"
-      class="hide-scrollbar"
-      style="max-height: 290px; overflow-y: auto"
-    >
+    <div v-if="!searchActive" class="hide-scrollbar global-var-list">
       <div
         v-for="(item, idx) in pagedEntries"
         :key="rowKey(item, idx)"
@@ -367,7 +363,7 @@
         <div v-else>{{ t("globalVariable.emptyContainer") }}</div>
       </div>
     </div>
-    <div v-if="searchActive" class="mt-2">
+    <div v-if="searchActive" class="mt-2 global-var-search">
       <div class="text-body-small text-medium-emphasis mb-1">
         {{
           t("globalVariable.deepSearchResults", {
@@ -380,7 +376,7 @@
           })
         }}</span>
       </div>
-      <div class="hide-scrollbar" style="max-height: 290px; overflow-y: auto">
+      <div class="hide-scrollbar global-var-list">
         <div
           v-for="(result, idx) in deepSearchResults"
           :key="'deep-' + idx"
