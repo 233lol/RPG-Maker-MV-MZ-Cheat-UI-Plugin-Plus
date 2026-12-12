@@ -573,6 +573,9 @@ export function createMessageHistory(
       }
 
       cancelPersistTimer();
+      // 销毁前同步落一次盘：如果有异步写正在进行，persistNow(true) 会递增
+      // writeToken，让旧的异步 rename 自行放弃，同时保证最后一份内容在磁盘上。
+      persistNow(true);
     },
   };
 }

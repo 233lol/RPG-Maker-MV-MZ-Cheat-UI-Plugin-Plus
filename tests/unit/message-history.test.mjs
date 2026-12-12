@@ -160,6 +160,35 @@ test("install：幂等，并包装消息队列", () => {
   assert.ok(game);
 });
 
+test("dispose：销毁前同步落一次盘", () => {
+  const saves = [];
+  const storage = {
+    load: () => [],
+    isAvailable: () => true,
+    save(rows, limit, options) {
+      saves.push(options);
+      return null;
+    },
+    clear() {},
+  };
+
+  const history = createMessageHistory(makeGame().game, {
+    storage,
+    preferences: { persist: true },
+    now: () => new Date("2020-01-01T00:00:00.000Z"),
+    setTimeout: (fn) => {
+      fn();
+      return 1;
+    },
+    clearTimeout: () => {},
+  });
+
+  history.install();
+  history.dispose();
+
+  assert.deepEqual(saves, [{ async: false }]);
+});
+
 test("clear / newPage：清空与分页追加", () => {
   const { queue, history } = makeHistory();
 
