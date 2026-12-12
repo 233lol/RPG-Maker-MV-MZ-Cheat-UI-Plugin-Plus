@@ -9,8 +9,14 @@
       v-model="currentComponentName"
       v-if="show"
       @close="closeCheatModal"
+      @open-feature-finder="openFeatureFinder"
     >
     </cheat-modal>
+    <feature-finder
+      v-model="featureFinderOpen"
+      :entries="featureFinderEntries"
+      @select="onFeatureFinderSelect"
+    ></feature-finder>
     <alert-snackbar></alert-snackbar>
     <confirm-dialog></confirm-dialog>
     <tcg-card-layer></tcg-card-layer>
@@ -26,6 +32,7 @@ import { GeneralCheat } from "./js/CheatHelper.js";
 import { LockService } from "./js/LockService.js";
 import AlertSnackbar from "./components/AlertSnackbar.vue";
 import ConfirmDialog from "./components/ConfirmDialog.vue";
+import FeatureFinder from "./components/FeatureFinder.vue";
 import MinimapHost from "./components/MinimapHost.vue";
 import TcgCardLayer from "./components/TcgCardLayer.vue";
 import {
@@ -41,6 +48,8 @@ import * as CheatWindowPopout from "./js/CheatWindowPopout.js";
 import * as MapWindowPopout from "./js/MapWindowPopout.js";
 import { installMessageHistory } from "./js/message/MessageLogRuntime.js";
 import { toggleMinimap } from "./js/map/MinimapSettings.js";
+import { buildNavTreeItems } from "./js/nav-items.js";
+import { buildFeatureCatalog } from "./js/FeatureCatalog.js";
 import { getAvailableLocales, getLocale, setLocale } from "./js/strings.js";
 
 function isStandaloneCheat() {
@@ -77,6 +86,7 @@ export default defineComponent({
     CheatModal,
     AlertSnackbar,
     ConfirmDialog,
+    FeatureFinder,
     MinimapHost,
     TcgCardLayer,
   },
@@ -88,17 +98,24 @@ export default defineComponent({
       preview: isPreview(),
       show: isStandaloneCheat() || isPreview(),
       currentComponentName: getInitialPanelName(),
+      featureFinderOpen: false,
     };
   },
 
   computed: {
+    featureFinderEntries() {
+      return buildFeatureCatalog(buildNavTreeItems());
+    },
+
     // 地图事件面板需要边看地图边移动 / 点击游戏，其余面板打开时屏蔽游戏输入。
     shouldBlockGameInput() {
       // 独立窗口 / 浏览器预览没有需要屏蔽的游戏输入。
+      const active = this.show || this.featureFinderOpen === true;
+
       return (
         !isStandaloneCheat() &&
         !this.preview &&
-        this.show &&
+        active &&
         this.currentComponentName !== "map-event-panel"
       );
     },
@@ -149,6 +166,10 @@ export default defineComponent({
 
     GeneralCheat.toggleCheatModal = (componentName = null) => {
       this.toggleCheatModal(componentName);
+    };
+
+    GeneralCheat.openFeatureFinder = () => {
+      this.openFeatureFinder();
     };
 
     GeneralCheat.openCheatModal = (componentName = null) => {
@@ -370,6 +391,7 @@ export default defineComponent({
         listPanels: () => this.previewNavItems(),
         currentPanel: () => this.currentComponentName,
         openPanel: (component) => this.openCheatModal(component),
+        openFeatureFinder: () => this.openFeatureFinder(),
         locales: () => getAvailableLocales(),
         getLocale: () => getLocale(),
         setLocale: (locale) => setLocale(locale),
@@ -407,6 +429,19 @@ export default defineComponent({
 
       this.show = true;
       this.$nextTick(() => this.focusCheatModal());
+    },
+
+    openFeatureFinder() {
+      this.featureFinderOpen = true;
+    },
+
+    onFeatureFinderSelect(entry) {
+      if (!entry || !entry.panel) {
+        return;
+      }
+
+      this.featureFinderOpen = false;
+      this.openCheatModal(entry.panel);
     },
 
     toggleCheatModal(componentName) {

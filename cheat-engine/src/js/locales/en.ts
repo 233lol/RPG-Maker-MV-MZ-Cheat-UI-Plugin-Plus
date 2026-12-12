@@ -52,6 +52,18 @@ export default {
       "An unhandled UI error occurred. See the console for details.",
   },
 
+  featureFinder: {
+    title: "Find a Feature",
+    searchPlaceholder: "Search panels, settings or shortcuts",
+    resultsLabel: "Matching features",
+    results: "{count} results",
+    noResults: "No matching features",
+    hint: "↑ / ↓ to select, Enter to open, Esc to close",
+    typePanel: "Panel",
+    typeSetting: "Setting",
+    typeShortcut: "Shortcut",
+  },
+
   nav: {
     general: "General",
     gameSystem: "Game Stats",
@@ -1248,6 +1260,8 @@ export default {
   },
 
   shortcutAction: {
+    openFeatureFinder: "Find a Feature",
+    openFeatureFinderDesc: "Search panels, settings and shortcuts",
     toggleCheatModal: "Toggle cheat window",
     toggleCheatModalToSaveLocationComponent: 'Toggle "Save Locations" window',
     toggleCheatModalToSaveBackupComponent: 'Toggle "Save Time Machine" window',

@@ -32,6 +32,8 @@ export class GeneralCheat {
   // will be replaced from main component
   static toggleCheatModal(_componentName: string | null = null) {}
 
+  static openFeatureFinder() {}
+
   static openCheatModal(_componentName: string | null = null) {}
 
   static closeCheatModal() {}

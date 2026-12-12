@@ -52,6 +52,18 @@ export default {
       "UI で未処理のエラーが発生しました。詳細はコンソールを確認してください。",
   },
 
+  featureFinder: {
+    title: "機能を検索",
+    searchPlaceholder: "パネル・設定・ショートカットを検索",
+    resultsLabel: "一致する機能",
+    results: "{count} 件",
+    noResults: "一致する機能がありません",
+    hint: "↑ / ↓ で選択、Enter で開く、Esc で閉じる",
+    typePanel: "パネル",
+    typeSetting: "設定",
+    typeShortcut: "ショートカット",
+  },
+
   nav: {
     general: "一般",
     gameSystem: "ゲーム統計",
@@ -1256,6 +1268,8 @@ export default {
   },
 
   shortcutAction: {
+    openFeatureFinder: "機能を検索",
+    openFeatureFinderDesc: "パネル・設定・ショートカットを検索",
     toggleCheatModal: "チートウィンドウを切り替え",
     toggleCheatModalToSaveLocationComponent:
       "「セーブ位置」ウィンドウを切り替え",

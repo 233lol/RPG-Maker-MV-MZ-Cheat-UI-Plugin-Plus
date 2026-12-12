@@ -51,6 +51,18 @@ export default {
     unexpectedError: "界面发生未处理的错误，详情见控制台",
   },
 
+  featureFinder: {
+    title: "查找功能",
+    searchPlaceholder: "搜索面板、设置项或快捷键",
+    resultsLabel: "匹配的功能",
+    results: "{count} 项",
+    noResults: "没有匹配的功能",
+    hint: "↑ / ↓ 选择，Enter 打开，Esc 关闭",
+    typePanel: "面板",
+    typeSetting: "设置",
+    typeShortcut: "快捷键",
+  },
+
   nav: {
     general: "常用",
     gameSystem: "游戏统计",
@@ -1220,6 +1232,8 @@ export default {
   },
 
   shortcutAction: {
+    openFeatureFinder: "查找功能",
+    openFeatureFinderDesc: "搜索面板、设置项和快捷键",
     toggleCheatModal: "切换作弊窗口",
     toggleCheatModalToSaveLocationComponent: "切换“保存位置”窗口",
     toggleCheatModalToSaveBackupComponent: "切换“存档时间机器”窗口",

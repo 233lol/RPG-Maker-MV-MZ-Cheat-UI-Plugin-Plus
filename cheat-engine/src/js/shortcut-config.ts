@@ -15,6 +15,10 @@ export const defaultShortcutSettings = {
     shortcut: "ctrl c",
   },
 
+  openFeatureFinder: {
+    shortcut: "ctrl p",
+  },
+
   toggleCheatModalToSaveLocationComponent: {
     shortcut: "ctrl m",
   },
@@ -155,6 +159,14 @@ export const shortcutConfig = {
     necessary: true,
     enterAction(_param) {
       GeneralCheat.toggleCheatModal();
+    },
+  },
+
+  openFeatureFinder: {
+    nameKey: "shortcutAction.openFeatureFinder",
+    descKey: "shortcutAction.openFeatureFinderDesc",
+    enterAction(_param) {
+      GeneralCheat.openFeatureFinder();
     },
   },
 

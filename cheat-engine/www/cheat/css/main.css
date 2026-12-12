@@ -1190,6 +1190,79 @@ body > .v-overlay__content {
   font-weight: 600;
 }
 
+/* 功能搜索：对话框本身保持紧凑，结果区域自己滚动。 */
+.feature-finder__head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--cheat-divider);
+}
+
+.feature-finder__title {
+  font-weight: 600;
+}
+
+.feature-finder__search {
+  padding: 8px 12px 0;
+}
+
+.feature-finder__hint {
+  padding: 4px 12px 8px;
+}
+
+.feature-finder__results {
+  max-height: min(420px, 55vh);
+  overflow-y: auto;
+  padding: 0 8px 8px;
+}
+
+.feature-finder__item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: var(--cheat-radius-sm);
+  background: transparent;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.feature-finder__item:hover,
+.feature-finder__item.is-active {
+  background: rgba(var(--v-theme-primary), 0.16);
+}
+
+.feature-finder__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.feature-finder__type {
+  flex: 0 0 auto;
+  font-size: 12px;
+  opacity: 0.7;
+}
+
+.feature-finder__key {
+  flex: 0 0 auto;
+  padding: 1px 6px;
+  border: 1px solid var(--cheat-divider-strong);
+  border-radius: 4px;
+  font-size: 11px;
+}
+
+.feature-finder__empty {
+  padding: 18px 12px 22px;
+  text-align: center;
+}
+
 /* ============================================================================
    事件分析器
    ========================================================================== */
