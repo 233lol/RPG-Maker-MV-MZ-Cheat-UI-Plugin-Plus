@@ -79,3 +79,36 @@ test("drawCharacterSprite：按格子大小居中绘制", () => {
 
   assert.deepEqual(calls[0], [sprite.image, 1, 2, 3, 4, 40, 50, 20, 20]);
 });
+
+test("characterSprite：加载器缺失 / 图片尺寸非法 / 读取抛错都返回 null", () => {
+  assert.equal(
+    characterSprite({ ImageManager: {} }, { characterName: "People1" }),
+    null,
+  );
+
+  const zero = {
+    canvas: { width: 0, height: 100 },
+    isReady: () => true,
+  };
+  assert.equal(
+    characterSprite(makeGame(zero), {
+      characterName: "People1",
+      characterHue: 3,
+    }),
+    null,
+  );
+
+  const throwing = {
+    isReady: () => true,
+    get canvas() {
+      throw new Error("canvas unavailable");
+    },
+  };
+  assert.equal(
+    characterSprite(makeGame(throwing), {
+      characterName: "People1",
+      characterHue: 3,
+    }),
+    null,
+  );
+});

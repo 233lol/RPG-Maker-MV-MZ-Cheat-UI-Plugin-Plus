@@ -7,6 +7,7 @@ import {
   normalizeWatchEntries,
   normalizeWatchOverlaySettings,
   readWatchRows,
+  subscribeWatchOverlay,
   toggleWatchEntry,
   watchKey,
 } from "../../cheat-engine/www/cheat/js/WatchService.js";
@@ -155,4 +156,47 @@ test("WatchService：读取 / 写入失败时降级", () => {
   }
 
   assert.equal(warnings.length, 2);
+});
+
+test("WatchService：浮层监听器抛错 / 循环对象 / 损坏存储都安全降级", () => {
+  WatchService.clear();
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+
+  const unsubscribe = subscribeWatchOverlay(() => {
+    throw new Error("overlay listener failed");
+  });
+
+  try {
+    assert.doesNotThrow(() =>
+      WatchService.writeOverlaySettings({ enabled: true }),
+    );
+    assert.ok(warnings.length >= 1);
+
+    // 循环引用无法 JSON.stringify 时显示空值
+    const circular = {};
+    circular.self = circular;
+    const rows = readWatchRows(
+      {
+        $dataSystem: { variables: ["", "Loop"] },
+        $gameVariables: { value: () => circular },
+        $gameSwitches: { value: () => false },
+      },
+      [{ type: "variable", id: 1 }],
+    );
+    assert.equal(rows[0].valueText, "");
+
+    // 损坏的监视列表 / 浮层设置按空数据降级
+    WatchService.storage.setItem("data", "{bad");
+    WatchService.storage.setItem("overlay", "{bad");
+    assert.deepEqual(WatchService.readStorage(), []);
+    assert.deepEqual(WatchService.readStorageFresh(), []);
+    assert.equal(WatchService.readOverlaySettings().enabled, false);
+    assert.equal(WatchService.readOverlaySettingsFresh().enabled, false);
+  } finally {
+    unsubscribe();
+    WatchService.clear();
+    console.warn = originalWarn;
+  }
 });

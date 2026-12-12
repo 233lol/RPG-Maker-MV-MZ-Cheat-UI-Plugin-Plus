@@ -1,0 +1,361 @@
+import test, { afterEach, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+
+const values = new Map();
+
+globalThis.window = {
+  addEventListener() {},
+  removeEventListener() {},
+  dispatchEvent() {},
+  __CHEAT_PREVIEW__: true,
+};
+globalThis.localStorage = {
+  getItem(key) {
+    return values.has(key) ? values.get(key) : null;
+  },
+  setItem(key, value) {
+    values.set(key, String(value));
+  },
+  removeItem(key) {
+    values.delete(key);
+  },
+};
+
+const {
+  PORTABLE_PROFILE_FILE_NAME,
+  applyPortableProfile,
+  buildPortableProfile,
+  exportPortableProfileFile,
+  previewPortableProfile,
+  readPortableProfileFile,
+} = await import("../../cheat-engine/www/cheat/js/PortableSettings.js");
+const { getAppearance, resetAppearance, setAppearance } =
+  await import("../../cheat-engine/www/cheat/js/Appearance.js");
+const { GLOBAL_SHORTCUT } =
+  await import("../../cheat-engine/www/cheat/js/GlobalShortcut.js");
+const { clearChangedGameOptions, writeGameOption } =
+  await import("../../cheat-engine/www/cheat/js/GameOptions.js");
+const { PORTABLE_PROFILE_KIND, PORTABLE_PROFILE_VERSION } =
+  await import("../../cheat-engine/www/cheat/js/portable-settings/profile.js");
+const { serializePortableProfile } =
+  await import("../../cheat-engine/www/cheat/js/portable-settings/profile.js");
+const { t } = await import("../../cheat-engine/www/cheat/js/strings.js");
+
+function makeProfile(overrides = {}) {
+  return {
+    kind: PORTABLE_PROFILE_KIND,
+    version: PORTABLE_PROFILE_VERSION,
+    createdAt: "2026-01-01T00:00:00.000Z",
+    appearance: {
+      opacity: 0.9,
+      theme: "dark",
+      accent: "#2196f3",
+      gameFont: false,
+      sidebarVisible: true,
+      themeStyle: "current",
+    },
+    shortcuts: {},
+    gameOptions: {},
+    ...overrides,
+  };
+}
+
+function makeConfigManager(extra = {}) {
+  return {
+    alwaysDash: false,
+    commandRemember: false,
+    bgmVolume: 100,
+    bgsVolume: 100,
+    meVolume: 100,
+    seVolume: 100,
+    save() {
+      return Promise.resolve();
+    },
+    ...extra,
+  };
+}
+
+beforeEach(() => {
+  resetAppearance();
+  clearChangedGameOptions();
+  delete globalThis.ConfigManager;
+  delete globalThis.FileReader;
+});
+
+afterEach(() => {
+  delete globalThis.ConfigManager;
+  delete globalThis.FileReader;
+});
+
+test("buildPortableProfile：收集外观 / 快捷键 / 显式改过的游戏选项", () => {
+  setAppearance({
+    opacity: 0.8,
+    theme: "light",
+    accent: "#4CAF50",
+    gameFont: true,
+    sidebarVisible: false,
+    themeStyle: "legacy",
+  });
+  globalThis.ConfigManager = makeConfigManager({ pluginFlag: true });
+  writeGameOption("pluginFlag", false);
+
+  const profile = buildPortableProfile();
+
+  assert.equal(profile.kind, PORTABLE_PROFILE_KIND);
+  assert.equal(profile.version, PORTABLE_PROFILE_VERSION);
+  assert.equal(typeof profile.createdAt, "string");
+  assert.deepEqual(profile.appearance, {
+    opacity: 0.8,
+    theme: "light",
+    accent: "#4caf50",
+    gameFont: true,
+    sidebarVisible: false,
+    themeStyle: "legacy",
+  });
+  assert.equal(typeof profile.shortcuts, "object");
+  assert.deepEqual(profile.gameOptions.pluginFlag, {
+    kind: "boolean",
+    value: false,
+  });
+
+  // Node 里没有 document，导出应安全返回 false
+  assert.equal(exportPortableProfileFile(), false);
+  assert.equal(PORTABLE_PROFILE_FILE_NAME, "cheat-settings-profile.json");
+});
+
+test("previewPortableProfile：逐项列出差异并格式化显示值", () => {
+  resetAppearance();
+  globalThis.ConfigManager = makeConfigManager({
+    pluginFlag: true,
+    pluginNum: 3,
+  });
+  writeGameOption("pluginFlag", true);
+  const currentBindings = GLOBAL_SHORTCUT.exportPortableBindings();
+  const shortcutIds = Object.keys(currentBindings);
+  const sameId = shortcutIds[0];
+  const changeId = shortcutIds[1];
+  const invalidId = shortcutIds[2];
+
+  const differentAppearance = {
+    ...getAppearance(),
+    opacity: 0.5,
+    theme: "light",
+    accent: "#9c27b0",
+    gameFont: true,
+    sidebarVisible: false,
+    themeStyle: "legacy",
+  };
+  const profile = makeProfile({
+    appearance: differentAppearance,
+    shortcuts: {
+      [sameId]: { shortcut: currentBindings[sameId].shortcut },
+      [changeId]: { shortcut: "ctrl u" },
+      [invalidId]: { shortcut: "definitely not a key" },
+      unknown: { shortcut: "ctrl q" },
+    },
+    gameOptions: {
+      alwaysDash: { kind: "boolean", value: true },
+      pluginFlag: { kind: "boolean", value: true },
+      pluginNum: { kind: "number", value: 5 },
+      pluginText: { kind: "string", value: "hello" },
+    },
+  });
+
+  const preview = previewPortableProfile(profile);
+  const appearance = new Map(preview.appearance.map((row) => [row.key, row]));
+
+  assert.equal(appearance.get("opacity").before, "90%");
+  assert.equal(appearance.get("opacity").after, "50%");
+  assert.equal(appearance.get("theme").after, t("portableSettings.themeLight"));
+  assert.equal(appearance.get("accent").before, "#2196f3");
+  assert.equal(appearance.get("accent").after, "#9c27b0");
+  assert.equal(appearance.get("gameFont").after, t("portableSettings.valueOn"));
+  assert.equal(
+    appearance.get("sidebarVisible").after,
+    t("portableSettings.valueOff"),
+  );
+  assert.equal(
+    appearance.get("themeStyle").after,
+    t("portableSettings.styleLegacy"),
+  );
+
+  const shortcutRows = new Map(preview.shortcuts.map((row) => [row.key, row]));
+
+  assert.equal(shortcutRows.has(sameId), false, "相同绑定不应出现在预览里");
+  assert.equal(shortcutRows.has("unknown"), false, "未知快捷键应跳过");
+  assert.equal(shortcutRows.get(invalidId).after, "definitely not a key");
+  assert.ok(shortcutRows.has(changeId));
+
+  const optionRows = new Map(preview.gameOptions.map((row) => [row.key, row]));
+
+  assert.equal(
+    optionRows.get("alwaysDash").before,
+    t("portableSettings.valueOff"),
+  );
+  assert.equal(
+    optionRows.get("alwaysDash").after,
+    t("portableSettings.valueOn"),
+  );
+  assert.equal(optionRows.has("pluginFlag"), false, "相同值不应出现在预览里");
+  assert.equal(optionRows.get("pluginNum").before, "3");
+  assert.equal(optionRows.get("pluginNum").after, "5");
+  assert.equal(optionRows.get("pluginText").before, "");
+  assert.equal(optionRows.get("pluginText").after, "hello");
+  assert.deepEqual(preview.counts, {
+    appearance: profile.appearance ? 6 : 0,
+    shortcuts: Object.keys(profile.shortcuts).length,
+    gameOptions: Object.keys(profile.gameOptions).length,
+  });
+});
+
+test("applyPortableProfile：按选择应用外观 / 快捷键 / 游戏选项", () => {
+  const saved = [];
+  globalThis.ConfigManager = makeConfigManager({
+    pluginFlag: true,
+    save() {
+      saved.push(1);
+      return Promise.resolve();
+    },
+  });
+
+  const profile = makeProfile({
+    appearance: {
+      opacity: 0.5,
+      theme: "light",
+      accent: "#4caf50",
+      gameFont: true,
+      sidebarVisible: false,
+      themeStyle: "legacy",
+    },
+    shortcuts: {
+      quickSave: { shortcut: "ctrl u" },
+      notARealShortcut: { shortcut: "ctrl q" },
+    },
+    gameOptions: {
+      alwaysDash: { kind: "boolean", value: true },
+      pluginFlag: { kind: "boolean", value: false },
+      unknownOption: { kind: "number", value: 1 },
+    },
+  });
+
+  const result = applyPortableProfile(profile, {
+    appearance: true,
+    shortcuts: true,
+    gameOptions: true,
+  });
+
+  assert.equal(result.appearance, true);
+  assert.equal(getAppearance().theme, "light");
+  assert.equal(getAppearance().opacity, 0.5);
+  assert.ok(result.shortcuts.applied >= 1);
+  assert.ok(result.shortcuts.invalid.includes("notARealShortcut"));
+  assert.equal(globalThis.ConfigManager.alwaysDash, true);
+  assert.equal(globalThis.ConfigManager.pluginFlag, false);
+  assert.equal(result.gameOptions, 2);
+  assert.equal(result.saved, true);
+  assert.equal(saved.length, 1);
+
+  const none = applyPortableProfile(profile, {
+    appearance: false,
+    shortcuts: false,
+    gameOptions: false,
+  });
+
+  assert.deepEqual(none, {
+    appearance: false,
+    shortcuts: { applied: 0, skipped: 0, invalid: [] },
+    gameOptions: 0,
+    saved: false,
+  });
+});
+
+test("applyPortableProfile：没有可写选项 / 只有非法快捷键时不保存", () => {
+  globalThis.ConfigManager = makeConfigManager();
+
+  const result = applyPortableProfile(
+    makeProfile({
+      shortcuts: {
+        quickSave: { shortcut: "not a key" },
+      },
+      gameOptions: {
+        unknownOption: { kind: "number", value: 1 },
+      },
+    }),
+    { appearance: false, shortcuts: true, gameOptions: true },
+  );
+
+  assert.equal(result.shortcuts.applied, 0);
+  assert.ok(result.shortcuts.invalid.includes("quickSave"));
+  assert.equal(result.gameOptions, 0);
+  assert.equal(result.saved, false);
+});
+
+test("readPortableProfileFile：没有文件 / file.text 成功与失败", async () => {
+  const empty = await readPortableProfileFile(null);
+
+  assert.equal(empty.ok, false);
+  assert.deepEqual(empty.errors, ["没有选择文件"]);
+
+  const profile = makeProfile();
+  const text = serializePortableProfile(profile);
+  const ok = await readPortableProfileFile({
+    text() {
+      return Promise.resolve(text);
+    },
+  });
+
+  assert.equal(ok.ok, true);
+  assert.equal(ok.profile.kind, PORTABLE_PROFILE_KIND);
+
+  const failed = await readPortableProfileFile({
+    text() {
+      return Promise.reject(new Error("read failed"));
+    },
+  });
+
+  assert.equal(failed.ok, false);
+  assert.deepEqual(failed.errors, [t("portableSettings.readFailed")]);
+
+  const missing = await readPortableProfileFile({});
+
+  assert.equal(missing.ok, false);
+  assert.deepEqual(missing.errors, [t("portableSettings.readFailed")]);
+});
+
+test("readPortableProfileFile：FileReader 成功 / 失败 / 构造抛错回退 file.text", async () => {
+  const profile = makeProfile();
+  const text = serializePortableProfile(profile);
+
+  globalThis.FileReader = class {
+    readAsText() {
+      this.result = text;
+      this.onload();
+    }
+  };
+
+  const viaReader = await readPortableProfileFile({});
+  assert.equal(viaReader.ok, true);
+
+  globalThis.FileReader = class {
+    readAsText() {
+      this.onerror();
+    }
+  };
+
+  const readerError = await readPortableProfileFile({});
+  assert.equal(readerError.ok, false);
+  assert.deepEqual(readerError.errors, [t("portableSettings.readFailed")]);
+
+  globalThis.FileReader = class {
+    constructor() {
+      throw new Error("no reader");
+    }
+  };
+
+  const fallback = await readPortableProfileFile({
+    text() {
+      return Promise.resolve(text);
+    },
+  });
+  assert.equal(fallback.ok, true);
+});

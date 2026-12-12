@@ -236,3 +236,220 @@ test("游戏窗口关闭 / 刷新时同步关闭独立窗口", () => {
     GeneralCheat.openCheatModal = originalOpen;
   }
 });
+
+test("open：聚焦失败仍成功；轮询检测窗口关闭并恢复嵌入窗口", () => {
+  captureAlerts();
+  const timers = [];
+  const originalSetTimeout = globalThis.setTimeout;
+  let restored = 0;
+
+  globalThis.setTimeout = (callback, delay) => {
+    timers.push({ callback, delay });
+    return timers.length;
+  };
+
+  const win = {
+    closed: false,
+    focus() {
+      throw new Error("focus failed");
+    },
+    close() {
+      this.closed = true;
+    },
+  };
+
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+
+  const originalOpen = GeneralCheat.openCheatModal;
+  GeneralCheat.openCheatModal = () => {
+    restored += 1;
+  };
+
+  try {
+    assert.equal(CheatWindowPopout.open(), true);
+    assert.equal(timers.length, 1);
+    assert.equal(timers[0].delay, 1000);
+
+    // 已打开时聚焦抛错也只忽略，不重新创建
+    assert.equal(CheatWindowPopout.open(), true);
+    assert.equal(timers.length, 1);
+
+    // 旧轮询令牌失效后直接返回
+    CheatWindowPopout.close();
+    const stale = timers[0].callback;
+    assert.doesNotThrow(() => stale());
+
+    // 重新打开后窗口自然关闭：清空引用并恢复嵌入窗口
+    assert.equal(CheatWindowPopout.open(), true);
+    win.closed = true;
+    timers.at(-1).callback();
+    assert.equal(CheatWindowPopout.isPopoutOpen(), false);
+    assert.equal(restored, 1);
+
+    // 恢复嵌入窗口失败时只记警告
+    GeneralCheat.openCheatModal = () => {
+      throw new Error("restore failed");
+    };
+    assert.doesNotThrow(() => timers.at(-2).callback());
+  } finally {
+    GeneralCheat.openCheatModal = originalOpen;
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
+
+test("close / isPopoutSupported：关闭失败与访问 nw 抛错都安全", () => {
+  captureAlerts();
+
+  const win = {
+    closed: false,
+    focus() {},
+    close() {
+      throw new Error("close failed");
+    },
+  };
+
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+
+  assert.equal(CheatWindowPopout.open(), true);
+  assert.equal(CheatWindowPopout.close(), false);
+
+  Object.defineProperty(globalThis, "nw", {
+    configurable: true,
+    get() {
+      throw new Error("nw unavailable");
+    },
+  });
+
+  try {
+    assert.equal(CheatWindowPopout.isPopoutSupported(), false);
+    assert.equal(CheatWindowPopout.open(), false);
+  } finally {
+    delete globalThis.nw;
+  }
+});
+
+test("watchClosedWindow：轮询保持 / 引用已清空 / closed 读取抛错", () => {
+  captureAlerts();
+  const timers = [];
+  const originalSetTimeout = globalThis.setTimeout;
+  let restored = 0;
+
+  globalThis.setTimeout = (callback) => {
+    timers.push(callback);
+    return timers.length;
+  };
+
+  const win = {
+    closed: false,
+    focus() {},
+    close() {},
+  };
+
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+
+  const originalOpen = GeneralCheat.openCheatModal;
+  GeneralCheat.openCheatModal = () => {
+    restored += 1;
+  };
+
+  try {
+    assert.equal(CheatWindowPopout.open(), true);
+    assert.equal(timers.length, 1);
+
+    // 窗口还活着：继续安排下一次检查
+    timers[0]();
+    assert.equal(timers.length, 2);
+
+    // 窗口引用被 beforeunload 回调清空后，旧轮询直接返回
+    globalThis.window.__CHEAT_POPOUT_CLOSED__();
+    timers[1]();
+    assert.equal(restored, 1);
+
+    // 读取 closed 抛错视为窗口已关闭
+    Object.defineProperty(win, "closed", {
+      configurable: true,
+      get() {
+        throw new Error("closed unavailable");
+      },
+    });
+
+    assert.equal(CheatWindowPopout.open(), true);
+    assert.equal(timers.length, 3);
+    timers[2]();
+    assert.equal(CheatWindowPopout.isPopoutOpen(), false);
+    assert.equal(restored, 2);
+  } finally {
+    GeneralCheat.openCheatModal = originalOpen;
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
+
+test("open：回调注册失败时关闭子窗口失败也只提示错误", () => {
+  const alerts = captureAlerts();
+  const win = {
+    closed: false,
+    focus() {},
+    close() {
+      throw new Error("close failed");
+    },
+  };
+
+  const frozenWindow = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+  };
+  Object.freeze(frozenWindow);
+
+  globalThis.window = frozenWindow;
+  globalThis.nw = { Window: { open() {} } };
+
+  assert.equal(CheatWindowPopout.open(), false);
+  assert.equal(alerts.at(-1).level, "error");
+  assert.equal(CheatWindowPopout.isPopoutOpen(), false);
+});
+
+test("restoreEmbeddedCheat：恢复嵌入窗口失败只记录警告", () => {
+  captureAlerts();
+
+  const win = { closed: false, focus() {}, close() {} };
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+
+  const originalOpen = GeneralCheat.openCheatModal;
+  GeneralCheat.openCheatModal = () => {
+    throw new Error("restore failed");
+  };
+
+  try {
+    assert.equal(CheatWindowPopout.open(), true);
+    assert.doesNotThrow(() => globalThis.window.__CHEAT_POPOUT_CLOSED__());
+    assert.equal(CheatWindowPopout.isPopoutOpen(), false);
+  } finally {
+    GeneralCheat.openCheatModal = originalOpen;
+  }
+});

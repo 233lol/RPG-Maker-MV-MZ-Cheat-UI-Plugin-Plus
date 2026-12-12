@@ -2,7 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import MinimapOverlay from "../../cheat-engine/www/cheat/components/MinimapOverlay.js";
-import { MINIMAP_DEFAULTS } from "../../cheat-engine/www/cheat/js/map/MinimapSettings.js";
+import {
+  MINIMAP_DEFAULTS,
+  writeMinimapSettings,
+} from "../../cheat-engine/www/cheat/js/map/MinimapSettings.js";
 
 function createContext() {
   const calls = [];
@@ -179,4 +182,136 @@ test("MinimapOverlay.draw：缺少画布 / 数据时安全返回，有数据时�
   } finally {
     globalThis.window = originalWindow;
   }
+});
+
+test("MinimapOverlay：拖动位置受限 / 键盘移动 / 停止拖动", () => {
+  const originalWindow = globalThis.window;
+  const listeners = new Map();
+  const removed = [];
+  const writes = [];
+
+  globalThis.window = {
+    innerWidth: 800,
+    innerHeight: 600,
+    addEventListener(type, handler) {
+      listeners.set(type, handler);
+    },
+    removeEventListener(type, handler) {
+      if (listeners.get(type) === handler) {
+        listeners.delete(type);
+      }
+      removed.push(type);
+    },
+  };
+
+  const panel = {
+    settings: { ...MINIMAP_DEFAULTS, enabled: true, x: 10, y: 20 },
+    dragPosition: null,
+    dragCleanup: null,
+    $el: {
+      getBoundingClientRect: () => ({
+        left: 100,
+        top: 50,
+        width: 200,
+        height: 120,
+      }),
+    },
+    stopDrag: MinimapOverlay.methods.stopDrag,
+    clampPosition: MinimapOverlay.methods.clampPosition,
+    startDrag: MinimapOverlay.methods.startDrag,
+    onHandleKey: MinimapOverlay.methods.onHandleKey,
+  };
+
+  try {
+    assert.deepEqual(panel.clampPosition(-5, 9999), { x: 0, y: 480 });
+
+    // 非左键 / 没有根节点时不开始拖动
+    assert.doesNotThrow(() => panel.startDrag({ button: 2 }));
+    panel.$el = null;
+    assert.doesNotThrow(() => panel.startDrag({ button: 0 }));
+    assert.equal(listeners.size, 0);
+
+    panel.$el = {
+      getBoundingClientRect: () => ({
+        left: 100,
+        top: 50,
+        width: 200,
+        height: 120,
+      }),
+    };
+    panel.startDrag({ button: 0, clientX: 120, clientY: 70 });
+    assert.deepEqual(panel.dragPosition, { x: 100, y: 50 });
+    assert.equal(listeners.size, 3);
+
+    listeners.get("pointermove")({ clientX: 150, clientY: 100 });
+    assert.deepEqual(panel.dragPosition, { x: 130, y: 80 });
+
+    listeners.get("pointerup")();
+    assert.equal(panel.dragPosition, null);
+    assert.equal(listeners.size, 0);
+    assert.ok(removed.includes("pointermove"));
+
+    // 键盘移动：普通 16px / Shift 64px / 非方向键忽略
+    panel.settings = { ...MINIMAP_DEFAULTS, enabled: true, x: 5, y: 5 };
+    const prevented = [];
+    panel.onHandleKey({
+      key: "ArrowRight",
+      shiftKey: false,
+      preventDefault: () => prevented.push(1),
+    });
+    panel.onHandleKey({
+      key: "ArrowDown",
+      shiftKey: true,
+      preventDefault: () => prevented.push(1),
+    });
+    panel.onHandleKey({ key: "a", preventDefault: () => prevented.push(1) });
+
+    assert.equal(prevented.length, 2);
+
+    // 没有 window 时只保证坐标非负
+    globalThis.window = undefined;
+    assert.deepEqual(panel.clampPosition(-1, -2), { x: 0, y: 0 });
+  } finally {
+    globalThis.window = originalWindow;
+  }
+
+  assert.deepEqual(writes, []);
+});
+
+test("MinimapOverlay：生命周期订阅设置并清理", () => {
+  const panel = {
+    settings: { ...MINIMAP_DEFAULTS, enabled: true },
+    timer: null,
+    unsubscribe: null,
+    dragCleanup: null,
+    dragPosition: null,
+    calls: [],
+    restart() {
+      this.calls.push("restart");
+    },
+    draw() {
+      this.calls.push("draw");
+    },
+    stop() {
+      this.calls.push("stop");
+    },
+    stopDrag: MinimapOverlay.methods.stopDrag,
+    $nextTick(callback) {
+      callback.call(this);
+    },
+  };
+
+  MinimapOverlay.mounted.call(panel);
+  assert.equal(typeof panel.unsubscribe, "function");
+  assert.deepEqual(panel.calls, ["restart", "draw"]);
+
+  // 设置变更回调：更新设置并重新启动定时器 / 重绘
+  writeMinimapSettings({ enabled: true, x: 33, y: 44 });
+  assert.equal(panel.settings.x, 33);
+  assert.equal(panel.settings.y, 44);
+  assert.deepEqual(panel.calls, ["restart", "draw", "restart", "draw"]);
+
+  MinimapOverlay.beforeUnmount.call(panel);
+  assert.equal(panel.unsubscribe, null);
+  assert.deepEqual(panel.calls, ["restart", "draw", "restart", "draw", "stop"]);
 });

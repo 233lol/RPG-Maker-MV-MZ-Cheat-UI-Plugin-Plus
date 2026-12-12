@@ -5,7 +5,9 @@ import {
   buildLockPayload,
   lockTableMixin,
 } from "../../cheat-engine/www/cheat/js/LockTableMixin.js";
+import { FavoriteService } from "../../cheat-engine/www/cheat/js/FavoriteService.js";
 import { LockService } from "../../cheat-engine/www/cheat/js/LockService.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
 const methods = lockTableMixin.methods;
 const computed = lockTableMixin.computed;
@@ -545,4 +547,111 @@ test("lockTableMixin created loads persisted locks and initializes data", () => 
 
   assert.doesNotThrow(() => lockTableMixin.created.call(panel));
   assert.deepEqual(calls, ["read", "init"]);
+});
+
+test("lockTableMixin：lockLabel / applyPersistedLocks", () => {
+  assert.equal(
+    computed.lockLabel.call({ lockKind: "variable" }),
+    t("variable.label"),
+  );
+  assert.equal(
+    computed.lockLabel.call({ lockKind: "switch" }),
+    t("switch.label"),
+  );
+
+  const panel = makePanel({
+    tableItems: [
+      { id: 1, lockEnabled: false, lockValue: null },
+      { id: 2, lockEnabled: true, lockValue: "old" },
+      { id: 3, lockEnabled: false, lockValue: null },
+    ],
+    persistedLockMap: {
+      1: { lockEnabled: true, lockValue: 0 },
+      3: { lockEnabled: false, lockValue: 9 },
+    },
+    normalizeValue: (value) => !!value,
+  });
+
+  methods.applyPersistedLocks.call(panel);
+
+  assert.deepEqual(
+    panel.tableItems.map((item) => [item.lockEnabled, item.lockValue]),
+    [
+      [true, false],
+      [false, "old"],
+      [false, null],
+    ],
+  );
+
+  // 空表格直接返回
+  const empty = makePanel({ tableItems: [] });
+  assert.doesNotThrow(() => methods.applyPersistedLocks.call(empty));
+});
+
+test("lockTableMixin：收藏切换 / 刷新与卸载清理", () => {
+  const panel = makePanel({
+    tableItems: [
+      { id: 1, favorite: false },
+      { id: 2, favorite: true },
+    ],
+  });
+
+  const originalToggle = FavoriteService.toggle;
+  const originalHas = FavoriteService.has;
+  const toggled = [];
+  const checked = [];
+
+  FavoriteService.toggle = (kind, id) => {
+    toggled.push([kind, id]);
+    return true;
+  };
+  FavoriteService.has = (kind, id) => {
+    checked.push([kind, id]);
+    return id === 2;
+  };
+
+  try {
+    methods.toggleFavorite.call(panel, panel.tableItems[0]);
+    assert.equal(panel.tableItems[0].favorite, true);
+    assert.deepEqual(toggled, [["switch", 1]]);
+
+    // 占位 / 非整数 id / 空条目都不处理
+    for (const invalid of [{ id: 0 }, { id: 1.5 }, { id: "1" }, null]) {
+      methods.toggleFavorite.call(panel, invalid);
+    }
+    assert.deepEqual(toggled, [["switch", 1]]);
+
+    methods.syncFavoriteFlags.call(panel);
+    assert.deepEqual(checked, [
+      ["switch", 1],
+      ["switch", 2],
+    ]);
+    assert.equal(panel.tableItems[1].favorite, true);
+
+    const notArray = makePanel({ tableItems: null });
+    assert.doesNotThrow(() => methods.syncFavoriteFlags.call(notArray));
+  } finally {
+    FavoriteService.toggle = originalToggle;
+    FavoriteService.has = originalHas;
+  }
+
+  // 生命周期
+  const calls = [];
+  const hooks = makePanel({
+    startLockSync() {
+      calls.push("start");
+    },
+    stopLockSync() {
+      calls.push("stop");
+    },
+    __unsubscribeLockSettings() {
+      calls.push("unsubscribe");
+    },
+  });
+
+  lockTableMixin.activated.call(hooks);
+  lockTableMixin.deactivated.call(hooks);
+  lockTableMixin.beforeUnmount.call(hooks);
+  assert.deepEqual(calls, ["start", "stop", "stop", "unsubscribe"]);
+  assert.equal(hooks.__unsubscribeLockSettings, null);
 });

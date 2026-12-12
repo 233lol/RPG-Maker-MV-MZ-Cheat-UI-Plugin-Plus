@@ -497,3 +497,39 @@ test("MessagePortrait.draw：异步加载、缺少画布与异常都安全降级
     globalThis.ImageManager = originalImageManager;
   }
 });
+
+test("MessageIcon / MessagePortrait：watch / mounted 触发重绘，卸载清理请求标记", () => {
+  const calls = [];
+  const icon = {
+    index: 0,
+    size: 22,
+    draw() {
+      calls.push("icon");
+    },
+  };
+
+  MessageIcon.watch.index.call(icon);
+  MessageIcon.watch.size.call(icon);
+  MessageIcon.mounted.call(icon);
+  assert.equal(calls.length, 3);
+  icon._request = {};
+  MessageIcon.beforeUnmount.call(icon);
+  assert.equal(icon._request, null);
+
+  const portrait = {
+    draw() {
+      calls.push("portrait");
+    },
+  };
+
+  MessagePortrait.watch.faceName.call(portrait);
+  MessagePortrait.watch.faceIndex.call(portrait);
+  MessagePortrait.watch.pictureName.call(portrait);
+  MessagePortrait.mounted.call(portrait);
+  assert.equal(calls.filter((call) => call === "portrait").length, 4);
+  portrait._request = {};
+  MessagePortrait.beforeUnmount.call(portrait);
+  assert.equal(portrait._request, null);
+
+  assert.deepEqual(MessagePortrait.data.call({}), { ready: false, size: 56 });
+});

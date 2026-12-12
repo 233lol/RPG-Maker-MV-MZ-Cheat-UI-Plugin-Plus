@@ -275,3 +275,88 @@ test("runMapBattleEvent：运行匹配的原版战斗事件", () => {
     reason: "no-event",
   });
 });
+
+test("EncounterTools：引擎对象抛错 / 非法参数时安全降级", () => {
+  const throwingScene = {
+    SceneManager: {
+      get _scene() {
+        throw new Error("scene unavailable");
+      },
+    },
+    Scene_Battle: class {},
+  };
+  assert.equal(isInBattle(throwingScene), false);
+
+  const { game } = makeGame();
+  Object.defineProperty(game.SceneManager, "_scene", {
+    configurable: true,
+    get() {
+      throw new Error("scene unavailable");
+    },
+  });
+  assert.equal(battleBlockReason(game), "not-map");
+
+  const eventThrows = makeGame().game;
+  Object.defineProperty(eventThrows.$gameMap, "isEventRunning", {
+    get() {
+      throw new Error("event check failed");
+    },
+  });
+  assert.equal(battleBlockReason(eventThrows), "");
+
+  const messageThrows = makeGame().game;
+  Object.defineProperty(messageThrows.$gameMessage, "isBusy", {
+    get() {
+      throw new Error("message check failed");
+    },
+  });
+  assert.equal(battleBlockReason(messageThrows), "");
+
+  const transferThrows = makeGame().game;
+  Object.defineProperty(transferThrows.$gamePlayer, "isTransferring", {
+    get() {
+      throw new Error("transfer check failed");
+    },
+  });
+  assert.equal(battleBlockReason(transferThrows), "");
+
+  // 启动时引擎抛错
+  const failing = makeGame().game;
+  failing.SceneManager.push = () => {
+    throw new Error("push failed");
+  };
+  assert.deepEqual(startTroopBattle(failing, 1), {
+    ok: false,
+    reason: "failed",
+  });
+  assert.deepEqual(startTroopBattle(failing, 0), {
+    ok: false,
+    reason: "invalid-troop",
+  });
+
+  assert.deepEqual(startCustomBattle(null, []), {
+    ok: false,
+    reason: "empty-roster",
+  });
+  assert.deepEqual(startCustomBattle({}, [1]), {
+    ok: false,
+    reason: "no-game",
+  });
+
+  // 增援的各个拒绝分支
+  const reinforceGame = makeGame().game;
+  assert.equal(reinforceEnemy(reinforceGame, 0).reason, "invalid-enemy");
+  assert.equal(reinforceEnemy(reinforceGame, 1).reason, "not-in-battle");
+
+  reinforceGame.SceneManager._scene = new Scene_Battle();
+  reinforceGame.BattleManager._phase = "start";
+  assert.equal(reinforceEnemy(reinforceGame, 1).reason, "unsafe-phase");
+
+  reinforceGame.BattleManager._phase = "input";
+  reinforceGame.$gameTroop = null;
+  assert.equal(reinforceEnemy(reinforceGame, 1).reason, "no-troop");
+
+  // 运行地图事件：非法 ID / 找不到事件
+  assert.equal(runMapBattleEvent(reinforceGame, 0, 1).reason, "invalid-event");
+  assert.equal(runMapBattleEvent(reinforceGame, 1, 1).reason, "no-event");
+});

@@ -173,3 +173,45 @@ test("notifyGameDataChanged：单个监听器抛错不影响其它监听器", ()
     console.warn = originalWarn;
   }
 });
+
+test("notifyGameDataChanged：向窗口广播事件，异常时不影响监听器", () => {
+  const events = [];
+  globalThis.CustomEvent = class {
+    constructor(type, options) {
+      this.type = type;
+      this.detail = options && options.detail;
+    }
+  };
+  globalThis.window = {
+    dispatchEvent(event) {
+      events.push(event);
+    },
+  };
+
+  const reasons = [];
+  const unsubscribe = subscribeGameData((reason) => reasons.push(reason));
+
+  try {
+    notifyGameDataChanged("broadcast");
+    assert.equal(reasons.length, 1);
+    assert.equal(events.length, 1);
+    assert.equal(events[0].type, "cheat:game-data-changed");
+    assert.deepEqual(events[0].detail.reason, "broadcast");
+
+    // 没有 CustomEvent 时跳过广播
+    delete globalThis.CustomEvent;
+    assert.doesNotThrow(() => notifyGameDataChanged("no-custom-event"));
+
+    // dispatchEvent 抛错也不向调用方冒泡
+    globalThis.window = {
+      dispatchEvent() {
+        throw new Error("dispatch failed");
+      },
+    };
+    assert.doesNotThrow(() => notifyGameDataChanged("dispatch-error"));
+    assert.equal(reasons.length, 3);
+  } finally {
+    unsubscribe();
+    delete globalThis.CustomEvent;
+  }
+});

@@ -2,15 +2,21 @@ import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  buildPortableGameOptions,
+  clearChangedGameOptions,
   discoverGameOptions,
   isGameOptionsAvailable,
+  readChangedGameOptions,
   readGameOptions,
   saveGameOptions,
+  trackGameOptionChange,
   writeDiscoveredGameOption,
   writeGameOption,
 } from "../../cheat-engine/www/cheat/js/GameOptions.js";
 import GameOptionsPanel from "../../cheat-engine/www/cheat/panels/GameOptionsPanel.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
+import { KeyValueStorage } from "../../cheat-engine/www/cheat/js/KeyValueStorage.js";
+import { getCheatSettingsPath } from "../../cheat-engine/www/cheat/js/SettingsPath.js";
 
 beforeEach(() => {
   delete globalThis.ConfigManager;
@@ -309,5 +315,199 @@ test("GameOptionsPanel：初始化 / 开关 / 音量 / 恢复默认", () => {
     assert.equal(messages[0][0], "success");
   } finally {
     Alert.handler = originalHandler;
+  }
+});
+
+test("已修改选项：记录 / 重新读取 / 导出 / 清空", () => {
+  const values = new Map();
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+
+  globalThis.window = {};
+  globalThis.localStorage = {
+    getItem(key) {
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) {
+      values.set(key, String(value));
+    },
+    removeItem(key) {
+      values.delete(key);
+    },
+  };
+
+  try {
+    globalThis.ConfigManager = {
+      alwaysDash: false,
+      commandRemember: false,
+      bgmVolume: 100,
+      bgsVolume: 100,
+      meVolume: 100,
+      seVolume: 100,
+      pluginFlag: true,
+      pluginCount: 7,
+      pluginText: "hello",
+      save() {},
+    };
+
+    // 写入成功的自定义选项会被记录
+    assert.equal(writeGameOption("pluginFlag", false), true);
+    assert.deepEqual(readChangedGameOptions().pluginFlag, {
+      kind: "boolean",
+      value: false,
+    });
+
+    assert.equal(writeGameOption("pluginCount", 8), true);
+    assert.equal(writeGameOption("pluginText", "world"), true);
+
+    assert.deepEqual(buildPortableGameOptions(), {
+      pluginFlag: { kind: "boolean", value: false },
+      pluginCount: { kind: "number", value: 8 },
+      pluginText: { kind: "string", value: "world" },
+    });
+
+    // 标准选项同样会被记录
+    assert.equal(writeGameOption("alwaysDash", true), true);
+    assert.deepEqual(readChangedGameOptions().alwaysDash, {
+      kind: "boolean",
+      value: true,
+    });
+
+    // 非法 / 未知 key 不记录
+    trackGameOptionChange("");
+    trackGameOptionChange("_internal");
+    trackGameOptionChange("$system");
+    trackGameOptionChange("bad-name");
+    trackGameOptionChange("missing");
+    assert.equal(readChangedGameOptions().missing, undefined);
+
+    // 导出时读取当前值：游戏里又改过的值以当前值为准
+    globalThis.ConfigManager.pluginCount = 12;
+    assert.deepEqual(buildPortableGameOptions().pluginCount, {
+      kind: "number",
+      value: 12,
+    });
+
+    clearChangedGameOptions();
+    assert.deepEqual(readChangedGameOptions(), {});
+    assert.deepEqual(buildPortableGameOptions(), {});
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
+  }
+});
+
+test("已修改选项：损坏数据 / 读写失败 / 数量上限", () => {
+  const values = new Map();
+  let failSet = false;
+  let failRemove = false;
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+
+  globalThis.window = {};
+  globalThis.localStorage = {
+    getItem(key) {
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) {
+      if (failSet) {
+        throw new Error("set failed");
+      }
+      values.set(key, String(value));
+    },
+    removeItem(key) {
+      if (failRemove) {
+        throw new Error("remove failed");
+      }
+      values.delete(key);
+    },
+  };
+
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+
+  try {
+    const storage = new KeyValueStorage(
+      getCheatSettingsPath("game-options-meta.json"),
+    );
+    const metaKey = storage.__browserStorageKey("changed");
+
+    // 损坏 JSON / 非对象数据回退为空
+    values.set(metaKey, "{bad");
+    assert.deepEqual(readChangedGameOptions(), {});
+    values.set(metaKey, JSON.stringify(["bad"]));
+    assert.deepEqual(readChangedGameOptions(), {});
+
+    // 非有限音量回退默认值
+    globalThis.ConfigManager = { bgmVolume: 100 };
+    assert.equal(writeGameOption("bgmVolume", "abc"), true);
+    assert.equal(globalThis.ConfigManager.bgmVolume, 100);
+
+    // 读取属性抛错时跳过该选项
+    globalThis.ConfigManager = {
+      get broken() {
+        throw new Error("getter failed");
+      },
+      pluginFlag: true,
+    };
+    assert.deepEqual(
+      discoverGameOptions().map((option) => option.key),
+      ["pluginFlag"],
+    );
+
+    // 写入失败只警告
+    failSet = true;
+    assert.doesNotThrow(() => trackGameOptionChange("pluginFlag"));
+    failSet = false;
+
+    // 达到数量上限后不再追加新 key
+    const full = {};
+    for (let i = 0; i < 200; i += 1) {
+      full[`option${i}`] = { kind: "boolean", value: true };
+    }
+    values.set(metaKey, JSON.stringify(full));
+    globalThis.ConfigManager = { pluginFlag: true };
+    trackGameOptionChange("pluginFlag");
+    assert.equal(Object.keys(readChangedGameOptions()).length, 200);
+
+    // 删除失败只警告
+    failRemove = true;
+    assert.doesNotThrow(() => clearChangedGameOptions());
+  } finally {
+    failSet = false;
+    failRemove = false;
+    console.warn = originalWarn;
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
+  }
+
+  assert.ok(warnings.length >= 3);
+});
+
+test("GameOptions：发现数量上限与写入异常", () => {
+  const config = {};
+  for (let i = 0; i < 120; i += 1) {
+    config[`option${i}`] = true;
+  }
+  assert.equal(discoverGameOptions(config).length, 100);
+
+  const originalWarn = console.warn;
+  console.warn = () => {};
+
+  try {
+    const throwing = {};
+    Object.defineProperty(throwing, "alwaysDash", {
+      get() {
+        return false;
+      },
+      set() {
+        throw new Error("write failed");
+      },
+    });
+    globalThis.ConfigManager = throwing;
+    assert.equal(writeGameOption("alwaysDash", true), false);
+  } finally {
+    console.warn = originalWarn;
   }
 });

@@ -177,3 +177,111 @@ test("closeForGameShutdown：关闭地图窗口且不影响作弊主窗口", () 
   assert.deepEqual(calls, ["close"]);
   assert.equal(MapWindowPopout.isMapWindowOpen(), false);
 });
+
+test("watchClosedWindow：窗口存活时继续轮询，closed 读取抛错视为关闭", () => {
+  captureAlerts();
+  const timers = [];
+  const originalSetTimeout = globalThis.setTimeout;
+
+  globalThis.setTimeout = (callback) => {
+    timers.push(callback);
+    return timers.length;
+  };
+
+  const win = { closed: false, focus() {}, close() {} };
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+
+  try {
+    assert.equal(MapWindowPopout.open(), true);
+    assert.equal(timers.length, 1);
+
+    timers[0]();
+    assert.equal(timers.length, 2);
+
+    Object.defineProperty(win, "closed", {
+      configurable: true,
+      get() {
+        throw new Error("closed unavailable");
+      },
+    });
+    timers[1]();
+    assert.equal(MapWindowPopout.isMapWindowOpen(), false);
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
+
+test("关闭失败 / 访问 nw 抛错都安全降级", () => {
+  const alerts = captureAlerts();
+
+  const win = {
+    closed: false,
+    focus() {},
+    close() {
+      throw new Error("close failed");
+    },
+  };
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+
+  assert.equal(MapWindowPopout.open(), true);
+  assert.equal(MapWindowPopout.close(), false);
+
+  Object.defineProperty(globalThis, "nw", {
+    configurable: true,
+    get() {
+      throw new Error("nw unavailable");
+    },
+  });
+
+  try {
+    assert.equal(MapWindowPopout.isMapWindowSupported(), false);
+    assert.equal(MapWindowPopout.open(), false);
+    assert.equal(alerts.at(-1).level, "warn");
+  } finally {
+    delete globalThis.nw;
+  }
+});
+
+test("open：安排轮询失败时关闭子窗口并提示错误", () => {
+  const alerts = captureAlerts();
+  const originalSetTimeout = globalThis.setTimeout;
+
+  const win = {
+    closed: false,
+    focus() {},
+    close() {
+      throw new Error("close failed");
+    },
+  };
+
+  globalThis.window = {
+    location: { href: "http://localhost/www/index.html" },
+    open() {
+      return win;
+    },
+  };
+  globalThis.nw = { Window: { open() {} } };
+  globalThis.setTimeout = () => {
+    throw new Error("timer failed");
+  };
+
+  try {
+    assert.equal(MapWindowPopout.open(), false);
+    assert.equal(alerts.at(-1).level, "error");
+    assert.equal(MapWindowPopout.isMapWindowOpen(), false);
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+  }
+});
