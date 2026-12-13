@@ -315,9 +315,29 @@ export const mapEventCanvasMethods = {
     }
 
     const view = this._realisticView;
+    const canvas = this.$refs && this.$refs.mapCanvas;
 
     if (!view) {
       return;
+    }
+
+    // 画布可能被 CSS 缩小（max-width: 100%）：拖动位移要换算回画布内部像素。
+    let scaleX = 1;
+    let scaleY = 1;
+
+    try {
+      if (canvas && typeof canvas.getBoundingClientRect === "function") {
+        const rect = canvas.getBoundingClientRect();
+
+        if (rect && rect.width > 0) {
+          scaleX = (Number(canvas.width) || rect.width) / rect.width;
+        }
+        if (rect && rect.height > 0) {
+          scaleY = (Number(canvas.height) || rect.height) / rect.height;
+        }
+      }
+    } catch (error: any) {
+      // 量不到布局时按 1:1 处理
     }
 
     this._mapDrag = {
@@ -326,10 +346,10 @@ export const mapEventCanvasMethods = {
       startY: Number(event && event.clientY) || 0,
       camera: { x: view.camera.x, y: view.camera.y },
       unit: Math.max(1, Number(view.unit) || 1),
+      scaleX: scaleX > 0 ? scaleX : 1,
+      scaleY: scaleY > 0 ? scaleY : 1,
       moved: false,
     };
-
-    const canvas = this.$refs && this.$refs.mapCanvas;
 
     try {
       if (
@@ -360,8 +380,10 @@ export const mapEventCanvasMethods = {
       return;
     }
 
-    const dx = (Number(event && event.clientX) || 0) - drag.startX;
-    const dy = (Number(event && event.clientY) || 0) - drag.startY;
+    const dx =
+      ((Number(event && event.clientX) || 0) - drag.startX) * drag.scaleX;
+    const dy =
+      ((Number(event && event.clientY) || 0) - drag.startY) * drag.scaleY;
 
     if (!drag.moved && Math.hypot(dx, dy) < 4) {
       return;

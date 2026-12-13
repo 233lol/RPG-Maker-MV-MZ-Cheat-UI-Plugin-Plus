@@ -1202,10 +1202,20 @@ export default defineComponent({
     },
 
     canvasStyle() {
+      // 只有「真实视图 + 自动尺寸」由面板计算成可用区域大小，才用 100% 宽度；
+      // 手动选择的像素尺寸 / 雷达视图保持画布原始像素尺寸，避免被 CSS 拉伸，
+      // 让「地图大小」选项真正生效。
+      const autoFill =
+        this.viewMode === "realistic" && !(Number(this.canvasSize) > 0);
+      const width = autoFill
+        ? "100%"
+        : `${Math.max(1, Math.round(Number(this.canvasWidth) || 1))}px`;
+
       return {
         display: "block",
-        width: "100%",
+        width,
         height: "auto",
+        margin: autoFill ? "0" : "0 auto",
         border: "1px solid rgba(var(--v-theme-on-surface), 0.25)",
         borderRadius: "8px",
         backgroundColor: "#000",

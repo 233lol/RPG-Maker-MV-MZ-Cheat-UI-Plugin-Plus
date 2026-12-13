@@ -207,6 +207,8 @@ test("地图视图：拖动平移，松手后抑制误点击", () => {
   });
   assert.deepEqual(panel._mapDrag.camera, { x: 5, y: 5 });
   assert.equal(panel._mapDrag.unit, 20);
+  assert.equal(panel._mapDrag.scaleX, 1);
+  assert.equal(panel._mapDrag.scaleY, 1);
 
   // 小于阈值只当作点击，不移动相机 / 不关闭跟随。
   panel.onMapPointerMove({ clientX: 102, clientY: 101 });
@@ -235,6 +237,43 @@ test("地图视图：拖动平移，松手后抑制误点击", () => {
   panel.onMapPointerCancel();
   assert.equal(panel._mapDrag, null);
   assert.equal(panel.mapDragging, false);
+});
+
+test("地图视图：CSS 缩放后的画布拖动按内部像素换算", () => {
+  const panel = makePanel({ mapDragging: false });
+
+  panel._realisticView = {
+    width: 400,
+    height: 300,
+    unit: 20,
+    ox: 0,
+    oy: 0,
+    mapWidth: 20,
+    mapHeight: 10,
+    camera: { x: 5, y: 5 },
+  };
+  panel.$refs = {
+    mapCanvas: {
+      width: 400,
+      height: 300,
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: 200,
+        height: 150,
+      }),
+      setPointerCapture() {},
+      releasePointerCapture() {},
+    },
+  };
+
+  panel.onMapPointerDown({ button: 0, pointerId: 1, clientX: 0, clientY: 0 });
+  assert.equal(panel._mapDrag.scaleX, 2);
+  assert.equal(panel._mapDrag.scaleY, 2);
+
+  // 屏幕拖动 (20, 10) 对应画布内部 (40, 20)，单位 20 → 相机移动 (2, 1)。
+  panel.onMapPointerMove({ pointerId: 1, clientX: 20, clientY: 10 });
+  assert.deepEqual(panel.realisticCamera, { x: 3, y: 4 });
 });
 
 test("地图视图：手动缩放后窗口尺寸变化不覆盖缩放级别", () => {

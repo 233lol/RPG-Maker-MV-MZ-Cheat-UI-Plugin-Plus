@@ -265,6 +265,9 @@ test("MapEventPanel：显示尺寸、画布样式与视口内边界判断", () =
     limitedView: true,
     maxViewSize: 25,
     mapData: { width: 40, height: 10 },
+    canvasWidth: 550,
+    canvasHeight: 550,
+    canvasSize: 0,
     clickToTeleportEnabled: true,
   });
 
@@ -284,8 +287,9 @@ test("MapEventPanel：显示尺寸、画布样式与视口内边界判断", () =
 
   assert.deepEqual(MapEventPanel.computed.canvasStyle.call(panel), {
     display: "block",
-    width: "100%",
+    width: "550px",
     height: "auto",
+    margin: "0 auto",
     border: "1px solid rgba(var(--v-theme-on-surface), 0.25)",
     borderRadius: "8px",
     backgroundColor: "#000",
@@ -300,12 +304,22 @@ test("MapEventPanel：显示尺寸、画布样式与视口内边界判断", () =
     "default",
   );
 
+  // 真实视图 + 自动尺寸才用 100% 宽度铺满面板。
   panel.viewMode = "realistic";
+  assert.equal(MapEventPanel.computed.canvasStyle.call(panel).width, "100%");
+  assert.equal(MapEventPanel.computed.canvasStyle.call(panel).margin, "0");
   assert.equal(MapEventPanel.computed.canvasStyle.call(panel).cursor, "grab");
   assert.equal(
     MapEventPanel.computed.canvasStyle.call(panel).touchAction,
     "none",
   );
+
+  // 手动选择的像素尺寸不再被 CSS 拉伸，「地图大小」下拉框才会生效。
+  panel.canvasSize = 400;
+  panel.canvasWidth = 400;
+  panel.canvasHeight = 400;
+  assert.equal(MapEventPanel.computed.canvasStyle.call(panel).width, "400px");
+  assert.equal(MapEventPanel.computed.canvasStyle.call(panel).margin, "0 auto");
 
   panel.mapDragging = true;
   assert.equal(
