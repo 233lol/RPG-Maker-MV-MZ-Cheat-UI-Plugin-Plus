@@ -33,12 +33,14 @@ afterEach(() => {
   for (const name of [
     "$gamePlayer",
     "$gameParty",
+    "$gameActors",
     "$dataSystem",
     "$dataActors",
     "$dataClasses",
     "$dataWeapons",
     "$dataArmors",
     "$dataStates",
+    "$dataSkills",
   ]) {
     delete globalThis[name];
   }
@@ -913,4 +915,356 @@ test("StatsSettingPanel.onEquipChange refreshes when equipment is unknown", () =
 
   assert.equal(refreshed, 1);
   assert.equal(actor.forcedEquip, undefined);
+});
+
+/* --------------------------------------------------- Stats panel: actor list */
+
+test("StatsSettingPanel：全角色模式的搜索 / 分组过滤", () => {
+  const panel = makeStatsPanel({ scope: "all" });
+  const rows = [
+    { id: 1, name: "Harold", inParty: true },
+    { id: 2, name: "Theresa", inParty: false },
+    { id: 3, name: "", inParty: false },
+  ];
+
+  assert.deepEqual(
+    StatsSettingPanel.methods.filterActors
+      .call(panel, rows)
+      .map((row) => row.id),
+    [1, 2, 3],
+  );
+
+  panel.actorGroup = "party";
+  assert.deepEqual(
+    StatsSettingPanel.methods.filterActors
+      .call(panel, rows)
+      .map((row) => row.id),
+    [1],
+  );
+
+  panel.actorGroup = "other";
+  assert.deepEqual(
+    StatsSettingPanel.methods.filterActors
+      .call(panel, rows)
+      .map((row) => row.id),
+    [2, 3],
+  );
+
+  panel.actorGroup = "all";
+  panel.actorSearch = "the";
+  assert.deepEqual(
+    StatsSettingPanel.methods.filterActors
+      .call(panel, rows)
+      .map((row) => row.id),
+    [2],
+  );
+
+  panel.actorSearch = "3";
+  assert.deepEqual(
+    StatsSettingPanel.methods.filterActors
+      .call(panel, rows)
+      .map((row) => row.id),
+    [3],
+  );
+});
+
+test("StatsSettingPanel：selectActor / clampSelectedActor 保持选中项有效", () => {
+  const panel = makeStatsPanel({ scope: "all" });
+  let initialized = 0;
+
+  panel.actors = [{ id: 1, name: "Harold", inParty: true }];
+  panel.initializeVariables = () => {
+    initialized++;
+    panel.actors = [{ id: 1, name: "Harold", inParty: true }];
+  };
+
+  panel.selectActor(0);
+  panel.selectActor("bad");
+  assert.equal(initialized, 0);
+
+  panel.selectActor(1);
+  assert.equal(panel.selectedTab, 1);
+  assert.equal(initialized, 0);
+
+  // 未知角色会先重新加载，仍然不存在时放弃选择。
+  panel.selectActor(2);
+  assert.equal(initialized, 1);
+  assert.equal(panel.selectedTab, 1);
+
+  // 搜索 / 分组把目标过滤掉时先重置筛选。
+  panel.actors = [
+    { id: 1, name: "Harold", inParty: true },
+    { id: 2, name: "Theresa", inParty: false },
+  ];
+  panel.actorSearch = "harold";
+  panel.actorGroup = "party";
+  panel.selectActor(2);
+  assert.equal(panel.selectedTab, 2);
+  assert.equal(panel.actorSearch, "");
+  assert.equal(panel.actorGroup, "all");
+
+  panel.selectedTab = 99;
+  StatsSettingPanel.methods.clampSelectedActor.call(panel);
+  assert.equal(panel.selectedTab, 1);
+
+  panel.actors = [];
+  StatsSettingPanel.methods.clampSelectedActor.call(panel);
+  assert.equal(panel.selectedTab, null);
+});
+
+test("StatsSettingPanel：队伍添加 / 移除成员与最后一名成员保护", (t) => {
+  const alerts = [];
+  Alert.setHandler((level, msg) => alerts.push({ level, msg }));
+  t.after(() => {
+    Alert.handler = null;
+    Alert.pending = [];
+  });
+
+  let initialized = 0;
+  const panel = makeStatsPanel({
+    initializeVariables() {
+      initialized++;
+    },
+  });
+
+  // 未就绪时不操作。
+  StatsSettingPanel.methods.addSelectedActorToParty.call(panel);
+  assert.equal(initialized, 0);
+
+  const added = [];
+  const removed = [];
+  globalThis.$gamePlayer = {};
+  globalThis.$gameParty = {
+    members: () => [{ actorId: () => 1 }],
+    addActor: (id) => added.push(id),
+    removeActor: (id) => removed.push(id),
+  };
+
+  panel.selectedActorRow = null;
+  StatsSettingPanel.methods.addSelectedActorToParty.call(panel);
+  StatsSettingPanel.methods.removeSelectedActorFromParty.call(panel);
+  assert.deepEqual(added, []);
+  assert.deepEqual(removed, []);
+
+  panel.selectedActorRow = { id: 2, name: "Theresa", inParty: true };
+  StatsSettingPanel.methods.addSelectedActorToParty.call(panel);
+  assert.deepEqual(added, [], "已在队伍中的角色不重复添加");
+
+  panel.selectedActorRow = { id: 2, name: "Theresa", inParty: false };
+  StatsSettingPanel.methods.addSelectedActorToParty.call(panel);
+  assert.deepEqual(added, [2]);
+  assert.equal(alerts.at(-1).level, "success");
+  assert.equal(initialized, 1);
+
+  // 队伍只剩一人时不能移除。
+  panel.selectedActorRow = { id: 1, name: "Harold", inParty: true };
+  StatsSettingPanel.methods.removeSelectedActorFromParty.call(panel);
+  assert.deepEqual(removed, []);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  globalThis.$gameParty.members = () => [
+    { actorId: () => 1 },
+    { actorId: () => 2 },
+  ];
+  StatsSettingPanel.methods.removeSelectedActorFromParty.call(panel);
+  assert.deepEqual(removed, [1]);
+  assert.equal(alerts.at(-1).level, "success");
+});
+
+test("StatsSettingPanel：选中角色的队伍状态与移除权限", () => {
+  const panel = makeStatsPanel();
+
+  panel.selectedActorRow = null;
+  panel.visibleActors = [];
+  assert.equal(StatsSettingPanel.computed.selectedActorId.call(panel), 0);
+  assert.equal(
+    StatsSettingPanel.computed.selectedActorInParty.call(panel),
+    false,
+  );
+  assert.equal(
+    StatsSettingPanel.computed.canRemoveSelectedActor.call(panel),
+    false,
+  );
+
+  panel.visibleActors = [{ id: 4, inParty: true }];
+  panel.selectedActorRow = { id: 4, inParty: true };
+  panel.selectedTab = 4;
+  assert.equal(StatsSettingPanel.computed.selectedActorId.call(panel), 4);
+  assert.equal(
+    StatsSettingPanel.computed.selectedActorInParty.call(panel),
+    true,
+  );
+
+  globalThis.$gameParty = {
+    members: () => [{ actorId: () => 4 }, { actorId: () => 5 }],
+  };
+  assert.equal(
+    StatsSettingPanel.computed.canRemoveSelectedActor.call(panel),
+    true,
+  );
+
+  globalThis.$gameParty = {
+    members() {
+      throw new Error("party failed");
+    },
+  };
+  assert.equal(
+    StatsSettingPanel.computed.canRemoveSelectedActor.call(panel),
+    false,
+  );
+});
+
+test("StatsSettingPanel：面板状态恢复会校验类型并保留筛选", () => {
+  const stats = makeStatsPanel({ scope: "stats" });
+  StatsSettingPanel.methods.applyPanelState.call(stats, {
+    selectedTab: 3,
+    selectedSubTab: "bogus",
+  });
+  assert.equal(stats.selectedTab, 3);
+  assert.equal(stats.selectedSubTab, "attributes");
+  assert.equal(stats.actorSearch, undefined);
+
+  const all = makeStatsPanel({ scope: "all" });
+  StatsSettingPanel.methods.applyPanelState.call(all, {
+    selectedTab: 1,
+    selectedSubTab: "equipment",
+    actorSearch: 5,
+    actorGroup: "bogus",
+  });
+  assert.equal(all.selectedSubTab, "equipment");
+  assert.equal(all.actorSearch, "");
+  assert.equal(all.actorGroup, "all");
+
+  StatsSettingPanel.methods.applyPanelState.call(all, {
+    selectedTab: 2,
+    selectedSubTab: "skills",
+    actorSearch: "har",
+    actorGroup: "party",
+  });
+  assert.equal(all.actorSearch, "har");
+  assert.equal(all.actorGroup, "party");
+
+  assert.deepEqual(StatsSettingPanel.methods.getPanelStateSnapshot.call(all), {
+    selectedTab: 2,
+    selectedSubTab: "skills",
+    actorSearch: "har",
+    actorGroup: "party",
+  });
+});
+
+test("StatsSettingPanel：watcher 与生命周期方法", () => {
+  const panel = makeStatsPanel({ scope: "all" });
+  const calls = [];
+
+  panel.selectActor = (id) => calls.push(["actor", id]);
+  panel.focusInitialStat = (stat) => calls.push(["stat", stat]);
+  panel.clampSelectedActor = () => calls.push(["clamp"]);
+
+  StatsSettingPanel.watch.initialActorId.call(panel, 2);
+  StatsSettingPanel.watch.initialStat.call(panel, "atk");
+  StatsSettingPanel.watch.actorSearch.call(panel);
+  StatsSettingPanel.watch.actorGroup.call(panel);
+  assert.deepEqual(calls, [
+    ["actor", 2],
+    ["stat", "atk"],
+    ["clamp"],
+    ["clamp"],
+  ]);
+
+  panel.profileOpen = true;
+  StatsSettingPanel.deactivated.call(panel);
+  assert.equal(panel.profileOpen, false);
+
+  StatsSettingPanel.computed.actorGroupOptions.call(panel);
+  assert.notEqual(
+    StatsSettingPanel.computed.panelTitle.call({ isAllActors: true }),
+    StatsSettingPanel.computed.panelTitle.call({ isAllActors: false }),
+    "全角色与属性面板的标题按 scope 区分",
+  );
+  assert.notEqual(
+    StatsSettingPanel.computed.panelIcon.call({ isAllActors: true }),
+    StatsSettingPanel.computed.panelIcon.call({ isAllActors: false }),
+  );
+  assert.deepEqual(
+    StatsSettingPanel.computed.actorGroupOptions
+      .call(panel)
+      .map((option) => option.value),
+    ["all", "party", "other"],
+  );
+});
+
+test("StatsSettingPanel：全角色模式遍历数据库并跳过加载失败的角色", () => {
+  const actor = makeStatsActor();
+  globalThis.$gamePlayer = {};
+  globalThis.$gameParty = { members: () => [actor] };
+  globalThis.$dataActors = [
+    null,
+    { id: 1, name: "Harold" },
+    { id: 2, name: "Theresa" },
+  ];
+  globalThis.$gameActors = {
+    actor(id) {
+      if (id === 2) throw new Error("actor failed");
+      return actor;
+    },
+  };
+  globalThis.$dataSystem = { equipTypes: [] };
+  globalThis.$dataClasses = [null, { id: 2, name: "Mage" }];
+  globalThis.$dataStates = [null];
+  globalThis.$dataWeapons = [null];
+  globalThis.$dataArmors = [null];
+  globalThis.$dataSkills = [null, { id: 1, name: "Fire" }];
+
+  const panel = makeStatsPanel({ scope: "all" });
+  StatsSettingPanel.methods.initializeVariables.call(panel);
+
+  assert.equal(panel.actors.length, 1);
+  assert.equal(panel.actors[0].id, 1);
+  assert.equal(panel.selectedTab, 1);
+
+  // 过滤后当前选中项不可见时回退到第一个可见角色。
+  panel.actorSearch = "zzz";
+  StatsSettingPanel.methods.initializeVariables.call(panel);
+  assert.equal(panel.selectedTab, null);
+});
+
+test("StatsSettingPanel：学习 / 遗忘技能时校验输入", () => {
+  const actor = makeStatsActor();
+  let initialized = 0;
+  const panel = makeStatsPanel({
+    initializeVariables() {
+      initialized++;
+    },
+  });
+  const item = { _actor: actor };
+
+  globalThis.$gamePlayer = {};
+  globalThis.$gameParty = { members: () => [actor] };
+  globalThis.$dataSkills = [null, { id: 1, name: "Fire" }];
+
+  StatsSettingPanel.methods.onAddSkill.call(panel, { ...item, skillToAdd: 0 });
+  StatsSettingPanel.methods.onAddSkill.call(panel, { ...item, skillToAdd: 99 });
+  assert.equal(initialized, 0);
+
+  actor.isLearnedSkill = () => true;
+  StatsSettingPanel.methods.onAddSkill.call(panel, { ...item, skillToAdd: 1 });
+  assert.equal(initialized, 1, "已学会时只刷新");
+
+  actor.isLearnedSkill = () => false;
+  actor.learnSkill = (id) => {
+    actor.learned = id;
+  };
+  StatsSettingPanel.methods.onAddSkill.call(panel, { ...item, skillToAdd: 1 });
+  assert.equal(actor.learned, 1);
+  assert.equal(initialized, 2);
+
+  StatsSettingPanel.methods.onRemoveSkill.call(panel, item, 0);
+  assert.equal(initialized, 2);
+
+  actor.forgetSkill = (id) => {
+    actor.forgot = id;
+  };
+  StatsSettingPanel.methods.onRemoveSkill.call(panel, item, 1);
+  assert.equal(actor.forgot, 1);
+  assert.equal(initialized, 3);
 });

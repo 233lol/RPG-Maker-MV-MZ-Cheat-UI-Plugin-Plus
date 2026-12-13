@@ -189,6 +189,269 @@ test("buildEventInspectorRows：擦除 / 未实例化事件与条件缺失时安
   assert.ok(rows.every((row) => row.conditions.length === 0));
 });
 
+test("buildEventInspectorRows：运行时对象异常 / 缺少运行时都能安全降级", () => {
+  const throwingPage = () => {
+    throw new Error("page failed");
+  };
+  const rows = buildEventInspectorRows({
+    events: [
+      {
+        id: 1,
+        name: "",
+        x: 2,
+        y: 3,
+        pages: [{ ...page(), image: { characterName: "" } }],
+      },
+      { id: 2, pages: [] },
+      { id: 3, eventId: () => 0 },
+      { id: 4, eventId: () => "4", pages: [] },
+      null,
+    ],
+    mapId: 1,
+    gameMap: {
+      event() {
+        throw new Error("event failed");
+      },
+      _events: {},
+    },
+    gamePlayer: {
+      x: Number.NaN,
+      _y: 4,
+    },
+  });
+
+  assert.deepEqual(
+    rows.map((row) => row.id),
+    [1, 2, 4],
+  );
+  assert.equal(rows[0].name, "Event 1");
+  assert.equal(rows[0].tileX, 2);
+  assert.equal(rows[0].distance, null);
+  assert.equal(rows[0].runtime, false);
+  assert.deepEqual(rows[0].selfSwitches, {
+    A: false,
+    B: false,
+    C: false,
+    D: false,
+  });
+
+  // runtimeEventOf 走 gameMap.event() 且抛错时按静态事件处理；
+  // 页面读取抛错时回退到第一页。
+  const fallbackRows = buildEventInspectorRows({
+    events: [{ id: 5, name: "Fallback", pages: [{ ...page(), trigger: 2 }] }],
+    mapId: 1,
+    gameMap: {
+      event(id) {
+        return id === 5 ? { _pageIndex: 0, page: throwingPage } : null;
+      },
+    },
+  });
+
+  assert.equal(fallbackRows.length, 1);
+  assert.equal(fallbackRows[0].trigger, 2);
+  assert.equal(fallbackRows[0].active, true);
+});
+
+test("buildEventInspectorRows：敌方事件与页面条件读取失败时标记为未知", () => {
+  const throwing = () => {
+    throw new Error("store failed");
+  };
+
+  const enemyData = {
+    id: 9,
+    name: "Slime",
+    note: "<enemy:slime>",
+    pages: [
+      page({
+        conditions: {
+          switch1Valid: true,
+          switch1Id: 1,
+          switch2Valid: true,
+          switch2Id: 2,
+          variableValid: true,
+          variableId: 3,
+          variableValue: "NaN",
+          selfSwitchValid: true,
+          selfSwitchCh: "",
+          itemValid: true,
+          itemId: 1,
+          actorValid: true,
+          actorId: 1,
+        },
+      }),
+    ],
+  };
+
+  const rows = buildEventInspectorRows({
+    events: [enemyData],
+    mapId: 2,
+    gameMap: {
+      _events: {
+        9: {
+          _eventId: 9,
+          _pageIndex: 0,
+          _realX: 1,
+          _realY: 2,
+          _characterName: "Enemy",
+        },
+      },
+    },
+    gameSwitches: { value: throwing },
+    gameVariables: { value: throwing },
+    gameSelfSwitches: { value: throwing },
+    gameParty: {
+      members: throwing,
+      hasItem: throwing,
+    },
+    dataItems: [null, { id: 1, name: "Potion" }],
+  });
+
+  assert.equal(rows.length, 1);
+  const row = rows[0];
+
+  assert.equal(row.kind, "enemy");
+  assert.equal(row.preview, "Hello");
+  assert.equal(row.conditions.length, 6);
+  assert.ok(row.conditions.every((condition) => condition.met === null));
+  // selfSwitchCh 为空时使用 A；mapId 仍然是数字。
+  assert.equal(
+    row.conditions.find((condition) => condition.kind === "selfSwitch").key,
+    "A",
+  );
+});
+
+test("buildEventInspectorRows：道具 / 队员条件的兜底分支", () => {
+  const conditions = {
+    itemValid: true,
+    itemId: 1,
+    actorValid: true,
+    actorId: 3,
+  };
+  const events = [
+    { id: 1, pages: [page({ conditions })] },
+    { id: 2, pages: [page({ conditions })] },
+    { id: 3, pages: [page({ conditions })] },
+  ];
+
+  // numItems 分支：没有 hasItem 时按数量判断。
+  const byCount = buildEventInspectorRows({
+    events: [events[0]],
+    mapId: 1,
+    gameParty: { numItems: () => 2 },
+    dataItems: [null, { id: 1, name: "Potion" }],
+  });
+  assert.equal(byCount[0].conditions[0].met, true);
+
+  // 缺少道具数据 / 队伍时返回 null（未知）。
+  const missing = buildEventInspectorRows({
+    events: [events[1]],
+    mapId: 1,
+    gameParty: { members: () => null },
+    dataItems: [],
+  });
+  assert.equal(missing[0].conditions[0].met, null);
+  assert.equal(missing[0].conditions[1].met, null);
+
+  // members 不是数组时同样视为未知。
+  const notArray = buildEventInspectorRows({
+    events: [events[2]],
+    mapId: 1,
+    gameParty: { members: () => "nope" },
+    dataItems: [null, { id: 1, name: "Potion" }],
+  });
+  assert.equal(notArray[0].conditions[1].met, null);
+});
+
+test("filterEventInspectorRows：active 状态排除未激活事件", () => {
+  const rows = [
+    {
+      id: 1,
+      kind: "npc",
+      active: true,
+      erased: false,
+      name: "A",
+      tileX: 0,
+      tileY: 0,
+      characterName: "",
+      note: "",
+    },
+    {
+      id: 2,
+      kind: "npc",
+      active: false,
+      erased: false,
+      name: "B",
+      tileX: 0,
+      tileY: 0,
+      characterName: "",
+      note: "",
+    },
+    {
+      id: 3,
+      kind: "npc",
+      active: false,
+      erased: true,
+      name: "C",
+      tileX: 0,
+      tileY: 0,
+      characterName: "",
+      note: "",
+    },
+  ];
+
+  assert.deepEqual(
+    filterEventInspectorRows(rows, { state: "active" }).map((row) => row.id),
+    [1],
+  );
+  assert.deepEqual(
+    filterEventInspectorRows(rows, { state: "inactive" }).map((row) => row.id),
+    [2],
+  );
+});
+
+test("sortEventInspectorRows：距离相同时按 id，缺失距离排在最后", () => {
+  const rows = [
+    { id: 5, name: "E", distance: null },
+    { id: 3, name: "C", distance: null },
+    { id: 2, name: "B", distance: 4 },
+    { id: 1, name: "A", distance: 4 },
+  ];
+
+  assert.deepEqual(
+    sortEventInspectorRows(rows, "distance").map((row) => row.id),
+    [1, 2, 3, 5],
+  );
+});
+
+test("buildEventInspectorRows：缺少开关 / 变量 / 独立开关存储时条件未知", () => {
+  const rows = buildEventInspectorRows({
+    events: [
+      {
+        id: 1,
+        pages: [
+          page({
+            conditions: {
+              switch1Valid: true,
+              switch1Id: 1,
+              variableValid: true,
+              variableId: 2,
+              variableValue: 0,
+              selfSwitchValid: true,
+            },
+          }),
+        ],
+      },
+    ],
+    mapId: 1,
+  });
+
+  assert.equal(rows.length, 1);
+  assert.deepEqual(
+    rows[0].conditions.map((condition) => condition.met),
+    [null, null, null],
+  );
+});
+
 test("filterEventInspectorRows / sortEventInspectorRows：搜索、类型、状态与排序", () => {
   const rows = [
     {
