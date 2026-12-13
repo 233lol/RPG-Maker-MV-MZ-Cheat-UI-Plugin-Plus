@@ -243,11 +243,6 @@
       </v-card>
     </v-dialog>
 
-    <actor-profile-dialog
-      v-model="actorProfileOpen"
-      :profile="actorProfile"
-    ></actor-profile-dialog>
-
     <v-card variant="tonal" class="panel-section mb-2">
       <div class="d-flex align-center flex-wrap ga-3 pa-2">
         <v-checkbox
@@ -540,8 +535,6 @@ import SearchField from "../components/SearchField.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import EmptyHint from "../components/EmptyHint.vue";
-import ActorProfileDialog from "../components/ActorProfileDialog.vue";
-import { readActorProfile } from "../js/profile/ActorProfile.js";
 import { MapEventClassifier } from "../js/map-event/classifier.js";
 import {
   SELF_SWITCH_KEYS,
@@ -647,7 +640,6 @@ export default defineComponent({
     RefreshButton,
     SearchField,
     EmptyHint,
-    ActorProfileDialog,
   },
 
   data(this: any) {
@@ -668,8 +660,6 @@ export default defineComponent({
       selectedMarker: null as any,
       actorPickerOpen: false,
       actorPickerSearch: "",
-      actorProfileOpen: false,
-      actorProfile: null as any,
       followPlayer: true,
       realisticUnit: 24,
       realisticCamera: { x: 0, y: 0 },
@@ -1103,8 +1093,8 @@ export default defineComponent({
       this.openActorById(actorId);
     },
 
-    // 队伍内角色打开等级 / 属性编辑器；非队伍角色没有可写的 Game_Actor，
-    // 打开只读档案，避免凭空招募或改写数据库。
+    // 打开「角色」面板。该面板遍历数据库里的全部角色，非队伍角色也能编辑，
+    // 不再需要退化成只读档案。
     openActorById(actorId: number) {
       const id = Number(actorId);
 
@@ -1112,21 +1102,16 @@ export default defineComponent({
         return;
       }
 
-      if (this.isActorInParty(id)) {
-        GeneralCheat.openCheatModal("stats-setting-panel", {
-          initialActorId: id,
-        });
+      const dataActors =
+        typeof $dataActors !== "undefined" ? $dataActors : null;
+
+      if (!dataActors || !dataActors[id]) {
         return;
       }
 
-      const profile = readActorProfile(id);
-
-      if (!profile) {
-        return;
-      }
-
-      this.actorProfile = profile;
-      this.actorProfileOpen = true;
+      GeneralCheat.openCheatModal("actor-setting-panel", {
+        initialActorId: id,
+      });
     },
 
     // 设置读写统一走 KeyValueStorage（<游戏目录>/cheat-settings/map-event.json）。

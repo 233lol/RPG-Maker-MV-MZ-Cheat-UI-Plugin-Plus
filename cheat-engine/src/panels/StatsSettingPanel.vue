@@ -1,7 +1,21 @@
 <template>
   <v-card class="panel-root ma-0 pa-0" flat>
-    <panel-header :title="t('nav.stats')" icon="mdi-sword-cross">
+    <panel-header :title="panelTitle" :icon="panelIcon">
       <template #actions>
+        <v-btn
+          v-if="isAllActors && selectedActorId > 0"
+          size="x-small"
+          variant="tonal"
+          :color="selectedActorInParty ? 'error' : 'primary'"
+          :disabled="selectedActorInParty ? !canRemoveSelectedActor : false"
+          @click="
+            selectedActorInParty
+              ? removeSelectedActorFromParty()
+              : addSelectedActorToParty()
+          "
+        >
+          {{ selectedActorInParty ? t("party.remove") : t("party.add") }}
+        </v-btn>
         <v-btn
           icon
           size="x-small"
@@ -17,13 +31,56 @@
       </template>
     </panel-header>
 
+    <div v-if="isAllActors" class="cheat-toolbar">
+      <search-field
+        v-model="actorSearch"
+        :label="t('stats.actorSearch')"
+        field-class="flex-grow-1"
+      >
+      </search-field>
+      <v-select
+        v-model="actorGroup"
+        :items="actorGroupOptions"
+        :label="t('stats.actorGroup')"
+        hide-details
+        class="actor-group-select"
+      >
+      </v-select>
+    </div>
+
+    <div
+      v-if="isAllActors && selectedActorId > 0"
+      class="d-flex align-center flex-wrap ga-2 mb-2"
+    >
+      <v-chip size="small" variant="tonal">
+        {{ t("stats.actorId") }} #{{ selectedActorId }}
+      </v-chip>
+      <v-chip
+        size="small"
+        variant="tonal"
+        :color="selectedActorInParty ? 'primary' : undefined"
+      >
+        {{ selectedActorInParty ? t("stats.inParty") : t("stats.notInParty") }}
+      </v-chip>
+    </div>
+
     <v-tabs v-model="selectedTab" color="primary" show-arrows>
-      <v-tab v-for="actor in actors" :key="actor.id" :value="actor.id">
+      <v-tab v-for="actor in visibleActors" :key="actor.id" :value="actor.id">
         {{ actor.name }}
       </v-tab>
     </v-tabs>
+    <empty-hint
+      v-if="isAllActors && visibleActors.length === 0"
+      :text="t('stats.noActorMatch')"
+      icon="mdi-account-search-outline"
+    >
+    </empty-hint>
     <v-window v-model="selectedTab" class="mt-2">
-      <v-window-item v-for="actor in actors" :key="actor.id" :value="actor.id">
+      <v-window-item
+        v-for="actor in visibleActors"
+        :key="actor.id"
+        :value="actor.id"
+      >
         <v-tabs
           v-model="selectedSubTab"
           density="compact"
@@ -32,6 +89,7 @@
         >
           <v-tab value="attributes">{{ t("stats.tabAttributes") }}</v-tab>
           <v-tab value="equipment">{{ t("stats.tabEquipment") }}</v-tab>
+          <v-tab value="skills">{{ t("stats.tabSkills") }}</v-tab>
           <v-tab value="states">{{ t("stats.tabStates") }}</v-tab>
         </v-tabs>
 
@@ -240,6 +298,60 @@
             </section-card>
           </v-window-item>
 
+          <v-window-item value="skills">
+            <section-card
+              :title="t('stats.learnedSkills')"
+              icon="mdi-lightning-bolt-outline"
+            >
+              <div v-if="actor.skills.length > 0">
+                <span
+                  v-for="skill in actor.skills"
+                  :key="skill.id"
+                  class="d-inline-flex align-center mr-1 mb-1"
+                >
+                  <v-chip
+                    class="mr-1"
+                    closable
+                    @click:close="onRemoveSkill(actor, skill.id)"
+                  >
+                    {{ skill.name }}
+                  </v-chip>
+                </span>
+              </div>
+              <empty-hint
+                v-else
+                :text="t('stats.noSkills')"
+                icon="mdi-lightning-bolt-off-outline"
+              >
+              </empty-hint>
+            </section-card>
+
+            <section-card
+              :title="t('stats.addSkill')"
+              icon="mdi-plus-circle-outline"
+            >
+              <div class="d-flex align-center" style="gap: 8px">
+                <v-select
+                  v-model="actor.skillToAdd"
+                  :items="actor.availableSkillOptions"
+                  :label="t('stats.skillPlaceholder')"
+                  hide-details
+                  clearable
+                  class="flex-grow-1"
+                ></v-select>
+                <v-btn
+                  color="primary"
+                  variant="tonal"
+                  size="small"
+                  :disabled="actor.skillToAdd == null"
+                  @click="onAddSkill(actor)"
+                >
+                  {{ t("skill.add") }}
+                </v-btn>
+              </div>
+            </section-card>
+          </v-window-item>
+
           <v-window-item value="states">
             <section-card
               :title="t('stats.currentStates')"
@@ -327,11 +439,13 @@
 <script lang="ts">
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
+import SearchField from "../components/SearchField.vue";
 import SectionCard from "../components/SectionCard.vue";
 import EmptyHint from "../components/EmptyHint.vue";
 import ActorProfileDialog from "../components/ActorProfileDialog.vue";
 import TcgCardTooltip from "../components/TcgCardTooltip.vue";
 import WatchToggleButton from "../components/WatchToggleButton.vue";
+import { Alert } from "../js/AlertHelper.js";
 import { readActorProfile } from "../js/profile/ActorProfile.js";
 import { GeneralCheat } from "../js/CheatHelper.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
@@ -343,10 +457,11 @@ import { defineComponent, markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
 import { getClassOptions } from "../js/actor/actors.js";
 import { getEquipItem, getEquipmentRows } from "../js/actor/equipment.js";
+import { canRemovePartyMember, getPartyMemberIds } from "../js/actor/party.js";
 import { getActiveStates, getAvailableStates } from "../js/actor/states.js";
 import { parseNumberInput } from "../js/Tools.js";
 
-const SUB_TABS = ["attributes", "equipment", "states"];
+const SUB_TABS = ["attributes", "equipment", "skills", "states"];
 const ACTOR_PARAM_FIELDS = [
   "mhp",
   "mmp",
@@ -384,11 +499,17 @@ type StatsActorRow = {
   }>;
   availableStateOptions: Array<{ title: string; value: number }>;
   stateToAdd: number | null;
+  inParty: boolean;
+  skills: Array<{ id: number; name: string; iconIndex: number }>;
+  availableSkillOptions: Array<{ title: string; value: number }>;
+  skillToAdd: number | null;
 };
 
 type StatsSettingData = {
   selectedTab: number | null;
   selectedSubTab: string;
+  actorSearch: string;
+  actorGroup: string;
   paramNames: string[];
   classOptions: Array<{ title: string; value: number }>;
   actors: StatsActorRow[];
@@ -403,6 +524,12 @@ export default defineComponent({
   mixins: [gameDataWatcherMixin, panelStateMixin, watchListMixin],
 
   props: {
+    // "party"：只看队伍成员（等级/属性面板）；"all"：遍历数据库中的全部角色
+    // （角色面板）。两个导航项共用本组件，避免复制整套编辑逻辑。
+    scope: {
+      type: String,
+      default: "party",
+    },
     initialActorId: {
       type: Number,
       default: 0,
@@ -416,6 +543,7 @@ export default defineComponent({
   components: {
     RefreshButton,
     PanelHeader,
+    SearchField,
     SectionCard,
     EmptyHint,
     ActorProfileDialog,
@@ -427,6 +555,8 @@ export default defineComponent({
     return {
       selectedTab: null as any,
       selectedSubTab: "attributes",
+      actorSearch: "",
+      actorGroup: "all",
       paramNames: [] as any[], // name of stats (Max HP, ATK, ...)
       classOptions: [] as any[],
       actors: [] as any[],
@@ -455,6 +585,12 @@ export default defineComponent({
     initialStat(value: string) {
       this.focusInitialStat(value);
     },
+    actorSearch() {
+      this.clampSelectedActor();
+    },
+    actorGroup() {
+      this.clampSelectedActor();
+    },
   },
 
   mounted() {
@@ -469,7 +605,61 @@ export default defineComponent({
 
   computed: {
     panelStateId() {
-      return "stats";
+      return this.scope === "all" ? "actors" : "stats";
+    },
+
+    isAllActors(): boolean {
+      return this.scope === "all";
+    },
+
+    panelTitle(): string {
+      return this.isAllActors ? t("nav.actors") : t("nav.stats");
+    },
+
+    panelIcon(): string {
+      return this.isAllActors
+        ? "mdi-account-details-outline"
+        : "mdi-sword-cross";
+    },
+
+    actorGroupOptions() {
+      return [
+        { title: t("stats.actorGroupAll"), value: "all" },
+        { title: t("stats.actorGroupParty"), value: "party" },
+        { title: t("stats.actorGroupOther"), value: "other" },
+      ];
+    },
+
+    visibleActors(): StatsActorRow[] {
+      if (!this.isAllActors) {
+        return this.actors;
+      }
+
+      return this.filterActors(this.actors);
+    },
+
+    selectedActorRow(): StatsActorRow | null {
+      return (
+        this.visibleActors.find((row) => row.id === this.selectedTab) || null
+      );
+    },
+
+    selectedActorId(): number {
+      return this.selectedActorRow ? this.selectedActorRow.id : 0;
+    },
+
+    selectedActorInParty(): boolean {
+      return !!this.selectedActorRow && this.selectedActorRow.inParty;
+    },
+
+    canRemoveSelectedActor(): boolean {
+      try {
+        return canRemovePartyMember(
+          typeof $gameParty !== "undefined" ? $gameParty : null,
+        );
+      } catch (error: any) {
+        return false;
+      }
     },
   },
 
@@ -480,6 +670,14 @@ export default defineComponent({
       return {
         selectedTab: this.selectedTab,
         selectedSubTab: this.selectedSubTab,
+        // 只有「角色」面板需要记住搜索 / 分组；「等级/属性」保持原状态格式，
+        // 避免旧存档和单测里的快照对象多出字段。
+        ...(this.scope === "all"
+          ? {
+              actorSearch: this.actorSearch,
+              actorGroup: this.actorGroup,
+            }
+          : {}),
       };
     },
 
@@ -488,16 +686,68 @@ export default defineComponent({
       this.selectedSubTab = SUB_TABS.includes(state.selectedSubTab)
         ? state.selectedSubTab
         : "attributes";
+
+      if (this.scope === "all") {
+        this.actorSearch =
+          typeof state.actorSearch === "string" ? state.actorSearch : "";
+        this.actorGroup = ["all", "party", "other"].includes(state.actorGroup)
+          ? state.actorGroup
+          : "all";
+      }
     },
 
-    extractActorData(actor: any): StatsActorRow {
+    extractActorData(actor: any, partyIds?: Set<number>): StatsActorRow {
       // get actor param
-      const paramSize = actor._paramPlus.length;
+      const paramPlus = Array.isArray(actor._paramPlus) ? actor._paramPlus : [];
+      const paramSize = paramPlus.length;
       const param = new Array(paramSize);
 
       for (let paramId = 0; paramId < paramSize; ++paramId) {
         param[paramId] = actor.param(paramId);
       }
+
+      const actorId = Number(actor._actorId) || 0;
+      const memberIds =
+        partyIds ||
+        new Set(
+          getPartyMemberIds(
+            typeof $gameParty !== "undefined" ? $gameParty : null,
+          ),
+        );
+      const dataSkills =
+        typeof $dataSkills !== "undefined" && Array.isArray($dataSkills)
+          ? $dataSkills
+          : [];
+      let learnedSkillIds: number[] = [];
+
+      try {
+        if (typeof actor.skills === "function") {
+          learnedSkillIds = (actor.skills() || [])
+            .filter((skill: any) => !!skill)
+            .map((skill: any) => Number(skill.id))
+            .filter((id: number) => id > 0);
+        }
+      } catch (error: any) {
+        learnedSkillIds = [];
+      }
+
+      const learnedSet = new Set(learnedSkillIds);
+      const skills = dataSkills
+        .filter((skill: any) => skill && learnedSet.has(Number(skill.id)))
+        .map((skill: any) => ({
+          id: Number(skill.id),
+          name: String(skill.name || `#${skill.id}`),
+          iconIndex: Number(skill.iconIndex) || 0,
+        }));
+      const availableSkillOptions = dataSkills
+        .filter(
+          (skill: any) =>
+            skill && Number(skill.id) > 0 && !learnedSet.has(Number(skill.id)),
+        )
+        .map((skill: any) => ({
+          title: String(skill.name || `#${skill.id}`),
+          value: Number(skill.id),
+        }));
 
       const equipment = getEquipmentRows(
         actor,
@@ -511,7 +761,7 @@ export default defineComponent({
 
       return {
         _actor: markRaw(actor),
-        id: actor._actorId,
+        id: actorId,
         name: actor._name,
         nickname: actor._nickname,
         profile: actor._profile,
@@ -520,6 +770,10 @@ export default defineComponent({
         level: actor.level,
         exp: actor.currentExp(),
         param: param,
+        inParty: memberIds.has(actorId),
+        skills,
+        availableSkillOptions,
+        skillToAdd: null as any,
         equipment,
         activeStates: getActiveStates(
           actor,
@@ -550,12 +804,43 @@ export default defineComponent({
       this.classOptions = getClassOptions(
         typeof $dataClasses !== "undefined" ? $dataClasses : [],
       );
-      this.actors = $gameParty
-        .members()
-        .map((actor) => this.extractActorData(actor));
 
-      if (!this.actors.some((actor) => actor.id === this.selectedTab)) {
-        this.selectedTab = this.actors[0]?.id ?? null;
+      const allActors = this.scope === "all";
+      const memberIds = new Set(getPartyMemberIds($gameParty));
+      let sourceActors: any[] = [];
+
+      if (allActors) {
+        const dataActors =
+          typeof $dataActors !== "undefined" && Array.isArray($dataActors)
+            ? $dataActors
+            : [];
+        const gameActors =
+          typeof $gameActors !== "undefined" ? $gameActors : null;
+
+        sourceActors = dataActors
+          .filter((actor: any) => actor && Number(actor.id) > 0)
+          .map((actor: any) => {
+            try {
+              return gameActors && typeof gameActors.actor === "function"
+                ? gameActors.actor(Number(actor.id))
+                : null;
+            } catch (error: any) {
+              return null;
+            }
+          })
+          .filter((actor: any) => !!actor);
+      } else {
+        sourceActors = $gameParty.members();
+      }
+
+      this.actors = sourceActors.map((actor) =>
+        this.extractActorData(actor, memberIds),
+      );
+
+      const visible = allActors ? this.filterActors(this.actors) : this.actors;
+
+      if (!visible.some((actor) => actor.id === this.selectedTab)) {
+        this.selectedTab = visible[0]?.id ?? null;
       }
 
       if (!SUB_TABS.includes(this.selectedSubTab)) {
@@ -574,9 +859,88 @@ export default defineComponent({
         this.initializeVariables();
       }
 
-      if (this.actors.some((actor) => actor.id === id)) {
-        this.selectedTab = id;
+      if (!this.actors.some((actor) => actor.id === id)) {
+        return;
       }
+
+      // 地图 / 监视等入口可能带着一个当前搜索过滤掉的角色跳转过来，
+      // 先清空过滤，保证目标角色在标签栏里可见。
+      if (this.scope === "all") {
+        const filtered = this.filterActors(this.actors);
+        if (!filtered.some((actor) => actor.id === id)) {
+          this.actorSearch = "";
+          this.actorGroup = "all";
+        }
+      }
+
+      this.selectedTab = id;
+    },
+
+    filterActors(rows: StatsActorRow[]): StatsActorRow[] {
+      const search = String(this.actorSearch || "")
+        .toLowerCase()
+        .trim();
+      const group = this.actorGroup || "all";
+
+      return rows.filter((row) => {
+        if (group === "party" && !row.inParty) {
+          return false;
+        }
+
+        if (group === "other" && row.inParty) {
+          return false;
+        }
+
+        if (!search) {
+          return true;
+        }
+
+        return (
+          String(row.name || "")
+            .toLowerCase()
+            .includes(search) || String(row.id).includes(search)
+        );
+      });
+    },
+
+    clampSelectedActor() {
+      const visible =
+        this.scope === "all" ? this.filterActors(this.actors) : this.actors;
+
+      if (!visible.some((row) => row.id === this.selectedTab)) {
+        this.selectedTab = visible[0]?.id ?? null;
+      }
+    },
+
+    addSelectedActorToParty() {
+      if (!requirePartyReady(t("features.modifyParty"))) return;
+
+      const row = this.selectedActorRow;
+      if (!row || row.inParty) {
+        return;
+      }
+
+      $gameParty.addActor(row.id);
+      Alert.success(t("party.added", { name: row.name }));
+      this.initializeVariables();
+    },
+
+    removeSelectedActorFromParty() {
+      if (!requirePartyReady(t("features.modifyParty"))) return;
+
+      const row = this.selectedActorRow;
+      if (!row || !row.inParty) {
+        return;
+      }
+
+      if (!canRemovePartyMember($gameParty)) {
+        Alert.warn(t("party.lastMember"));
+        return;
+      }
+
+      $gameParty.removeActor(row.id);
+      Alert.success(t("party.removed", { name: row.name }));
+      this.initializeVariables();
     },
 
     paramField(index: unknown): string {
@@ -755,6 +1119,46 @@ export default defineComponent({
       } else {
         item._actor.changeEquip(slot.slotId, equip);
       }
+      this.initializeVariables();
+    },
+
+    onAddSkill(item: StatsActorRow) {
+      if (!requirePartyReady(t("features.addSkill"))) return;
+
+      const skillId = Number(item.skillToAdd) || 0;
+      if (skillId <= 0) {
+        return;
+      }
+
+      if (
+        typeof $dataSkills !== "undefined" &&
+        $dataSkills &&
+        !$dataSkills[skillId]
+      ) {
+        return;
+      }
+
+      if (
+        typeof item._actor.isLearnedSkill === "function" &&
+        item._actor.isLearnedSkill(skillId)
+      ) {
+        this.initializeVariables();
+        return;
+      }
+
+      item._actor.learnSkill(skillId);
+      this.initializeVariables();
+    },
+
+    onRemoveSkill(item: StatsActorRow, skillId: number) {
+      if (!requirePartyReady(t("features.removeSkill"))) return;
+
+      const id = Number(skillId) || 0;
+      if (id <= 0) {
+        return;
+      }
+
+      item._actor.forgetSkill(id);
       this.initializeVariables();
     },
 

@@ -1069,6 +1069,12 @@ body > .v-overlay__content {
   flex: 0 0 144px;
 }
 
+.actor-group-select {
+  max-width: 154px;
+  min-width: 136px;
+  flex: 0 0 154px;
+}
+
 .variable-value-filter {
   max-width: 150px;
   min-width: 130px;

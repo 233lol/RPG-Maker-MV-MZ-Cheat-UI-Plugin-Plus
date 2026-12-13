@@ -157,6 +157,19 @@ const DATABASE_EDITOR_KINDS: Record<string, string> = {
   "class-database-panel": "class",
 };
 
+// 「角色」和「等级/属性」共用同一个编辑器组件：前者遍历数据库里的全部角色，
+// 后者只看队伍成员。分开注册让两个导航项各自拥有独立的面板状态和 keep-alive
+// 缓存，同时不需要复制整套编辑逻辑。
+const PANEL_COMPONENT_ALIASES: Record<
+  string,
+  { component: string; props?: Record<string, unknown> }
+> = {
+  "actor-setting-panel": {
+    component: "StatsSettingPanel",
+    props: { scope: "all" },
+  },
+};
+
 function isStandaloneWindow() {
   return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
 }
@@ -338,6 +351,12 @@ export default defineComponent({
     },
 
     activePanelComponent() {
+      const alias = PANEL_COMPONENT_ALIASES[this.modelValue];
+
+      if (alias) {
+        return alias.component;
+      }
+
       return DATABASE_EDITOR_KINDS[this.modelValue]
         ? "DatabaseEditorPanel"
         : this.modelValue;
@@ -345,8 +364,10 @@ export default defineComponent({
 
     activePanelProps() {
       const kind = DATABASE_EDITOR_KINDS[this.modelValue];
+      const alias = PANEL_COMPONENT_ALIASES[this.modelValue];
 
       return {
+        ...(alias?.props || {}),
         ...(this.panelProps && typeof this.panelProps === "object"
           ? this.panelProps
           : {}),

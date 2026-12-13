@@ -38,6 +38,11 @@ export function buildNavTreeItems(): NavItem[] {
       component: "party-panel",
     },
     {
+      name: t("nav.actors"),
+      icon: "mdi-account-details-outline",
+      component: "actor-setting-panel",
+    },
+    {
       id: "items",
       name: t("nav.items"),
       icon: "mdi-bag-personal-outline",

@@ -37,7 +37,7 @@ afterEach(() => {
   GeneralCheat.openCheatModal = () => {};
 });
 
-test("地图角色联动：队伍成员打开属性编辑器", () => {
+test("地图角色联动：队伍成员打开角色编辑器", () => {
   globalThis.$dataActors = [
     null,
     { id: 1, name: "Harold" },
@@ -59,7 +59,7 @@ test("地图角色联动：队伍成员打开属性编辑器", () => {
   assert.equal(panel.markerCanPickActor, true);
   panel.openSelectedActor();
 
-  assert.deepEqual(captured, [["stats-setting-panel", { initialActorId: 1 }]]);
+  assert.deepEqual(captured, [["actor-setting-panel", { initialActorId: 1 }]]);
 });
 
 test("地图角色联动：角色选择列表按名称 / ID 过滤", () => {
@@ -99,21 +99,21 @@ test("地图角色联动：角色选择列表按名称 / ID 过滤", () => {
   assert.deepEqual(panel.actorPickerRows, []);
 });
 
-test("地图角色联动：非队伍角色只读档案与无效 ID", () => {
+test("地图角色联动：非队伍角色同样打开角色编辑器，无效 ID 忽略", () => {
   globalThis.$dataActors = [null, { id: 1, name: "Harold" }];
   globalThis.$gameParty = { members: () => [] };
 
   const panel = makePanel();
-  panel.actorProfileOpen = false;
+  const captured = [];
+  GeneralCheat.openCheatModal = (name, props) => captured.push([name, props]);
   panel.openActorById = MapEventPanel.methods.openActorById;
 
-  // 非队伍角色没有可写的 Game_Actor：打开只读档案。
+  // 非队伍角色也会通过 $gameActors 懒加载，可直接进入全角色编辑器。
   panel.openActorById(1);
-  assert.equal(panel.actorProfileOpen, true);
-  assert.equal(panel.actorProfile.id, 1);
+  assert.deepEqual(captured, [["actor-setting-panel", { initialActorId: 1 }]]);
 
-  panel.actorProfileOpen = false;
+  captured.length = 0;
   assert.doesNotThrow(() => panel.openActorById(0));
   assert.doesNotThrow(() => panel.openActorById(Number.NaN));
-  assert.equal(panel.actorProfileOpen, false);
+  assert.deepEqual(captured, []);
 });

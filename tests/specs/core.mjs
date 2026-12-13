@@ -6,6 +6,7 @@ const PANELS = [
   { nav: "health-setting-panel", component: "HealthSettingPanel" },
   { nav: "stats-setting-panel", component: "StatsSettingPanel" },
   { nav: "party-panel", component: "PartyPanel" },
+  { nav: "actor-setting-panel", component: "StatsSettingPanel" },
   { nav: "item-setting-panel", component: "ItemSettingPanel" },
   { nav: "weapon-setting-panel", component: "WeaponSettingPanel" },
   { nav: "armor-setting-panel", component: "ArmorSettingPanel" },

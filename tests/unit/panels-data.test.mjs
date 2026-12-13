@@ -44,6 +44,8 @@ afterEach(() => {
     "$dataArmors",
     "$dataStates",
     "$dataActors",
+    "$dataSkills",
+    "$gameActors",
   ]) {
     delete globalThis[name];
   }
@@ -839,6 +841,14 @@ function makeActor(id = 1) {
   actor.changeExp = (exp) => {
     actor.exp = exp;
   };
+  actor.skills = () => [];
+  actor.isLearnedSkill = () => false;
+  actor.learnSkill = (skillId) => {
+    actor.lastLearnedSkill = skillId;
+  };
+  actor.forgetSkill = (skillId) => {
+    actor.lastForgottenSkill = skillId;
+  };
 
   return actor;
 }
@@ -971,6 +981,73 @@ test("StatsSettingPanel.onGodModeChange：切换无敌并刷新", () => {
 
   assert.deepEqual(calls, [actor]);
   assert.equal(panel.refreshed, true);
+});
+
+test("StatsSettingPanel（全角色模式）：遍历数据库角色、标记队伍与技能", () => {
+  const hero = makeActor(1);
+  hero.skills = () => [{ id: 10, name: "Fire", iconIndex: 3 }];
+  const npc = makeActor(2);
+
+  globalThis.$dataActors = [
+    null,
+    { id: 1, name: "Hero" },
+    { id: 2, name: "NPC" },
+  ];
+  globalThis.$dataClasses = [null, { id: 1, name: "Hero" }];
+  globalThis.$dataSkills = [
+    null,
+    { id: 10, name: "Fire", iconIndex: 3 },
+    { id: 11, name: "Ice", iconIndex: 4 },
+  ];
+  globalThis.$dataWeapons = [];
+  globalThis.$dataArmors = [];
+  globalThis.$dataStates = [];
+  globalThis.$gameActors = {
+    actor: (id) => (id === 1 ? hero : id === 2 ? npc : null),
+  };
+  globalThis.$gameParty = { members: () => [hero] };
+  globalThis.$gamePlayer = {};
+  globalThis.$dataSystem = { terms: { params: ["MHP", "MMP", "ATK"] } };
+
+  const panel = makeStatsPanel({
+    scope: "all",
+    actorSearch: "",
+    actorGroup: "all",
+  });
+
+  panel.initializeVariables();
+
+  assert.deepEqual(
+    panel.actors.map((actor) => [actor.id, actor.inParty]),
+    [
+      [1, true],
+      [2, false],
+    ],
+  );
+  assert.deepEqual(
+    panel.actors[0].skills.map((skill) => skill.id),
+    [10],
+  );
+  assert.deepEqual(
+    panel.actors[1].availableSkillOptions.map((option) => option.value),
+    [10, 11],
+  );
+  assert.equal(panel.selectedTab, 1);
+
+  panel.actorSearch = "actor 2";
+  assert.deepEqual(
+    panel.filterActors(panel.actors).map((actor) => actor.id),
+    [2],
+  );
+
+  panel.actorSearch = "";
+  panel.actorGroup = "party";
+  assert.deepEqual(
+    panel.filterActors(panel.actors).map((actor) => actor.id),
+    [1],
+  );
+
+  assert.equal(StatsSettingPanel.computed.panelStateId.call(panel), "actors");
 });
 
 test("StatsSettingPanel：面板状态保存 / 恢复 selectedTab 与 selectedSubTab", () => {
@@ -1802,6 +1879,8 @@ test("设置类面板 data / created / panelStateId 默认值", () => {
   assert.deepEqual(stats, {
     selectedTab: null,
     selectedSubTab: "attributes",
+    actorSearch: "",
+    actorGroup: "all",
     paramNames: [],
     classOptions: [],
     actors: [],
