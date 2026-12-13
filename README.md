@@ -2,22 +2,29 @@
 
 基于 [Justype/RPG-Maker-MV-MZ-Cheat-UI-Plugin](https://github.com/Justype/RPG-Maker-MV-MZ-Cheat-UI-Plugin)、[paramonos/RPG-Maker-MV-MZ-Cheat-UI-Plugin](https://github.com/paramonos/RPG-Maker-MV-MZ-Cheat-UI-Plugin)、[notch1p/RPG-Maker-MV-MZ-Cheat-UI-Plugin](https://github.com/notch1p/RPG-Maker-MV-MZ-Cheat-UI-Plugin) 修改而来。
 
-Vue 2 + Vuetify 2 迁移至 Vue 3，UI 框架已升级至 Vuetify 4。
+Vue 2 + Vuetify 2 迁移至 Vue 3，UI 框架升级至 Vuetify 4，源码进一步迁移为 TypeScript + Vue 单文件组件。
 
-## 1.4 版本亮点
+## 2.0 版本亮点
 
-- 新增角色 / 队伍 / 装备编辑器：姓名、昵称、简介、职业、装备槽、状态、队伍成员与战斗顺序。
-- 新增独立「角色」面板：遍历数据库中的全部角色（含未入队角色），支持搜索 / 分组筛选，
-  并编辑身份、职业、等级、经验、参数、装备、技能与状态，可直接加入 / 移出队伍。
-- 全局变量面板支持按完整路径收藏，以及最近 50 次编辑的撤销。
-- 物品 / 武器 / 防具数量锁定：可逐项或批量锁定，并兼容背包 99 上限。
-- 地图事件工具：查看 / 切换独立开关 A-D、执行公共事件、强制触发当前事件。
-- 新增「游戏统计」面板：游玩时长、步数、金钱、存档 / 战斗 / 胜利 / 逃跑次数。
-- 界面支持简体中文 / English / 日本語，切换语言不再重建整个作弊窗口。
-- 面板状态持久化、窗口尺寸 / 位置记忆、游戏数据变化后自动刷新。
+- 源码迁移到 TypeScript + Vue 单文件组件（`.vue`，Options API）：模板在构建期编译为 render 函数，
+  使用 runtime-only Vue，并由 `tsc` + `vue-tsc` 做严格类型检查。
+- 新增 Go 一键安装器：单文件程序放到游戏根目录双击即可自动识别 MV / MZ；
+  改为向原 `main.js` 注入加载入口，首次备份为 `main.js.cheat-backup`，重复运行可安全升级。
+- 新增独立「角色」面板：遍历数据库全部角色（含未入队），可编辑身份、职业、等级、经验、参数、
+  装备、技能与状态，并直接加入 / 移出队伍。
+- 地图事件大升级：真实 tileset 地图、缩放 / 跟随 / 全图、可拖动浮动小地图、真实行走图与保存点图层；
+  新增事件浏览器（搜索 / 过滤 / 排序 / 双向联动）与事件分析器。
+- 新增「监视」联动与游戏内浮层：任意面板可用眼睛图标加入监视，关闭作弊窗口后浮层仍固定在游戏画面。
+- 新增消息记录、存档槽总览、敌群 / 战斗、关于 / 诊断等面板。
+- 新增「便携设置备份」：导出 / 导入外观、快捷键与显式改过的游戏选项，导入前显示校验与变更预览。
+- 新增「查找功能」（Ctrl+P）：搜索面板、常用设置与快捷键动作。
+- 新增浏览器 UI 预览：`pnpm preview` 无需游戏 / NW.js 即可查看完整界面。
+- 压缩包体积从约 1.13 MB 降到约 0.76 MB：MDI 图标字体按实际使用子集化（约 400 KB → 12 KB），
+  Roboto 只保留 Latin / Latin-ext；大表格分页、面板缓存与事件分析器刷新也做了性能优化。
 
 ## 变化 / 功能
-- Vue 3 + Vuetify 4 重构
+- Vue 3 + Vuetify 4 重构，源码迁移到 TypeScript + Vue 单文件组件（`.vue`）
+- Go 一键安装器：自动识别 MV / MZ，向 `main.js` 注入入口且可重复运行
 - Makefile 构建系统
 - 诸多 bug 修复
 - 添加了角色技能修改
@@ -31,10 +38,13 @@ Vue 2 + Vuetify 2 迁移至 Vue 3，UI 框架已升级至 Vuetify 4。
 - 新增「事件分析器」：按面前 / 附近 / 浏览查找事件，查看触发方式、页面条件、开关变量与指令树（含公共事件递归与循环标记）
 - 添加了「消息记录」面板：捕获最近 1000 条对话（说话人 / 脸图 / 地图 / 时间 / 玩家选项），支持搜索、导出、清空与字号调整，可选择是否写入磁盘历史
 - 添加了「游戏统计」面板：查看并修改游玩时长、步数、金钱、存档 / 战斗 / 胜利 / 逃跑次数，以及当前地图 / 坐标 / 队伍人数
+- 添加了「监视」联动与游戏内浮层：开关 / 变量 / 事件 / 角色 / 战斗 / 物品 / 全局变量 / 统计等都能一键加入监视，关闭作弊窗口后仍固定显示
 - 战斗面板支持编辑我方角色的 TP，并可增删我方状态
 - 添加了「存档槽」总览：查看各槽位的地图 / 时长 / 存档时间 / 大小，直接读取或覆盖存档
 - 添加了「关于」面板：显示版本 / 引擎 / 场景 / 地图 / 运行时版本与设置目录，可一键复制摘要或完整诊断信息
 - 物品 / 武器 / 防具面板新增「类型」筛选：按游戏原生类型表（物品 itypeId、武器 wtypeId、防具 etypeId 含饰品）过滤，并记住上次选择
+- 添加了「查找功能」（Ctrl+P）：搜索面板、常用设置与快捷键动作，支持方向键 / Enter 选择
+- 添加了「便携设置备份」：导出 / 导入外观、快捷键与显式改过的游戏选项，导入前显示校验与逐项变更预览
 - 界面支持简体中文 / English / 日本語 切换，覆盖导航、全部面板与提示文案
 - 主窗口支持拖动、缩放，并记住尺寸 / 位置；打开时自动聚焦、Tab 焦点循环并拦截键盘输入，避免打字时角色移动或误开菜单；主窗口、导航当前项与图标按钮提供基础 ARIA 语义
 - 记住上次打开的面板
@@ -83,6 +93,20 @@ pnpm preview --port 9000 --host 0.0.0.0   # 局域网其他设备访问
 - 如果界面空白或元素消失，先禁用**翻译 / 广告拦截类浏览器扩展**再刷新（扩展可能隐藏或重排页面元素），
   仍无法恢复时把诊断条内容或 Console 报错反馈出来。
 - 预览页面需要通过 HTTP 访问（ES Module 限制），不能直接双击 `preview/index.html`。
+
+## 安装
+
+两种方式任选其一：
+
+1. **压缩包**：下载 `mv-*.zip` 或 `mz-*.zip`，直接解压覆盖到游戏根目录（包含 `Game.exe` 的那一层），
+   文件会按 MV / MZ 的结构自动进入 `www/` 或根目录，详见下文「压缩包结构」。
+2. **Go 一键安装器**：下载对应平台的 `cheat-installer-*`，放到游戏根目录双击运行；
+   它会自动识别引擎，复制 `cheat/` 并向 `main.js` 注入入口，详见下文「Go 一键安装器」。
+
+两种方式最终都会加载 `cheat/init/import.js`。安装器首次修改 `main.js` 前会备份为
+`main.js.cheat-backup`；压缩包方式会直接替换 `main.js`，升级前建议先保留游戏原始的 `main.js`。
+
+从 1.4 升级可直接覆盖安装：既有设置、快捷键与存档快照保持兼容，旧版设置目录会在首次加载时自动迁移。
 
 ## 构建
 
@@ -303,6 +327,14 @@ pnpm test:mz        # 只测 MZ
 | `cheat-engine/src/js/global-object/` | 全局变量拆分模块（名称 / 格式化 / 编辑 / 扫描） |
 | `cheat-engine/src/js/game-system/` | 游戏统计读取 / 写入（时长 / 步数 / 次数 / 金钱） |
 | `cheat-engine/src/js/map-event/` | 地图事件识别规则与事件工具（独立开关 / 公共事件） |
+| `cheat-engine/src/js/map/` | 真实地图 / 小地图渲染、标记与传送 |
+| `cheat-engine/src/js/message/` | 消息记录捕获、存储与展示 |
+| `cheat-engine/src/js/event-analyzer/` | 事件分析器指令树 / 引用追踪 |
+| `cheat-engine/src/js/watch/` | 监视项来源与浮层数据 |
+| `cheat-engine/src/js/portable-settings/` | 便携设置导出 / 导入 |
+| `cheat-engine/src/js/battle/` | 敌群 / 战斗工具 |
+| `cheat-engine/src/js/about/` | 关于面板版本 / 环境信息 |
+| `cheat-engine/src/js/nav-items.ts` | 导航目录（主窗口与 Ctrl+P 查找共用） |
 | `cheat-engine/src/js/ClickGuard.ts` | 作弊 UI / 弹层点击拦截 |
 | `cheat-engine/src/init/` | 插件入口 & 初始化 |
 | `cheat-engine/www/cheat/libs/` | 第三方库 (Vue, Vuetify, Shiki，由 vendor 脚本生成) |
@@ -349,7 +381,12 @@ pnpm test:mz        # 只测 MZ
 | `locale.json` | 界面语言 |
 | `panel-state.json` | 面板搜索、过滤、分页、上次打开的面板与窗口几何 |
 | `map-event.json` | 地图事件面板的有限视野、点击传送、刷新间隔与地图尺寸 |
+| `map-layers.json` | 地图图层显隐（含保存点图层） |
+| `map-minimap.json` | 浮动小地图的位置、范围与显示设置 |
+| `watcher.json` | 监视列表、监视浮层位置与交互设置 |
+| `message-log.json` | 消息记录历史（仅在面板中开启持久化时写入） |
 | `switch-locks.json` / `variable-locks.json` | 开关 / 变量锁定 |
+| `item-locks.json` | 物品 / 武器 / 防具数量锁定 |
 | `kv-storage.json` | 存读位置（保存的传送点） |
 | `save-backups/` | 存档时间机器快照与索引 |
 
@@ -476,7 +513,7 @@ make vendor            # 生成全部 vendor 文件
 
 ## 版本与发布
 
-- `package.json` 的 `version` 是唯一的语义化版本来源（当前开发版本 `2.0.0`，进行中、尚未打标签；最近发布 `1.4.0`）。
+- `package.json` 的 `version` 是唯一的语义化版本来源（当前版本 `2.0.0`，发布日期见 [`CHANGELOG.md`](CHANGELOG.md)；上一版本 `1.4.0`）。
 - 构建时 `tools/gen-version.mjs` 会把版本与 commit 写进 `cheat/version.js`（`RPGSEMVER` / `RPGVERSION`），面板底部显示 `v<版本> · <commit>`。
 - 每次发版请同时更新 `package.json`、`CHANGELOG.md`，并打 `vX.Y.Z` 标签；压缩包仍按 commit 短哈希命名。
 - 版本历史见 [`CHANGELOG.md`](CHANGELOG.md)。
