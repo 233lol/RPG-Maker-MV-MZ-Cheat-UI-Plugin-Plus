@@ -553,6 +553,18 @@ export default defineComponent({
     WatchToggleButton,
   },
 
+  props: {
+    // 从地图事件浏览器直接打开某张地图上的某个事件。
+    initialMapId: {
+      type: Number,
+      default: 0,
+    },
+    initialEventId: {
+      type: Number,
+      default: 0,
+    },
+  },
+
   data(): EventAnalyzerData {
     return {
       entryMode: "facing",
@@ -706,7 +718,25 @@ export default defineComponent({
 
   created() {
     this.reload();
+
+    if (this.initialEventId > 0) {
+      this.applyInitialSelection();
+    }
+
     this.timer = setInterval(() => this.refreshContext(), 1000);
+  },
+
+  watch: {
+    initialEventId(value: number) {
+      if (value > 0) {
+        this.applyInitialSelection();
+      }
+    },
+    initialMapId() {
+      if (this.initialEventId > 0) {
+        this.applyInitialSelection();
+      }
+    },
   },
 
   deactivated() {
@@ -776,6 +806,35 @@ export default defineComponent({
       if (this.hasSelection && this.selectedEventId) {
         this.buildInspector();
       }
+    },
+
+    async applyInitialSelection() {
+      const eventId = Number(this.initialEventId) || 0;
+
+      if (eventId <= 0) {
+        return;
+      }
+
+      if (!this.db) {
+        this.reload();
+      }
+
+      if (!this.db) {
+        return;
+      }
+
+      this.entryMode = "browse";
+      this.rootType = "map";
+      this.selectedMapId =
+        Number(this.initialMapId) ||
+        Number(this.selectedMapId) ||
+        this.db.getCurrentMapId();
+      this.selectedEventId = eventId;
+      this.selectedPageIndex = 0;
+      this.eventSearch = "";
+
+      await this.refreshBrowse();
+      await this.buildInspector();
     },
 
     refreshContext() {

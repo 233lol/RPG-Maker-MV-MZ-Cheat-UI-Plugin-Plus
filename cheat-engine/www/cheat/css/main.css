@@ -1075,6 +1075,39 @@ body > .v-overlay__content {
   flex: 0 0 154px;
 }
 
+.map-event__browser {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+
+.map-event__event-list {
+  max-height: 440px;
+  overflow-y: auto;
+}
+
+.map-event__detail-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  font-size: 0.8125rem;
+}
+
+.map-event__detail-label {
+  font-size: 0.75rem;
+  color: rgba(var(--v-theme-on-surface), 0.66);
+}
+
+.map-event__note,
+.map-event__preview {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.map-event__preview {
+  font-style: italic;
+}
+
 .variable-value-filter {
   max-width: 150px;
   min-width: 130px;

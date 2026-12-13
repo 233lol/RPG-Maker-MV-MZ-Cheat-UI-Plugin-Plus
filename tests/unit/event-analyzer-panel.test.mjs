@@ -238,6 +238,26 @@ test("EventAnalyzerPanel：applyTrace 生成指令树 / 引用 / 条件", () => 
   }
 });
 
+test("EventAnalyzerPanel.applyInitialSelection：定位到指定地图 / 事件", async () => {
+  const calls = [];
+  const panel = makePanel({
+    initialMapId: 7,
+    initialEventId: 12,
+    db: { getCurrentMapId: () => 99 },
+    refreshBrowse: async () => calls.push("browse"),
+    buildInspector: async () => calls.push("inspect"),
+  });
+
+  await panel.applyInitialSelection();
+
+  assert.equal(panel.entryMode, "browse");
+  assert.equal(panel.rootType, "map");
+  assert.equal(panel.selectedMapId, 7);
+  assert.equal(panel.selectedEventId, 12);
+  assert.equal(panel.selectedPageIndex, 0);
+  assert.deepEqual(calls, ["browse", "inspect"]);
+});
+
 test("EventAnalyzerPanel：写入引用失败时保留可读状态", () => {
   const originalWindow = globalThis.window;
   const game = {

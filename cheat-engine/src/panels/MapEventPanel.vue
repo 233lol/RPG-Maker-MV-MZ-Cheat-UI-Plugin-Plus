@@ -410,13 +410,16 @@
       {{ t("mapEvent.eventToolsHint") }}
     </div>
 
-    <v-dialog v-model="eventTools.show" max-width="640">
+    <v-dialog v-model="eventTools.show" max-width="1040">
       <v-card @keydown.stop @keyup.stop @keypress.stop>
-        <v-card-title class="d-flex align-center">
-          <v-icon class="mr-2" size="small">mdi-wrench</v-icon>
+        <v-card-title class="d-flex align-center flex-wrap ga-2">
+          <v-icon size="small">mdi-map-search</v-icon>
           <span class="text-title-medium">{{
             t("mapEvent.eventToolsTitle")
           }}</span>
+          <v-chip size="x-small" variant="tonal">
+            {{ t("mapEvent.eventCount", { count: filteredEventRows.length }) }}
+          </v-chip>
           <v-spacer></v-spacer>
           <v-btn
             icon
@@ -427,90 +430,367 @@
             <v-icon>mdi-close</v-icon>
           </v-btn>
         </v-card-title>
-        <v-card-text>
-          <v-select
-            v-model="eventTools.selectedEventId"
-            :items="eventOptions"
-            item-title="title"
-            item-value="id"
-            :label="t('mapEvent.selectEvent')"
-            hide-details
-            @update:model-value="onEventSelectionChange"
-            @keydown.stop
-          >
-          </v-select>
+        <v-card-text class="map-event__browser">
+          <v-row dense>
+            <v-col cols="12" md="5">
+              <search-field
+                v-model="eventTools.search"
+                :label="t('mapEvent.browserSearch')"
+                clearable
+                class="mb-2"
+              >
+              </search-field>
+              <v-row dense>
+                <v-col cols="6">
+                  <v-select
+                    v-model="eventTools.kindFilter"
+                    :items="eventKindOptions"
+                    :label="t('mapEvent.browserKind')"
+                    hide-details
+                    density="compact"
+                  >
+                  </v-select>
+                </v-col>
+                <v-col cols="6">
+                  <v-select
+                    v-model="eventTools.stateFilter"
+                    :items="eventStateOptions"
+                    :label="t('mapEvent.browserState')"
+                    hide-details
+                    density="compact"
+                  >
+                  </v-select>
+                </v-col>
+                <v-col cols="12">
+                  <v-select
+                    v-model="eventTools.sort"
+                    :items="eventSortOptions"
+                    :label="t('mapEvent.browserSort')"
+                    hide-details
+                    density="compact"
+                  >
+                  </v-select>
+                </v-col>
+              </v-row>
 
-          <div
-            v-if="selectedEventOption"
-            class="text-body-small text-medium-emphasis mt-1"
-          >
-            {{
-              t("mapEvent.eventInfo", {
-                id: selectedEventOption.id,
-                name: selectedEventOption.name,
-                x: selectedEventOption.x,
-                y: selectedEventOption.y,
-              })
-            }}
-          </div>
-          <div v-else class="text-body-small text-medium-emphasis mt-1">
-            {{ t("mapEvent.eventListEmpty") }}
-          </div>
+              <v-list
+                density="compact"
+                class="map-event__event-list mt-2 hide-scrollbar"
+              >
+                <v-list-item
+                  v-for="row in filteredEventRows"
+                  :key="row.id"
+                  :active="
+                    Number(row.id) === Number(eventTools.selectedEventId)
+                  "
+                  @click="selectEventRow(row)"
+                >
+                  <template #prepend>
+                    <v-icon
+                      size="small"
+                      :color="row.erased ? 'grey' : eventStateColor(row)"
+                      >{{ eventKindIcon(row.kind) }}</v-icon
+                    >
+                  </template>
+                  <v-list-item-title class="d-flex align-center flex-wrap ga-2">
+                    <span class="text-truncate">{{ row.name }}</span>
+                    <span class="text-caption text-medium-emphasis"
+                      >#{{ row.id }}</span
+                    >
+                  </v-list-item-title>
+                  <v-list-item-subtitle>
+                    {{ row.tileX }}, {{ row.tileY }} ·
+                    {{ eventDistanceLabel(row) }} ·
+                    {{ eventPageLabel(row) }}
+                  </v-list-item-subtitle>
+                  <template #append>
+                    <v-chip
+                      size="x-small"
+                      variant="tonal"
+                      :color="eventStateColor(row)"
+                    >
+                      {{ eventStateLabel(row) }}
+                    </v-chip>
+                  </template>
+                </v-list-item>
+              </v-list>
+              <empty-hint
+                v-if="filteredEventRows.length === 0"
+                :text="t('mapEvent.eventListEmpty')"
+                icon="mdi-map-marker-off-outline"
+              >
+              </empty-hint>
+            </v-col>
 
-          <div class="font-weight-bold mt-4">
-            {{ t("mapEvent.selfSwitches") }}
-          </div>
-          <div class="d-flex flex-wrap ga-4 mt-1">
-            <v-checkbox
-              v-for="key in selfSwitchKeys"
-              :key="key"
-              v-model="eventTools.selfSwitches[key]"
-              :label="key"
-              :disabled="!eventTools.selectedEventId"
-              color="primary"
-              density="compact"
-              hide-details
-              @update:model-value="(value) => onSelfSwitchChange(key, value)"
-            >
-            </v-checkbox>
-          </div>
+            <v-col cols="12" md="7">
+              <template v-if="selectedEventRow">
+                <div class="d-flex align-center flex-wrap ga-2 mb-1">
+                  <v-icon :color="eventStateColor(selectedEventRow)">
+                    {{ eventKindIcon(selectedEventRow.kind) }}
+                  </v-icon>
+                  <span class="text-title-medium">{{
+                    selectedEventRow.name
+                  }}</span>
+                  <v-chip size="x-small" variant="tonal"
+                    >#{{ selectedEventRow.id }}</v-chip
+                  >
+                  <v-chip size="x-small" variant="tonal">
+                    {{ eventKindLabel(selectedEventRow.kind) }}
+                  </v-chip>
+                  <v-chip
+                    size="x-small"
+                    variant="tonal"
+                    :color="eventStateColor(selectedEventRow)"
+                  >
+                    {{ eventStateLabel(selectedEventRow) }}
+                  </v-chip>
+                </div>
+                <div class="text-body-small text-medium-emphasis mb-2">
+                  {{ selectedEventRow.tileX }}, {{ selectedEventRow.tileY }} ·
+                  {{ eventDistanceLabel(selectedEventRow) }} ·
+                  {{ eventPageLabel(selectedEventRow) }}
+                </div>
 
-          <v-divider class="my-4"></v-divider>
+                <div class="d-flex flex-wrap ga-2 mb-2">
+                  <v-btn
+                    size="x-small"
+                    variant="tonal"
+                    prepend-icon="mdi-crosshairs-gps"
+                    @click="focusSelectedEventOnMap"
+                  >
+                    {{ t("mapEvent.locateOnMap") }}
+                  </v-btn>
+                  <v-btn
+                    size="x-small"
+                    variant="tonal"
+                    prepend-icon="mdi-map-marker-radius"
+                    @click="teleportToSelectedEvent"
+                  >
+                    {{ t("mapEvent.teleportToEvent") }}
+                  </v-btn>
+                  <v-btn
+                    size="x-small"
+                    variant="tonal"
+                    prepend-icon="mdi-content-copy"
+                    @click="copySelectedEventCoords"
+                  >
+                    {{ t("mapEvent.copyCoords") }}
+                  </v-btn>
+                  <v-btn
+                    size="x-small"
+                    variant="tonal"
+                    prepend-icon="mdi-transit-connection-variant"
+                    @click="openSelectedEventInAnalyzer"
+                  >
+                    {{ t("mapEvent.openAnalyzer") }}
+                  </v-btn>
+                </div>
 
-          <div class="font-weight-bold">{{ t("mapEvent.commonEvents") }}</div>
-          <v-autocomplete
-            v-model="eventTools.commonEventId"
-            :items="commonEventOptions"
-            item-title="title"
-            item-value="id"
-            :label="t('mapEvent.selectCommonEvent')"
-            hide-details
-            clearable
-            class="mt-2"
-            @keydown.stop
-          >
-          </v-autocomplete>
-          <div class="d-flex align-center mt-2">
-            <v-btn
-              size="small"
-              color="primary"
-              prepend-icon="mdi-play"
-              :disabled="!eventTools.commonEventId"
-              @click="runCommonEvent"
-            >
-              {{ t("mapEvent.runCommonEvent") }}
-            </v-btn>
-            <span class="text-body-small text-medium-emphasis ml-3">
-              {{ t("mapEvent.commonEventHint") }}
-            </span>
-          </div>
+                <v-row dense>
+                  <v-col cols="12" sm="6">
+                    <div class="map-event__detail-row">
+                      <span class="text-medium-emphasis">{{
+                        t("mapEvent.triggerTitle")
+                      }}</span>
+                      <span>{{
+                        eventTriggerLabel(selectedEventRow.trigger)
+                      }}</span>
+                    </div>
+                    <div class="map-event__detail-row">
+                      <span class="text-medium-emphasis">{{
+                        t("mapEvent.priorityTitle")
+                      }}</span>
+                      <span>{{
+                        eventPriorityLabel(selectedEventRow.priority)
+                      }}</span>
+                    </div>
+                    <div class="map-event__detail-row">
+                      <span class="text-medium-emphasis">{{
+                        t("mapEvent.moveTypeTitle")
+                      }}</span>
+                      <span>{{
+                        eventMoveTypeLabel(selectedEventRow.moveType)
+                      }}</span>
+                    </div>
+                    <div class="map-event__detail-row">
+                      <span class="text-medium-emphasis">{{
+                        t("mapEvent.characterTitle")
+                      }}</span>
+                      <span>{{ selectedEventRow.characterName || "—" }}</span>
+                    </div>
+                    <div class="map-event__detail-row">
+                      <span class="text-medium-emphasis">{{
+                        t("mapEvent.commandCount")
+                      }}</span>
+                      <span>{{ selectedEventRow.commandCount }}</span>
+                    </div>
+                  </v-col>
+                  <v-col cols="12" sm="6">
+                    <div class="map-event__detail-label">
+                      {{ t("mapEvent.noteTitle") }}
+                    </div>
+                    <div class="text-body-small map-event__note">
+                      {{ selectedEventRow.note || "—" }}
+                    </div>
+                    <div class="map-event__detail-label mt-2">
+                      {{ t("mapEvent.previewTitle") }}
+                    </div>
+                    <div class="text-body-small map-event__preview">
+                      {{ selectedEventRow.preview || t("mapEvent.noPreview") }}
+                    </div>
+                  </v-col>
+                </v-row>
+
+                <v-divider class="my-3"></v-divider>
+
+                <div class="font-weight-bold">
+                  {{ t("mapEvent.conditionTitle") }}
+                </div>
+                <div
+                  v-if="selectedEventRow.conditions.length > 0"
+                  class="d-flex flex-wrap ga-2 mt-1"
+                >
+                  <v-chip
+                    v-for="(condition, index) in selectedEventRow.conditions"
+                    :key="index"
+                    size="small"
+                    variant="tonal"
+                    :color="conditionColor(condition)"
+                  >
+                    <v-icon start size="x-small">{{
+                      conditionIcon(condition)
+                    }}</v-icon>
+                    <template v-if="condition.kind === 'switch'">
+                      {{
+                        t("mapEvent.conditionSwitch", {
+                          id: condition.id,
+                          value: eventBoolLabel(condition.value),
+                        })
+                      }}
+                    </template>
+                    <template v-else-if="condition.kind === 'variable'">
+                      {{ conditionVariableText(condition) }}
+                    </template>
+                    <template v-else-if="condition.kind === 'selfSwitch'">
+                      {{
+                        t("mapEvent.conditionSelfSwitch", {
+                          key: condition.key,
+                          value: eventBoolLabel(condition.value),
+                        })
+                      }}
+                    </template>
+                    <template v-else-if="condition.kind === 'item'">
+                      {{
+                        t("mapEvent.conditionItem", {
+                          id: condition.id,
+                          value: conditionStatusLabel(condition),
+                        })
+                      }}
+                    </template>
+                    <template v-else>
+                      {{
+                        t("mapEvent.conditionActor", {
+                          id: condition.id,
+                          value: conditionStatusLabel(condition),
+                        })
+                      }}
+                    </template>
+                  </v-chip>
+                </div>
+                <div v-else class="text-body-small text-medium-emphasis mt-1">
+                  {{ t("mapEvent.conditionNone") }}
+                </div>
+
+                <v-divider class="my-3"></v-divider>
+
+                <div class="font-weight-bold">
+                  {{ t("mapEvent.selfSwitches") }}
+                </div>
+                <div class="d-flex flex-wrap align-center ga-3 mt-1">
+                  <v-checkbox
+                    v-for="key in selfSwitchKeys"
+                    :key="key"
+                    v-model="eventTools.selfSwitches[key]"
+                    :label="key"
+                    :disabled="!eventTools.selectedEventId"
+                    color="primary"
+                    density="compact"
+                    hide-details
+                    @update:model-value="
+                      (value) => onSelfSwitchChange(key, value)
+                    "
+                  >
+                  </v-checkbox>
+                  <v-btn
+                    size="x-small"
+                    variant="tonal"
+                    :disabled="!eventTools.selectedEventId"
+                    @click="setAllSelfSwitches(true)"
+                  >
+                    {{ t("mapEvent.selfSwitchAllOn") }}
+                  </v-btn>
+                  <v-btn
+                    size="x-small"
+                    variant="tonal"
+                    :disabled="!eventTools.selectedEventId"
+                    @click="setAllSelfSwitches(false)"
+                  >
+                    {{ t("mapEvent.selfSwitchAllOff") }}
+                  </v-btn>
+                  <v-btn
+                    size="x-small"
+                    variant="text"
+                    :disabled="!eventTools.selectedEventId"
+                    prepend-icon="mdi-refresh"
+                    @click="refreshEventPage"
+                  >
+                    {{ t("mapEvent.refreshPage") }}
+                  </v-btn>
+                </div>
+
+                <v-divider class="my-3"></v-divider>
+
+                <div class="font-weight-bold">
+                  {{ t("mapEvent.commonEvents") }}
+                </div>
+                <v-autocomplete
+                  v-model="eventTools.commonEventId"
+                  :items="commonEventOptions"
+                  item-title="title"
+                  item-value="id"
+                  :label="t('mapEvent.selectCommonEvent')"
+                  hide-details
+                  clearable
+                  class="mt-2"
+                  @keydown.stop
+                >
+                </v-autocomplete>
+                <div class="d-flex align-center mt-2">
+                  <v-btn
+                    size="small"
+                    color="primary"
+                    prepend-icon="mdi-play"
+                    :disabled="!eventTools.commonEventId"
+                    @click="confirmRunCommonEvent"
+                  >
+                    {{ t("mapEvent.runCommonEvent") }}
+                  </v-btn>
+                  <span class="text-body-small text-medium-emphasis ml-3">
+                    {{ t("mapEvent.commonEventHint") }}
+                  </span>
+                </div>
+              </template>
+              <empty-hint
+                v-else
+                :text="t('mapEvent.selectEvent')"
+                icon="mdi-cursor-default-click-outline"
+              >
+              </empty-hint>
+            </v-col>
+          </v-row>
         </v-card-text>
         <v-card-actions>
-          <v-btn
-            variant="text"
-            :disabled="!eventTools.selectedEventId"
-            @click="reloadEventTools"
-          >
+          <v-btn variant="text" @click="reloadEventTools">
             {{ t("mapEvent.refresh") }}
           </v-btn>
           <v-spacer></v-spacer>
@@ -542,6 +822,17 @@ import {
   buildEventOptions,
 } from "../js/map-event/tools.js";
 import { mapEventToolsMethods } from "../js/map-event/tools-actions.js";
+import {
+  filterEventInspectorRows,
+  sortEventInspectorRows,
+} from "../js/map-event/inspector.js";
+import type {
+  EventConditionInfo,
+  EventInspectorRow,
+  EventKindFilter,
+  EventSortMode,
+  EventStateFilter,
+} from "../js/map-event/inspector.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import * as MapWindowPopout from "../js/MapWindowPopout.js";
 import { GeneralCheat } from "../js/CheatHelper.js";
@@ -605,6 +896,28 @@ function normalizeBooleanSetting(value: unknown, fallback: boolean): boolean {
 
 function normalizeViewMode(value: unknown): "realistic" | "radar" {
   return value === "radar" ? "radar" : "realistic";
+}
+
+function normalizeEventKindFilter(value: unknown): EventKindFilter {
+  const kind = String(value || "");
+
+  return ["npc", "enemy", "treasure", "event"].includes(kind)
+    ? (kind as EventKindFilter)
+    : "all";
+}
+
+function normalizeEventStateFilter(value: unknown): EventStateFilter {
+  const state = String(value || "");
+
+  return ["active", "inactive", "erased"].includes(state)
+    ? (state as EventStateFilter)
+    : "all";
+}
+
+function normalizeEventSort(value: unknown): EventSortMode {
+  const sort = String(value || "");
+
+  return ["distance", "name"].includes(sort) ? (sort as EventSortMode) : "id";
 }
 
 function normalizeReadIntervalValue(value: unknown): number {
@@ -702,8 +1015,20 @@ export default defineComponent({
       eventTools: {
         show: false,
         selectedEventId: 0,
+        selectionPinned: false,
         selfSwitches: { A: false, B: false, C: false, D: false },
         commonEventId: null as any,
+        search: "",
+        kindFilter: normalizeEventKindFilter(
+          this.loadSetting("mapEventPanel_browserKind", "all"),
+        ),
+        stateFilter: normalizeEventStateFilter(
+          this.loadSetting("mapEventPanel_browserState", "all"),
+        ),
+        sort: normalizeEventSort(
+          this.loadSetting("mapEventPanel_browserSort", "id"),
+        ),
+        rows: [] as EventInspectorRow[],
       },
     };
   },
@@ -793,9 +1118,40 @@ export default defineComponent({
     },
 
     "eventTools.show"(visible) {
-      if (visible) {
+      if (!visible) {
+        return;
+      }
+
+      this.refreshEventRows();
+
+      // openEventTools 已经做过初始化；这里只在没有选中项（或地图变了、
+      // 旧选中项已不存在）时补一次，避免把地图标记带来的选择覆盖成面向事件。
+      const selectedId = Number(this.eventTools.selectedEventId);
+      const exists = this.eventTools.rows.some(
+        (row: EventInspectorRow) => Number(row.id) === selectedId,
+      );
+
+      if (!selectedId || !exists) {
         this.initializeEventTools();
       }
+    },
+
+    "eventTools.kindFilter"(value) {
+      this.saveSetting(
+        "mapEventPanel_browserKind",
+        normalizeEventKindFilter(value),
+      );
+    },
+
+    "eventTools.stateFilter"(value) {
+      this.saveSetting(
+        "mapEventPanel_browserState",
+        normalizeEventStateFilter(value),
+      );
+    },
+
+    "eventTools.sort"(value) {
+      this.saveSetting("mapEventPanel_browserSort", normalizeEventSort(value));
     },
   },
 
@@ -1056,12 +1412,225 @@ export default defineComponent({
 
       return buildCommonEventOptions(data);
     },
+
+    filteredEventRows(): EventInspectorRow[] {
+      const rows = Array.isArray(this.eventTools.rows)
+        ? this.eventTools.rows
+        : [];
+
+      return sortEventInspectorRows(
+        filterEventInspectorRows(rows, {
+          search: this.eventTools.search,
+          kind: this.eventTools.kindFilter,
+          state: this.eventTools.stateFilter,
+        }),
+        this.eventTools.sort,
+      );
+    },
+
+    selectedEventRow(): EventInspectorRow | null {
+      const id = Number(this.eventTools.selectedEventId);
+
+      if (!id) {
+        return null;
+      }
+
+      return (
+        (this.eventTools.rows || []).find(
+          (row: EventInspectorRow) => Number(row.id) === id,
+        ) || null
+      );
+    },
+
+    eventKindOptions() {
+      return [
+        { title: t("mapEvent.kindAll"), value: "all" },
+        { title: t("mapEvent.markerKind.npc"), value: "npc" },
+        { title: t("mapEvent.markerKind.enemy"), value: "enemy" },
+        { title: t("mapEvent.markerKind.treasure"), value: "treasure" },
+        { title: t("mapEvent.markerKind.event"), value: "event" },
+      ];
+    },
+
+    eventStateOptions() {
+      return [
+        { title: t("mapEvent.stateAll"), value: "all" },
+        { title: t("mapEvent.stateActive"), value: "active" },
+        { title: t("mapEvent.stateInactive"), value: "inactive" },
+        { title: t("mapEvent.stateErased"), value: "erased" },
+      ];
+    },
+
+    eventSortOptions() {
+      return [
+        { title: t("mapEvent.sortId"), value: "id" },
+        { title: t("mapEvent.sortDistance"), value: "distance" },
+        { title: t("mapEvent.sortName"), value: "name" },
+      ];
+    },
   },
 
   methods: {
     ...mapEventCanvasMethods,
     ...mapEventToolsMethods,
     t,
+
+    eventKindIcon(kind: string): string {
+      if (kind === "enemy") {
+        return "mdi-sword-cross";
+      }
+
+      if (kind === "treasure") {
+        return "mdi-treasure-chest";
+      }
+
+      if (kind === "npc") {
+        return "mdi-account";
+      }
+
+      return "mdi-map-marker";
+    },
+
+    eventKindLabel(kind: string): string {
+      return t(`mapEvent.markerKind.${kind}` as TranslationKey);
+    },
+
+    eventStateLabel(row: EventInspectorRow): string {
+      if (row.erased) {
+        return t("mapEvent.stateErased");
+      }
+
+      return row.active
+        ? t("mapEvent.stateActive")
+        : t("mapEvent.stateInactive");
+    },
+
+    eventStateColor(row: EventInspectorRow): string {
+      if (row.erased) {
+        return "error";
+      }
+
+      return row.active ? "success" : "grey";
+    },
+
+    eventPageLabel(row: EventInspectorRow): string {
+      if (!row.active) {
+        return t("mapEvent.noActivePage");
+      }
+
+      return t("mapEvent.pageInfo", {
+        page: row.pageIndex,
+        total: row.pageCount,
+      });
+    },
+
+    eventDistanceLabel(row: EventInspectorRow): string {
+      if (row.distance === null) {
+        return t("mapEvent.distanceUnknown");
+      }
+
+      return t("mapEvent.distance", { distance: row.distance });
+    },
+
+    eventTriggerLabel(trigger: number): string {
+      const labels: Record<number, TranslationKey> = {
+        0: "mapEvent.triggerAction",
+        1: "mapEvent.triggerPlayerTouch",
+        2: "mapEvent.triggerEventTouch",
+        3: "mapEvent.triggerAutorun",
+        4: "mapEvent.triggerParallel",
+      };
+
+      const key = labels[Number(trigger)];
+
+      return key ? t(key) : t("mapEvent.triggerUnknown");
+    },
+
+    eventPriorityLabel(priority: number): string {
+      const labels: Record<number, TranslationKey> = {
+        0: "mapEvent.priorityBelow",
+        1: "mapEvent.prioritySame",
+        2: "mapEvent.priorityAbove",
+      };
+
+      const key = labels[Number(priority)];
+
+      return key ? t(key) : t("mapEvent.priorityUnknown");
+    },
+
+    eventMoveTypeLabel(moveType: number): string {
+      const labels: Record<number, TranslationKey> = {
+        0: "mapEvent.moveTypeFixed",
+        1: "mapEvent.moveTypeRandom",
+        2: "mapEvent.moveTypeApproach",
+        3: "mapEvent.moveTypeCustom",
+      };
+
+      const key = labels[Number(moveType)];
+
+      return key ? t(key) : t("mapEvent.moveTypeUnknown");
+    },
+
+    eventBoolLabel(value: boolean | number | null): string {
+      if (value === null) {
+        return t("mapEvent.conditionUnknown");
+      }
+
+      return value ? t("mapEvent.valueOn") : t("mapEvent.valueOff");
+    },
+
+    conditionVariableText(condition: EventConditionInfo): string {
+      const value =
+        condition.value === null || condition.value === undefined
+          ? "—"
+          : String(condition.value);
+      const expected =
+        condition.expected === null || condition.expected === undefined
+          ? "—"
+          : String(condition.expected);
+
+      return t("mapEvent.conditionVariable", {
+        id: condition.id,
+        value,
+        expected,
+      });
+    },
+
+    conditionStatusLabel(condition: EventConditionInfo): string {
+      if (condition.met === true) {
+        return t("mapEvent.conditionMet");
+      }
+
+      if (condition.met === false) {
+        return t("mapEvent.conditionUnmet");
+      }
+
+      return t("mapEvent.conditionUnknown");
+    },
+
+    conditionColor(condition: EventConditionInfo): string {
+      if (condition.met === true) {
+        return "success";
+      }
+
+      if (condition.met === false) {
+        return "error";
+      }
+
+      return "grey";
+    },
+
+    conditionIcon(condition: EventConditionInfo): string {
+      if (condition.met === true) {
+        return "mdi-check-circle";
+      }
+
+      if (condition.met === false) {
+        return "mdi-close-circle";
+      }
+
+      return "mdi-help-circle";
+    },
 
     isActorInParty(actorId: number): boolean {
       const id = Number(actorId);
@@ -1167,6 +1736,11 @@ export default defineComponent({
         this.checkForMapChange();
         this.updatePlayerPosition();
         this.updateEnemyPositions();
+
+        // 浏览器打开时同步事件位置 / 当前页 / 页面条件；关闭后不再扫描。
+        if (this.eventTools.show) {
+          this.refreshEventRows();
+        }
 
         if (this.isCanvasVisible && this.needsRedraw) {
           this.renderMap();
@@ -1482,6 +2056,11 @@ export default defineComponent({
           this.enemies = enemies;
           this.treasureBoxes = treasureBoxes;
           this.regularEvents = markRaw(regularEvents);
+
+          if (this.eventTools.show) {
+            this.refreshEventRows();
+          }
+
           return;
         }
 
@@ -1533,6 +2112,10 @@ export default defineComponent({
         this.enemies = enemies;
         this.treasureBoxes = treasureBoxes;
         this.regularEvents = markRaw(regularEvents);
+
+        if (this.eventTools.show) {
+          this.refreshEventRows();
+        }
       } catch (error: any) {
         console.warn("Could not get map events:", error);
       }

@@ -157,11 +157,15 @@ export function registerFeatureTools({ test, page }) {
       await api.waitFor(() => panel.currentMapId > 0, 10000, 100);
 
       panel.updateMapEvents();
+      panel.refreshEventRows();
       panel.initializeEventTools();
 
       const eventOptions = panel.eventOptions.map((option) => option.id);
       const eventId = panel.eventTools.selectedEventId;
       const originalA = panel.eventTools.selfSwitches.A;
+      const selectedRow = panel.eventTools.rows.find(
+        (row) => Number(row.id) === Number(eventId),
+      );
 
       try {
         panel.onSelfSwitchChange("A", !originalA);
@@ -177,6 +181,12 @@ export function registerFeatureTools({ test, page }) {
           changed,
           restored,
           commonEventCount: panel.commonEventOptions.length,
+          rowCount: panel.eventTools.rows.length,
+          hasSelectedRow: !!selectedRow,
+          pageCount: selectedRow ? selectedRow.pageCount : 0,
+          hasConditions: selectedRow
+            ? Array.isArray(selectedRow.conditions)
+            : false,
         };
       } finally {
         panel.onSelfSwitchChange("A", originalA);
@@ -188,6 +198,10 @@ export function registerFeatureTools({ test, page }) {
     assert.equal(result.changed, !result.originalA, "独立开关没有切换");
     assert.equal(result.restored, result.originalA, "独立开关没有恢复");
     assert.ok(result.commonEventCount > 0, "没有读取到公共事件");
+    assert.ok(result.rowCount > 0, "事件浏览器没有构建事件行");
+    assert.equal(result.hasSelectedRow, true, "事件浏览器缺少选中事件");
+    assert.ok(result.pageCount > 0, "选中事件没有页面数据");
+    assert.equal(result.hasConditions, true, "选中事件缺少条件数组");
   });
 
   test("游戏统计面板：读取并写回步数 / 游玩时长", async () => {

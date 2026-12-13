@@ -321,6 +321,10 @@ export const mapEventCanvasMethods = {
       name: "",
     };
 
+    if (marker && typeof this.syncEventToolsSelection === "function") {
+      this.syncEventToolsSelection(marker);
+    }
+
     this.needsRedraw = true;
     this.$nextTick(() => this.renderMap());
   },
@@ -333,6 +337,11 @@ export const mapEventCanvasMethods = {
     }
 
     this.selectedMarker = marker;
+
+    if (typeof this.syncEventToolsSelection === "function") {
+      this.syncEventToolsSelection(marker);
+    }
+
     this.followPlayer = false;
     this.realisticCamera = {
       x: Number(marker.x) + 0.5,
@@ -811,6 +820,18 @@ export const mapEventCanvasMethods = {
       mapY >= 0 &&
       mapY < this.mapData.height
     ) {
+      // 雷达视图点击仍然传送；如果目标格子上有事件，同时同步事件浏览器选中项。
+      const markerRows = Array.isArray(this.markerRows) ? this.markerRows : [];
+      const marker = markerRows.find(
+        (row: any) =>
+          Math.floor(Number(row.x)) === mapX &&
+          Math.floor(Number(row.y)) === mapY,
+      );
+
+      if (marker && typeof this.syncEventToolsSelection === "function") {
+        this.syncEventToolsSelection(marker);
+      }
+
       this.teleportPlayerTo(mapX, mapY);
     } else {
       console.warn(

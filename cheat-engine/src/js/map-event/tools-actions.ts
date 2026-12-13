@@ -1,6 +1,9 @@
 import { Alert } from "../AlertHelper.js";
+import { GeneralCheat } from "../CheatHelper.js";
+import { copyText } from "../Clipboard.js";
 import { ConfirmDialog } from "../DialogHelper.js";
 import { requireGameReady } from "../GameState.js";
+import { buildEventInspectorRows } from "./inspector.js";
 import {
   readSelfSwitchState,
   resolveCommonEvent,
@@ -15,7 +18,212 @@ import { t } from "../strings.js";
 export const mapEventToolsMethods = {
   openEventTools() {
     this.eventTools.show = true;
+    this.refreshEventRows();
     this.initializeEventTools();
+  },
+
+  /**
+   * 重新构建事件浏览器的行。打开对话框、地图数据刷新、操作完成以及对话框
+   * 打开期间的轮询都会调用；关闭后不再扫描整张地图的页面条件。
+   */
+  refreshEventRows() {
+    if (!this.eventTools) {
+      return [];
+    }
+
+    const rows = buildEventInspectorRows({
+      events: this.mapEvents || [],
+      mapId: Number(this.currentMapId) || 0,
+      gameMap: typeof $gameMap !== "undefined" ? $gameMap : null,
+      gamePlayer: typeof $gamePlayer !== "undefined" ? $gamePlayer : null,
+      gameSwitches: typeof $gameSwitches !== "undefined" ? $gameSwitches : null,
+      gameVariables:
+        typeof $gameVariables !== "undefined" ? $gameVariables : null,
+      gameSelfSwitches:
+        typeof $gameSelfSwitches !== "undefined" ? $gameSelfSwitches : null,
+      gameParty: typeof $gameParty !== "undefined" ? $gameParty : null,
+      dataItems: typeof $dataItems !== "undefined" ? $dataItems : null,
+    });
+
+    this.eventTools.rows = rows;
+
+    return rows;
+  },
+
+  getSelectedInspectorRow() {
+    const id = Number(this.eventTools && this.eventTools.selectedEventId);
+
+    if (!id || !this.eventTools || !Array.isArray(this.eventTools.rows)) {
+      return null;
+    }
+
+    return (
+      this.eventTools.rows.find((row: any) => Number(row.id) === id) || null
+    );
+  },
+
+  selectEventRow(row: any) {
+    const id = Number(row && row.id);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return;
+    }
+
+    this.eventTools.selectedEventId = id;
+    this.eventTools.selectionPinned = true;
+    this.loadSelfSwitches(id);
+    this.focusSelectedEventOnMap();
+  },
+
+  /**
+   * 地图标记 → 事件浏览器选中项。点击地图时只同步选中，不自动打开对话框。
+   */
+  syncEventToolsSelection(marker: any) {
+    const eventId = Number(marker && marker.eventId);
+
+    if (!Number.isInteger(eventId) || eventId <= 0 || !this.eventTools) {
+      return;
+    }
+
+    this.eventTools.selectedEventId = eventId;
+    this.eventTools.selectionPinned = true;
+    this.loadSelfSwitches(eventId);
+  },
+
+  focusSelectedEventOnMap() {
+    const row = this.getSelectedInspectorRow();
+
+    if (!row) {
+      return;
+    }
+
+    const rows = Array.isArray(this.markerRows) ? this.markerRows : [];
+    const marker = rows.find(
+      (item: any) => Number(item.eventId) === Number(row.id),
+    );
+
+    if (marker && typeof this.focusMarker === "function") {
+      this.focusMarker(marker.id);
+      return;
+    }
+
+    // 已擦除 / 当前没有标记的事件仍然按静态坐标定位。
+    this.selectedMarker = {
+      id: "event-" + row.id,
+      eventId: row.id,
+      name: row.name,
+      x: row.x,
+      y: row.y,
+      kind: row.kind,
+    };
+    this.followPlayer = false;
+    this.realisticCamera = {
+      x: Number(row.x) + 0.5,
+      y: Number(row.y) + 0.5,
+    };
+    this.needsRedraw = true;
+    this.$nextTick(() => {
+      if (this.isCanvasVisible) {
+        this.renderMap();
+      }
+    });
+  },
+
+  teleportToSelectedEvent() {
+    const row = this.getSelectedInspectorRow();
+
+    if (!row || typeof this.teleportPlayerTo !== "function") {
+      return;
+    }
+
+    this.teleportPlayerTo(row.tileX, row.tileY);
+  },
+
+  async copySelectedEventCoords() {
+    const row = this.getSelectedInspectorRow();
+
+    if (!row) {
+      return;
+    }
+
+    const ok = await copyText(`${row.tileX}, ${row.tileY}`);
+
+    if (ok) {
+      Alert.success(t("mapEvent.coordsCopied"));
+    } else {
+      Alert.warn(t("mapEvent.copyFailed"));
+    }
+  },
+
+  openSelectedEventInAnalyzer() {
+    const row = this.getSelectedInspectorRow();
+
+    if (!row) {
+      return;
+    }
+
+    this.eventTools.show = false;
+    GeneralCheat.openCheatModal("event-analyzer-panel", {
+      initialMapId: Number(this.currentMapId) || 0,
+      initialEventId: Number(row.id),
+    });
+  },
+
+  refreshEventPage() {
+    const eventId = Number(this.eventTools && this.eventTools.selectedEventId);
+    const event = this.getGameEvent(eventId);
+
+    try {
+      if (event && typeof event.refresh === "function") {
+        event.refresh();
+      }
+
+      if (typeof $gameMap !== "undefined" && $gameMap) {
+        if (typeof $gameMap.requestRefresh === "function") {
+          $gameMap.requestRefresh();
+        }
+      }
+
+      this.needsRedraw = true;
+      return true;
+    } catch (error: any) {
+      return false;
+    }
+  },
+
+  setAllSelfSwitches(value: boolean | "on" | "off") {
+    if (!requireGameReady(t("mapEvent.toolsFeature"))) {
+      return false;
+    }
+
+    const eventId = Number(this.eventTools && this.eventTools.selectedEventId);
+    const mapId = Number(this.currentMapId);
+
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+      return false;
+    }
+
+    const next = value === true || value === "on";
+
+    let failed = false;
+
+    for (const key of this.selfSwitchKeys || ["A", "B", "C", "D"]) {
+      if (!writeSelfSwitchValue($gameSelfSwitches, mapId, eventId, key, next)) {
+        failed = true;
+      }
+    }
+
+    if (failed) {
+      Alert.error(t("mapEvent.selfSwitchFailed"));
+      this.loadSelfSwitches(eventId);
+      return false;
+    }
+
+    this.loadSelfSwitches(eventId);
+    this.refreshEventPage();
+    this.refreshEventRows();
+    Alert.success(t("mapEvent.selfSwitchesUpdated"));
+    return true;
   },
 
   initializeEventTools() {
@@ -27,11 +235,16 @@ export const mapEventToolsMethods = {
       return;
     }
 
-    const preferred = this.getDefaultEventId();
+    // 地图标记 / 用户主动选择优先；否则回退到解释器或面前事件。
+    const pinned = this.eventTools.selectionPinned
+      ? Number(this.eventTools.selectedEventId)
+      : 0;
+    const preferred = pinned || this.getDefaultEventId();
     const selected = options.some((option) => option.id === preferred)
       ? preferred
       : options[0].id;
 
+    this.eventTools.selectionPinned = false;
     this.eventTools.selectedEventId = selected;
     this.loadSelfSwitches(selected);
   },
@@ -149,6 +362,8 @@ export const mapEventToolsMethods = {
       return false;
     }
 
+    this.refreshEventPage();
+    this.refreshEventRows();
     this.loadSelfSwitches(eventId);
     return true;
   },
@@ -248,6 +463,45 @@ export const mapEventToolsMethods = {
     });
   },
 
+  confirmRunCommonEvent() {
+    const id = Number(this.eventTools.commonEventId);
+    const data =
+      typeof $dataCommonEvents !== "undefined" ? $dataCommonEvents : [];
+    const commonEvent = resolveCommonEvent(data, id);
+
+    if (!commonEvent) {
+      Alert.warn(t("mapEvent.commonEventInvalid"));
+      return;
+    }
+
+    const self = this;
+
+    ConfirmDialog.show({
+      width: 480,
+      message: t("mapEvent.commonEventConfirm", {
+        id: commonEvent.id,
+        name: commonEvent.name,
+      }),
+      actions: [
+        {
+          icon: "mdi-close",
+          label: t("common.cancel"),
+          color: "white",
+          action: ConfirmDialog.close,
+        },
+        {
+          icon: "mdi-play",
+          color: "deep-purple",
+          label: t("mapEvent.runCommonEvent"),
+          action() {
+            self.runCommonEvent();
+            ConfirmDialog.close();
+          },
+        },
+      ],
+    });
+  },
+
   runCommonEvent() {
     if (!requireGameReady(t("mapEvent.runCommonEventFeature"))) {
       return false;
@@ -283,7 +537,15 @@ export const mapEventToolsMethods = {
   },
 
   reloadEventTools() {
+    const current = Number(this.eventTools && this.eventTools.selectedEventId);
+
     this.updateMapEvents();
+    this.refreshEventRows();
+
+    if (current > 0) {
+      this.eventTools.selectionPinned = true;
+    }
+
     this.initializeEventTools();
   },
 };
