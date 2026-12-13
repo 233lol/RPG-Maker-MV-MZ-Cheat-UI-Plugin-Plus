@@ -25,6 +25,24 @@ export function fitUnit(
 }
 
 /**
+ * 铺满画布的 1x 格子尺寸：地图放大到同时覆盖画布的宽和高，
+ * 多出来的方向会被裁剪（配合相机平移 / 跟随玩家使用）。
+ */
+export function coverUnit(
+  mapWidth: number,
+  mapHeight: number,
+  canvasWidth: number,
+  canvasHeight: number,
+): number {
+  const w = Math.max(1, Number(mapWidth) || 1);
+  const h = Math.max(1, Number(mapHeight) || 1);
+  const cw = Math.max(1, Number(canvasWidth) || 1);
+  const ch = Math.max(1, Number(canvasHeight) || 1);
+
+  return Math.max(2, Math.max(cw / w, ch / h));
+}
+
+/**
  * 默认的 1x 格子尺寸：小地图完整显示，大地图保持可读的格子。
  */
 export function baseUnit(

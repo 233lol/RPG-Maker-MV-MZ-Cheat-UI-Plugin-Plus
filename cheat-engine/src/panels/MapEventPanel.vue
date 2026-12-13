@@ -145,15 +145,22 @@
 
     <v-row class="mb-0 pa-0">
       <v-col cols="12">
-        <canvas
-          ref="mapCanvas"
-          :width="canvasWidth"
-          :height="canvasHeight"
-          :style="canvasStyle"
-          @click="onCanvasClick"
-          @wheel="onMapWheel"
-        >
-        </canvas>
+        <div ref="mapCanvasHost" class="map-event__canvas-host">
+          <canvas
+            ref="mapCanvas"
+            :width="canvasWidth"
+            :height="canvasHeight"
+            :style="canvasStyle"
+            @click="onCanvasClick"
+            @wheel="onMapWheel"
+            @pointerdown="onMapPointerDown"
+            @pointermove="onMapPointerMove"
+            @pointerup="onMapPointerUp"
+            @pointerleave="onMapPointerUp"
+            @pointercancel="onMapPointerCancel"
+          >
+          </canvas>
+        </div>
       </v-col>
     </v-row>
 
@@ -974,6 +981,7 @@ export default defineComponent({
       actorPickerOpen: false,
       actorPickerSearch: "",
       followPlayer: true,
+      mapDragging: false,
       realisticUnit: 24,
       realisticCamera: { x: 0, y: 0 },
       minimap: readMinimapSettings(),
@@ -1054,6 +1062,7 @@ export default defineComponent({
       }
 
       // Start observing canvas visibility and do an initial render only if visible
+      this.setupCanvasResizeObserver();
       this.setupCanvasVisibilityObserver();
       if (this.isCanvasVisible) this.renderMap();
     });
@@ -1068,6 +1077,7 @@ export default defineComponent({
         return;
       }
 
+      this.setupCanvasResizeObserver();
       this.setupCanvasVisibilityObserver();
       if (this.isCanvasVisible) this.renderMap();
     });
@@ -1077,6 +1087,7 @@ export default defineComponent({
     // 面板被缓存隐藏时必须停掉定时器和 scroll/resize 监听，避免后台空转。
     this.__panelActive = false;
     this.stopRenderLoop();
+    this.teardownCanvasResizeObserver();
     this.teardownCanvasVisibilityObserver();
   },
 
@@ -1095,6 +1106,8 @@ export default defineComponent({
 
     viewMode(newValue) {
       this.saveSetting("mapEventPanel_viewMode", newValue);
+      this.updateCanvasSize();
+      this.updateRealisticUnit(true);
       this.needsRedraw = true;
       this.$nextTick(() => {
         if (this.isCanvasVisible) this.renderMap();
@@ -1111,6 +1124,7 @@ export default defineComponent({
 
       this.saveSetting("mapEventPanel_canvasSize", size);
       this.updateCanvasSize();
+      this.updateRealisticUnit(true);
       this.needsRedraw = true;
       this.$nextTick(() => {
         if (this.isCanvasVisible) this.renderMap();
@@ -1158,6 +1172,7 @@ export default defineComponent({
   beforeUnmount() {
     this.__panelActive = false;
     this.stopRenderLoop();
+    this.teardownCanvasResizeObserver();
     this.teardownCanvasVisibilityObserver();
 
     if (this.__unsubscribeMapLayers) {
@@ -1188,15 +1203,21 @@ export default defineComponent({
 
     canvasStyle() {
       return {
+        display: "block",
+        width: "100%",
+        height: "auto",
         border: "1px solid rgba(var(--v-theme-on-surface), 0.25)",
         borderRadius: "8px",
         backgroundColor: "#000",
         cursor:
           this.viewMode === "realistic"
-            ? "crosshair"
+            ? this.mapDragging
+              ? "grabbing"
+              : "grab"
             : this.clickToTeleportEnabled
               ? "pointer"
               : "default",
+        touchAction: this.viewMode === "realistic" ? "none" : "auto",
         maxWidth: "100%",
       };
     },
@@ -1823,11 +1844,17 @@ export default defineComponent({
           return false;
         }
 
-        if (this.mapData !== dataMap) {
+        const mapChanged = this.mapData !== dataMap;
+
+        if (mapChanged) {
           this.mapData = markRaw(dataMap);
           this.needsRedraw = true;
-          this.updateRealisticUnit();
+        }
 
+        // 先按当前窗口 / 面板宽度确定画布尺寸，再按新尺寸计算缩放。
+        this.updateCanvasSize();
+
+        if (mapChanged) {
           try {
             const player =
               typeof $gamePlayer !== "undefined" ? $gamePlayer : null;
@@ -1840,8 +1867,10 @@ export default defineComponent({
               y: dataMap.height / 2,
             };
           }
+
+          this.updateRealisticUnit(true);
         }
-        this.updateCanvasSize();
+
         return true;
       } catch (error: any) {
         console.warn("Could not get current map data:", error);
@@ -1874,14 +1903,62 @@ export default defineComponent({
       }
     },
 
+    // 自动尺寸下，画布可用的宽 / 高：宽度取面板实际宽度，高度取视口剩余空间。
+    measureCanvasArea() {
+      let width = 0;
+      let height = 0;
+      let top = 0;
+
+      try {
+        const host = this.$refs && this.$refs.mapCanvasHost;
+
+        if (host) {
+          if (
+            typeof host.getBoundingClientRect === "function" &&
+            typeof window !== "undefined"
+          ) {
+            const rect = host.getBoundingClientRect();
+            width = Number(rect && rect.width) || 0;
+            top = Number(rect && rect.top) || 0;
+          }
+
+          if (width <= 0) {
+            width = Number(host.clientWidth) || 0;
+          }
+        }
+
+        if (typeof window !== "undefined" && window) {
+          // 面板可能已滚动到视口上方：此时仍按整个视口高度计算，避免画布无限拉高。
+          height = Number(window.innerHeight) - Math.max(0, top) - 24;
+        }
+      } catch (error: any) {
+        // 沙箱 / 单测环境没有布局信息时使用默认尺寸。
+      }
+
+      const fallback = 600;
+
+      return {
+        width: Math.min(
+          1200,
+          Math.max(240, Math.round(width > 0 ? width : fallback)),
+        ),
+        height: Math.min(
+          1200,
+          Math.max(240, Math.round(height > 0 ? height : fallback)),
+        ),
+      };
+    },
+
     updateCanvasSize() {
       if (!this.mapData) return;
 
+      const mapWidth = Math.max(1, Number(this.mapData.width) || 1);
+      const mapHeight = Math.max(1, Number(this.mapData.height) || 1);
       const customSize = normalizeCanvasSize(this.canvasSize);
 
-      if (this.limitedView) {
-        if (customSize > 0) {
-          // 用户选了尺寸：限制视图铺满所选方形画布，格子按视图格数均分。
+      if (customSize > 0) {
+        // 用户选了固定尺寸：保持旧版的「方形画布」语义。
+        if (this.limitedView) {
           this.cellSize = Math.max(
             1,
             Math.floor(customSize / this.maxViewSize),
@@ -1889,31 +1966,127 @@ export default defineComponent({
           this.canvasWidth = this.cellSize * this.maxViewSize;
           this.canvasHeight = this.canvasWidth;
         } else {
-          // 自动模式：沿用固定格子大小的旧尺寸。
-          this.cellSize = this.baseCellSize;
-          const maxSize = this.maxViewSize;
-          this.canvasWidth = Math.min(600, maxSize * this.cellSize);
-          this.canvasHeight = Math.min(600, maxSize * this.cellSize);
+          const scaleX = customSize / mapWidth;
+          const scaleY = customSize / mapHeight;
+          const dynamicCellSize = Math.max(
+            1,
+            Math.floor(Math.min(scaleX, scaleY)),
+          );
+
+          this.cellSize = dynamicCellSize;
+          this.canvasWidth = mapWidth * this.cellSize;
+          this.canvasHeight = mapHeight * this.cellSize;
         }
-      } else {
-        // 全图视图：按所选（或默认 600px）画布自适应缩放，整张地图完整显示。
-        const maxCanvasSize = customSize > 0 ? customSize : 600;
-        const scaleX = maxCanvasSize / this.mapData.width;
-        const scaleY = maxCanvasSize / this.mapData.height;
 
-        // Use the smaller scale to ensure the entire map fits
-        const dynamicCellSize = Math.max(
-          1,
-          Math.floor(Math.min(scaleX, scaleY)),
-        );
-
-        // Update cellSize for full view rendering
-        this.cellSize = dynamicCellSize;
-
-        // Calculate actual canvas size based on dynamic cellSize
-        this.canvasWidth = this.mapData.width * this.cellSize;
-        this.canvasHeight = this.mapData.height * this.cellSize;
+        return;
       }
+
+      const area = this.measureCanvasArea();
+
+      if (this.viewMode === "realistic") {
+        // 真实视图铺满可用区域：地图按 cover 比例放大，画面外的部分
+        // 通过拖动 / 跟随玩家查看。
+        this.canvasWidth = area.width;
+        this.canvasHeight = area.height;
+        return;
+      }
+
+      if (this.limitedView) {
+        // 雷达限制视图：保持 25x25 画面，格子随可用区域放大。
+        const side = Math.min(area.width, area.height);
+
+        this.cellSize = Math.max(
+          4,
+          Math.floor(side / this.maxViewSize) || this.baseCellSize,
+        );
+        this.canvasWidth = this.cellSize * this.maxViewSize;
+        this.canvasHeight = this.canvasWidth;
+        return;
+      }
+
+      // 雷达全图视图：整张地图缩放后放进可用区域。
+      const dynamicCellSize = Math.max(
+        1,
+        Math.floor(Math.min(area.width / mapWidth, area.height / mapHeight)),
+      );
+
+      this.cellSize = dynamicCellSize;
+      this.canvasWidth = mapWidth * this.cellSize;
+      this.canvasHeight = mapHeight * this.cellSize;
+    },
+
+    // 面板 / 窗口尺寸变化时重新计算画布。真实视图保持格子大小跟随可用空间；
+    // 用户手动缩放后不再覆盖其缩放级别。
+    setupCanvasResizeObserver() {
+      this.teardownCanvasResizeObserver();
+
+      const host = this.$refs && this.$refs.mapCanvasHost;
+
+      if (!host) {
+        return;
+      }
+
+      const refresh = () => {
+        const previousWidth = this.canvasWidth;
+        const previousHeight = this.canvasHeight;
+
+        this.updateCanvasSize();
+
+        if (
+          this.canvasWidth === previousWidth &&
+          this.canvasHeight === previousHeight
+        ) {
+          return;
+        }
+
+        this.updateRealisticUnit();
+        this.needsRedraw = true;
+
+        if (this.isCanvasVisible) {
+          this.renderMap();
+        }
+      };
+
+      if (typeof ResizeObserver !== "undefined") {
+        try {
+          this.canvasResizeObserver = new ResizeObserver(refresh);
+          this.canvasResizeObserver.observe(host);
+        } catch (error: any) {
+          this.canvasResizeObserver = null;
+        }
+      }
+
+      if (typeof window !== "undefined" && window.addEventListener) {
+        this.__canvasWindowResize = refresh;
+        window.addEventListener("resize", this.__canvasWindowResize);
+      }
+
+      refresh();
+    },
+
+    teardownCanvasResizeObserver() {
+      try {
+        if (
+          this.canvasResizeObserver &&
+          typeof this.canvasResizeObserver.disconnect === "function"
+        ) {
+          this.canvasResizeObserver.disconnect();
+        }
+      } catch (error: any) {
+        // ignore
+      }
+
+      this.canvasResizeObserver = null;
+
+      if (
+        this.__canvasWindowResize &&
+        typeof window !== "undefined" &&
+        window.removeEventListener
+      ) {
+        window.removeEventListener("resize", this.__canvasWindowResize);
+      }
+
+      this.__canvasWindowResize = null;
     },
 
     // Visibility observer setup: use IntersectionObserver when available,

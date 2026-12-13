@@ -283,10 +283,14 @@ test("MapEventPanel：显示尺寸、画布样式与视口内边界判断", () =
   assert.equal(MapEventPanel.computed.displayMapWidth.call(panel), 40);
 
   assert.deepEqual(MapEventPanel.computed.canvasStyle.call(panel), {
+    display: "block",
+    width: "100%",
+    height: "auto",
     border: "1px solid rgba(var(--v-theme-on-surface), 0.25)",
     borderRadius: "8px",
     backgroundColor: "#000",
     cursor: "pointer",
+    touchAction: "auto",
     maxWidth: "100%",
   });
 
@@ -294,6 +298,19 @@ test("MapEventPanel：显示尺寸、画布样式与视口内边界判断", () =
   assert.equal(
     MapEventPanel.computed.canvasStyle.call(panel).cursor,
     "default",
+  );
+
+  panel.viewMode = "realistic";
+  assert.equal(MapEventPanel.computed.canvasStyle.call(panel).cursor, "grab");
+  assert.equal(
+    MapEventPanel.computed.canvasStyle.call(panel).touchAction,
+    "none",
+  );
+
+  panel.mapDragging = true;
+  assert.equal(
+    MapEventPanel.computed.canvasStyle.call(panel).cursor,
+    "grabbing",
   );
 });
 

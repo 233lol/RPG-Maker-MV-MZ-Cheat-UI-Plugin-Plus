@@ -1,6 +1,12 @@
 import { getMapArtwork } from "../map/MapArtwork.js";
 import { characterSprite } from "../map/MapCharacters.js";
-import { baseUnit, clamp, fitUnit, pointerToTile } from "../map/MapGeometry.js";
+import {
+  baseUnit,
+  clamp,
+  coverUnit,
+  fitUnit,
+  pointerToTile,
+} from "../map/MapGeometry.js";
 import { writeMapLayers } from "../map/MapLayers.js";
 import {
   filterMarkers,
@@ -198,19 +204,26 @@ export const mapEventCanvasMethods = {
     return rows;
   },
 
-  updateRealisticUnit() {
+  updateRealisticUnit(force = false) {
     if (!this.mapData) {
+      return;
+    }
+
+    // 用户手动滚轮缩放 / 适应全图后，窗口尺寸变化不再覆盖用户选择。
+    if (!force && this._realisticManualZoom) {
       return;
     }
 
     const width = Math.max(1, Number(this.canvasWidth) || 1);
     const height = Math.max(1, Number(this.canvasHeight) || 1);
-    this.realisticUnit = baseUnit(
-      this.mapData.width,
-      this.mapData.height,
-      width,
-      height,
-    );
+    const customSize = Number(this.canvasSize) > 0;
+
+    // 自动尺寸：铺满画布（cover），配合拖动 / 跟随玩家查看画面外区域。
+    // 手动像素尺寸：沿用旧的「整张地图完整显示」（fit）语义。
+    this.realisticUnit = customSize
+      ? baseUnit(this.mapData.width, this.mapData.height, width, height)
+      : coverUnit(this.mapData.width, this.mapData.height, width, height);
+    this._realisticManualZoom = false;
   },
 
   zoomMap(factor) {
@@ -220,21 +233,22 @@ export const mapEventCanvasMethods = {
 
     const width = Math.max(1, Number(this.canvasWidth) || 1);
     const height = Math.max(1, Number(this.canvasHeight) || 1);
-    const base = baseUnit(
-      this.mapData.width,
-      this.mapData.height,
-      width,
-      height,
-    );
+    const customSize = Number(this.canvasSize) > 0;
+    const anchor = customSize
+      ? baseUnit(this.mapData.width, this.mapData.height, width, height)
+      : coverUnit(this.mapData.width, this.mapData.height, width, height);
+    const current = Number(this.realisticUnit);
 
     this.followPlayer = false;
+    this._realisticManualZoom = true;
     this.realisticCamera = this.realisticView
       ? { ...this.realisticView.camera }
       : { x: this.mapData.width / 2, y: this.mapData.height / 2 };
     this.realisticUnit = clamp(
-      (this.realisticUnit || base) * Number(factor || 1),
-      Math.max(2, base * 0.35),
-      base * 5,
+      (Number.isFinite(current) && current > 0 ? current : anchor) *
+        Number(factor || 1),
+      Math.max(2, anchor * 0.35),
+      anchor * 5,
     );
     this.needsRedraw = true;
     this.$nextTick(() => this.renderMap());
@@ -249,6 +263,7 @@ export const mapEventCanvasMethods = {
     const height = Math.max(1, Number(this.canvasHeight) || 1);
 
     this.followPlayer = false;
+    this._realisticManualZoom = true;
     this.realisticUnit = fitUnit(
       this.mapData.width,
       this.mapData.height,
@@ -284,6 +299,138 @@ export const mapEventCanvasMethods = {
 
     event.preventDefault();
     this.zoomMap(event.deltaY < 0 ? 1.15 : 1 / 1.15);
+  },
+
+  // ---------- 真实视图拖动平移 ----------
+  // 鼠标 / 触屏按住地图拖动：按屏幕位移换算成格子位移，反向移动相机。
+  // 拖动结束后抑制紧随其后的 click，避免松手时误选 / 误传送。
+
+  onMapPointerDown(event) {
+    if (this.viewMode !== "realistic" || !this.mapData) {
+      return;
+    }
+
+    if (event && event.button !== undefined && event.button !== 0) {
+      return;
+    }
+
+    const view = this._realisticView;
+
+    if (!view) {
+      return;
+    }
+
+    this._mapDrag = {
+      pointerId: event ? event.pointerId : undefined,
+      startX: Number(event && event.clientX) || 0,
+      startY: Number(event && event.clientY) || 0,
+      camera: { x: view.camera.x, y: view.camera.y },
+      unit: Math.max(1, Number(view.unit) || 1),
+      moved: false,
+    };
+
+    const canvas = this.$refs && this.$refs.mapCanvas;
+
+    try {
+      if (
+        canvas &&
+        this._mapDrag.pointerId !== undefined &&
+        typeof canvas.setPointerCapture === "function"
+      ) {
+        canvas.setPointerCapture(this._mapDrag.pointerId);
+      }
+    } catch (error: any) {
+      // 指针捕获失败不影响拖动
+    }
+  },
+
+  onMapPointerMove(event) {
+    const drag = this._mapDrag;
+
+    if (!drag || !this.mapData) {
+      return;
+    }
+
+    if (
+      drag.pointerId !== undefined &&
+      event &&
+      event.pointerId !== undefined &&
+      event.pointerId !== drag.pointerId
+    ) {
+      return;
+    }
+
+    const dx = (Number(event && event.clientX) || 0) - drag.startX;
+    const dy = (Number(event && event.clientY) || 0) - drag.startY;
+
+    if (!drag.moved && Math.hypot(dx, dy) < 4) {
+      return;
+    }
+
+    if (!drag.moved) {
+      drag.moved = true;
+      this.mapDragging = true;
+    }
+
+    this.followPlayer = false;
+    this.realisticCamera = {
+      x: drag.camera.x - dx / drag.unit,
+      y: drag.camera.y - dy / drag.unit,
+    };
+    this.needsRedraw = true;
+    this.renderMap();
+
+    if (event && typeof event.preventDefault === "function") {
+      event.preventDefault();
+    }
+  },
+
+  onMapPointerUp(event) {
+    const drag = this._mapDrag;
+
+    if (
+      drag &&
+      drag.pointerId !== undefined &&
+      event &&
+      event.pointerId !== undefined &&
+      event.pointerId !== drag.pointerId
+    ) {
+      return;
+    }
+
+    this._mapDrag = null;
+    this.mapDragging = false;
+
+    if (!drag) {
+      return;
+    }
+
+    const canvas = this.$refs && this.$refs.mapCanvas;
+
+    try {
+      if (
+        canvas &&
+        drag.pointerId !== undefined &&
+        typeof canvas.releasePointerCapture === "function"
+      ) {
+        canvas.releasePointerCapture(drag.pointerId);
+      }
+    } catch (error: any) {
+      // 指针捕获已被浏览器释放
+    }
+
+    // click 在 pointerup 之后同步触发，先把标记置上；click 处理完再清掉。
+    if (drag.moved) {
+      this.__suppressCanvasClick = true;
+      setTimeout(() => {
+        this.__suppressCanvasClick = false;
+      }, 0);
+    }
+  },
+
+  onMapPointerCancel() {
+    this._mapDrag = null;
+    this.mapDragging = false;
   },
 
   onRealisticCanvasClick(event) {
@@ -751,6 +898,12 @@ export const mapEventCanvasMethods = {
   },
 
   onCanvasClick(event) {
+    // 拖动平移后松手会补发 click，直接吞掉，避免误选 / 误传送。
+    if (this.__suppressCanvasClick) {
+      this.__suppressCanvasClick = false;
+      return;
+    }
+
     if (this.renderedRealistic) {
       this.onRealisticCanvasClick(event);
       return;

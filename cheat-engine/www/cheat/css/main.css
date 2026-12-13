@@ -1194,6 +1194,11 @@ body > .v-overlay__content {
   min-width: 104px;
 }
 
+.map-event__canvas-host {
+  width: 100%;
+  line-height: 0;
+}
+
 .map-event__search {
   max-width: 260px;
   min-width: 180px;

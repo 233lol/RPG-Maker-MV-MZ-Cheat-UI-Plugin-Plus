@@ -347,16 +347,17 @@ test("MapEventPanel.clearCanvas：getContext 抛错时吞掉异常", () => {
   assert.doesNotThrow(() => panel.clearCanvas());
 });
 
-test("MapEventPanel.updateCanvasSize：限制视图固定格子大小，全图视图自适应缩放", () => {
+test("MapEventPanel.updateCanvasSize：限制视图按可用区域放大格子，全图视图自适应缩放", () => {
   const panel = makePanel({
     mapData: { width: 100, height: 50 },
     limitedView: true,
   });
 
+  // 没有窗口 / 容器信息时使用 600x600 的默认区域。
   panel.updateCanvasSize();
-  assert.equal(panel.cellSize, 14);
-  assert.equal(panel.canvasWidth, 350);
-  assert.equal(panel.canvasHeight, 350);
+  assert.equal(panel.cellSize, 24); // floor(600 / 25)
+  assert.equal(panel.canvasWidth, 600);
+  assert.equal(panel.canvasHeight, 600);
 
   panel.limitedView = false;
   panel.updateCanvasSize();
@@ -378,6 +379,56 @@ test("MapEventPanel.updateCanvasSize：限制视图固定格子大小，全图�
   assert.equal(panel.cellSize, 9);
 });
 
+test("MapEventPanel.updateCanvasSize：真实视图铺满面板宽度与视口高度", () => {
+  const originalWindow = globalThis.window;
+  globalThis.window = { innerHeight: 700 };
+
+  try {
+    const panel = makePanel({
+      viewMode: "realistic",
+      mapData: { width: 100, height: 50 },
+      $refs: {
+        mapCanvasHost: {
+          clientWidth: 880,
+          getBoundingClientRect: () => ({ width: 880, top: 100 }),
+        },
+      },
+    });
+
+    panel.updateCanvasSize();
+    assert.equal(panel.canvasWidth, 880);
+    assert.equal(panel.canvasHeight, 576); // 700 - 100 - 24
+
+    panel.updateRealisticUnit();
+    assert.equal(panel.realisticUnit, 11.52); // max(880 / 100, 576 / 50)
+
+    // 窗口很矮时高度不低于 240px。
+    globalThis.window.innerHeight = 200;
+    panel.updateCanvasSize();
+    assert.equal(panel.canvasWidth, 880);
+    assert.equal(panel.canvasHeight, 240);
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
+test("MapEventPanel.updateCanvasSize：宽度测量失败时回退默认区域", () => {
+  const panel = makePanel({
+    viewMode: "realistic",
+    mapData: { width: 10, height: 10 },
+    $refs: {
+      mapCanvasHost: {
+        clientWidth: 0,
+        getBoundingClientRect: () => ({ width: 0, top: 0 }),
+      },
+    },
+  });
+
+  panel.updateCanvasSize();
+  assert.equal(panel.canvasWidth, 600);
+  assert.equal(panel.canvasHeight, 600);
+});
+
 test("MapEventPanel.updateCanvasSize：自定义尺寸同时作用于限制视图与全图", () => {
   const panel = makePanel({
     mapData: { width: 100, height: 50 },
@@ -395,6 +446,83 @@ test("MapEventPanel.updateCanvasSize：自定义尺寸同时作用于限制视�
   assert.equal(panel.cellSize, 7); // floor(min(750 / 100, 750 / 50))
   assert.equal(panel.canvasWidth, 700);
   assert.equal(panel.canvasHeight, 350);
+});
+
+test("MapEventPanel.setupCanvasResizeObserver：尺寸变化时重新计算并重绘", () => {
+  const originalWindow = globalThis.window;
+  const originalResizeObserver = globalThis.ResizeObserver;
+  let observerCallback = null;
+  let observed = null;
+  let disconnected = 0;
+  const listeners = new Map();
+
+  globalThis.window = {
+    innerHeight: 700,
+    addEventListener(type, handler) {
+      listeners.set(type, handler);
+    },
+    removeEventListener(type, handler) {
+      if (listeners.get(type) === handler) listeners.delete(type);
+    },
+  };
+  globalThis.ResizeObserver = class {
+    constructor(callback) {
+      observerCallback = callback;
+    }
+    observe(target) {
+      observed = target;
+    }
+    disconnect() {
+      disconnected++;
+    }
+  };
+
+  try {
+    const rendered = [];
+    const panel = makePanel({
+      viewMode: "realistic",
+      mapData: { width: 100, height: 50 },
+      isCanvasVisible: true,
+      $refs: {
+        mapCanvasHost: {
+          clientWidth: 880,
+          getBoundingClientRect: () => ({ width: 880, top: 100 }),
+        },
+      },
+      renderMap() {
+        rendered.push([this.canvasWidth, this.canvasHeight]);
+      },
+    });
+
+    panel.setupCanvasResizeObserver();
+    assert.equal(observed, panel.$refs.mapCanvasHost);
+    assert.equal(panel.canvasWidth, 880);
+    assert.equal(panel.canvasHeight, 576);
+    assert.deepEqual(rendered, [[880, 576]]);
+    assert.equal(typeof listeners.get("resize"), "function");
+
+    // 容器变宽后 ResizeObserver 回调会重新计算并重绘。
+    panel.$refs.mapCanvasHost.clientWidth = 1000;
+    panel.$refs.mapCanvasHost.getBoundingClientRect = () => ({
+      width: 1000,
+      top: 100,
+    });
+    observerCallback();
+
+    assert.equal(panel.canvasWidth, 1000);
+    assert.deepEqual(rendered.at(-1), [1000, 576]);
+
+    // 重复 setup 会先断开旧的观察器，避免监听越挂越多。
+    panel.setupCanvasResizeObserver();
+    assert.equal(disconnected, 1);
+
+    panel.teardownCanvasResizeObserver();
+    assert.equal(disconnected, 2);
+    assert.equal(listeners.has("resize"), false);
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.ResizeObserver = originalResizeObserver;
+  }
 });
 
 test("MapEventPanel.watch.canvasSize：保存合法值并立即重绘", () => {
@@ -1346,6 +1474,9 @@ test("MapEventPanel.data / created / mounted / watch 生命周期", () => {
     $nextTick(callback) {
       callback();
     },
+    setupCanvasResizeObserver() {
+      mountedCalls.push("resize");
+    },
     setupCanvasVisibilityObserver() {
       mountedCalls.push("observe");
     },
@@ -1355,11 +1486,17 @@ test("MapEventPanel.data / created / mounted / watch 生命周期", () => {
   };
 
   MapEventPanel.mounted.call(panel);
-  assert.deepEqual(mountedCalls, ["observe"]);
+  assert.deepEqual(mountedCalls, ["resize", "observe"]);
 
   panel.isCanvasVisible = true;
   MapEventPanel.mounted.call(panel);
-  assert.deepEqual(mountedCalls, ["observe", "observe", "render"]);
+  assert.deepEqual(mountedCalls, [
+    "resize",
+    "observe",
+    "resize",
+    "observe",
+    "render",
+  ]);
 
   const saved = [];
   const watched = {

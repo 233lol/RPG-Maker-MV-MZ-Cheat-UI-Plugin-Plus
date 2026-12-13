@@ -6,6 +6,7 @@ import {
   cameraOrigin,
   clamp,
   clampCamera,
+  coverUnit,
   fitMapView,
   fitUnit,
   pointerToTile,
@@ -26,6 +27,16 @@ test("clamp / fitUnit / baseUnit：边界与自适应格子", () => {
   assert.equal(fitUnit(0, 0, 200, 200), 200);
   assert.equal(baseUnit(100, 50, 200, 200), 8);
   assert.equal(baseUnit(2, 2, 200, 200), 48);
+});
+
+test("coverUnit：铺满画布时取宽高缩放比的最大值", () => {
+  // 宽画布：按宽度铺满；高画布：按高度铺满。
+  assert.equal(coverUnit(100, 50, 200, 200), 4);
+  assert.equal(coverUnit(100, 50, 200, 100), 2);
+  assert.equal(coverUnit(100, 50, 100, 200), 4);
+  // 非法 / 空尺寸回退到最小安全值。
+  assert.equal(coverUnit(0, 0, 200, 200), 200);
+  assert.equal(coverUnit(100, 50, 0, 0), 2);
 });
 
 test("clampCamera / cameraOrigin：相机不会跑出地图中心", () => {

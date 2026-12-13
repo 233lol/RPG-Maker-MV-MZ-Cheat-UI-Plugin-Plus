@@ -174,6 +174,85 @@ test("地图视图：搜索标记并选中 / 传送", () => {
   }
 });
 
+test("地图视图：拖动平移，松手后抑制误点击", () => {
+  const panel = makePanel({ mapDragging: false });
+
+  panel._realisticView = {
+    width: 200,
+    height: 100,
+    unit: 20,
+    ox: 0,
+    oy: 0,
+    mapWidth: 20,
+    mapHeight: 10,
+    camera: { x: 5, y: 5 },
+  };
+
+  // 雷达视图不响应拖动。
+  panel.viewMode = "radar";
+  panel.onMapPointerDown({ button: 0, clientX: 100, clientY: 100 });
+  assert.equal(panel._mapDrag, undefined);
+
+  panel.viewMode = "realistic";
+
+  // 非左键忽略。
+  panel.onMapPointerDown({ button: 2, clientX: 100, clientY: 100 });
+  assert.equal(panel._mapDrag, undefined);
+
+  panel.onMapPointerDown({
+    button: 0,
+    pointerId: 1,
+    clientX: 100,
+    clientY: 100,
+  });
+  assert.deepEqual(panel._mapDrag.camera, { x: 5, y: 5 });
+  assert.equal(panel._mapDrag.unit, 20);
+
+  // 小于阈值只当作点击，不移动相机 / 不关闭跟随。
+  panel.onMapPointerMove({ clientX: 102, clientY: 101 });
+  assert.equal(panel.followPlayer, true);
+  assert.equal(panel.mapDragging, false);
+  assert.equal(panel.rendered, undefined);
+
+  panel.onMapPointerMove({ clientX: 140, clientY: 140 });
+  assert.equal(panel.followPlayer, false);
+  assert.equal(panel.mapDragging, true);
+  assert.deepEqual(panel.realisticCamera, { x: 3, y: 3 });
+  assert.equal(panel.rendered, true);
+
+  // 松手：结束拖动，并吞掉紧随其后的 click。
+  panel.onMapPointerUp();
+  assert.equal(panel.mapDragging, false);
+  assert.equal(panel.__suppressCanvasClick, true);
+
+  panel.selectedMarker = null;
+  panel.onCanvasClick({ clientX: 140, clientY: 140 });
+  assert.equal(panel.selectedMarker, null);
+  assert.equal(panel.__suppressCanvasClick, false);
+
+  // pointercancel 直接清理拖动状态。
+  panel.onMapPointerDown({ button: 0, pointerId: 2, clientX: 0, clientY: 0 });
+  panel.onMapPointerCancel();
+  assert.equal(panel._mapDrag, null);
+  assert.equal(panel.mapDragging, false);
+});
+
+test("地图视图：手动缩放后窗口尺寸变化不覆盖缩放级别", () => {
+  const panel = makePanel();
+
+  panel.zoomMap(1.5);
+  assert.equal(panel._realisticManualZoom, true);
+  const zoomed = panel.realisticUnit;
+
+  panel.updateRealisticUnit();
+  assert.equal(panel.realisticUnit, zoomed, "普通重算保留用户缩放");
+
+  panel.updateRealisticUnit(true);
+  assert.equal(panel._realisticManualZoom, false);
+  // 200x100 画布、20x10 地图：cover = max(10, 10) = 10
+  assert.equal(panel.realisticUnit, 10);
+});
+
 test("地图视图：标记缓存按地图 / 搜索失效，并在 200ms 后过期", () => {
   const originalWindow = globalThis.window;
   const originalPlayer = globalThis.$gamePlayer;
