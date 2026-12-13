@@ -169,6 +169,46 @@ export const mapEventToolsMethods = {
     });
   },
 
+  /**
+   * 地图标记 → 事件分析器：不依赖事件工具对话框是否打开，
+   * 直接使用选中标记上的 eventId。
+   */
+  openMarkerEventEditor() {
+    const eventId = Number(this.selectedMarker && this.selectedMarker.eventId);
+
+    if (!Number.isInteger(eventId) || eventId <= 0) {
+      return false;
+    }
+
+    GeneralCheat.openCheatModal("event-analyzer-panel", {
+      initialMapId: Number(this.currentMapId) || 0,
+      initialEventId: eventId,
+    });
+
+    return true;
+  },
+
+  async copySelectedMarkerCoords() {
+    const marker = this.selectedMarker;
+
+    if (!marker) {
+      return false;
+    }
+
+    const text = `${Math.floor(Number(marker.x) || 0)}, ${Math.floor(
+      Number(marker.y) || 0,
+    )}`;
+    const ok = await copyText(text);
+
+    if (ok) {
+      Alert.success(t("mapEvent.coordsCopied"));
+    } else {
+      Alert.warn(t("mapEvent.copyFailed"));
+    }
+
+    return ok;
+  },
+
   refreshEventPage() {
     const eventId = Number(this.eventTools && this.eventTools.selectedEventId);
     const event = this.getGameEvent(eventId);

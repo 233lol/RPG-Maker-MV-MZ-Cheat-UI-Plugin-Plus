@@ -455,12 +455,13 @@ export const mapEventCanvasMethods = {
     this.mapDragging = false;
   },
 
-  onRealisticCanvasClick(event) {
+  // 把画布点击坐标换算成标记 / 地块。真实视图点击、双击共用。
+  realisticMarkerAtEvent(event) {
     const canvas = this.$refs.mapCanvas;
     const view = this._realisticView;
 
     if (!canvas || !view || !this.mapData) {
-      return;
+      return null;
     }
 
     const tile = pointerToTile(
@@ -475,27 +476,75 @@ export const mapEventCanvasMethods = {
     );
 
     if (!tile) {
-      return;
+      return null;
     }
 
     const marker = this.markerRows.find(
       (row) => Math.floor(row.x) === tile.x && Math.floor(row.y) === tile.y,
     );
 
-    this.selectedMarker = marker || {
-      id: "tile-" + tile.x + "-" + tile.y,
-      x: tile.x,
-      y: tile.y,
-      kind: "tile",
-      name: "",
-    };
+    return (
+      marker || {
+        id: "tile-" + tile.x + "-" + tile.y,
+        x: tile.x,
+        y: tile.y,
+        kind: "tile",
+        name: "",
+      }
+    );
+  },
 
-    if (marker && typeof this.syncEventToolsSelection === "function") {
+  onRealisticCanvasClick(event) {
+    const marker = this.realisticMarkerAtEvent(event);
+
+    if (!marker) {
+      return;
+    }
+
+    this.selectedMarker = marker;
+
+    if (marker.eventId && typeof this.syncEventToolsSelection === "function") {
       this.syncEventToolsSelection(marker);
     }
 
     this.needsRedraw = true;
     this.$nextTick(() => this.renderMap());
+  },
+
+  /**
+   * 双击真实地图标记：事件 → 事件分析器 / 编辑器，角色 → 角色编辑器。
+   * 单击只选中并显示信息卡片，避免误触打开窗口。
+   */
+  onCanvasDoubleClick(event) {
+    if (!this.renderedRealistic) {
+      return;
+    }
+
+    const marker = this.realisticMarkerAtEvent(event);
+
+    if (!marker) {
+      return;
+    }
+
+    this.selectedMarker = marker;
+
+    if (marker.eventId) {
+      if (typeof this.syncEventToolsSelection === "function") {
+        this.syncEventToolsSelection(marker);
+      }
+      this.openMarkerEventEditor();
+      return;
+    }
+
+    const actorId = Number(marker.actorId);
+
+    if (
+      Number.isInteger(actorId) &&
+      actorId > 0 &&
+      typeof this.openActorById === "function"
+    ) {
+      this.openActorById(actorId);
+    }
   },
 
   focusMarker(id) {

@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import MapEventPanel from "../../cheat-engine/www/cheat/panels/MapEventPanel.js";
+import { GeneralCheat } from "../../cheat-engine/www/cheat/js/CheatHelper.js";
 import { MAP_LAYER_DEFAULTS } from "../../cheat-engine/www/cheat/js/map/MapLayers.js";
 import { MINIMAP_DEFAULTS } from "../../cheat-engine/www/cheat/js/map/MinimapSettings.js";
 
@@ -172,6 +173,71 @@ test("地图视图：搜索标记并选中 / 传送", () => {
     globalThis.window = originalWindow;
     globalThis.$gamePlayer = originalPlayer;
   }
+});
+
+test("地图视图：双击标记打开事件编辑器 / 角色编辑器", (t) => {
+  const panel = makePanel({ renderedRealistic: true, mapDragging: false });
+  const original = GeneralCheat.openCheatModal;
+  const opened = [];
+
+  t.after(() => {
+    GeneralCheat.openCheatModal = original;
+  });
+  GeneralCheat.openCheatModal = (...args) => opened.push(args);
+
+  panel._realisticView = {
+    width: 200,
+    height: 100,
+    unit: 20,
+    ox: 0,
+    oy: 0,
+    mapWidth: 20,
+    mapHeight: 10,
+    camera: { x: 5, y: 5 },
+  };
+  panel.$refs = {
+    mapCanvas: {
+      width: 200,
+      height: 100,
+      getBoundingClientRect: () => ({
+        left: 0,
+        top: 0,
+        width: 200,
+        height: 100,
+      }),
+    },
+  };
+
+  // 事件标记：双击打开事件分析器。
+  panel.collectMarkerRows = () => [
+    { id: "event-3", eventId: 3, name: "Chest", x: 2, y: 3, kind: "treasure" },
+  ];
+  panel.onCanvasDoubleClick({ clientX: 50, clientY: 70 });
+
+  assert.equal(panel.selectedMarker.eventId, 3);
+  assert.deepEqual(opened, [
+    ["event-analyzer-panel", { initialMapId: 0, initialEventId: 3 }],
+  ]);
+
+  // 角色标记：双击打开角色编辑器。
+  const actors = [];
+  panel.openActorById = (id) => actors.push(id);
+  panel.collectMarkerRows = () => [
+    { id: "actor-2", actorId: 2, name: "Theresa", x: 2, y: 3, kind: "actor" },
+  ];
+  panel.onCanvasDoubleClick({ clientX: 50, clientY: 70 });
+  assert.deepEqual(actors, [2]);
+  assert.equal(opened.length, 1);
+
+  // 空白地块 / 雷达视图：双击不做任何事。
+  panel.collectMarkerRows = () => [];
+  panel.onCanvasDoubleClick({ clientX: 50, clientY: 70 });
+  assert.equal(opened.length, 1);
+  assert.deepEqual(actors, [2]);
+
+  panel.renderedRealistic = false;
+  panel.onCanvasDoubleClick({ clientX: 50, clientY: 70 });
+  assert.equal(opened.length, 1);
 });
 
 test("地图视图：拖动平移，松手后抑制误点击", () => {

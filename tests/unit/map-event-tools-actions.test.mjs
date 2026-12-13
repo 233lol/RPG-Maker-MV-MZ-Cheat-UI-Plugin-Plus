@@ -135,6 +135,52 @@ afterEach(() => {
   }
 });
 
+test("openMarkerEventEditor / copySelectedMarkerCoords：地图标记快捷操作", async (t) => {
+  const alerts = captureAlerts(t);
+  const panel = makePanel();
+  const original = GeneralCheat.openCheatModal;
+  const calls = [];
+
+  t.after(() => {
+    GeneralCheat.openCheatModal = original;
+  });
+  GeneralCheat.openCheatModal = (...args) => calls.push(args);
+
+  assert.equal(panel.openMarkerEventEditor(), false);
+  assert.deepEqual(calls, []);
+
+  panel.selectedMarker = { id: "event-3", eventId: 3, x: 7, y: 8 };
+  assert.equal(panel.openMarkerEventEditor(), true);
+  assert.deepEqual(calls, [
+    ["event-analyzer-panel", { initialMapId: 4, initialEventId: 3 }],
+  ]);
+
+  assert.equal(await panel.copySelectedMarkerCoords(), false);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  const copied = [];
+  Object.defineProperty(globalThis, "navigator", {
+    configurable: true,
+    value: {
+      clipboard: {
+        async writeText(text) {
+          copied.push(text);
+        },
+      },
+    },
+  });
+  t.after(() => {
+    delete globalThis.navigator;
+  });
+
+  assert.equal(await panel.copySelectedMarkerCoords(), true);
+  assert.deepEqual(copied, ["7, 8"]);
+  assert.equal(alerts.at(-1).level, "success");
+
+  panel.selectedMarker = null;
+  assert.equal(await panel.copySelectedMarkerCoords(), false);
+});
+
 test("openEventTools：打开对话框、刷新行并初始化选中事件", () => {
   installGame();
   const calls = [];

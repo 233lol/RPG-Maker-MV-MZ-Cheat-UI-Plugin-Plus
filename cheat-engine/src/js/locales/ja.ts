@@ -1221,6 +1221,7 @@ export default {
     },
     selectedTile: "座標 ({x}, {y})",
     selectedHint: "クリックは選択のみで、すぐにはテレポートしません。",
+    openEventEditor: "イベントエディター",
     teleportHere: "ここへテレポート",
     openActor: "アクターを開く",
     chooseActor: "アクター…",

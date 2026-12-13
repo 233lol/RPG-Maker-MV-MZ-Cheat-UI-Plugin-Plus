@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import MapEventPanel from "../../cheat-engine/www/cheat/panels/MapEventPanel.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 import { GeneralCheat } from "../../cheat-engine/www/cheat/js/CheatHelper.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
 function makeSelfSwitches() {
   const values = new Map();
@@ -237,6 +238,8 @@ test("MapEventPanel：事件类型 / 状态 / 页面 / 距离等标签", () => {
   assert.equal(panel.eventKindIcon("enemy"), "mdi-sword-cross");
   assert.equal(panel.eventKindIcon("treasure"), "mdi-treasure-chest");
   assert.equal(panel.eventKindIcon("npc"), "mdi-account");
+  assert.equal(panel.eventKindIcon("actor"), "mdi-account");
+  assert.equal(panel.eventKindIcon("saved"), "mdi-bookmark");
   assert.equal(panel.eventKindIcon("event"), "mdi-map-marker");
   assert.ok(panel.eventKindLabel("npc"));
 
@@ -352,6 +355,18 @@ test("MapEventPanel：选中标记标题、角色关联与角色选择器", () =
 
   panel.selectedMarker = { kind: "treasure" };
   assert.equal(panel.markerCanPickActor, false);
+
+  // 信息卡片：类型文案与格子坐标。
+  panel.selectedMarker = { kind: "npc", x: 2.7, y: 3.2 };
+  assert.ok(panel.selectedMarkerKindLabel.length > 0);
+  assert.equal(panel.selectedMarkerCoords, "2, 3");
+
+  panel.selectedMarker = { kind: "enemy", x: 0, y: 0 };
+  assert.notEqual(panel.selectedMarkerKindLabel, t("mapEvent.markerKind.npc"));
+
+  panel.selectedMarker = null;
+  assert.equal(panel.selectedMarkerKindLabel, "");
+  assert.equal(panel.selectedMarkerCoords, "");
 
   assert.deepEqual(
     panel.actorPickerRows.map((row) => [row.id, row.name, row.inParty]),

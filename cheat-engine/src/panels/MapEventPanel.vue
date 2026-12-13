@@ -152,6 +152,7 @@
             :height="canvasHeight"
             :style="canvasStyle"
             @click="onCanvasClick"
+            @dblclick="onCanvasDoubleClick"
             @wheel="onMapWheel"
             @pointerdown="onMapPointerDown"
             @pointermove="onMapPointerMove"
@@ -170,12 +171,36 @@
       class="panel-section mt-2 mb-2"
     >
       <div class="d-flex align-center flex-wrap ga-2 pa-2">
-        <v-icon size="small" color="primary">mdi-map-marker</v-icon>
+        <v-icon size="small" color="primary">{{
+          eventKindIcon(selectedMarker.kind)
+        }}</v-icon>
         <span class="text-body-medium">{{ selectedMarkerTitle }}</span>
+        <v-chip size="x-small" variant="tonal">
+          {{ selectedMarkerKindLabel }}
+        </v-chip>
+        <span
+          v-if="selectedMarker.eventId"
+          class="text-caption text-medium-emphasis"
+        >
+          #{{ selectedMarker.eventId }}
+        </span>
+        <span class="text-caption text-medium-emphasis">
+          {{ selectedMarkerCoords }}
+        </span>
         <span class="text-caption text-medium-emphasis">
           {{ t("mapEvent.selectedHint") }}
         </span>
         <v-spacer></v-spacer>
+        <v-btn
+          v-if="selectedMarker.eventId"
+          size="small"
+          variant="tonal"
+          color="primary"
+          prepend-icon="mdi-text-box-search-outline"
+          @click="openMarkerEventEditor"
+        >
+          {{ t("mapEvent.openEventEditor") }}
+        </v-btn>
         <v-btn
           v-if="selectedMarkerActorId > 0"
           size="small"
@@ -193,6 +218,14 @@
           @click="openActorPicker"
         >
           {{ t("mapEvent.chooseActor") }}
+        </v-btn>
+        <v-btn
+          size="small"
+          variant="text"
+          prepend-icon="mdi-content-copy"
+          @click="copySelectedMarkerCoords"
+        >
+          {{ t("mapEvent.copyCoords") }}
         </v-btn>
         <v-btn size="small" color="primary" @click="teleportSelectedMarker">
           {{ t("mapEvent.teleportHere") }}
@@ -1375,6 +1408,25 @@ export default defineComponent({
       });
     },
 
+    selectedMarkerKindLabel() {
+      const kind = String(
+        (this.selectedMarker && this.selectedMarker.kind) || "",
+      );
+      return kind ? t(`mapEvent.markerKind.${kind}` as TranslationKey) : "";
+    },
+
+    selectedMarkerCoords() {
+      const marker = this.selectedMarker;
+
+      if (!marker) {
+        return "";
+      }
+
+      return `${Math.floor(Number(marker.x) || 0)}, ${Math.floor(
+        Number(marker.y) || 0,
+      )}`;
+    },
+
     selectedMarkerActorId(): number {
       const id = Number(this.selectedMarker && this.selectedMarker.actorId);
 
@@ -1515,8 +1567,12 @@ export default defineComponent({
         return "mdi-treasure-chest";
       }
 
-      if (kind === "npc") {
+      if (kind === "npc" || kind === "actor") {
         return "mdi-account";
+      }
+
+      if (kind === "saved") {
+        return "mdi-bookmark";
       }
 
       return "mdi-map-marker";

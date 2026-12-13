@@ -1213,6 +1213,7 @@ export default {
     },
     selectedTile: "Tile ({x}, {y})",
     selectedHint: "Clicking only selects; it does not teleport.",
+    openEventEditor: "Event editor",
     teleportHere: "Teleport here",
     openActor: "Open actor",
     chooseActor: "Actors...",

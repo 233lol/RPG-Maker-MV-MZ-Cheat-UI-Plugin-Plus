@@ -1191,6 +1191,7 @@ export default {
     },
     selectedTile: "坐标 ({x}, {y})",
     selectedHint: "点击只选中，不会立即传送。",
+    openEventEditor: "事件编辑器",
     teleportHere: "传送到这里",
     openActor: "打开角色",
     chooseActor: "角色…",
