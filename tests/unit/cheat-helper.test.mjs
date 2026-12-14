@@ -1166,6 +1166,184 @@ test("BattleCheat.syncAfterGameChange：读档后把全局开关补到新玩家�
   assert.equal(BattleCheat.installGameStateHooks(), true);
 });
 
+test("BattleCheat：填充 MP、批量修改 MP / TP 与清除状态", () => {
+  const { enemies, party } = makeBattleWorld();
+  const alerts = captureAlerts();
+  const enemy = enemies[0];
+  const ally = party[0];
+
+  BattleCheat.fillMpAllEnemy();
+  assert.equal(enemy.mp, 50);
+  BattleCheat.fillMpAllParty();
+  assert.equal(ally.mp, 80);
+
+  BattleCheat.changeAllEnemyMp(12);
+  assert.equal(enemy.mp, 12);
+  BattleCheat.changeAllPartyMp(-5);
+  assert.equal(ally.mp, 0);
+
+  BattleCheat.changeAllEnemyTp(20);
+  assert.equal(enemy.tp, 20);
+  BattleCheat.changeAllPartyTp(30);
+  assert.equal(ally.tp, 30);
+
+  delete enemy.setTp;
+  delete ally.setTp;
+  assert.doesNotThrow(() => BattleCheat.changeAllEnemyTp(5));
+  assert.doesNotThrow(() => BattleCheat.changeAllPartyTp(6));
+
+  enemy.cleared = 0;
+  ally.cleared = 0;
+  enemy.clearStates = () => {
+    enemy.cleared++;
+  };
+  ally.clearStates = () => {
+    ally.cleared++;
+  };
+  BattleCheat.clearAllEnemyStates();
+  BattleCheat.clearAllPartyStates();
+  assert.equal(enemy.cleared, 1);
+  assert.equal(ally.cleared, 1);
+
+  delete enemy.clearStates;
+  delete ally.clearStates;
+  assert.doesNotThrow(() => BattleCheat.clearAllEnemyStates());
+  assert.doesNotThrow(() => BattleCheat.clearAllPartyStates());
+
+  assert.equal(
+    alerts.every((item) => item.level === "success"),
+    true,
+  );
+});
+
+test("BattleCheat：游戏未就绪时批量操作直接返回", () => {
+  makeBattleWorld();
+  const alerts = captureAlerts();
+
+  delete globalThis.$gameParty;
+
+  const operations = [
+    () => BattleCheat.recoverAllEnemy(),
+    () => BattleCheat.recoverAllParty(),
+    () => BattleCheat.fillTpAllEnemy(),
+    () => BattleCheat.fillTpAllParty(),
+    () => BattleCheat.fillMpAllEnemy(),
+    () => BattleCheat.fillMpAllParty(),
+    () => BattleCheat.changeAllEnemyMp(1),
+    () => BattleCheat.changeAllPartyMp(1),
+    () => BattleCheat.changeAllEnemyTp(1),
+    () => BattleCheat.changeAllPartyTp(1),
+    () => BattleCheat.clearAllEnemyStates(),
+    () => BattleCheat.clearAllPartyStates(),
+    () => BattleCheat.changeAllEnemyHealth(1),
+    () => BattleCheat.changeAllPartyHealth(1),
+    () => BattleCheat.encounterBattle(),
+  ];
+
+  for (const operation of operations) {
+    assert.doesNotThrow(operation);
+  }
+
+  assert.equal(BattleCheat.setDisableRandomEncounter(true), false);
+  assert.equal(BattleCheat.setFreezeEncounterCount(true), false);
+  assert.equal(BattleCheat.setEncounterSteps(10), false);
+  assert.ok(alerts.length > 0);
+});
+
+test("BattleCheat：子窗口只转发引擎动作，不直接改游戏对象", () => {
+  makeBattleWorld();
+  const player = globalThis.$gamePlayer;
+  const originalCanEncounter = player.canEncounter;
+  const originalUpdateCount = player.updateEncounterCount;
+
+  globalThis.window = { __CHEAT_STANDALONE__: true, opener: null };
+
+  try {
+    assert.equal(BattleCheat.applyOneHitKillPatch(), false);
+
+    assert.equal(BattleCheat.setOneHitKill(true), true);
+    assert.equal(BattleCheat.isOneHitKillEnabled(), true);
+
+    assert.equal(BattleCheat.setDisableRandomEncounter(true), true);
+    assert.equal(player.canEncounter, originalCanEncounter);
+
+    assert.equal(BattleCheat.setFreezeEncounterCount(true), true);
+    assert.equal(player.updateEncounterCount, originalUpdateCount);
+
+    assert.equal(BattleCheat.setEncounterSteps(40), true);
+    assert.equal(BattleCheat.getEncounterSteps(), 30);
+
+    assert.equal(BattleCheat.applyRandomEncounterPatch(), false);
+    assert.equal(BattleCheat.restoreRandomEncounterPatch(), false);
+    assert.equal(BattleCheat.applyEncounterCountFreeze(), false);
+    assert.equal(BattleCheat.restoreEncounterCountFreeze(), false);
+    assert.equal(BattleCheat.installGameStateHooks(), false);
+    assert.doesNotThrow(() => BattleCheat.syncAfterGameChange());
+  } finally {
+    delete globalThis.window;
+  }
+
+  BattleCheat.setOneHitKill(false);
+  BattleCheat.setDisableRandomEncounter(false);
+  BattleCheat.setFreezeEncounterCount(false);
+});
+
+test("BattleCheat：遇敌补丁在缺少玩家 / 实例方法时安全返回", () => {
+  makeBattleWorld();
+  const alerts = captureAlerts();
+  globalThis.$gamePlayer.updateEncounterCount = function () {};
+
+  assert.equal(BattleCheat.applyEncounterCountFreeze(), true);
+  assert.equal(BattleCheat.restoreEncounterCountFreeze(), true);
+
+  delete globalThis.$gamePlayer.updateEncounterCount;
+  assert.equal(BattleCheat.applyEncounterCountFreeze(), false);
+  assert.equal(BattleCheat.restoreEncounterCountFreeze(), true);
+
+  delete globalThis.$gamePlayer;
+  assert.equal(BattleCheat.applyRandomEncounterPatch(), false);
+  assert.equal(BattleCheat.restoreRandomEncounterPatch(), false);
+  assert.equal(BattleCheat.applyEncounterCountFreeze(), false);
+  assert.equal(BattleCheat.restoreEncounterCountFreeze(), false);
+  assert.equal(BattleCheat.setFreezeEncounterCount(true), false);
+  assert.equal(BattleCheat.setEncounterSteps(10), false);
+
+  assert.ok(alerts.length >= 0);
+});
+
+test("BattleCheat：遇敌步数异常值 / 设置失败时提示", () => {
+  makeBattleWorld();
+  const alerts = captureAlerts();
+
+  globalThis.$gameSystem._encounterSteps = "bad";
+  assert.equal(BattleCheat.getEncounterSteps(), 30);
+
+  Object.defineProperty(globalThis.$gameSystem, "_encounterSteps", {
+    configurable: true,
+    get() {
+      throw new Error("broken settings");
+    },
+  });
+  assert.equal(BattleCheat.getEncounterSteps(), 30);
+
+  globalThis.$gamePlayer.makeEncounterCount = () => {
+    throw new Error("count failed");
+  };
+  assert.equal(BattleCheat.setEncounterSteps(45), false);
+  assert.equal(alerts.at(-1).level, "error");
+
+  assert.equal(BattleCheat.setEncounterSteps("abc"), false);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  globalThis.$gamePlayer.updateEncounterCount = function () {};
+  assert.equal(BattleCheat.toggleOneHitKill(), true);
+  assert.equal(BattleCheat.toggleOneHitKill(), false);
+  assert.equal(BattleCheat.toggleFreezeEncounterCount(), true);
+  assert.equal(BattleCheat.isEncounterCountFrozen(), true);
+  assert.equal(BattleCheat.toggleFreezeEncounterCount(), true);
+  assert.equal(BattleCheat.isEncounterCountFrozen(), false);
+});
+
 /* ----------------------------------------------------------------- MessageCheat */
 
 function installWindowFakes() {

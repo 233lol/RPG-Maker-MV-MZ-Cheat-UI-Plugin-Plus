@@ -482,6 +482,91 @@ test("GlobalShortcut.readShortcutSettings 单条损坏时回退该条默认值",
   );
 });
 
+test("GlobalShortcut.runKeyRepeatEvent：命中时阻止事件", () => {
+  const originalMap = GLOBAL_SHORTCUT.shortcutMap;
+  const calls = [];
+  const event = {
+    preventDefault: () => calls.push("prevent"),
+    stopImmediatePropagation: () => calls.push("immediate"),
+    stopPropagation: () => calls.push("stop"),
+  };
+
+  GLOBAL_SHORTCUT.shortcutMap = { runRepeatAction: () => true };
+
+  try {
+    GLOBAL_SHORTCUT.runKeyRepeatEvent(event, Key.fromString("ctrl c"));
+    assert.deepEqual(calls, ["prevent", "immediate", "stop"]);
+  } finally {
+    GLOBAL_SHORTCUT.shortcutMap = originalMap;
+  }
+});
+
+test("GlobalShortcut.readShortcutSettings：整体解析失败时回退默认值", () => {
+  const originalRead = GLOBAL_SHORTCUT.readRawShortcutSettings;
+  const originalWarn = console.warn;
+  console.warn = () => {};
+
+  try {
+    GLOBAL_SHORTCUT.readRawShortcutSettings = () => "not-an-object";
+    GLOBAL_SHORTCUT.readShortcutSettings();
+    assert.deepEqual(GLOBAL_SHORTCUT.shortcutSettings, {});
+
+    GLOBAL_SHORTCUT.readRawShortcutSettings = () => ({
+      get broken() {
+        throw new Error("settings unavailable");
+      },
+    });
+    GLOBAL_SHORTCUT.readShortcutSettings();
+    assert.equal(
+      GLOBAL_SHORTCUT.shortcutSettings.quickSave.shortcut.asString(),
+      "ctrl s",
+      "解析异常时使用默认设置",
+    );
+  } finally {
+    GLOBAL_SHORTCUT.readRawShortcutSettings = originalRead;
+    console.warn = originalWarn;
+  }
+});
+
+test("GlobalShortcut.restoreDefaultSettings：NW.js 下写回默认并重建", () => {
+  const originalUtils = globalThis.Utils;
+  const tempDir = fs.mkdtempSync(
+    path.join(os.tmpdir(), "cheat-shortcut-restore-"),
+  );
+  const file = path.join(tempDir, "shortcuts.json");
+
+  globalThis.require = createRequire(import.meta.url);
+  globalThis.Utils = {
+    isNwjs: () => true,
+    RPGMAKER_NAME: "MZ",
+  };
+  GLOBAL_SHORTCUT.shortcutSettingsFile = file;
+
+  const originalWarn = console.warn;
+  const originalInitialize = GLOBAL_SHORTCUT.initialize;
+  let initialized = 0;
+  console.warn = () => {};
+  GLOBAL_SHORTCUT.initialize = () => {
+    initialized++;
+  };
+
+  try {
+    GLOBAL_SHORTCUT.restoreDefaultSettings();
+
+    assert.equal(initialized, 1);
+    assert.equal(fs.existsSync(file), true);
+    const saved = JSON.parse(fs.readFileSync(file, "utf-8"));
+    assert.equal(typeof saved.quickSave.shortcut, "string");
+  } finally {
+    console.warn = originalWarn;
+    GLOBAL_SHORTCUT.initialize = originalInitialize;
+    globalThis.Utils = originalUtils;
+    delete globalThis.require;
+    GLOBAL_SHORTCUT.shortcutSettingsFile = path.join(tempDir, "restored.json");
+    fs.rmSync(tempDir, { recursive: true, force: true });
+  }
+});
+
 test("GlobalShortcut.openDevTool：NW.js 下打开开发者工具，浏览器下静默跳过", () => {
   const opened = [];
 

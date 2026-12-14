@@ -276,6 +276,177 @@ test("runMapBattleEvent：运行匹配的原版战斗事件", () => {
   });
 });
 
+test("findMapBattleEvents：重复事件 / 擦除 / 页面异常与第二参数", () => {
+  const live = {
+    _eventId: 3,
+    _pageIndex: 0,
+    page: () => ({ list: [{ code: 301, parameters: [0, 2] }] }),
+  };
+  const duplicate = {
+    _eventId: 3,
+    _pageIndex: 0,
+    page: () => ({ list: [{ code: 301, parameters: [2] }] }),
+  };
+  const erased = { _eventId: 4, _erased: true, page: () => null };
+  const pageThrows = {
+    _eventId: 5,
+    _pageIndex: 1,
+    page() {
+      throw new Error("page unavailable");
+    },
+  };
+  const { game } = makeGame({
+    $gameMap: {
+      mapId: () => 1,
+      events: () => [null, erased, live, duplicate, pageThrows],
+      isEventRunning: () => false,
+    },
+    $dataMap: {
+      events: {
+        3: { id: 3, name: "Boss", pages: [] },
+        5: { id: 5, name: "Broken", pages: [] },
+      },
+    },
+  });
+
+  assert.deepEqual(findMapBattleEvents(game), [
+    { eventId: 3, name: "Boss", troopId: 2, pageIndex: 0 },
+  ]);
+
+  const eventListThrows = makeGame({
+    $gameMap: {
+      mapId: () => 1,
+      events() {
+        throw new Error("events unavailable");
+      },
+    },
+    $dataMap: {
+      events: {
+        6: null,
+        7: {
+          id: 7,
+          name: "Fallback",
+          pages: [
+            { list: [{ code: 999 }] },
+            { list: [{ code: 301, parameters: [3] }] },
+          ],
+        },
+      },
+    },
+  }).game;
+
+  assert.deepEqual(findMapBattleEvents(eventListThrows), [
+    { eventId: 7, name: "Fallback", troopId: 3, pageIndex: 1 },
+  ]);
+  assert.deepEqual(findMapBattleEvents({}), []);
+});
+
+test("reinforceEnemy：补战斗精灵 / 状态刷新失败仍保留增援", () => {
+  const { game } = makeGame();
+  game.SceneManager._scene = new Scene_Battle();
+  game.BattleManager._phase = "input";
+
+  const sprites = [];
+  const added = [];
+  let refreshed = 0;
+  game.Sprite_Enemy = class {
+    constructor(enemy) {
+      this.enemy = enemy;
+    }
+  };
+  game.BattleManager._spriteset = {
+    _enemySprites: sprites,
+    addChild(sprite) {
+      added.push(sprite);
+    },
+  };
+  game.SceneManager._scene.refreshStatus = () => {
+    refreshed++;
+  };
+
+  assert.deepEqual(reinforceEnemy(game, 1), { ok: true, reason: "ok" });
+  assert.equal(sprites.length, 1);
+  assert.equal(added.length, 1);
+  assert.equal(refreshed, 1);
+
+  delete game.BattleManager._spriteset.addChild;
+  assert.deepEqual(reinforceEnemy(game, 2), { ok: true, reason: "ok" });
+  assert.equal(sprites.length, 2);
+
+  const failingRefresh = makeGame().game;
+  failingRefresh.SceneManager._scene = new Scene_Battle();
+  failingRefresh.BattleManager._phase = "input";
+  failingRefresh.Sprite_Enemy = class {};
+  failingRefresh.BattleManager._spriteset = {
+    _enemySprites: [],
+    addChild() {
+      throw new Error("sprite failed");
+    },
+  };
+  assert.deepEqual(reinforceEnemy(failingRefresh, 1), {
+    ok: true,
+    reason: "ok",
+  });
+
+  const failingTroop = makeGame().game;
+  failingTroop.SceneManager._scene = new Scene_Battle();
+  failingTroop.BattleManager._phase = "input";
+  failingTroop.$gameTroop._enemies.push = () => {
+    throw new Error("troop failed");
+  };
+  assert.deepEqual(reinforceEnemy(failingTroop, 1), {
+    ok: false,
+    reason: "failed",
+  });
+});
+
+test("EncounterTools：缺少 BattleManager / 阶段读取异常与页面异常", () => {
+  const noManager = makeGame().game;
+  delete noManager.BattleManager;
+  assert.deepEqual(startTroopBattle(noManager, 1), {
+    ok: false,
+    reason: "no-battle-manager",
+  });
+
+  const badPhase = makeGame().game;
+  badPhase.SceneManager._scene = new Scene_Battle();
+  Object.defineProperty(badPhase.BattleManager, "_phase", {
+    configurable: true,
+    get() {
+      throw new Error("phase unavailable");
+    },
+  });
+  assert.equal(canReinforce(badPhase), false);
+
+  const livePageThrows = makeGame({
+    $gameMap: {
+      mapId: () => 1,
+      events: () => [
+        {
+          _eventId: 5,
+          page() {
+            throw new Error("live page unavailable");
+          },
+        },
+      ],
+    },
+    $dataMap: {
+      events: {
+        5: {
+          id: 5,
+          name: "Boss",
+          pages: [{ list: [{ code: 301, parameters: [2] }] }],
+        },
+      },
+    },
+  }).game;
+
+  assert.deepEqual(runMapBattleEvent(livePageThrows, 5, 1), {
+    ok: false,
+    reason: "no-event",
+  });
+});
+
 test("EncounterTools：引擎对象抛错 / 非法参数时安全降级", () => {
   const throwingScene = {
     SceneManager: {

@@ -358,3 +358,62 @@ test("readPortableProfileFile：FileReader 成功 / 失败 / 构造抛错回退 
   });
   assert.equal(fallback.ok, true);
 });
+
+test("applyPortableBindings：跳过未知 / 冲突与非法参数", () => {
+  const original = GLOBAL_SHORTCUT.exportPortableBindings();
+  globalThis.DataManager = { maxSavefiles: () => 20 };
+
+  try {
+    assert.deepEqual(GLOBAL_SHORTCUT.applyPortableBindings(null), {
+      applied: 0,
+      skipped: 0,
+      invalid: [],
+    });
+    assert.deepEqual(GLOBAL_SHORTCUT.applyPortableBindings([]), {
+      applied: 0,
+      skipped: 0,
+      invalid: [],
+    });
+
+    const result = GLOBAL_SHORTCUT.applyPortableBindings({
+      unknown: { shortcut: "ctrl u" },
+      badShape: 1,
+      openFeatureFinder: { shortcut: "definitely not a key" },
+      quickSave: { shortcut: "alt z" },
+      quickLoad: { shortcut: "alt y", param: { slot: 3 } },
+      teleportToSavedLocation: {
+        shortcut: "alt x",
+        param: { location: "not-a-number" },
+      },
+      abortBattle: { shortcut: "alt y" },
+    });
+
+    assert.equal(result.applied, 3);
+    assert.equal(result.skipped, 4);
+    assert.ok(result.invalid.includes("unknown"));
+    assert.ok(result.invalid.includes("openFeatureFinder"));
+    assert.ok(result.invalid.includes("abortBattle"));
+    assert.equal(
+      GLOBAL_SHORTCUT.getParam("quickLoad", "slot"),
+      3,
+      "合法参数会转换后写入",
+    );
+
+    delete GLOBAL_SHORTCUT.shortcutSettings.quickSave;
+    assert.equal(
+      Object.hasOwn(GLOBAL_SHORTCUT.exportPortableBindings(), "quickSave"),
+      false,
+      "缺少设置项时不导出",
+    );
+    assert.deepEqual(
+      GLOBAL_SHORTCUT.applyPortableBindings({
+        quickSave: { shortcut: "alt z" },
+      }),
+      { applied: 0, skipped: 0, invalid: [] },
+    );
+  } finally {
+    GLOBAL_SHORTCUT.applyPortableBindings(original);
+    GLOBAL_SHORTCUT.initialize();
+    delete globalThis.DataManager;
+  }
+});
