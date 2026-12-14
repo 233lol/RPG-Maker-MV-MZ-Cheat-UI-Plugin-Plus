@@ -1829,13 +1829,15 @@ test("设置类面板 data / created / panelStateId 默认值", () => {
     VariableSettingPanel.computed.tableHeaders
       .call(variables)
       .map((header) => header.key),
-    ["name", "value", "watch", "favorite", "lock"],
+    ["name", "kind", "value", "watch", "favorite", "lock"],
   );
   assert.deepEqual(variables.jsonDialog, {
     show: false,
     id: 0,
     name: "",
+    mode: "fields",
     text: "",
+    draft: null,
     error: "",
   });
   assert.equal(

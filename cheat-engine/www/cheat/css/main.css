@@ -3292,3 +3292,39 @@ body > .v-overlay__content {
 .snapshot-group-card {
   cursor: pointer;
 }
+
+/* 变量对象 / 数组的逐字段编辑 */
+.variable-field-list {
+  max-height: 360px;
+  overflow: auto;
+  border: 1px solid var(--cheat-divider);
+  border-radius: var(--cheat-radius-sm);
+  padding: 4px 8px;
+}
+
+.variable-field-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 2px 0;
+  border-bottom: 1px solid var(--cheat-divider);
+}
+
+.variable-field-row:last-child {
+  border-bottom: none;
+}
+
+.variable-field-row__label {
+  flex: 1 1 auto;
+  min-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--cheat-text-secondary);
+}
+
+.variable-boolean-field {
+  flex: none;
+  max-width: 48px;
+}

@@ -74,6 +74,11 @@
           item.name
         }}</span>
       </template>
+      <template #item.kind="{ item }">
+        <span class="text-body-small text-medium-emphasis">{{
+          kindLabel(item.value)
+        }}</span>
+      </template>
       <template #item.value="{ item }">
         <div
           v-if="isComplexValue(item.value)"
@@ -95,6 +100,26 @@
             JSON
           </v-btn>
         </div>
+        <v-checkbox
+          v-else-if="isBooleanValue(item.value)"
+          class="variable-boolean-field"
+          density="compact"
+          hide-details
+          :model-value="item.value"
+          @update:model-value="onBooleanChange(item, $event)"
+        ></v-checkbox>
+        <v-text-field
+          v-else-if="isDateValue(item.value)"
+          class="inline-field"
+          style="width: 190px"
+          type="datetime-local"
+          hide-details
+          :model-value="toDateTimeLocal(item.value)"
+          @change="onDateChange(item, $event.target.value)"
+          @focus="$event.target.select()"
+          @keydown.stop
+        >
+        </v-text-field>
         <v-text-field
           v-else
           class="inline-field"
@@ -169,7 +194,56 @@
           </v-btn>
         </v-card-title>
         <v-card-text>
+          <v-btn-toggle
+            v-model="jsonDialog.mode"
+            density="compact"
+            mandatory
+            variant="tonal"
+            class="mb-2"
+          >
+            <v-btn size="small" value="fields">{{
+              t("variable.fields")
+            }}</v-btn>
+            <v-btn size="small" value="json">JSON</v-btn>
+          </v-btn-toggle>
+          <div v-if="jsonDialog.mode === 'fields'" class="variable-field-list">
+            <div
+              v-for="row in jsonTreeRows"
+              :key="row.path.join('.')"
+              class="variable-field-row"
+            >
+              <span
+                class="variable-field-row__label"
+                :title="row.path.join('.')"
+                >{{ row.label }}</span
+              >
+              <v-checkbox
+                v-if="row.kind === 'boolean'"
+                density="compact"
+                hide-details
+                :model-value="row.value"
+                @update:model-value="onTreeFieldChange(row, $event)"
+              ></v-checkbox>
+              <v-text-field
+                v-else
+                class="inline-field"
+                style="width: 220px"
+                hide-details
+                :model-value="row.value"
+                @change="onTreeFieldChange(row, $event.target.value)"
+                @focus="$event.target.select()"
+                @keydown.stop
+              ></v-text-field>
+            </div>
+            <div
+              v-if="jsonTreeRows.length === 0"
+              class="text-body-small text-medium-emphasis"
+            >
+              {{ t("variable.noFields") }}
+            </div>
+          </div>
           <v-textarea
+            v-else
             v-model="jsonDialog.text"
             auto-grow
             rows="12"
@@ -212,6 +286,7 @@ import { matchesLockFilter } from "../js/LockFilter.js";
 import { matchesKeyword } from "../js/SearchFilter.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
+import type { TranslationKey } from "../js/strings.js";
 import { watchListMixin } from "../js/WatchListMixin.js";
 
 export default defineComponent({
@@ -256,7 +331,9 @@ export default defineComponent({
         show: false,
         id: 0,
         name: "",
+        mode: "fields" as "fields" | "json",
         text: "",
+        draft: null as any,
         error: "",
       },
     };
@@ -286,6 +363,28 @@ export default defineComponent({
     initialVariableId(value: number) {
       this.focusInitialId(value);
     },
+
+    "jsonDialog.mode"(mode: "fields" | "json") {
+      if (!this.jsonDialog.show) {
+        return;
+      }
+
+      if (mode === "json") {
+        this.jsonDialog.text = this.serializeDraft(this.jsonDialog.draft);
+        this.jsonDialog.error = "";
+        return;
+      }
+
+      try {
+        this.jsonDialog.draft = JSON.parse(this.jsonDialog.text);
+        this.jsonDialog.error = "";
+      } catch (error: any) {
+        this.jsonDialog.error = t("variable.jsonError", {
+          message: String(error.message || error),
+        });
+        this.jsonDialog.mode = "json";
+      }
+    },
   },
 
   computed: {
@@ -298,6 +397,12 @@ export default defineComponent({
         {
           title: t("variable.name"),
           key: "name",
+        },
+        {
+          title: t("variable.kind"),
+          key: "kind",
+          sortable: false,
+          width: 92,
         },
         {
           title: t("variable.value"),
@@ -375,6 +480,24 @@ export default defineComponent({
           this.formatValueForSearch(item.value),
         );
       });
+    },
+
+    jsonTreeRows(): Array<{
+      path: string[];
+      label: string;
+      kind: string;
+      value: any;
+    }> {
+      const rows: Array<{
+        path: string[];
+        label: string;
+        kind: string;
+        value: any;
+      }> = [];
+
+      this.collectTreeRows(this.jsonDialog.draft, [], rows, 0, new WeakSet());
+
+      return rows.slice(0, 300);
     },
   },
 
@@ -470,6 +593,78 @@ export default defineComponent({
 
     /* ------------------------------ 面板操作 ------------------------------ */
 
+    valueKind(value: any): string {
+      if (value === null || value === undefined) {
+        return "empty";
+      }
+
+      if (this.isDateValue(value)) {
+        return "date";
+      }
+
+      if (Array.isArray(value)) {
+        return "array";
+      }
+
+      const type = typeof value;
+
+      if (
+        type === "number" ||
+        type === "string" ||
+        type === "boolean" ||
+        type === "function" ||
+        type === "object"
+      ) {
+        return type === "object" ? "object" : type;
+      }
+
+      return "object";
+    },
+
+    kindLabel(value: any): string {
+      return t(`objectKind.${this.valueKind(value)}` as TranslationKey);
+    },
+
+    isBooleanValue(value: any): boolean {
+      return typeof value === "boolean";
+    },
+
+    isDateValue(value: any): boolean {
+      return Object.prototype.toString.call(value) === "[object Date]";
+    },
+
+    toDateTimeLocal(value: any): string {
+      if (!this.isDateValue(value) || Number.isNaN(value.getTime())) {
+        return "";
+      }
+
+      const pad = (number: number) => String(number).padStart(2, "0");
+
+      return (
+        `${value.getFullYear()}-${pad(value.getMonth() + 1)}-${pad(value.getDate())}` +
+        `T${pad(value.getHours())}:${pad(value.getMinutes())}`
+      );
+    },
+
+    onBooleanChange(item: any, checked: any) {
+      this.writeValue(item.id, !!checked);
+      this.afterValueChange(item);
+    },
+
+    onDateChange(item: any, text: string) {
+      if (!requireVariablesReady(t("features.modifyVariable"))) return;
+
+      const parsed = new Date(String(text || ""));
+
+      if (Number.isNaN(parsed.getTime())) {
+        item.value = this.readValue(item.id);
+        return;
+      }
+
+      this.writeValue(item.id, parsed);
+      this.afterValueChange(item);
+    },
+
     onItemChange(item: any, newValue: any) {
       if (!requireVariablesReady(t("features.modifyVariable"))) return;
 
@@ -527,24 +722,142 @@ export default defineComponent({
       }
     },
 
+    cloneComplexValue(value: any) {
+      try {
+        return JSON.parse(JSON.stringify(value));
+      } catch (error: any) {
+        return value;
+      }
+    },
+
+    serializeDraft(value: any) {
+      try {
+        return JSON.stringify(value, null, 2);
+      } catch (error: any) {
+        return String(value);
+      }
+    },
+
+    collectTreeRows(
+      value: any,
+      path: string[],
+      rows: Array<{
+        path: string[];
+        label: string;
+        kind: string;
+        value: any;
+      }>,
+      depth: number,
+      seen: WeakSet<any>,
+    ) {
+      if (rows.length >= 300 || depth > 12) {
+        return;
+      }
+
+      if (value && typeof value === "object") {
+        if (seen.has(value)) {
+          return;
+        }
+
+        seen.add(value);
+
+        if (Array.isArray(value)) {
+          value.forEach((child, index) => {
+            this.collectTreeRows(
+              child,
+              [...path, String(index)],
+              rows,
+              depth + 1,
+              seen,
+            );
+          });
+          return;
+        }
+
+        if (this.isDateValue(value)) {
+          rows.push({
+            path,
+            label: path.join(".") || "Date",
+            kind: "string",
+            value: this.toDateTimeLocal(value),
+          });
+          return;
+        }
+
+        for (const key of Object.keys(value)) {
+          this.collectTreeRows(
+            value[key],
+            [...path, key],
+            rows,
+            depth + 1,
+            seen,
+          );
+        }
+        return;
+      }
+
+      const kind = this.valueKind(value);
+
+      rows.push({
+        path,
+        label: path.join(".") || t("variable.rootValue"),
+        kind,
+        value: value === null || value === undefined ? "" : value,
+      });
+    },
+
+    setAtPath(target: any, path: string[], value: any) {
+      let current = target;
+
+      for (let index = 0; index < path.length - 1; index++) {
+        const key = path[index] as string;
+        if (!current || typeof current !== "object") {
+          return;
+        }
+        current = current[key];
+      }
+
+      const last = path[path.length - 1] as string;
+      if (current && typeof current === "object" && last !== undefined) {
+        current[last] = value;
+      }
+    },
+
+    onTreeFieldChange(row: any, raw: any) {
+      let value = raw;
+
+      if (row.kind === "boolean") {
+        value = !!raw;
+      } else if (row.kind === "number") {
+        value = Number(raw);
+        if (!Number.isFinite(value)) {
+          return;
+        }
+      } else if (row.kind === "empty") {
+        value = String(raw).trim() === "" ? null : raw;
+      } else {
+        value = String(raw);
+      }
+
+      row.value = value;
+      this.setAtPath(this.jsonDialog.draft, row.path, value);
+      this.jsonDialog.text = this.serializeDraft(this.jsonDialog.draft);
+    },
+
     openJsonEditor(item: any) {
       if (!item) {
         return;
       }
 
-      let text;
-
-      try {
-        text = JSON.stringify(item.value, null, 2);
-      } catch (error: any) {
-        text = String(item.value);
-      }
+      const draft = this.cloneComplexValue(item.value);
 
       this.jsonDialog = {
         show: true,
         id: item.id,
         name: item.name,
-        text,
+        mode: "fields",
+        text: this.serializeDraft(draft),
+        draft,
         error: "",
       };
     },
@@ -552,6 +865,7 @@ export default defineComponent({
     closeJsonEditor() {
       this.jsonDialog.show = false;
       this.jsonDialog.error = "";
+      this.jsonDialog.draft = null;
     },
 
     saveJsonEditor() {
@@ -560,13 +874,17 @@ export default defineComponent({
       const dialog = this.jsonDialog;
       let parsed;
 
-      try {
-        parsed = JSON.parse(dialog.text);
-      } catch (error: any) {
-        dialog.error = t("variable.jsonError", {
-          message: String(error.message || error),
-        });
-        return;
+      if (dialog.mode === "fields") {
+        parsed = dialog.draft;
+      } else {
+        try {
+          parsed = JSON.parse(dialog.text);
+        } catch (error: any) {
+          dialog.error = t("variable.jsonError", {
+            message: String(error.message || error),
+          });
+          return;
+        }
       }
 
       this.writeValue(dialog.id, parsed);
