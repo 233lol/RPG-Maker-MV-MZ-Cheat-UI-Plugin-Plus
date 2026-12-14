@@ -20,6 +20,8 @@
 
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
+import { loadOptionalAssetBitmap } from "../js/assets/OptionalBitmap.js";
+import { getGameWindow } from "../js/message/MessageLogRuntime.js";
 import { t } from "../js/strings.js";
 
 const FACE_SIZE = 144;
@@ -158,16 +160,16 @@ export default defineComponent({
 
       const canvas = this.$refs.canvas;
 
-      if (!canvas || typeof ImageManager === "undefined" || !ImageManager) {
+      if (!canvas) {
         return;
       }
 
       const paint = (bitmap: any, source: any) => {
-        if (
-          (this as any)._request !== request ||
-          !bitmap ||
-          !bitmap.isReady()
-        ) {
+        if ((this as any)._request !== request || !bitmap) {
+          return false;
+        }
+
+        if (typeof bitmap.isReady === "function" && !bitmap.isReady()) {
           return false;
         }
 
@@ -218,39 +220,53 @@ export default defineComponent({
       };
 
       try {
-        if (this.faceName) {
-          const bitmap = ImageManager.loadFace(this.faceName);
-          const sourceFor = (target: any) =>
-            faceSourceRect(
-              this.faceIndex,
-              Number(target && target.width) || FACE_SIZE * FACE_COLUMNS,
-              Number(target && target.height) || FACE_SIZE * 2,
-            );
+        const game = getGameWindow();
 
-          if (paint(bitmap, sourceFor(bitmap))) {
-            this.ready = true;
-          } else if (bitmap && typeof bitmap.addLoadListener === "function") {
-            bitmap.addLoadListener(() => {
-              if (paint(bitmap, sourceFor(bitmap))) {
-                this.ready = true;
-              }
-            });
-          }
+        if (!game) {
           return;
         }
 
-        if (this.pictureName) {
-          const bitmap = ImageManager.loadPicture(this.pictureName);
+        if (this.faceName) {
+          const index = this.faceIndex;
 
-          if (paint(bitmap, null)) {
-            this.ready = true;
-          } else if (bitmap && typeof bitmap.addLoadListener === "function") {
-            bitmap.addLoadListener(() => {
-              if (paint(bitmap, null)) {
+          return loadOptionalAssetBitmap(game, {
+            type: "face",
+            name: this.faceName,
+            index,
+          })
+            .then((bitmap) => {
+              if (!bitmap || (this as any)._request !== request) {
+                return;
+              }
+
+              const source = faceSourceRect(
+                index,
+                Number(bitmap.width) || FACE_SIZE * FACE_COLUMNS,
+                Number(bitmap.height) || FACE_SIZE * 2,
+              );
+
+              if (paint(bitmap, source)) {
                 this.ready = true;
               }
+            })
+            .catch(() => {
+              this.ready = false;
             });
-          }
+        }
+
+        if (this.pictureName) {
+          return loadOptionalAssetBitmap(game, {
+            type: "picture",
+            name: this.pictureName,
+          })
+            .then((bitmap) => {
+              if (bitmap && paint(bitmap, null)) {
+                this.ready = true;
+              }
+            })
+            .catch(() => {
+              this.ready = false;
+            });
         }
       } catch (error: any) {
         this.ready = false;

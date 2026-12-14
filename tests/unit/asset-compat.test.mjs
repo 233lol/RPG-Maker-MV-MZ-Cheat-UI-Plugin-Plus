@@ -1,0 +1,226 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  compositeSource,
+  composeOptionalFace,
+} from "../../cheat-engine/www/cheat/js/assets/CompositeAssets.js";
+import { encryptedImageState } from "../../cheat-engine/www/cheat/js/assets/EncryptedImage.js";
+import {
+  clearOptionalAssetCache,
+  loadOptionalAssetBitmap,
+} from "../../cheat-engine/www/cheat/js/assets/OptionalBitmap.js";
+
+function makeCanvas() {
+  const calls = [];
+  const canvas = {
+    width: 0,
+    height: 0,
+    calls,
+    getContext(type) {
+      assert.equal(type, "2d");
+      return {
+        drawImage(...args) {
+          calls.push(args);
+        },
+      };
+    },
+  };
+
+  return canvas;
+}
+
+function makeKC(overrides = {}) {
+  return {
+    faceLayers: {},
+    tvCharLayers: {},
+    picLayers: {},
+    FACE_PREFIX: "faces/",
+    TOP_VIEW_PREFIX: "tv/",
+    PICTURE_PREFIX: "pictures/",
+    cache: new Map(),
+    ...overrides,
+  };
+}
+
+test("compositeSource：按素材类型读取 KCDev 图层与缓存", () => {
+  const bitmap = { canvas: {} };
+  const kc = makeKC({
+    faceLayers: { Hero: [{ filename: "faces/Hero", index: 0 }] },
+    tvCharLayers: { Hero: [{ filename: "tv/Hero", index: -1 }] },
+    picLayers: { Hero: [{ filename: "pictures/Hero", index: -1 }] },
+  });
+
+  kc.cache.set("faces/Hero", { bitmap });
+
+  const game = { KCDev: { CompositeBitmaps: kc } };
+
+  assert.deepEqual(compositeSource(game, { type: "face", name: "Hero" }), {
+    layers: [{ filename: "faces/Hero", index: 0 }],
+    bitmap,
+    type: "face",
+  });
+
+  assert.equal(
+    compositeSource(game, { type: "character", name: "Hero" }).type,
+    "character",
+  );
+  assert.equal(
+    compositeSource(game, { type: "picture", name: "Hero" }).type,
+    "picture",
+  );
+  assert.equal(compositeSource(game, { type: "face", name: "Missing" }), null);
+  assert.equal(compositeSource({}, { type: "face", name: "Hero" }), null);
+  assert.equal(compositeSource(game, { type: "enemy", name: "Hero" }), null);
+});
+
+test("composeOptionalFace：按脸图格绘制并支持整张底图", async () => {
+  const canvas = makeCanvas();
+  const game = {
+    ImageManager: { faceWidth: 144, faceHeight: 144 },
+    document: { createElement: () => canvas },
+  };
+
+  const faceBitmap = {
+    canvas: { width: 576, height: 288 },
+  };
+  const baseBitmap = {
+    canvas: { width: 800, height: 400 },
+  };
+
+  const result = await composeOptionalFace(
+    game,
+    {
+      layers: [
+        { filename: "Base", index: -1 },
+        { filename: "Face", index: 1 },
+      ],
+      bitmap: null,
+      type: "face",
+    },
+    async (name) => (name === "Base" ? baseBitmap : faceBitmap),
+  );
+
+  assert.equal(result.canvas, canvas);
+  assert.equal(result.width, 800);
+  assert.equal(result.height, 400);
+  assert.equal(result.isReady(), true);
+  // 800x400 的底图按 144px 格子铺满：6 列 x 3 行，加整张底图本身。
+  assert.equal(canvas.calls.length, 1 + 6 * 3);
+});
+
+test("composeOptionalFace：没有可绘制图层时返回 null", async () => {
+  const canvas = makeCanvas();
+  const game = {
+    ImageManager: {},
+    document: { createElement: () => canvas },
+  };
+
+  const result = await composeOptionalFace(
+    game,
+    { layers: [{ filename: "Missing", index: 0 }], bitmap: null, type: "face" },
+    async () => null,
+  );
+
+  assert.equal(result, null);
+  assert.equal(canvas.calls.length, 0);
+});
+
+test("encryptedImageState：识别 MV / MZ 加密开关", () => {
+  const mvGame = {
+    Decrypter: {
+      hasEncryptedImages: true,
+      checkImgIgnore: () => false,
+    },
+  };
+  assert.deepEqual(encryptedImageState(mvGame, "img/faces/Hero.png"), {
+    mv: true,
+    mz: false,
+  });
+
+  const ignored = {
+    Decrypter: {
+      hasEncryptedImages: true,
+      checkImgIgnore: () => true,
+    },
+  };
+  assert.equal(encryptedImageState(ignored, "img/faces/Hero.png"), null);
+
+  const mzGame = {
+    Utils: { hasEncryptedImages: () => true },
+  };
+  assert.deepEqual(encryptedImageState(mzGame, "img/faces/Hero.png"), {
+    mv: false,
+    mz: true,
+  });
+
+  assert.equal(encryptedImageState({}, "img/faces/Hero.png"), null);
+  assert.equal(encryptedImageState(null, "img/faces/Hero.png"), null);
+});
+
+test("loadOptionalAssetBitmap：缓存普通素材加载结果", async () => {
+  clearOptionalAssetCache();
+
+  const bitmap = {
+    isReady: () => true,
+    canvas: { width: 576, height: 288 },
+    width: 576,
+    height: 288,
+  };
+  let calls = 0;
+  const game = {
+    ImageManager: {
+      loadFace: () => {
+        calls += 1;
+        return bitmap;
+      },
+    },
+  };
+
+  const asset = { type: "face", name: "Actor1", index: 0 };
+
+  assert.equal(await loadOptionalAssetBitmap(game, asset), bitmap);
+  assert.equal(await loadOptionalAssetBitmap(game, asset), bitmap);
+  assert.equal(calls, 1);
+});
+
+test("loadOptionalAssetBitmap：合成素材缓存位图优先", async () => {
+  clearOptionalAssetCache();
+
+  const bitmap = { isReady: () => true, canvas: { width: 576, height: 288 } };
+  const kc = makeKC();
+  kc.faceLayers.Hero = [{ filename: "faces/Hero", index: 0 }];
+  kc.cache.set("faces/Hero", { bitmap });
+
+  const game = {
+    KCDev: { CompositeBitmaps: kc },
+    ImageManager: {
+      loadFace: () => {
+        throw new Error("ImageManager should not be used for virtual faces");
+      },
+    },
+  };
+
+  assert.equal(
+    await loadOptionalAssetBitmap(game, { type: "face", name: "Hero" }),
+    bitmap,
+  );
+});
+
+test("loadOptionalAssetBitmap：自引用合成脸不会无限递归", async () => {
+  clearOptionalAssetCache();
+
+  const kc = makeKC({
+    faceLayers: { Loop: [{ filename: "Loop", index: 0 }] },
+  });
+  const game = {
+    KCDev: { CompositeBitmaps: kc },
+    ImageManager: { faceWidth: 144, faceHeight: 144 },
+    document: { createElement: makeCanvas },
+  };
+
+  assert.equal(
+    await loadOptionalAssetBitmap(game, { type: "face", name: "Loop" }),
+    null,
+  );
+});

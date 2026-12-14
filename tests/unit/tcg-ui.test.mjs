@@ -17,6 +17,7 @@ import {
   getTcgCardState,
   openTcgCard,
 } from "../../cheat-engine/www/cheat/js/tcg/TcgCardController.js";
+import { clearOptionalAssetCache } from "../../cheat-engine/www/cheat/js/assets/OptionalBitmap.js";
 
 function createCanvas(width = 64, height = 64) {
   const calls = [];
@@ -55,7 +56,7 @@ function restoreGlobals(names) {
   };
 }
 
-test("containRect / GameAsset.draw：图标与战斗图绘制", () => {
+test("containRect / GameAsset.draw：图标与战斗图绘制", async () => {
   assert.deepEqual(containRect(100, 50, 50), {
     dx: 0,
     dy: 12.5,
@@ -69,13 +70,14 @@ test("containRect / GameAsset.draw：图标与战斗图绘制", () => {
     dh: 20,
   });
 
-  const restore = restoreGlobals(["ImageManager"]);
+  const restore = restoreGlobals(["ImageManager", "window"]);
   const { canvas, ctx } = createCanvas(64, 64);
   const bitmap = {
     isReady: () => true,
     canvas: { width: 512, height: 512 },
   };
 
+  globalThis.window = globalThis;
   globalThis.ImageManager = {
     loadSystem(name) {
       assert.equal(name, "IconSet");
@@ -84,6 +86,8 @@ test("containRect / GameAsset.draw：图标与战斗图绘制", () => {
   };
 
   try {
+    clearOptionalAssetCache();
+
     const panel = {
       kind: "item",
       recordId: 1,
@@ -92,7 +96,7 @@ test("containRect / GameAsset.draw：图标与战斗图绘制", () => {
       $refs: { image: canvas },
     };
 
-    GameAsset.methods.draw.call(panel);
+    await GameAsset.methods.draw.call(panel);
     assert.equal(panel.ready, true);
     assert.deepEqual(
       ctx.calls.filter(([name]) => name === "drawImage"),
@@ -109,7 +113,7 @@ test("containRect / GameAsset.draw：图标与战斗图绘制", () => {
         return { isReady: () => true, canvas: { width: 200, height: 100 } };
       },
     };
-    GameAsset.methods.draw.call(battler);
+    await GameAsset.methods.draw.call(battler);
     assert.equal(battler.ready, true);
     assert.deepEqual(
       ctx.calls.filter(([name]) => name === "drawImage").at(-1),
@@ -120,18 +124,15 @@ test("containRect / GameAsset.draw：图标与战斗图绘制", () => {
   }
 });
 
-test("GameAsset.draw：异步加载、缺失数据与异常降级", () => {
-  const restore = restoreGlobals(["ImageManager"]);
+test("GameAsset.draw：异步加载、缺失数据与异常降级", async () => {
+  const restore = restoreGlobals(["ImageManager", "window"]);
   const { canvas } = createCanvas(32, 32);
-  let listener = null;
   const bitmap = {
     isReady: () => false,
     canvas: { width: 32, height: 32 },
-    addLoadListener(callback) {
-      listener = callback;
-    },
   };
 
+  globalThis.window = globalThis;
   globalThis.ImageManager = {
     loadFace() {
       return bitmap;
@@ -139,18 +140,19 @@ test("GameAsset.draw：异步加载、缺失数据与异常降级", () => {
   };
 
   try {
+    clearOptionalAssetCache();
+
     const panel = {
       descriptor: { type: "face", name: "Actor1", index: 1 },
       ready: false,
       $refs: { image: canvas },
     };
 
-    GameAsset.methods.draw.call(panel);
+    const pending = GameAsset.methods.draw.call(panel);
     assert.equal(panel.ready, false);
-    assert.equal(typeof listener, "function");
 
     bitmap.isReady = () => true;
-    listener();
+    await pending;
     assert.equal(panel.ready, true);
 
     // 没有 canvas / descriptor / bitmap 时保持占位状态
@@ -164,12 +166,14 @@ test("GameAsset.draw：异步加载、缺失数据与异常降级", () => {
       ready: false,
       $refs: { image: null },
     });
+    clearOptionalAssetCache();
     globalThis.ImageManager = {};
     GameAsset.methods.draw.call({
       descriptor: { type: "icon", name: "IconSet", index: 0 },
       ready: false,
       $refs: { image: canvas },
     });
+    clearOptionalAssetCache();
     globalThis.ImageManager = {
       loadSystem() {
         throw new Error("boom");
@@ -767,9 +771,11 @@ test("TcgCardLayer：created 订阅与 beforeUnmount 清理", async () => {
   assert.equal(getTcgCardState(), null);
 });
 
-test("GameAsset.draw：bitmap 字段回退 / 空 source / 空 ctx / 空矩形", () => {
-  const restore = restoreGlobals(["ImageManager"]);
+test("GameAsset.draw：bitmap 字段回退 / 空 source / 空 ctx / 空矩形", async () => {
+  const restore = restoreGlobals(["ImageManager", "window"]);
   const calls = [];
+
+  globalThis.window = globalThis;
 
   try {
     const makeCanvas = (ctx = true) => ({
@@ -803,7 +809,8 @@ test("GameAsset.draw：bitmap 字段回退 / 空 source / 空 ctx / 空矩形", 
       null,
       makeCanvas(),
     );
-    GameAsset.methods.draw.call(fallback);
+    clearOptionalAssetCache();
+    await GameAsset.methods.draw.call(fallback);
     assert.equal(fallback.ready, true);
 
     globalThis.ImageManager = {
@@ -814,7 +821,8 @@ test("GameAsset.draw：bitmap 字段回退 / 空 source / 空 ctx / 空矩形", 
       null,
       makeCanvas(),
     );
-    GameAsset.methods.draw.call(noSource);
+    clearOptionalAssetCache();
+    await GameAsset.methods.draw.call(noSource);
     assert.equal(noSource.ready, false);
 
     globalThis.ImageManager = {
@@ -828,7 +836,8 @@ test("GameAsset.draw：bitmap 字段回退 / 空 source / 空 ctx / 空矩形", 
       null,
       makeCanvas(false),
     );
-    GameAsset.methods.draw.call(noCtx);
+    clearOptionalAssetCache();
+    await GameAsset.methods.draw.call(noCtx);
     assert.equal(noCtx.ready, false);
 
     const emptyRect = panel(
@@ -842,7 +851,8 @@ test("GameAsset.draw：bitmap 字段回退 / 空 source / 空 ctx / 空矩形", 
         canvas: { width: 0, height: 0 },
       }),
     };
-    GameAsset.methods.draw.call(emptyRect);
+    clearOptionalAssetCache();
+    await GameAsset.methods.draw.call(emptyRect);
     assert.equal(emptyRect.ready, true);
 
     const throwing = panel({ type: "icon", name: "IconSet", index: 2 }, null, {
@@ -861,7 +871,8 @@ test("GameAsset.draw：bitmap 字段回退 / 空 source / 空 ctx / 空矩形", 
         canvas: { width: 512, height: 512 },
       }),
     };
-    GameAsset.methods.draw.call(throwing);
+    clearOptionalAssetCache();
+    await GameAsset.methods.draw.call(throwing);
     assert.equal(throwing.ready, false);
   } finally {
     restore();

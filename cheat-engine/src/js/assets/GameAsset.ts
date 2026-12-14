@@ -8,7 +8,8 @@ export type GameAssetType =
   | "face"
   | "character"
   | "battler"
-  | "enemy";
+  | "enemy"
+  | "picture";
 
 export type GameAssetDescriptor = {
   type: GameAssetType;
@@ -277,6 +278,12 @@ export function loadGameAssetBitmap(
 
       return typeof manager.loadEnemy === "function"
         ? manager.loadEnemy(descriptor.name, descriptor.hue || 0)
+        : null;
+    }
+
+    if (descriptor.type === "picture") {
+      return typeof manager.loadPicture === "function"
+        ? manager.loadPicture(descriptor.name)
         : null;
     }
   } catch (error: any) {

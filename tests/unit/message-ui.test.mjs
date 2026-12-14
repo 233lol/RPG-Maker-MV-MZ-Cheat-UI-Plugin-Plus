@@ -19,6 +19,7 @@ import MessagePortrait, {
   faceSourceRect,
 } from "../../cheat-engine/www/cheat/components/MessagePortrait.js";
 import MessageTextContent from "../../cheat-engine/www/cheat/components/MessageTextContent.js";
+import { clearOptionalAssetCache } from "../../cheat-engine/www/cheat/js/assets/OptionalBitmap.js";
 import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
 function createCanvas(width = 22, height = 22) {
@@ -312,17 +313,21 @@ test("MessageIcon.draw：画布上下文缺失或绘制抛错时不崩溃", () =
   }
 });
 
-test("MessagePortrait.draw：头像按脸部矩形绘制并标记 ready", () => {
+test("MessagePortrait.draw：头像按脸部矩形绘制并标记 ready", async () => {
   const originalImageManager = globalThis.ImageManager;
+  const originalWindow = globalThis.window;
   const image = { tag: "face" };
   const { canvas, ctx } = createCanvas(56, 56);
 
+  globalThis.window = globalThis;
   globalThis.ImageManager = {
     loadFace(name) {
       assert.equal(name, "Actor1");
       return { isReady: () => true, canvas: image };
     },
   };
+
+  clearOptionalAssetCache();
 
   try {
     const panel = {
@@ -335,7 +340,7 @@ test("MessagePortrait.draw：头像按脸部矩形绘制并标记 ready", () => 
       $refs: { canvas },
     };
 
-    MessagePortrait.methods.draw.call(panel);
+    await MessagePortrait.methods.draw.call(panel);
 
     assert.equal(panel.ready, true);
     assert.deepEqual(drawCalls(ctx), [
@@ -346,14 +351,17 @@ test("MessagePortrait.draw：头像按脸部矩形绘制并标记 ready", () => 
     assert.equal(panel._request, null);
   } finally {
     globalThis.ImageManager = originalImageManager;
+    globalThis.window = originalWindow;
   }
 });
 
-test("MessagePortrait.draw：自定义 4x2 合成脸图按实际格子绘制", () => {
+test("MessagePortrait.draw：自定义 4x2 合成脸图按实际格子绘制", async () => {
   const originalImageManager = globalThis.ImageManager;
+  const originalWindow = globalThis.window;
   const image = { tag: "composite" };
   const { canvas, ctx } = createCanvas(56, 56);
 
+  globalThis.window = globalThis;
   globalThis.ImageManager = {
     loadFace() {
       return {
@@ -365,6 +373,8 @@ test("MessagePortrait.draw：自定义 4x2 合成脸图按实际格子绘制", (
     },
   };
 
+  clearOptionalAssetCache();
+
   try {
     const panel = {
       faceName: "Composite",
@@ -375,7 +385,7 @@ test("MessagePortrait.draw：自定义 4x2 合成脸图按实际格子绘制", (
       $refs: { canvas },
     };
 
-    MessagePortrait.methods.draw.call(panel);
+    await MessagePortrait.methods.draw.call(panel);
 
     assert.equal(panel.ready, true);
     assert.deepEqual(drawCalls(ctx), [
@@ -383,14 +393,17 @@ test("MessagePortrait.draw：自定义 4x2 合成脸图按实际格子绘制", (
     ]);
   } finally {
     globalThis.ImageManager = originalImageManager;
+    globalThis.window = originalWindow;
   }
 });
 
-test("MessagePortrait.draw：立绘按原始比例居中缩放", () => {
+test("MessagePortrait.draw：立绘按原始比例居中缩放", async () => {
   const originalImageManager = globalThis.ImageManager;
+  const originalWindow = globalThis.window;
   const image = { tag: "picture" };
   const { canvas, ctx } = createCanvas(56, 56);
 
+  globalThis.window = globalThis;
   globalThis.ImageManager = {
     loadPicture(name) {
       assert.equal(name, "Portrait");
@@ -403,6 +416,8 @@ test("MessagePortrait.draw：立绘按原始比例居中缩放", () => {
     },
   };
 
+  clearOptionalAssetCache();
+
   try {
     const panel = {
       faceName: "",
@@ -413,7 +428,7 @@ test("MessagePortrait.draw：立绘按原始比例居中缩放", () => {
       $refs: { canvas },
     };
 
-    MessagePortrait.methods.draw.call(panel);
+    await MessagePortrait.methods.draw.call(panel);
 
     assert.equal(panel.ready, true);
     assert.deepEqual(drawCalls(ctx), [
@@ -421,30 +436,31 @@ test("MessagePortrait.draw：立绘按原始比例居中缩放", () => {
     ]);
   } finally {
     globalThis.ImageManager = originalImageManager;
+    globalThis.window = originalWindow;
   }
 });
 
-test("MessagePortrait.draw：异步加载、缺少画布与异常都安全降级", () => {
+test("MessagePortrait.draw：异步加载、缺少画布与异常都安全降级", async () => {
   const originalImageManager = globalThis.ImageManager;
+  const originalWindow = globalThis.window;
   const image = { tag: "face" };
   const { canvas } = createCanvas(56, 56);
-  const listeners = [];
   let ready = false;
 
+  globalThis.window = globalThis;
   globalThis.ImageManager = {
     loadFace() {
       return {
         isReady: () => ready,
         canvas: image,
-        addLoadListener(callback) {
-          listeners.push(callback);
-        },
       };
     },
     loadPicture() {
       throw new Error("load failed");
     },
   };
+
+  clearOptionalAssetCache();
 
   try {
     const panel = {
@@ -460,12 +476,11 @@ test("MessagePortrait.draw：异步加载、缺少画布与异常都安全降级
     assert.equal(panel.ready, false);
 
     panel.$refs = { canvas };
-    MessagePortrait.methods.draw.call(panel);
+    const pending = MessagePortrait.methods.draw.call(panel);
     assert.equal(panel.ready, false);
-    assert.equal(listeners.length, 1);
 
     ready = true;
-    listeners[0]();
+    await pending;
     assert.equal(panel.ready, true);
 
     const picturePanel = {
@@ -475,7 +490,7 @@ test("MessagePortrait.draw：异步加载、缺少画布与异常都安全降级
       ready: true,
     };
 
-    assert.doesNotThrow(() => MessagePortrait.methods.draw.call(picturePanel));
+    await MessagePortrait.methods.draw.call(picturePanel);
     assert.equal(picturePanel.ready, false);
 
     // 既没有脸图也没有立绘时不加载图片，保持占位状态。
@@ -488,13 +503,14 @@ test("MessagePortrait.draw：异步加载、缺少画布与异常都安全降级
     assert.doesNotThrow(() => MessagePortrait.methods.draw.call(emptyPanel));
     assert.equal(emptyPanel.ready, false);
 
-    MessagePortrait.methods.draw.call({
+    await MessagePortrait.methods.draw.call({
       ...panel,
-      faceName: "Actor1",
+      faceName: "Actor2",
       $refs: { canvas: { width: 56, height: 56, getContext: () => null } },
     });
   } finally {
     globalThis.ImageManager = originalImageManager;
+    globalThis.window = originalWindow;
   }
 });
 

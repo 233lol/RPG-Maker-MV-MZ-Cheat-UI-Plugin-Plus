@@ -21,11 +21,8 @@
 
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
-import {
-  assetSourceRect,
-  describeGameAsset,
-  loadGameAssetBitmap,
-} from "../js/assets/GameAsset.js";
+import { assetSourceRect, describeGameAsset } from "../js/assets/GameAsset.js";
+import { loadOptionalAssetBitmap } from "../js/assets/OptionalBitmap.js";
 import { getGameWindow } from "../js/message/MessageLogRuntime.js";
 
 export function containRect(
@@ -207,25 +204,20 @@ export default defineComponent({
         }
       };
 
-      let bitmap: any = null;
-
       try {
         const game = getGameWindow();
-        const manager =
-          (game && (game as any).ImageManager) ||
-          (globalThis as any).ImageManager;
 
-        bitmap = loadGameAssetBitmap(manager, descriptor);
+        return loadOptionalAssetBitmap(game, descriptor)
+          .then((loaded) => {
+            if (loaded && (this as any)._request === request) {
+              paint(loaded);
+            }
+          })
+          .catch(() => {
+            // 可选素材失败时保留占位图标。
+          });
       } catch (error: any) {
-        bitmap = null;
-      }
-
-      if (!bitmap) {
-        return;
-      }
-
-      if (!paint(bitmap) && typeof bitmap.addLoadListener === "function") {
-        bitmap.addLoadListener(() => paint(bitmap));
+        this.ready = false;
       }
     },
   },
