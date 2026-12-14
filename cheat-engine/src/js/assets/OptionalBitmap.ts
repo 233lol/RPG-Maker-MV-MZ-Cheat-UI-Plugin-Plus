@@ -152,14 +152,41 @@ async function resolveNormalAsset(
   game: any,
   asset: GameAssetDescriptor,
 ): Promise<any> {
-  // 可选素材缺失时不要让 ImageManager 真去请求文件：NW.js 会把 404 打进
-  // 控制台，角色面板一次点击就刷一屏；游戏本身可能从不绘制这些头像
-  // （未使用角色、KC 合成头像的代理文件等）。能读文件系统时先确认存在，
-  // 读不到（浏览器预览 / 非 NW.js）时保持原来的加载路径。
-  if (hasAssetFile(game, asset) === false) {
+  // 游戏本身可能从不绘制这些可选素材（未使用角色、合成头像的代理文件等），
+  // 但 RPG Maker 的 Bitmap 加载失败会调用 Graphics.printError，直接切到
+  // 游戏的「Loading Error / Retry」画面。因此：
+  //   1. 能读文件系统（NW.js）时先确认文件存在，缺失直接回退占位；
+  //   2. 无法探测（浏览器 / 本地服务器）时不走 ImageManager，改用独立加载器，
+  //      失败只返回 null，不触发引擎的全局错误界面。
+  const exists = hasAssetFile(game, asset);
+
+  if (exists === false) {
     return null;
   }
 
+  if (exists === null) {
+    const url = assetImageUrl(game, asset);
+
+    // 只有拿到绝对地址（file: / http:）时才用独立加载器。相对地址（浏览器
+    // 预览的 mock ImageManager、非标准环境）保持原来的 ImageManager 路径。
+    if (url && /^(file|https?):/i.test(url)) {
+      const direct = await loadPlainBitmap(game, url, asset);
+
+      if (direct) {
+        return direct;
+      }
+
+      return loadEncryptedFallback(game, asset);
+    }
+  }
+
+  return loadFromImageManager(game, asset);
+}
+
+async function loadFromImageManager(
+  game: any,
+  asset: GameAssetDescriptor,
+): Promise<any> {
   const manager =
     (game && game.ImageManager) || (globalThis as any).ImageManager;
   const bitmap = loadGameAssetBitmap(manager, asset);
@@ -175,6 +202,118 @@ async function resolveNormalAsset(
   }
 
   return loadEncryptedFallback(game, asset);
+}
+
+/**
+ * 不经过 ImageManager 的普通图片加载（浏览器 / 本地服务器环境）。
+ *
+ * 返回与 Bitmap 兼容的画布对象；失败时只 resolve(null)，不会触发游戏的
+ * 加载错误画面，也不会污染 ImageManager 的缓存。
+ */
+function loadPlainBitmap(
+  game: any,
+  url: string,
+  asset: GameAssetDescriptor,
+): Promise<any> {
+  return new Promise((resolve) => {
+    try {
+      const ImageCtor =
+        (game && game.Image) ||
+        (typeof Image !== "undefined" ? (Image as any) : null);
+      const doc =
+        (game && game.document) ||
+        (typeof document !== "undefined" ? document : null);
+
+      if (!ImageCtor) {
+        resolve(null);
+        return;
+      }
+
+      const image = new ImageCtor();
+      let settled = false;
+
+      const finish = (value: any) => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+        image.onload = null;
+        image.onerror = null;
+        resolve(value);
+      };
+
+      image.onload = () => {
+        try {
+          const width = Number(image.naturalWidth || image.width) || 0;
+          const height = Number(image.naturalHeight || image.height) || 0;
+
+          if (width <= 0 || height <= 0) {
+            finish(null);
+            return;
+          }
+
+          const bitmap = createBitmap(game, doc, image, width, height, asset);
+
+          finish(bitmap);
+        } catch (error: any) {
+          finish(null);
+        }
+      };
+      image.onerror = () => finish(null);
+      image.src = url;
+    } catch (error: any) {
+      resolve(null);
+    }
+  });
+}
+
+/**
+ * 优先用游戏的 Bitmap（保留 rotateHue 等引擎行为），没有时退回普通画布对象。
+ */
+function createBitmap(
+  game: any,
+  doc: any,
+  image: any,
+  width: number,
+  height: number,
+  asset: GameAssetDescriptor,
+): any {
+  try {
+    if (game && typeof game.Bitmap === "function") {
+      const bitmap = new game.Bitmap(width, height);
+      const ctx = bitmap.context || bitmap._context;
+
+      if (ctx) {
+        ctx.drawImage(image, 0, 0);
+
+        if (asset.hue && typeof bitmap.rotateHue === "function") {
+          bitmap.rotateHue(asset.hue);
+        }
+
+        return bitmap;
+      }
+    }
+  } catch (error: any) {
+    // 退回普通画布对象。
+  }
+
+  if (!doc) {
+    return null;
+  }
+
+  const canvas = doc.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext("2d");
+
+  if (!ctx) {
+    return null;
+  }
+
+  ctx.drawImage(image, 0, 0);
+
+  return { canvas, width, height, isReady: () => true };
 }
 
 async function loadEncryptedFallback(

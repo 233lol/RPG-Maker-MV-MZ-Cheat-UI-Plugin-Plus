@@ -301,19 +301,131 @@ test("loadOptionalAssetBitmap：缺失的头像文件不发请求", async () => 
   }
 });
 
-test("loadOptionalAssetBitmap：目录不可读时保持原有加载路径", async () => {
+test("loadOptionalAssetBitmap：目录不可读时不触发引擎的加载错误", async () => {
   clearOptionalAssetCache();
 
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-asset-"));
 
   try {
-    const { game, bitmap, calls } = makeDiskGame(dir);
+    const { game, calls } = makeDiskGame(dir);
 
+    // 目录读不到 → 无法判断，但游戏是 file: 环境，改用独立加载器；
+    // 这个假 game 没有 Image / document，所以最终回退占位图标。
     assert.equal(
       await loadOptionalAssetBitmap(game, { type: "face", name: "Ghost" }),
-      bitmap,
+      null,
     );
-    assert.equal(calls(), 1);
+    assert.equal(calls(), 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("loadOptionalAssetBitmap：直接加载时使用游戏 Bitmap 并保留 Hue", async () => {
+  clearOptionalAssetCache();
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-asset-"));
+
+  try {
+    const { game, calls } = makeDiskGame(dir);
+    let rotated = null;
+
+    class FakeImage {
+      set src(value) {
+        this.naturalWidth = 96;
+        this.naturalHeight = 48;
+        queueMicrotask(() => this.onload && this.onload());
+      }
+    }
+
+    class FakeBitmap {
+      constructor(width, height) {
+        this.width = width;
+        this.height = height;
+        this._context = { drawImage() {} };
+      }
+
+      isReady() {
+        return true;
+      }
+
+      rotateHue(hue) {
+        rotated = hue;
+      }
+    }
+
+    game.Image = FakeImage;
+    game.Bitmap = FakeBitmap;
+    game.document = { createElement: () => ({ getContext: () => null }) };
+
+    const bitmap = await loadOptionalAssetBitmap(game, {
+      type: "enemy",
+      name: "Boss",
+      hue: 180,
+    });
+
+    assert.equal(bitmap instanceof FakeBitmap, true);
+    assert.equal(rotated, 180);
+    assert.equal(calls(), 0);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("loadOptionalAssetBitmap：无法探测文件时用独立加载器", async () => {
+  clearOptionalAssetCache();
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-asset-"));
+
+  try {
+    const { game, calls } = makeDiskGame(dir);
+    const drawCalls = [];
+    const canvas = {
+      width: 0,
+      height: 0,
+      getContext: () => ({
+        drawImage: (...args) => drawCalls.push(args),
+      }),
+    };
+
+    class FakeImage {
+      set src(value) {
+        this.naturalWidth = 96;
+        this.naturalHeight = 48;
+        queueMicrotask(() => this.onload && this.onload());
+      }
+    }
+
+    game.Image = FakeImage;
+    game.document = { createElement: () => canvas };
+
+    const bitmap = await loadOptionalAssetBitmap(game, {
+      type: "face",
+      name: "Ghost",
+    });
+
+    assert.equal(calls(), 0);
+    assert.equal(bitmap.canvas, canvas);
+    assert.equal(bitmap.width, 96);
+    assert.equal(bitmap.height, 48);
+    assert.equal(bitmap.isReady(), true);
+    assert.equal(drawCalls.length, 1);
+
+    // 加载失败时同样不回到 ImageManager。
+    clearOptionalAssetCache();
+    class FailingImage {
+      set src(value) {
+        queueMicrotask(() => this.onerror && this.onerror());
+      }
+    }
+
+    game.Image = FailingImage;
+
+    assert.equal(
+      await loadOptionalAssetBitmap(game, { type: "face", name: "Ghost2" }),
+      null,
+    );
+    assert.equal(calls(), 0);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
