@@ -7,6 +7,8 @@ import { ShortcutMap } from "./ShortcutHelper.js";
 import { t } from "./strings.js";
 import type { TranslationKey } from "./strings.js";
 import { defaultShortcutSettings, shortcutConfig } from "./shortcut-config.js";
+import { getShortcutCategory } from "./shortcut-config.js";
+import type { ShortcutCategory } from "./shortcut-config.js";
 import {
   notifySettingsChanged,
   subscribeSettingsChanged,
@@ -33,6 +35,7 @@ class ShortcutConfig {
   declare id: string;
   declare nameKey: TranslationKey | "";
   declare descKey: TranslationKey | "";
+  declare category: ShortcutCategory;
   declare necessary: boolean;
   declare combiningKeyAlone: boolean;
   declare param: any;
@@ -44,6 +47,7 @@ class ShortcutConfig {
     this.id = id;
     this.nameKey = config.nameKey || "";
     this.descKey = config.descKey || "";
+    this.category = getShortcutCategory(id);
 
     const fields = [
       "necessary",

@@ -437,6 +437,93 @@ export type ShortcutConfigDefinition = {
   leaveAction?: (param?: any) => void;
 };
 
+export type ShortcutCategory =
+  "window" | "save" | "movement" | "speed" | "battle" | "hp";
+
+export const SHORTCUT_CATEGORY_ORDER: ShortcutCategory[] = [
+  "window",
+  "save",
+  "movement",
+  "speed",
+  "battle",
+  "hp",
+];
+
+export const SHORTCUT_CATEGORY_BY_ID: Record<string, ShortcutCategory> = {
+  toggleCheatModal: "window",
+  openFeatureFinder: "window",
+  toggleCheatModalToSaveLocationComponent: "window",
+  toggleCheatModalToSaveBackupComponent: "window",
+  openMessageLog: "window",
+  toggleMinimap: "window",
+  closeCheatWindow: "window",
+  focusPanelSearch: "window",
+  openDevTool: "window",
+  toggleBattlePanel: "window",
+  toggleItemsPanel: "window",
+  toggleStatsPanel: "window",
+  toggleSwitchesPanel: "window",
+  toggleVariablesPanel: "window",
+  toggleTeleportPanel: "window",
+
+  quickSave: "save",
+  quickLoad: "save",
+  openSaveScene: "save",
+  openLoadScene: "save",
+  gotoTitle: "save",
+  takeSnapshot: "save",
+
+  saveCurrentLocation: "movement",
+  teleportToSavedLocation: "movement",
+  toggleNoClip: "movement",
+  toggleMouseTeleport: "movement",
+
+  toggleGameSpeed: "speed",
+  toggleMoveSpeed: "speed",
+  keepMessageSkip: "speed",
+  skipMessage: "speed",
+  setSpeed: "speed",
+
+  forceVictory: "battle",
+  forceDefeat: "battle",
+  forceEscape: "battle",
+  abortBattle: "battle",
+  toggleRandomEncounter: "battle",
+  triggerEncounter: "battle",
+
+  clearPartyStates: "hp",
+  togglePartyGodMode: "hp",
+  enemyWound: "hp",
+  enemyRecovery: "hp",
+  partyWound: "hp",
+  partyRecovery: "hp",
+};
+
+export function getShortcutCategory(id: unknown): ShortcutCategory {
+  const key = String(id || "");
+
+  return SHORTCUT_CATEGORY_BY_ID[key] || "window";
+}
+
+export function getShortcutCategoryLabelKey(category: unknown): TranslationKey {
+  const key = String(category || "");
+
+  switch (key) {
+    case "save":
+      return "shortcut.categorySave";
+    case "movement":
+      return "shortcut.categoryMovement";
+    case "speed":
+      return "shortcut.categorySpeed";
+    case "battle":
+      return "shortcut.categoryBattle";
+    case "hp":
+      return "shortcut.categoryHp";
+    default:
+      return "shortcut.categoryWindow";
+  }
+}
+
 export const shortcutConfig = {
   toggleCheatModal: {
     nameKey: "shortcutAction.toggleCheatModal",

@@ -57,10 +57,40 @@
       :headers="filteredHeaders"
       v-model:expanded="tableExpanded"
       :items="filteredShortcuts"
+      :group-by="[{ key: 'category' }]"
       v-model:page="pagination.page"
       :items-per-page="resolvedItemsPerPage"
       :items-per-page-options="itemsPerPageOptions"
     >
+      <template #group-header="{ item, toggleGroup, isGroupOpen }">
+        <tr class="shortcut-group-row">
+          <td :colspan="filteredHeaders.length">
+            <v-btn
+              icon
+              size="x-small"
+              variant="text"
+              :title="
+                isGroupOpen(item)
+                  ? t('shortcut.collapseCategory')
+                  : t('shortcut.expandCategory')
+              "
+              :aria-label="
+                isGroupOpen(item)
+                  ? t('shortcut.collapseCategory')
+                  : t('shortcut.expandCategory')
+              "
+              @click="toggleGroup(item)"
+            >
+              <v-icon size="small">{{
+                isGroupOpen(item) ? "mdi-chevron-up" : "mdi-chevron-down"
+              }}</v-icon>
+            </v-btn>
+            <span class="font-weight-medium">{{
+              categoryLabel(item.value)
+            }}</span>
+          </td>
+        </tr>
+      </template>
       <template #item.shortcut="{ item }">
         <div class="shortcut-key-cell">
           <key-input-field
@@ -151,6 +181,10 @@ import { GLOBAL_SHORTCUT } from "../js/GlobalShortcut.js";
 import { Key } from "../js/KeyCodes.js";
 import { Alert } from "../js/AlertHelper.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
+import {
+  SHORTCUT_CATEGORY_ORDER,
+  getShortcutCategoryLabelKey,
+} from "../js/shortcut-config.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
 import { subscribeSettingsChanged } from "../js/CrossWindowState.js";
 import { subscribeLocaleChange, t } from "../js/strings.js";
@@ -258,17 +292,31 @@ export default defineComponent({
     },
 
     filteredShortcuts(): any[] {
-      const items = this.shortcuts.filter(
-        (item) =>
+      const items: any[] = this.shortcuts.filter(
+        (item: any) =>
           this.shortcutSearch.isEmpty() ||
           item.shortcut.contains(this.shortcutSearch),
       );
 
-      return filterByKeyword(items, this.search, (item) => [
+      const filtered = filterByKeyword(items, this.search, (item: any) => [
         item.name,
         item.desc,
         item.shortcut.asDisplayString(),
       ]);
+      const order = new Map(
+        SHORTCUT_CATEGORY_ORDER.map((category, index) => [category, index]),
+      );
+
+      return filtered.slice().sort((left: any, right: any) => {
+        const leftOrder = order.has(left.category)
+          ? order.get(left.category)
+          : SHORTCUT_CATEGORY_ORDER.length;
+        const rightOrder = order.has(right.category)
+          ? order.get(right.category)
+          : SHORTCUT_CATEGORY_ORDER.length;
+
+        return Number(leftOrder) - Number(rightOrder);
+      });
     },
 
     totalCount() {
@@ -278,6 +326,10 @@ export default defineComponent({
 
   methods: {
     t,
+
+    categoryLabel(category: unknown): string {
+      return t(getShortcutCategoryLabelKey(category));
+    },
 
     restoreToDefault() {
       GLOBAL_SHORTCUT.restoreDefaultSettings();
@@ -345,6 +397,7 @@ export default defineComponent({
         id: config.id,
         name: config.name,
         desc: config.desc,
+        category: config.category,
         necessary: config.necessary,
         combiningKeyAlone: config.combiningKeyAlone,
         paramDesc: config.param,
