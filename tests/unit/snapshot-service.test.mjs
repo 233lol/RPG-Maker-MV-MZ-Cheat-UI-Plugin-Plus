@@ -5,6 +5,7 @@ import {
   buildSnapshot,
   compareSnapshots,
   deleteSnapshot,
+  didSnapshotReadFail,
   isSnapshotAvailable,
   readSnapshots,
   saveSnapshot,
@@ -593,6 +594,23 @@ test("快照名称与说明可修改，内容与时间保持不变", () => {
   assert.deepEqual(updated[0].enemies, snapshot.enemies);
 
   assert.equal(updateSnapshotSummary("missing", { name: "Nope" }).length, 1);
+});
+
+test("读取快照失败时返回空列表并标记失败状态", () => {
+  const original = globalThis.localStorage.getItem;
+
+  globalThis.localStorage.getItem = () => {
+    throw new Error("broken storage");
+  };
+
+  assert.deepEqual(readSnapshots(), []);
+  assert.equal(didSnapshotReadFail(), true);
+
+  globalThis.localStorage.getItem = original;
+  writeSnapshots([]);
+
+  assert.deepEqual(readSnapshots(), []);
+  assert.equal(didSnapshotReadFail(), false);
 });
 
 test("快照存储：保存 / 读取 / 删除，最多保留 30 份", () => {

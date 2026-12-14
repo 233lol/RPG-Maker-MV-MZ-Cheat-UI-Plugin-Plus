@@ -1857,6 +1857,8 @@ export default {
     take: "Take snapshot",
     taken: 'Took snapshot "{name}". Open Compare to see what changed.',
     unavailable: "The game is not ready; snapshots are unavailable.",
+    loadFailed:
+      "Could not read the snapshots. Use the reload button to try again.",
     empty: "No snapshots yet. Take one to compare later.",
     defaultName: "Snapshot",
     namePrompt: "Name this snapshot",

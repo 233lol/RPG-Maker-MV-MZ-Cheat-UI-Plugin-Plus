@@ -211,6 +211,7 @@ const LEGACY_VERSION = 1;
 const VERSION = 2;
 
 let storage: KeyValueStorage | null = null;
+let readFailed = false;
 
 function getStorage(): KeyValueStorage {
   if (!storage) {
@@ -1407,7 +1408,13 @@ function normalizeSnapshot(raw: unknown): Snapshot | null {
   return snapshot;
 }
 
+export function didSnapshotReadFail(): boolean {
+  return readFailed;
+}
+
 export function readSnapshots(): Snapshot[] {
+  readFailed = false;
+
   try {
     const raw = getStorage().getItem(STORAGE_KEY);
 
@@ -1418,6 +1425,7 @@ export function readSnapshots(): Snapshot[] {
     const parsed = JSON.parse(raw);
 
     if (!Array.isArray(parsed)) {
+      readFailed = true;
       return [];
     }
 
@@ -1426,6 +1434,7 @@ export function readSnapshots(): Snapshot[] {
       .filter((snapshot): snapshot is Snapshot => !!snapshot)
       .sort((a, b) => b.createdAt - a.createdAt);
   } catch (error: any) {
+    readFailed = true;
     console.warn("[cheat plugin] 读取快照失败", error);
     return [];
   }

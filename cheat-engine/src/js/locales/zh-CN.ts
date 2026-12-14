@@ -1821,6 +1821,7 @@ export default {
     take: "创建快照",
     taken: "已创建快照「{name}」，可在对比中查看变化。",
     unavailable: "游戏尚未就绪，暂时无法使用快照。",
+    loadFailed: "无法读取快照，请点击刷新重试。",
     empty: "还没有快照。创建一份后就能在之后对比。",
     defaultName: "快照",
     namePrompt: "为快照命名",

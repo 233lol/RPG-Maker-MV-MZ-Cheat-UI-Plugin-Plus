@@ -26,6 +26,16 @@
       {{ t("snapshot.unavailable") }}
     </v-alert>
 
+    <v-alert
+      v-if="readFailed"
+      type="warning"
+      variant="tonal"
+      density="compact"
+      class="mb-2"
+    >
+      {{ t("snapshot.loadFailed") }}
+    </v-alert>
+
     <template>
       <div class="cheat-toolbar">
         <v-select
@@ -267,6 +277,7 @@ import {
   buildSnapshot,
   compareSnapshots,
   deleteSnapshot,
+  didSnapshotReadFail,
   formatSnapshotTime,
   isSnapshotAvailable,
   readSnapshots,
@@ -316,6 +327,7 @@ export default defineComponent({
   data() {
     return {
       available: false,
+      readFailed: false,
       snapshots: [] as Snapshot[],
       baseId: "",
       targetId: "current",
@@ -424,6 +436,7 @@ export default defineComponent({
     refresh() {
       this.available = isSnapshotAvailable();
       this.snapshots = readSnapshots();
+      this.readFailed = didSnapshotReadFail();
 
       if (!this.snapshots.some((item) => item.id === this.baseId)) {
         this.baseId = this.snapshots[0]?.id || "";
@@ -478,6 +491,7 @@ export default defineComponent({
         name: this.editName,
         description: this.editDescription,
       });
+      this.readFailed = false;
       this.renameOpen = false;
     },
 
@@ -528,6 +542,7 @@ export default defineComponent({
       const snapshot = buildSnapshot(name);
 
       this.snapshots = saveSnapshot(snapshot);
+      this.readFailed = false;
       this.baseId = snapshot.id;
       this.refreshCurrent();
       this.compare();
@@ -552,6 +567,7 @@ export default defineComponent({
             label: t("common.delete"),
             action() {
               self.snapshots = deleteSnapshot(snapshot.id);
+              self.readFailed = false;
 
               if (self.baseId === snapshot.id) {
                 self.baseId = self.snapshots[0]?.id || "";
