@@ -17,6 +17,7 @@ export interface EngineStateSnapshot {
   godModeActorIds?: number[];
   oneHitKill?: boolean;
   disableRandomEncounter?: boolean;
+  freezeEncounterCount?: boolean;
   mouseTeleport?: boolean;
 }
 

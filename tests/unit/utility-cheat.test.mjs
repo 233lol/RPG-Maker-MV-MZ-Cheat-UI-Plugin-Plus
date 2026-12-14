@@ -220,6 +220,13 @@ test("getTimerState / setTimer / stopTimer", () => {
   calls.length = 0;
   assert.equal(UtilityCheat.stopTimer(), true);
   assert.deepEqual(calls, [["stop"]]);
+
+  globalThis.$gameTimer._frames = 120;
+  globalThis.$gameTimer._working = true;
+  assert.equal(UtilityCheat.clearTimer(), true);
+  assert.deepEqual(calls, [["stop"], ["stop"]]);
+  assert.equal(globalThis.$gameTimer._frames, 0);
+  assert.equal(globalThis.$gameTimer._working, false);
 });
 
 test("引擎全局缺失时全部安全返回", () => {

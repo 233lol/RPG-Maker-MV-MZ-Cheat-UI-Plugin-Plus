@@ -13,7 +13,9 @@ import { GeneralCheat } from "./general.js";
 
 export class BattleCheat {
   declare static canEncounterBackups: WeakMap<any, any>;
+  declare static encounterCountBackups: WeakMap<any, any>;
   declare static disableRandomEncounter: boolean;
+  declare static freezeEncounterCount: boolean;
   declare static gameStateHooksInstalled: boolean;
   declare static oneHitKill: boolean;
   declare static executeHpDamageBackup: any;
@@ -320,6 +322,150 @@ export class BattleCheat {
     return !!this.disableRandomEncounter;
   }
 
+  static getEncounterSteps(): number {
+    try {
+      if (isChildCheatWindow()) {
+        const remote = Number(callEngine("getEncounterSteps"));
+
+        return Number.isFinite(remote) && remote > 0 ? Math.floor(remote) : 30;
+      }
+
+      const value = Number($gameSystem && $gameSystem._encounterSteps);
+
+      return Number.isFinite(value) && value > 0 ? Math.floor(value) : 30;
+    } catch (error: any) {
+      return 30;
+    }
+  }
+
+  static setEncounterSteps(steps: number): boolean {
+    if (!requireGameReady(t("features.encounterSteps"))) {
+      return false;
+    }
+
+    const value = Math.floor(Number(steps));
+
+    if (!Number.isFinite(value) || value < 1 || value > 9999) {
+      Alert.warn(t("alerts.encounterStepsInvalid"));
+      return false;
+    }
+
+    if (isChildCheatWindow()) {
+      callEngine("setEncounterSteps", value);
+      return true;
+    }
+
+    try {
+      if (!$gameSystem) {
+        return false;
+      }
+
+      $gameSystem._encounterSteps = value;
+
+      if ($gamePlayer && typeof $gamePlayer.makeEncounterCount === "function") {
+        $gamePlayer.makeEncounterCount();
+      }
+
+      Alert.success(t("alerts.encounterStepsSet", { steps: value }));
+      publishEngineState();
+      return true;
+    } catch (error: any) {
+      console.warn("[cheat plugin] 设置遇敌步数失败", error);
+      Alert.error(t("alerts.encounterStepsFailed"), error);
+      return false;
+    }
+  }
+
+  static getEncounterCountBackups() {
+    if (!this.encounterCountBackups) {
+      this.encounterCountBackups = new WeakMap();
+    }
+
+    return this.encounterCountBackups;
+  }
+
+  // 冻结只替换当前 Game_Player 实例的 updateEncounterCount，读档换实例后
+  // 旧补丁随实例一起丢弃，由 syncAfterGameChange() 重新应用。
+  static applyEncounterCountFreeze() {
+    if (isChildCheatWindow()) {
+      return false;
+    }
+
+    const player = typeof $gamePlayer !== "undefined" ? $gamePlayer : null;
+
+    if (!player || typeof player.updateEncounterCount !== "function") {
+      return false;
+    }
+
+    const backups = this.getEncounterCountBackups();
+
+    if (!backups.has(player)) {
+      backups.set(player, player.updateEncounterCount);
+    }
+
+    player.updateEncounterCount = function () {};
+
+    return true;
+  }
+
+  static restoreEncounterCountFreeze() {
+    if (isChildCheatWindow()) {
+      return false;
+    }
+
+    const player = typeof $gamePlayer !== "undefined" ? $gamePlayer : null;
+
+    if (!player) {
+      return false;
+    }
+
+    const backups = this.getEncounterCountBackups();
+
+    if (backups.has(player)) {
+      player.updateEncounterCount = backups.get(player);
+      backups.delete(player);
+    }
+
+    return true;
+  }
+
+  static setFreezeEncounterCount(frozen: boolean) {
+    if (!requireGameReady(t("features.freezeEncounterCount"))) {
+      return false;
+    }
+
+    this.freezeEncounterCount = !!frozen;
+
+    if (isChildCheatWindow()) {
+      callEngine("setFreezeEncounterCount", this.freezeEncounterCount);
+      return this.freezeEncounterCount;
+    }
+
+    const applied = this.freezeEncounterCount
+      ? this.applyEncounterCountFreeze()
+      : this.restoreEncounterCountFreeze();
+
+    if (applied) {
+      Alert.success(
+        this.freezeEncounterCount
+          ? t("alerts.encounterFrozen")
+          : t("alerts.encounterUnfrozen"),
+      );
+    }
+
+    publishEngineState();
+
+    return applied;
+  }
+
+  static toggleFreezeEncounterCount() {
+    return this.setFreezeEncounterCount(!this.isEncounterCountFrozen());
+  }
+
+  static isEncounterCountFrozen() {
+    return !!this.freezeEncounterCount;
+  }
+
   // 读档 / 新游戏后重新套用「不跨存档」以外的状态：
   //  - 无敌状态按 actorId 记录，猴补丁挂在当时的角色实例上；换实例后
   //    syncGodModeInterval() 会丢弃过期记录，避免 UI 误报「已开启」；
@@ -335,6 +481,10 @@ export class BattleCheat {
 
       if (this.isDisableRandomEncounter()) {
         this.applyRandomEncounterPatch();
+      }
+
+      if (this.isEncounterCountFrozen()) {
+        this.applyEncounterCountFreeze();
       }
     } catch (error: any) {
       console.warn("[cheat plugin] 同步游戏状态失败", error);
@@ -381,12 +531,34 @@ registerEngineHandler("setDisableRandomEncounter", (enabled) => {
   publishEngineState();
 });
 
+registerEngineHandler("setFreezeEncounterCount", (frozen) => {
+  BattleCheat.freezeEncounterCount = !!frozen;
+
+  if (BattleCheat.freezeEncounterCount) {
+    BattleCheat.applyEncounterCountFreeze();
+  } else {
+    BattleCheat.restoreEncounterCountFreeze();
+  }
+
+  publishEngineState();
+});
+
+registerEngineHandler("setEncounterSteps", (steps) => {
+  BattleCheat.setEncounterSteps(steps);
+});
+
+registerEngineHandler("getEncounterSteps", () =>
+  BattleCheat.getEncounterSteps(),
+);
+
 registerEngineStateProvider("battle", () => ({
   oneHitKill: BattleCheat.isOneHitKillEnabled(),
   disableRandomEncounter: BattleCheat.isDisableRandomEncounter(),
+  freezeEncounterCount: BattleCheat.isEncounterCountFrozen(),
 }));
 
 registerEngineStateApplier("battle", (state) => {
   BattleCheat.oneHitKill = !!state.oneHitKill;
   BattleCheat.disableRandomEncounter = !!state.disableRandomEncounter;
+  BattleCheat.freezeEncounterCount = !!state.freezeEncounterCount;
 });

@@ -30,6 +30,30 @@
           @change="onOneHitKillChange"
         >
         </v-checkbox>
+        <v-checkbox
+          v-model="freezeEncounterCount"
+          hide-details
+          density="compact"
+          class="mt-0"
+          :label="t('battle.freezeEncounterCount')"
+          @change="onFreezeEncounterCountChange"
+        >
+        </v-checkbox>
+      </div>
+      <div class="d-flex flex-wrap align-center ga-2 mt-2">
+        <v-text-field
+          v-model.number="encounterSteps"
+          type="number"
+          min="1"
+          max="9999"
+          hide-details
+          style="width: 150px; flex: 0 0 150px"
+          :label="t('battle.encounterSteps')"
+          @keydown.stop
+        ></v-text-field>
+        <v-btn size="small" variant="tonal" @click="applyEncounterSteps">{{
+          t("battle.applyEncounterSteps")
+        }}</v-btn>
       </div>
       <div class="cheat-action-grid mt-1">
         <v-btn
@@ -229,6 +253,8 @@ export default defineComponent({
     return {
       disableRandomEncounter: false,
       oneHitKill: false,
+      encounterSteps: 30,
+      freezeEncounterCount: false,
       enemy: [] as any[],
       party: [] as any[],
       partyStateRows: [] as PartyStateRow[],
@@ -249,6 +275,8 @@ export default defineComponent({
         this.partyStateRows = [];
         this.disableRandomEncounter = BattleCheat.isDisableRandomEncounter();
         this.oneHitKill = BattleCheat.isOneHitKillEnabled();
+        this.encounterSteps = BattleCheat.getEncounterSteps();
+        this.freezeEncounterCount = BattleCheat.isEncounterCountFrozen();
         return;
       }
 
@@ -276,6 +304,20 @@ export default defineComponent({
       });
       this.disableRandomEncounter = BattleCheat.isDisableRandomEncounter();
       this.oneHitKill = BattleCheat.isOneHitKillEnabled();
+      this.encounterSteps = BattleCheat.getEncounterSteps();
+      this.freezeEncounterCount = BattleCheat.isEncounterCountFrozen();
+    },
+
+    applyEncounterSteps() {
+      if (BattleCheat.setEncounterSteps(this.encounterSteps)) {
+        this.encounterSteps = BattleCheat.getEncounterSteps();
+      }
+    },
+
+    onFreezeEncounterCountChange() {
+      this.freezeEncounterCount = BattleCheat.setFreezeEncounterCount(
+        !!this.freezeEncounterCount,
+      );
     },
 
     recoverAllEnemy() {

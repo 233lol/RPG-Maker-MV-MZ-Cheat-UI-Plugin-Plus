@@ -192,7 +192,9 @@ function resetStatics() {
   SpeedCheat.fixed = undefined;
 
   BattleCheat.disableRandomEncounter = false;
+  BattleCheat.freezeEncounterCount = false;
   BattleCheat.canEncounterBackups = undefined;
+  BattleCheat.encounterCountBackups = undefined;
   BattleCheat.oneHitKill = false;
   BattleCheat.executeHpDamageBackup = undefined;
 
@@ -946,6 +948,42 @@ function makeBattleWorld() {
 
   return { enemies, party };
 }
+
+test("BattleCheat：设置遇敌步数并冻结 / 恢复遇敌计数", () => {
+  makeBattleWorld();
+  const alerts = captureAlerts();
+  let made = 0;
+  let updates = 0;
+
+  globalThis.$gameSystem._encounterSteps = 30;
+  globalThis.$gamePlayer.makeEncounterCount = () => {
+    made += 1;
+  };
+  globalThis.$gamePlayer.updateEncounterCount = () => {
+    updates += 1;
+  };
+
+  assert.equal(BattleCheat.getEncounterSteps(), 30);
+  assert.equal(BattleCheat.setEncounterSteps(45), true);
+  assert.equal(globalThis.$gameSystem._encounterSteps, 45);
+  assert.equal(made, 1);
+  assert.equal(BattleCheat.getEncounterSteps(), 45);
+
+  assert.equal(BattleCheat.setEncounterSteps(0), false);
+  assert.equal(globalThis.$gameSystem._encounterSteps, 45);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  assert.equal(BattleCheat.setFreezeEncounterCount(true), true);
+  assert.equal(BattleCheat.isEncounterCountFrozen(), true);
+  globalThis.$gamePlayer.updateEncounterCount();
+  assert.equal(updates, 0);
+
+  assert.equal(BattleCheat.setFreezeEncounterCount(false), true);
+  assert.equal(BattleCheat.isEncounterCountFrozen(), false);
+  globalThis.$gamePlayer.updateEncounterCount();
+  assert.equal(updates, 1);
+  assert.equal(alerts.at(-1).level, "success");
+});
 
 test("BattleCheat：一击必杀只抬高玩家对敌人的正伤害", () => {
   class Game_Action {

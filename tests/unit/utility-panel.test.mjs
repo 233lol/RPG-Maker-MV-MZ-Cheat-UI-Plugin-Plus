@@ -301,3 +301,19 @@ test("UtilityPanel：应用 / 停止计时器", (t) => {
   panel.stopTimer();
   assert.equal(globalThis.$gameTimer._working, false);
 });
+
+test("UtilityPanel：关闭计时器会清空剩余时间", (t) => {
+  installGame();
+  captureAlerts(t);
+  const panel = makePanel();
+
+  panel.timerInput = 12;
+  panel.timerRunning = true;
+  panel.applyTimer();
+  assert.equal(globalThis.$gameTimer._frames, 720);
+
+  panel.clearTimer();
+  assert.equal(globalThis.$gameTimer._frames, 0);
+  assert.equal(panel.timer.seconds, 0);
+  assert.equal(panel.timer.working, false);
+});

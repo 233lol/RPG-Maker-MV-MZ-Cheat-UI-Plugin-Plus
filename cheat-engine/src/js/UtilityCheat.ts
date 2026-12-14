@@ -322,4 +322,27 @@ export class UtilityCheat {
       return false;
     }
   }
+
+  // 冻结后计时器仍显示剩余时间，但不再减少；关闭则清空帧数并从画面移除。
+  static clearTimer(): boolean {
+    const timer = getTimer();
+
+    if (!timer) {
+      return false;
+    }
+
+    try {
+      if (typeof timer.stop === "function") {
+        timer.stop();
+      }
+
+      timer._frames = 0;
+      timer._working = false;
+
+      return true;
+    } catch (error: any) {
+      console.warn("[cheat plugin] 关闭计时器失败", error);
+      return false;
+    }
+  }
 }

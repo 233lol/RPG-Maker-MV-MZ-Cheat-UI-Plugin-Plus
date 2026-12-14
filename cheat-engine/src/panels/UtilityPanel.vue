@@ -184,7 +184,9 @@
                 time: timer.seconds,
                 running: timer.working
                   ? t("utility.running")
-                  : t("utility.stopped"),
+                  : timer.seconds > 0
+                    ? t("utility.frozen")
+                    : t("utility.stopped"),
               })
             }}
           </span>
@@ -213,6 +215,9 @@
         </v-btn>
         <v-btn size="small" variant="text" @click="stopTimer">
           {{ t("utility.stopTimer") }}
+        </v-btn>
+        <v-btn size="small" variant="text" @click="clearTimer">
+          {{ t("utility.clearTimer") }}
         </v-btn>
       </div>
     </v-card>
@@ -363,6 +368,16 @@ export default defineComponent({
       }
 
       if (UtilityCheat.stopTimer()) {
+        this.initializeVariables();
+      }
+    },
+
+    clearTimer() {
+      if (!requireGameReady(t("features.utility"))) {
+        return;
+      }
+
+      if (UtilityCheat.clearTimer()) {
         this.initializeVariables();
       }
     },
