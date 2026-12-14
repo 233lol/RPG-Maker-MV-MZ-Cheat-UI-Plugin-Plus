@@ -188,6 +188,8 @@ export default {
     freezeEncounterCount: "인카운터 횟수 고정",
     encounterSteps: "인카운터 걸음 수",
     applyEncounterSteps: "걸음 수 적용",
+    lockStats: "HP / MP / TP 고정",
+    unlockStats: "HP / MP / TP 고정 해제",
     encounter: "인카운터",
     victory: "승리",
     defeat: "패배",

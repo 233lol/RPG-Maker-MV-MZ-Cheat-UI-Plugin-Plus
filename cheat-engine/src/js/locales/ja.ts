@@ -188,6 +188,8 @@ export default {
     freezeEncounterCount: "エンカウント回数を凍結",
     encounterSteps: "エンカウント歩数",
     applyEncounterSteps: "歩数を適用",
+    lockStats: "HP / MP / TP を固定",
+    unlockStats: "HP / MP / TP の固定を解除",
     encounter: "エンカウント",
     victory: "勝利",
     defeat: "敗北",

@@ -187,6 +187,8 @@ export default {
     freezeEncounterCount: "冻结遇敌计数",
     encounterSteps: "遇敌步数",
     applyEncounterSteps: "应用步数",
+    lockStats: "锁定 HP / MP / TP",
+    unlockStats: "解除 HP / MP / TP 锁定",
     encounter: "遇敌",
     victory: "胜利",
     defeat: "失败",

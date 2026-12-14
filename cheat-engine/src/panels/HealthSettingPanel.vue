@@ -105,7 +105,11 @@
         >
       </div>
       <div v-if="enemy && enemy.length > 0" class="mt-2">
-        <health-setting-tab :items="enemy" @change="onDetailChange">
+        <health-setting-tab
+          battle-kind="enemy"
+          :items="enemy"
+          @change="onDetailChange"
+        >
         </health-setting-tab>
       </div>
     </section-card>
@@ -139,6 +143,7 @@
       </div>
       <div v-if="party && party.length > 0" class="mt-2">
         <health-setting-tab
+          battle-kind="actor"
           :items="party"
           :focus-actor-id="initialActorId"
           :focus-stat="initialStat"

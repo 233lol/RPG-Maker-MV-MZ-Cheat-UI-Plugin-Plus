@@ -9,7 +9,30 @@
       hide-default-footer
     >
       <template #item.name="{ item }">
-        <span class="text-body-small">{{ item.name }}</span>
+        <div class="d-flex align-center" style="gap: 4px">
+          <span class="text-body-small">{{ item.name }}</span>
+          <v-btn
+            icon
+            size="x-small"
+            variant="text"
+            :color="isRowLocked(item) ? 'warning' : 'grey'"
+            :title="
+              isRowLocked(item)
+                ? t('battle.unlockStats')
+                : t('battle.lockStats')
+            "
+            :aria-label="
+              isRowLocked(item)
+                ? t('battle.unlockStats')
+                : t('battle.lockStats')
+            "
+            @click.stop="toggleRowLock(item)"
+          >
+            <v-icon size="small">{{
+              isRowLocked(item) ? "mdi-lock" : "mdi-lock-open-variant"
+            }}</v-icon>
+          </v-btn>
+        </div>
       </template>
       <template #item.hp="{ item }">
         <div
@@ -97,6 +120,10 @@
 import { defineComponent, markRaw } from "../libs/vue.js";
 import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { t } from "../js/strings.js";
+import {
+  isBattleStatLocked,
+  toggleBattleStatLock,
+} from "../js/battle/BattleStatLocks.js";
 import { watchListMixin } from "../js/WatchListMixin.js";
 
 export default defineComponent({
@@ -148,6 +175,10 @@ export default defineComponent({
       type: String,
       default: "",
     },
+    battleKind: {
+      type: String,
+      default: "actor",
+    },
   },
 
   watch: {
@@ -187,6 +218,37 @@ export default defineComponent({
 
   methods: {
     t,
+
+    battleRowId(item: any): number {
+      if (this.battleKind === "enemy") {
+        const member = item && item._member;
+
+        return member && typeof member.index === "function"
+          ? Number(member.index()) || 0
+          : 0;
+      }
+
+      return Number(item && item.actorId) || 0;
+    },
+
+    isRowLocked(item: any): boolean {
+      return isBattleStatLocked(this.battleKind, this.battleRowId(item));
+    },
+
+    toggleRowLock(item: any) {
+      const id = this.battleRowId(item);
+
+      if (!Number.isInteger(id) || id < 0) {
+        return;
+      }
+
+      toggleBattleStatLock(this.battleKind, id, {
+        hp: Number(item.hp.hp) || 0,
+        mp: Number(item.mp.mp) || 0,
+        tp: Number(item.tp.tp) || 0,
+      });
+      this.onDataChange();
+    },
 
     isFocused(item: any, field: string): boolean {
       return (

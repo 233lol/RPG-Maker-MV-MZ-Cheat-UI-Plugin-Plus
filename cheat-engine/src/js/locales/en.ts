@@ -188,6 +188,8 @@ export default {
     freezeEncounterCount: "Freeze encounter counter",
     encounterSteps: "Steps to encounter",
     applyEncounterSteps: "Apply steps",
+    lockStats: "Lock HP / MP / TP",
+    unlockStats: "Unlock HP / MP / TP",
     encounter: "Encounter",
     victory: "Victory",
     defeat: "Defeat",
