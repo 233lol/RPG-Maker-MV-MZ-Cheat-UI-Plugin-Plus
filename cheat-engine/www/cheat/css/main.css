@@ -3431,3 +3431,8 @@ body > .v-overlay__content {
 .cheat-nav--collapsed .v-list-group__header__append-icon {
   display: none;
 }
+
+.list-sort-select {
+  max-width: 170px;
+  min-width: 130px;
+}

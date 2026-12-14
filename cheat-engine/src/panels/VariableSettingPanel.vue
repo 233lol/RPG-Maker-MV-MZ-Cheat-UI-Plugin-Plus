@@ -57,6 +57,17 @@
         class="variable-value-filter"
       >
       </v-select>
+      <v-select
+        v-model="sortMode"
+        :items="sortOptions"
+        item-title="title"
+        item-value="value"
+        :label="t('variable.sortBy')"
+        hide-details
+        class="list-sort-select"
+        @keydown.stop
+      >
+      </v-select>
     </div>
 
     <v-data-table
@@ -316,6 +327,7 @@ export default defineComponent({
       lockKind: "variable",
       valueFilter: "all",
       watchFilter: false,
+      sortMode: "id",
       highlightId: 0,
       highlightTimer: null as ReturnType<typeof setTimeout> | null,
       panelStateExtraKeys: [
@@ -324,6 +336,7 @@ export default defineComponent({
         "favoriteFilter",
         "valueFilter",
         "watchFilter",
+        "sortMode",
       ],
       // 变量最多 5000 个，去掉「全部」避免一次渲染全部行。
       allItemsPerPageOption: false,
@@ -443,11 +456,20 @@ export default defineComponent({
       ];
     },
 
+    sortOptions() {
+      return [
+        { title: t("variable.sortId"), value: "id" },
+        { title: t("variable.sortName"), value: "name" },
+        { title: t("variable.sortValue"), value: "value" },
+        { title: t("variable.sortKind"), value: "kind" },
+      ];
+    },
+
     filteredTableItems(): any[] {
       const search = this.search;
       const hasSearch = String(search ?? "").trim().length > 0;
 
-      return this.tableItems.filter((item) => {
+      const items = this.tableItems.filter((item) => {
         if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
           return false;
         }
@@ -480,6 +502,41 @@ export default defineComponent({
           this.formatValueForSearch(item.value),
         );
       });
+
+      if (this.sortMode === "name") {
+        return items
+          .slice()
+          .sort((left, right) =>
+            String(left.name ?? "").localeCompare(String(right.name ?? "")),
+          );
+      }
+
+      if (this.sortMode === "value") {
+        return items.slice().sort((left, right) => {
+          const leftValue = left.value;
+          const rightValue = right.value;
+
+          if (typeof leftValue === "number" && typeof rightValue === "number") {
+            return leftValue - rightValue;
+          }
+
+          return this.formatValueForSearch(leftValue).localeCompare(
+            this.formatValueForSearch(rightValue),
+          );
+        });
+      }
+
+      if (this.sortMode === "kind") {
+        return items
+          .slice()
+          .sort((left, right) =>
+            this.valueKind(left.value).localeCompare(
+              this.valueKind(right.value),
+            ),
+          );
+      }
+
+      return items;
     },
 
     jsonTreeRows(): Array<{

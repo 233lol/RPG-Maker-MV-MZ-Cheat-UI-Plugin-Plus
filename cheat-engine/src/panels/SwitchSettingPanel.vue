@@ -64,6 +64,17 @@
         :label="t('watch.onlyWatched')"
       >
       </v-checkbox>
+      <v-select
+        v-model="sortMode"
+        :items="sortOptions"
+        item-title="title"
+        item-value="value"
+        :label="t('switch.sortBy')"
+        hide-details
+        class="list-sort-select"
+        @keydown.stop
+      >
+      </v-select>
     </div>
 
     <v-data-table
@@ -191,6 +202,7 @@ export default defineComponent({
       // 开关最多 5000 个，去掉「全部」避免一次渲染全部行。
       allItemsPerPageOption: false,
       watchFilter: false,
+      sortMode: "id",
       highlightId: 0,
       highlightTimer: null as ReturnType<typeof setTimeout> | null,
       panelStateExtraKeys: [
@@ -198,6 +210,7 @@ export default defineComponent({
         "lockFilter",
         "favoriteFilter",
         "watchFilter",
+        "sortMode",
       ],
     };
   },
@@ -269,8 +282,16 @@ export default defineComponent({
       return this.names;
     },
 
+    sortOptions() {
+      return [
+        { title: t("switch.sortId"), value: "id" },
+        { title: t("switch.sortName"), value: "name" },
+        { title: t("switch.sortValue"), value: "value" },
+      ];
+    },
+
     filteredTableItems(): any[] {
-      return this.tableItems.filter(
+      const items = this.tableItems.filter(
         (item) =>
           item.id !== 0 &&
           !(this.excludeNameless && !item.name) &&
@@ -279,6 +300,22 @@ export default defineComponent({
           (!this.watchFilter || this.isWatched("switch", item.id)) &&
           matchesKeyword(this.search, item.name),
       );
+
+      if (this.sortMode === "name") {
+        return items
+          .slice()
+          .sort((left, right) =>
+            String(left.name ?? "").localeCompare(String(right.name ?? "")),
+          );
+      }
+
+      if (this.sortMode === "value") {
+        return items
+          .slice()
+          .sort((left, right) => Number(left.value) - Number(right.value));
+      }
+
+      return items;
     },
 
     allSwitchOn() {
