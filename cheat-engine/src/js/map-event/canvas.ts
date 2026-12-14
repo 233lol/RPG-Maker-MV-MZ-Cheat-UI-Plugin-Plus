@@ -8,6 +8,7 @@ import {
   pointerToTile,
 } from "../map/MapGeometry.js";
 import { writeMapLayers } from "../map/MapLayers.js";
+import { readBlockedCells } from "../map/MapBlocked.js";
 import {
   filterMarkers,
   readMapMarkers,
@@ -77,6 +78,9 @@ export const mapEventCanvasMethods = {
       base,
       view,
       layers: this.mapLayers,
+      blockedCells: this.mapLayers.blockedCells
+        ? readBlockedCells(game)
+        : undefined,
       markers: this.collectMarkerRows(),
       savedPoints: [] as any[],
       player,

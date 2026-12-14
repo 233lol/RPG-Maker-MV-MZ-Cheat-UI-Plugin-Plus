@@ -225,3 +225,23 @@ test("drawMarker / drawPlayerArrow / drawSelection：多余标记跳过", () => 
   );
   assert.ok(point.x > 0);
 });
+
+test("drawMapScene：不可通行格图层使用半透明遮罩", () => {
+  const ctx = createContext();
+
+  drawMapScene(ctx, {
+    view,
+    layers: { ...MAP_LAYER_DEFAULTS, background: false, blockedCells: true },
+    blockedCells: new Set(["1,1", "5,5", "bad"]),
+    showMarkers: false,
+  });
+
+  const rects = ctx.calls.filter(
+    (call) => call[0] === "fillRect" && call[3] === 10,
+  );
+
+  assert.deepEqual(rects, [
+    ["fillRect", 10, 10, 10, 10],
+    ["fillRect", 50, 50, 10, 10],
+  ]);
+});

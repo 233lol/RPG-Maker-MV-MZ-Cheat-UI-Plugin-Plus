@@ -1261,6 +1261,46 @@ body > .v-overlay__content {
   height: 100%;
 }
 
+.cheat-minimap:not(.cheat-minimap--moving) {
+  pointer-events: auto;
+  cursor: crosshair;
+}
+
+.cheat-minimap__tools {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+  display: flex;
+  gap: 2px;
+  padding: 2px;
+  border-radius: var(--cheat-radius-sm);
+  background: rgba(8, 13, 20, 0.72);
+  opacity: 0.35;
+  transition: opacity 0.15s;
+}
+
+.cheat-minimap:hover .cheat-minimap__tools {
+  opacity: 1;
+}
+
+.cheat-minimap__tool {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  color: #e2e8f0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cheat-minimap__tool:hover {
+  background: rgba(var(--v-theme-primary), 0.65);
+}
+
 .cheat-minimap--moving {
   pointer-events: auto;
   cursor: move;

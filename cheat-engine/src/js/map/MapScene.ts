@@ -210,6 +210,7 @@ export function drawMapScene(
     savedPoints?: any[];
     player?: any;
     selection?: any;
+    blockedCells?: Set<string>;
     time?: number;
     reducedMotion?: boolean;
     showMarkers?: boolean;
@@ -236,6 +237,37 @@ export function drawMapScene(
 
   if (layers.grid) {
     drawMapGrid(ctx, view);
+  }
+
+  if (options.blockedCells && options.blockedCells.size > 0) {
+    ctx.save();
+    ctx.fillStyle = "rgba(4, 8, 14, 0.55)";
+
+    for (const key of options.blockedCells) {
+      const [xText, yText] = key.split(",");
+      const x = Number(xText);
+      const y = Number(yText);
+
+      if (!Number.isFinite(x) || !Number.isFinite(y)) {
+        continue;
+      }
+
+      const left = view.ox + x * view.unit;
+      const top = view.oy + y * view.unit;
+
+      if (
+        left + view.unit < 0 ||
+        top + view.unit < 0 ||
+        left > view.width ||
+        top > view.height
+      ) {
+        continue;
+      }
+
+      ctx.fillRect(left, top, view.unit, view.unit);
+    }
+
+    ctx.restore();
   }
 
   const markers = (options.markers || [])

@@ -23,14 +23,41 @@
       ref="canvas"
       :width="settings.width"
       :height="settings.height"
+      @pointerdown.stop
+      @click.stop="onCanvasClick"
+      @dblclick.stop="onCanvasDoubleClick"
     ></canvas>
+    <div v-if="!settings.moveMode" class="cheat-minimap__tools">
+      <button
+        type="button"
+        class="cheat-minimap__tool"
+        :title="t('mapEvent.minimapSaveTile')"
+        :aria-label="t('mapEvent.minimapSaveTile')"
+        @click.stop="savePickedTile"
+      >
+        <v-icon size="x-small">mdi-map-marker-plus</v-icon>
+      </button>
+      <button
+        type="button"
+        class="cheat-minimap__tool"
+        :title="t('mapEvent.minimapOpenEvents')"
+        :aria-label="t('mapEvent.minimapOpenEvents')"
+        @click.stop="openMapEvents"
+      >
+        <v-icon size="x-small">mdi-map-search-outline</v-icon>
+      </button>
+    </div>
   </div>
 </template>
 
 <script lang="ts">
 import { defineComponent, markRaw } from "../libs/vue.js";
+import { Alert } from "../js/AlertHelper.js";
+import { GeneralCheat } from "../js/CheatHelper.js";
+import { requireGameReady } from "../js/GameState.js";
 import { KEY_VALUE_STORAGE } from "../js/KeyValueStorage.js";
 import { getMapArtwork } from "../js/map/MapArtwork.js";
+import { readBlockedCells } from "../js/map/MapBlocked.js";
 import { characterSprite } from "../js/map/MapCharacters.js";
 import { cameraOrigin, clampCamera, fitUnit } from "../js/map/MapGeometry.js";
 import { readMapLayers } from "../js/map/MapLayers.js";
@@ -64,6 +91,14 @@ export default defineComponent({
       cachedSavedPoints: [] as any[],
       dragPosition: null as { x: number; y: number } | null,
       dragCleanup: null as (() => void) | null,
+      selectedTile: null as { x: number; y: number } | null,
+      lastView: null as {
+        ox: number;
+        oy: number;
+        unit: number;
+        mapWidth: number;
+        mapHeight: number;
+      } | null,
     };
   },
 
@@ -207,6 +242,210 @@ export default defineComponent({
       this.dragPosition = null;
     },
 
+    tileAtEvent(event: any): { x: number; y: number } | null {
+      const canvas = this.$refs.canvas as any;
+      const view = this.lastView;
+
+      if (
+        !canvas ||
+        !view ||
+        !event ||
+        typeof canvas.getBoundingClientRect !== "function"
+      ) {
+        return null;
+      }
+
+      const rect = canvas.getBoundingClientRect();
+
+      if (!rect.width || !rect.height) {
+        return null;
+      }
+
+      const scaleX = canvas.width / rect.width;
+      const scaleY = canvas.height / rect.height;
+      const px = (Number(event.clientX) - rect.left) * scaleX;
+      const py = (Number(event.clientY) - rect.top) * scaleY;
+      const x = Math.floor((px - view.ox) / view.unit);
+      const y = Math.floor((py - view.oy) / view.unit);
+
+      if (
+        !Number.isInteger(x) ||
+        !Number.isInteger(y) ||
+        x < 0 ||
+        y < 0 ||
+        x >= view.mapWidth ||
+        y >= view.mapHeight
+      ) {
+        return null;
+      }
+
+      return { x, y };
+    },
+
+    markerAtTile(tile: { x: number; y: number } | null): any {
+      if (!tile) {
+        return null;
+      }
+
+      const game = typeof window !== "undefined" ? window : null;
+
+      if (!game) {
+        return null;
+      }
+
+      return (
+        readMapMarkers(game).find(
+          (marker: any) =>
+            Math.floor(Number(marker.x)) === tile.x &&
+            Math.floor(Number(marker.y)) === tile.y,
+        ) || null
+      );
+    },
+
+    onCanvasClick(event: any) {
+      if (this.settings.moveMode) {
+        return;
+      }
+
+      const tile = this.tileAtEvent(event);
+
+      if (!tile) {
+        return;
+      }
+
+      this.selectedTile = tile;
+      const marker = this.markerAtTile(tile);
+
+      if (marker && marker.eventId) {
+        GeneralCheat.openCheatModal("map-event-panel");
+      } else if (marker && marker.actorId) {
+        GeneralCheat.openCheatModal("actor-setting-panel", {
+          initialActorId: Number(marker.actorId),
+        });
+      }
+
+      this.draw();
+    },
+
+    onCanvasDoubleClick(event: any) {
+      if (this.settings.moveMode) {
+        return;
+      }
+
+      const tile = this.tileAtEvent(event);
+
+      if (!tile) {
+        return;
+      }
+
+      // 双击事件标记时仍按「打开」处理，避免误传送。
+      if (this.markerAtTile(tile)) {
+        this.onCanvasClick(event);
+        return;
+      }
+
+      if (!requireGameReady(t("features.teleport"))) {
+        return;
+      }
+
+      this.selectedTile = tile;
+
+      try {
+        if (typeof $gamePlayer === "undefined" || !$gamePlayer) {
+          return;
+        }
+
+        $gamePlayer.setPosition(tile.x, tile.y);
+        $gamePlayer.center(tile.x, tile.y);
+        $gamePlayer.makeEncounterCount();
+      } catch (error: any) {
+        console.warn("[cheat plugin] 小地图传送失败", error);
+      }
+
+      this.draw();
+    },
+
+    openMapEvents() {
+      GeneralCheat.openCheatModal("map-event-panel");
+    },
+
+    savePickedTile() {
+      if (!requireGameReady(t("saveRecall.saveFeature"))) {
+        return;
+      }
+
+      const tile = this.selectedTile;
+
+      if (!tile) {
+        Alert.warn(t("mapEvent.minimapPickTileFirst"));
+        return;
+      }
+
+      const game = typeof window !== "undefined" ? window : null;
+
+      if (!game || typeof $gameMap === "undefined" || !$gameMap) {
+        return;
+      }
+
+      let mapId = 0;
+
+      try {
+        mapId = Number($gameMap.mapId()) || 0;
+      } catch (error: any) {
+        mapId = 0;
+      }
+
+      const mapName =
+        mapId > 0 && game.$dataMapInfos && game.$dataMapInfos[mapId]
+          ? String(game.$dataMapInfos[mapId].name || "")
+          : "";
+      const suggested =
+        mapName || t("saveRecall.untitled") + " " + tile.x + "," + tile.y;
+      let name = suggested;
+
+      try {
+        if (typeof window.prompt === "function") {
+          const input = window.prompt(
+            t("mapEvent.minimapSavePrompt"),
+            suggested,
+          );
+
+          if (input === null) {
+            return;
+          }
+
+          name = String(input).trim() || suggested;
+        }
+      } catch (error: any) {
+        // 没有 prompt 的环境直接使用建议名称
+      }
+
+      let locations: any[] = [];
+
+      try {
+        const raw = KEY_VALUE_STORAGE.getItem("cheat.locations");
+        const parsed = raw ? JSON.parse(raw) : [];
+        locations = Array.isArray(parsed) ? parsed : [];
+      } catch (error: any) {
+        locations = [];
+      }
+
+      locations.push({
+        name,
+        tags: [],
+        mapId,
+        x: tile.x,
+        y: tile.y,
+      });
+
+      try {
+        KEY_VALUE_STORAGE.setItem("cheat.locations", JSON.stringify(locations));
+        Alert.success(t("mapEvent.minimapSaved"));
+      } catch (error: any) {
+        Alert.error(t("mapEvent.minimapSaveFailed"), error);
+      }
+    },
+
     onHandleKey(event: any) {
       const key = event && event.key;
       const step = event && event.shiftKey ? DRAG_STEP * 4 : DRAG_STEP;
@@ -298,6 +537,7 @@ export default defineComponent({
         this.settings,
         layers,
         savedRaw,
+        this.selectedTile,
       ]);
 
       this.drawTick = (this.drawTick || 0) + 1;
@@ -351,6 +591,25 @@ export default defineComponent({
         height,
       );
       const origin = cameraOrigin(camera, unit, width, height);
+      const view = {
+        width,
+        height,
+        unit,
+        ox: origin.ox,
+        oy: origin.oy,
+        mapWidth,
+        mapHeight,
+        markerScale: Number(layers.markerScale) || 1,
+      };
+
+      this.lastView = {
+        ox: view.ox,
+        oy: view.oy,
+        unit: view.unit,
+        mapWidth,
+        mapHeight,
+      };
+
       const artwork = getMapArtwork(game);
       const base = artwork
         ? artwork.render(null, 0, {
@@ -361,20 +620,13 @@ export default defineComponent({
 
       drawMapScene(ctx, {
         base,
-        view: {
-          width,
-          height,
-          unit,
-          ox: origin.ox,
-          oy: origin.oy,
-          mapWidth,
-          mapHeight,
-          markerScale: Number(layers.markerScale) || 1,
-        },
+        view,
         layers,
+        blockedCells: layers.blockedCells ? readBlockedCells(game) : undefined,
         markers: this.settings.showMarkers ? readMapMarkers(game) : [],
         savedPoints,
         player: { x: player.x, y: player.y },
+        selection: this.selectedTile,
         showMarkers: this.settings.showMarkers,
         spriteImage: (marker: any) => characterSprite(game, marker),
       });

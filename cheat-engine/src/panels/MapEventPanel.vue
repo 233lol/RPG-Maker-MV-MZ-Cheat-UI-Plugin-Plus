@@ -1339,6 +1339,7 @@ export default defineComponent({
         ["labels", "labels"],
         ["sprites", "sprites"],
         ["savedPoints", "savedPoints"],
+        ["blockedCells", "blockedCells"],
       ] as const;
 
       return layers.map(([key, label]) => ({

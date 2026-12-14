@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import MinimapOverlay from "../../cheat-engine/www/cheat/components/MinimapOverlay.js";
+import { KEY_VALUE_STORAGE } from "../../cheat-engine/www/cheat/js/KeyValueStorage.js";
 import {
   MINIMAP_DEFAULTS,
   writeMinimapSettings,
@@ -314,4 +315,139 @@ test("MinimapOverlay：生命周期订阅设置并清理", () => {
   MinimapOverlay.beforeUnmount.call(panel);
   assert.equal(panel.unsubscribe, null);
   assert.deepEqual(panel.calls, ["restart", "draw", "restart", "draw", "stop"]);
+});
+
+function makeInteractivePanel() {
+  const canvas = {
+    width: 200,
+    height: 100,
+    getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 100 }),
+  };
+
+  return {
+    $refs: { canvas },
+    settings: { ...MINIMAP_DEFAULTS, enabled: true, moveMode: false },
+    lastView: { ox: 0, oy: 0, unit: 10, mapWidth: 20, mapHeight: 10 },
+    selectedTile: null,
+    draw() {},
+    tileAtEvent: MinimapOverlay.methods.tileAtEvent,
+    markerAtTile: MinimapOverlay.methods.markerAtTile,
+    onCanvasClick: MinimapOverlay.methods.onCanvasClick,
+    onCanvasDoubleClick: MinimapOverlay.methods.onCanvasDoubleClick,
+    savePickedTile: MinimapOverlay.methods.savePickedTile,
+  };
+}
+
+test("MinimapOverlay.tileAtEvent：画布坐标换算为格子并排除界外", () => {
+  const panel = makeInteractivePanel();
+
+  assert.deepEqual(panel.tileAtEvent({ clientX: 25, clientY: 35 }), {
+    x: 2,
+    y: 3,
+  });
+  assert.equal(panel.tileAtEvent({ clientX: -5, clientY: 10 }), null);
+  assert.equal(panel.tileAtEvent({ clientX: 500, clientY: 10 }), null);
+  assert.equal(panel.tileAtEvent(null), null);
+});
+
+test("MinimapOverlay.onCanvasDoubleClick：双击空地移动玩家，双击标记不传送", () => {
+  const globalNames = ["$gamePlayer", "$gameParty", "$gameMap", "$gameSystem"];
+  const original = new Map(globalNames.map((name) => [name, globalThis[name]]));
+  const calls = [];
+  const player = {
+    x: 0,
+    y: 0,
+    setPosition(x, y) {
+      calls.push(["setPosition", x, y]);
+      this.x = x;
+      this.y = y;
+    },
+    center(x, y) {
+      calls.push(["center", x, y]);
+    },
+    makeEncounterCount() {
+      calls.push(["makeEncounterCount"]);
+    },
+  };
+
+  globalThis.$gamePlayer = player;
+  globalThis.$gameParty = {};
+  globalThis.$gameMap = {};
+  globalThis.$gameSystem = {};
+
+  try {
+    const panel = makeInteractivePanel();
+    panel.markerAtTile = () => null;
+
+    panel.onCanvasDoubleClick({ clientX: 25, clientY: 35 });
+    assert.deepEqual(calls, [
+      ["setPosition", 2, 3],
+      ["center", 2, 3],
+      ["makeEncounterCount"],
+    ]);
+    assert.deepEqual(panel.selectedTile, { x: 2, y: 3 });
+
+    calls.length = 0;
+    panel.markerAtTile = () => ({ eventId: 7 });
+    panel.onCanvasClick = () => calls.push(["open"]);
+    panel.onCanvasDoubleClick({ clientX: 25, clientY: 35 });
+    assert.deepEqual(calls, [["open"]]);
+  } finally {
+    for (const name of globalNames) {
+      globalThis[name] = original.get(name);
+    }
+  }
+});
+
+test("MinimapOverlay.savePickedTile：写入保存位置，未选格子时拒绝", () => {
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const stored = new Map();
+  const alerts = [];
+
+  globalThis.window = { prompt: () => "Secret spot" };
+  globalThis.localStorage = {
+    getItem(key) {
+      return stored.has(key) ? stored.get(key) : null;
+    },
+    setItem(key, value) {
+      stored.set(key, String(value));
+    },
+    removeItem(key) {
+      stored.delete(key);
+    },
+  };
+  globalThis.$gameMap = { mapId: () => 1 };
+  globalThis.$gameParty = {};
+  globalThis.$gamePlayer = {};
+  globalThis.$gameSystem = {};
+  globalThis.$dataMapInfos = [{}, { name: "Cave" }];
+
+  try {
+    const panel = makeInteractivePanel();
+    const originalWarn = globalThis.console.warn;
+    globalThis.console.warn = () => {};
+    const originalAlert = alerts.length;
+
+    panel.savePickedTile();
+    assert.equal(alerts.length, originalAlert);
+    globalThis.console.warn = originalWarn;
+
+    panel.selectedTile = { x: 4, y: 5 };
+    panel.savePickedTile();
+
+    const raw = KEY_VALUE_STORAGE.getItem("cheat.locations");
+    assert.ok(raw);
+    assert.deepEqual(JSON.parse(raw), [
+      { name: "Secret spot", tags: [], mapId: 1, x: 4, y: 5 },
+    ]);
+  } finally {
+    delete globalThis.$gameMap;
+    delete globalThis.$gameParty;
+    delete globalThis.$gamePlayer;
+    delete globalThis.$gameSystem;
+    delete globalThis.$dataMapInfos;
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
+  }
 });
