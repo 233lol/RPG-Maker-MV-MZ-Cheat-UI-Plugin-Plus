@@ -25,11 +25,13 @@ export type SnapshotActor = {
   skills: string[];
   states: string[];
   equips: string[];
+  equipSlots?: string[];
   faceName?: string;
   faceIndex?: number;
   characterName?: string;
   characterIndex?: number;
   battlerName?: string;
+  plugin?: Record<string, unknown>;
 };
 
 export type SnapshotSelfSwitch = {
@@ -48,6 +50,7 @@ export type SnapshotMapEvent = {
   through: boolean;
   transparent: boolean;
   opacity: number;
+  plugin?: Record<string, unknown>;
 };
 
 export type SnapshotVehicle = {
@@ -114,6 +117,7 @@ export type SnapshotEnemy = {
   states: string[];
   buffs: number[];
   hidden: boolean;
+  plugin?: Record<string, unknown>;
 };
 
 export type SnapshotPluginValue = {
@@ -408,6 +412,42 @@ function collectSwitches(): Snapshot["switches"] {
   return result;
 }
 
+function collectEquipSlots(actor: any, count: number): string[] {
+  const system = readGlobal("$dataSystem");
+  const types = listOf(system && system.equipTypes);
+  let slots: any[] = [];
+
+  try {
+    slots =
+      typeof actor.equipSlots === "function"
+        ? actor.equipSlots()
+        : listOf(actor._equipSlots);
+  } catch (error: any) {
+    slots = [];
+  }
+
+  const labels: string[] = [];
+
+  for (let index = 0; index < count; index += 1) {
+    const typeId = slots[index];
+    labels.push(
+      typeof typeId === "number"
+        ? String(types[typeId] || `#${index + 1}`)
+        : `#${index + 1}`,
+    );
+  }
+
+  const counts = new Map<string, number>();
+
+  for (const label of labels) {
+    counts.set(label, (counts.get(label) || 0) + 1);
+  }
+
+  return labels.map((label, index) =>
+    (counts.get(label) || 0) > 1 ? `${label} ${index + 1}` : label,
+  );
+}
+
 function collectActors(): Snapshot["actors"] {
   const result: Snapshot["actors"] = {};
   const gameActors = readGlobal("$gameActors");
@@ -468,6 +508,7 @@ function collectActors(): Snapshot["actors"] {
             .equips()
             .map((item: any) => (item ? String(item.name || "") : ""))
         : [];
+    const equipSlots = collectEquipSlots(actor, equips.length);
 
     result[String(id)] = {
       name: typeof actor.name === "function" ? String(actor.name()) : "",
@@ -486,11 +527,13 @@ function collectActors(): Snapshot["actors"] {
       skills,
       states,
       equips,
+      equipSlots,
       faceName: String(actor._faceName || ""),
       faceIndex: toNumber(actor._faceIndex),
       characterName: String(actor._characterName || ""),
       characterIndex: toNumber(actor._characterIndex),
       battlerName: String(actor._battlerName || ""),
+      plugin: collectPluginFields(actor, ACTOR_CORE_FIELDS),
     };
   }
 
@@ -649,6 +692,7 @@ function collectMapEvents(
       through: !!event._through,
       transparent: !!event._transparent,
       opacity: toNumber(event._opacity),
+      plugin: collectPluginFields(event, EVENT_CORE_FIELDS),
     };
   }
 
@@ -845,6 +889,7 @@ function collectBattle(): {
       states,
       buffs,
       hidden: !!enemy._hidden,
+      plugin: collectPluginFields(enemy, ENEMY_CORE_FIELDS),
     };
   });
 
@@ -1049,6 +1094,154 @@ function readablePluginValue(value: unknown): {
   } catch (error: any) {
     return { ok: false };
   }
+}
+
+const BATTLER_CORE_FIELDS = [
+  "_buffTurns",
+  "_buffs",
+  "_hidden",
+  "_hp",
+  "_mp",
+  "_paramPlus",
+  "_stateTurns",
+  "_states",
+  "_tp",
+  "hp",
+  "mp",
+  "tp",
+  "_actionState",
+  "_actions",
+  "_animations",
+  "_damagePopup",
+  "_effectType",
+  "_lastTargetIndex",
+  "_motionRefresh",
+  "_motionType",
+  "_result",
+  "_selected",
+  "_speed",
+  "_tpbCastTime",
+  "_tpbChargeTime",
+  "_tpbIdleTime",
+  "_tpbState",
+  "_tpbTurnCount",
+  "_tpbTurnEnd",
+  "_weaponImageId",
+];
+
+const ACTOR_CORE_FIELDS = new Set([
+  ...BATTLER_CORE_FIELDS,
+  "_actionInputIndex",
+  "_actorId",
+  "_battlerName",
+  "_characterIndex",
+  "_characterName",
+  "_classId",
+  "_equipSlots",
+  "_equips",
+  "_exp",
+  "_faceIndex",
+  "_faceName",
+  "_lastBattleSkill",
+  "_lastCommandSymbol",
+  "_lastMenuSkill",
+  "_level",
+  "_name",
+  "_nickname",
+  "_profile",
+  "_skills",
+  "_stateSteps",
+]);
+
+const EVENT_CORE_FIELDS = new Set([
+  "_animationCount",
+  "_animationId",
+  "_animationPlaying",
+  "_balloonId",
+  "_balloonPlaying",
+  "_blendMode",
+  "_bushDepth",
+  "_characterIndex",
+  "_characterName",
+  "_direction",
+  "_directionFix",
+  "_isObjectCharacter",
+  "_jumpCount",
+  "_jumpPeak",
+  "_moveFrequency",
+  "_moveSpeed",
+  "_movementSuccess",
+  "_opacity",
+  "_pattern",
+  "_priorityType",
+  "_realX",
+  "_realY",
+  "_stepAnime",
+  "_stopCount",
+  "_through",
+  "_tileId",
+  "_transparent",
+  "_walkAnime",
+  "_x",
+  "_y",
+  "_moveRoute",
+  "_moveRouteForcing",
+  "_moveRouteIndex",
+  "_originalMoveRoute",
+  "_originalMoveRouteIndex",
+  "_waitCount",
+  "_erased",
+  "_eventId",
+  "_interpreter",
+  "_locked",
+  "_mapId",
+  "_moveType",
+  "_originalDirection",
+  "_originalPattern",
+  "_pageIndex",
+  "_prelockDirection",
+  "_starting",
+  "_trigger",
+]);
+
+const ENEMY_CORE_FIELDS = new Set([
+  ...BATTLER_CORE_FIELDS,
+  "_enemyId",
+  "_letter",
+  "_plural",
+  "_screenX",
+  "_screenY",
+]);
+
+function collectPluginFields(
+  target: any,
+  core: Set<string>,
+): Record<string, unknown> | undefined {
+  if (!target || typeof target !== "object") {
+    return undefined;
+  }
+
+  const result: Record<string, unknown> = {};
+
+  for (const key of Object.keys(target)) {
+    if (key === "@" || key === "@c" || key === "@a" || core.has(key)) {
+      continue;
+    }
+
+    const value = target[key];
+
+    if (typeof value === "function") {
+      continue;
+    }
+
+    const readable = readablePluginValue(value);
+
+    if (readable.ok) {
+      result[key] = readable.value;
+    }
+  }
+
+  return Object.keys(result).length > 0 ? result : undefined;
 }
 
 function collectPluginValues(): Record<string, SnapshotPluginValue> {
@@ -1383,6 +1576,70 @@ function diffLabeledValues(
   return rows;
 }
 
+function diffPluginFields(
+  before: Record<string, unknown> | undefined,
+  after: Record<string, unknown> | undefined,
+  keyPrefix: string,
+  labelPrefix: string,
+): DiffRow[] {
+  if (!before && !after) {
+    return [];
+  }
+
+  const left = before || {};
+  const right = after || {};
+  const rows: DiffRow[] = [];
+  const keys = new Set([...Object.keys(left), ...Object.keys(right)]);
+
+  for (const key of keys) {
+    const hasLeft = Object.prototype.hasOwnProperty.call(left, key);
+    const hasRight = Object.prototype.hasOwnProperty.call(right, key);
+    const label = `${labelPrefix} · ${key}`;
+    const keyPath = `${keyPrefix}:plugin:${key}`;
+
+    if (!hasLeft) {
+      pushRow(rows, keyPath, label, "—", displayValue(right[key]), "added");
+    } else if (!hasRight) {
+      pushRow(rows, keyPath, label, displayValue(left[key]), "—", "removed");
+    } else if (!sameValue(left[key], right[key])) {
+      pushRow(
+        rows,
+        keyPath,
+        label,
+        displayValue(left[key]),
+        displayValue(right[key]),
+        "changed",
+      );
+    }
+  }
+
+  return rows;
+}
+
+function equipText(actor: SnapshotActor | undefined): string | undefined {
+  if (!actor || !Array.isArray(actor.equips)) {
+    return undefined;
+  }
+
+  if (actor.equips.length === 0) {
+    return undefined;
+  }
+
+  if (
+    !Array.isArray(actor.equipSlots) ||
+    actor.equipSlots.length !== actor.equips.length
+  ) {
+    return actor.equips.join(", ");
+  }
+
+  return actor.equips
+    .map(
+      (name, index) =>
+        `${actor.equipSlots?.[index] || `#${index + 1}`}: ${name || "—"}`,
+    )
+    .join(", ");
+}
+
 function actorFieldRows(
   before: SnapshotActor | undefined,
   after: SnapshotActor | undefined,
@@ -1443,12 +1700,7 @@ function actorFieldRows(
     Array.isArray(before?.states) ? before?.states.join(", ") : undefined,
     Array.isArray(after?.states) ? after?.states.join(", ") : undefined,
   );
-  push(
-    "equips",
-    "snapshot.fieldEquips",
-    Array.isArray(before?.equips) ? before?.equips.join(", ") : undefined,
-    Array.isArray(after?.equips) ? after?.equips.join(", ") : undefined,
-  );
+  push("equips", "snapshot.fieldEquips", equipText(before), equipText(after));
   push(
     "face",
     "snapshot.fieldFaceName",
@@ -1509,6 +1761,10 @@ function diffActors(
         kind: "changed",
       });
     }
+
+    rows.push(
+      ...diffPluginFields(left.plugin, right.plugin, `actor:${id}`, name),
+    );
   }
 
   return rows;
@@ -1602,6 +1858,10 @@ function diffEvents(before: Snapshot, after: Snapshot): DiffRow[] {
         "changed",
       );
     }
+
+    rows.push(
+      ...diffPluginFields(left.plugin, right.plugin, `event:${id}`, name),
+    );
   }
 
   return rows;
@@ -1895,6 +2155,10 @@ function diffEnemies(before: Snapshot, after: Snapshot): DiffRow[] {
         "changed",
       );
     }
+
+    rows.push(
+      ...diffPluginFields(left.plugin, right.plugin, `enemy:${index}`, label),
+    );
   }
 
   return rows;

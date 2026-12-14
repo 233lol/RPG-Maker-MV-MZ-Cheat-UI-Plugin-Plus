@@ -56,11 +56,13 @@ function makeActor(overrides = {}) {
     _characterName: "Actor1",
     _characterIndex: 1,
     _battlerName: "HeroBattler",
+    _pluginFlag: "actor",
     _skills: [10],
     _states: [1],
     name: () => "Hero",
     param: (index) => [100, 20, 10, 5, 4, 3, 2, 1][index],
     equips: () => [{ name: "Sword" }, null],
+    equipSlots: () => [1, 2],
     ...overrides,
   };
 }
@@ -79,6 +81,7 @@ function makeEvent(overrides = {}) {
     _through: false,
     _transparent: false,
     _opacity: 255,
+    _pluginFlag: "event",
     ...overrides,
   };
 }
@@ -92,6 +95,7 @@ function makeEnemy(overrides = {}) {
     _states: [1],
     _buffs: [0, 0, 0, 0, 0, 0, 0, 0],
     _hidden: false,
+    _pluginFlag: "enemy",
     param: (index) => [200, 30, 20, 10, 8, 6, 4, 2][index],
     ...overrides,
   };
@@ -101,6 +105,7 @@ function installGame() {
   globalThis.$dataSystem = {
     variables: ["", "Quest", "Count"],
     switches: ["", "Door"],
+    equipTypes: [null, "Weapon", "Shield", "Head"],
   };
   globalThis.$gameVariables = {
     value: (id) => (id === 1 ? 3 : 0),
@@ -251,11 +256,13 @@ test("buildSnapshot：记录变量 / 开关 / 角色 / 队伍 / 事件 / 画面 
     skills: ["Fire"],
     states: ["Poison"],
     equips: ["Sword", ""],
+    equipSlots: ["Weapon", "Shield"],
     faceName: "Actor1",
     faceIndex: 0,
     characterName: "Actor1",
     characterIndex: 1,
     battlerName: "HeroBattler",
+    plugin: { _pluginFlag: "actor" },
   });
   assert.deepEqual(snapshot.party, [1]);
   assert.deepEqual(snapshot.items, {
@@ -276,6 +283,7 @@ test("buildSnapshot：记录变量 / 开关 / 角色 / 队伍 / 事件 / 画面 
     through: false,
     transparent: false,
     opacity: 255,
+    plugin: { _pluginFlag: "event" },
   });
   assert.deepEqual(snapshot.location, {
     player: {
@@ -329,6 +337,7 @@ test("buildSnapshot：记录变量 / 开关 / 角色 / 队伍 / 事件 / 画面 
     states: ["Poison"],
     buffs: [0, 0, 0, 0, 0, 0, 0, 0],
     hidden: false,
+    plugin: { _pluginFlag: "enemy" },
   });
   assert.deepEqual(snapshot.plugins["$gameSystem._questFlag"], {
     name: "$gameSystem._questFlag",
@@ -353,6 +362,7 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
       _nickname: "Veteran",
       _buffs: [0, 1, 0, 0, 0, 0, 0, 0],
       _faceIndex: 2,
+      _pluginFlag: "actor2",
     });
   globalThis.$gameParty._gold = 30;
   globalThis.$gameParty._steps = 100;
@@ -364,7 +374,9 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
         : 0;
   globalThis.$gameSelfSwitches._data = {};
   globalThis.$gamePlayer.x = () => 8;
-  globalThis.$gameMap.events = () => [makeEvent({ x: () => 9 })];
+  globalThis.$gameMap.events = () => [
+    makeEvent({ x: () => 9, _pluginFlag: "event2" }),
+  ];
   globalThis.$gameScreen._weatherType = 3;
   globalThis.$gameScreen._weatherPowerTarget = 7;
   globalThis.$gameScreen._pictures[0]._x = 30;
@@ -372,7 +384,14 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
   globalThis.$gameSystem._battleCount = 4;
   globalThis.$gameSystem._questFlag = "done";
   globalThis.$gameTroop.members = () => [
-    makeEnemy({ hp: 40, mp: 5, tp: 10, _states: [], _hidden: true }),
+    makeEnemy({
+      hp: 40,
+      mp: 5,
+      tp: 10,
+      _states: [],
+      _hidden: true,
+      _pluginFlag: "enemy2",
+    }),
   ];
 
   const after = buildSnapshot("After");
@@ -405,9 +424,15 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
   assert.ok(diff.actors.some((row) => row.key === "actor:1:nickname"));
   assert.ok(diff.actors.some((row) => row.key === "actor:1:buffs"));
   assert.ok(diff.actors.some((row) => row.key === "actor:1:face"));
+  assert.ok(
+    diff.actors.some((row) => row.key === "actor:1:plugin:_pluginFlag"),
+  );
   assert.ok(diff.enemies.some((row) => row.key === "enemy:0:hp"));
   assert.ok(diff.enemies.some((row) => row.key === "enemy:0:states"));
   assert.ok(diff.enemies.some((row) => row.key === "enemy:0:hidden"));
+  assert.ok(
+    diff.enemies.some((row) => row.key === "enemy:0:plugin:_pluginFlag"),
+  );
   assert.ok(diff.party.some((row) => row.key === "party:gold"));
   assert.ok(diff.party.some((row) => row.key === "party:steps"));
   assert.ok(diff.party.some((row) => row.key === "party:system:battleCount"));
@@ -415,6 +440,9 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
     diff.events.some((row) => row.key === "2,1,A" && row.kind === "removed"),
   );
   assert.ok(diff.events.some((row) => row.key === "event:1:position"));
+  assert.ok(
+    diff.events.some((row) => row.key === "event:1:plugin:_pluginFlag"),
+  );
   assert.ok(diff.location.some((row) => row.key === "location:position"));
   assert.ok(diff.screen.some((row) => row.key === "screen:timer:seconds"));
   assert.ok(diff.screen.some((row) => row.key === "screen:weather:type"));
@@ -501,6 +529,24 @@ test("旧版 v1 快照仍可读取，新增分组缺失时跳过对比", () => {
   assert.equal(snapshot.selfSwitches, undefined);
   assert.equal(snapshot.location, undefined);
   assert.equal(compareSnapshots(snapshot, snapshot).total, 0);
+});
+
+test("compareSnapshots：装备按槽位名称显示", () => {
+  const before = buildSnapshot("Before");
+
+  globalThis.$gameActors.actor = () =>
+    makeActor({
+      equips: () => [{ name: "Axe" }, { name: "Buckler" }],
+    });
+
+  const after = buildSnapshot("After");
+  const row = compareSnapshots(before, after).actors.find(
+    (item) => item.key === "actor:1:equips",
+  );
+
+  assert.ok(row);
+  assert.equal(row.before, "Weapon: Sword, Shield: —");
+  assert.equal(row.after, "Weapon: Axe, Shield: Buckler");
 });
 
 test("compareSnapshots：每组最多显示 200 条并统计省略与新增/移除/修改", () => {
