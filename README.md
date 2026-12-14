@@ -116,8 +116,18 @@ pnpm preview --port 9000 --host 0.0.0.0   # 局域网其他设备访问
 2. **Go 一键安装器**：下载对应平台的 `cheat-installer-*`，放到游戏根目录双击运行；
    它会自动识别引擎，复制 `cheat/` 并向 `main.js` 注入入口，详见下文「Go 一键安装器」。
 
-两种方式最终都会加载 `cheat/init/import.js`。安装器首次修改 `main.js` 前会备份为
-`main.js.cheat-backup`；压缩包方式会直接替换 `main.js`，升级前建议先保留游戏原始的 `main.js`。
+两种方式最终都会加载 `cheat/init/import.js`。安装器首次修改 `main.js` / HTML 入口前会备份为
+`<文件>.cheat-backup`；压缩包方式会直接替换 `main.js`，升级前建议先保留游戏原始的 `main.js`。
+
+MZ 游戏如果使用 [FOSSIL](https://github.com/FossilMZ/fossil-MV-MZ)，启动的是 `FOSSILindex.html`
+而不是 `js/main.js`，压缩包方式需要在游戏根目录的 `index.html` 和已有的 `FOSSILindex.html` 中、
+启动游戏的 `<script>` 之前各加一行：
+
+```html
+<script type="text/javascript" src="cheat/init/import.js"></script>
+```
+
+Go 安装器会自动完成这一步（含 FOSSIL 重建入口后仍保留入口标签），无需手动修改。
 
 从 1.4 升级可直接覆盖安装：既有设置、快捷键与存档快照保持兼容，旧版设置目录会在首次加载时自动迁移。
 
