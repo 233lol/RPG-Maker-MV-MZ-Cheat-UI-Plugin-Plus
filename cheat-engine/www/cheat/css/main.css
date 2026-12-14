@@ -189,6 +189,9 @@ body::-webkit-scrollbar {
   width: 100% !important;
   height: 100% !important;
   z-index: 99999 !important;
+  /* 游戏可能把系统光标改成透明（自定义光标 / 隐藏鼠标）。作弊界面覆盖层
+     显式恢复默认光标，子元素自己的 pointer / crosshair / resize 规则仍然生效。 */
+  cursor: auto !important;
 }
 
 #app > .v-application {

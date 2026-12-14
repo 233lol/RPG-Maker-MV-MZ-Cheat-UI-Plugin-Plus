@@ -110,6 +110,35 @@ test("MapPreview.load：无地图 / 无游戏 / 无地图数据时显示提示",
   }
 });
 
+test("MapPreview.load：加载完成后广播地图尺寸", async () => {
+  const originalWindow = globalThis.window;
+  const emitted = [];
+
+  globalThis.window = {};
+
+  try {
+    const panel = makePreview({
+      mapId: 7,
+      $emit(event, payload) {
+        emitted.push([event, payload]);
+      },
+      db: {
+        async loadMapData() {
+          return { width: 20, height: 15, data: [] };
+        },
+      },
+    });
+
+    await panel.load();
+
+    assert.deepEqual(emitted, [
+      ["loaded", { mapId: 7, width: 20, height: 15 }],
+    ]);
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
 test("MapPreview.draw：没有画布 / 没有地图数据时安全返回", () => {
   const panel = makePreview();
 

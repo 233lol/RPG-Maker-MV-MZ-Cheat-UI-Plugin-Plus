@@ -1100,6 +1100,8 @@ export default {
   teleport: {
     currentMap: "현재 맵",
     currentTeleport: "여기로 순간이동",
+    mapCenter: "맵 중앙",
+    mapCenterHint: "중앙 좌표만 채웁니다. 순간이동을 눌러야 이동합니다.",
     hideFullPath: "전체 경로 숨기기",
     nameHeader: "이름",
     fullPathHeader: "전체 경로",

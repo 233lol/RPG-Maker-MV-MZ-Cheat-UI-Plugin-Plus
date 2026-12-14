@@ -83,7 +83,22 @@
         :map-id="previewMap.id"
         :x="Number(inputX) || 0"
         :y="Number(inputY) || 0"
+        @loaded="onPreviewLoaded"
       ></map-preview>
+      <div class="d-flex align-center flex-wrap ga-2 mt-2">
+        <v-btn
+          size="small"
+          variant="tonal"
+          :disabled="!previewDimensions"
+          @click="selectMapCenter"
+        >
+          <v-icon start size="small">mdi-crosshairs-gps</v-icon>
+          {{ t("teleport.mapCenter") }}
+        </v-btn>
+        <span class="text-caption text-medium-emphasis">{{
+          t("teleport.mapCenterHint")
+        }}</span>
+      </div>
     </section-card>
 
     <v-data-table
@@ -185,6 +200,11 @@ export default defineComponent({
       inputX: "0",
       inputY: "0",
       previewMap: null as any,
+      previewDimensions: null as {
+        mapId: number;
+        width: number;
+        height: number;
+      } | null,
 
       currentX: 0,
       currentY: 0,
@@ -346,6 +366,35 @@ export default defineComponent({
         id: Number(item.id) || 0,
         name: String(item.name || item.fullPathJoin || ""),
       };
+      this.previewDimensions = null;
+    },
+
+    onPreviewLoaded(dimensions: any) {
+      if (
+        !dimensions ||
+        !this.previewMap ||
+        Number(dimensions.mapId) !== Number(this.previewMap.id)
+      ) {
+        return;
+      }
+
+      this.previewDimensions = {
+        mapId: Number(dimensions.mapId) || 0,
+        width: Number(dimensions.width) || 0,
+        height: Number(dimensions.height) || 0,
+      };
+    },
+
+    // 只把坐标填成地图中心，真正的传送仍由「传送」按钮触发。
+    selectMapCenter() {
+      const dimensions = this.previewDimensions;
+
+      if (!dimensions || dimensions.width <= 0 || dimensions.height <= 0) {
+        return;
+      }
+
+      this.inputX = String(Math.floor(dimensions.width / 2));
+      this.inputY = String(Math.floor(dimensions.height / 2));
     },
 
     teleportLocation(mapId: any, x: any, y: any) {

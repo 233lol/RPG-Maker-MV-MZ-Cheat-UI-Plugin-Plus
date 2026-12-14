@@ -544,17 +544,52 @@ test("SaveRecallPanel.showLocationPreview：记录预览坐标", () => {
   });
 });
 
-test("TeleportPanel.previewDestination：记录目的地", () => {
-  const panel = makePanel(TeleportPanel, { previewMap: null });
+test("TeleportPanel.previewDestination：记录目的地并清空旧尺寸", () => {
+  const panel = makePanel(TeleportPanel, {
+    previewMap: null,
+    previewDimensions: { mapId: 2, width: 10, height: 10 },
+  });
 
   panel.previewDestination({ id: 3, name: "Town" });
   assert.deepEqual(panel.previewMap, { id: 3, name: "Town" });
+  assert.equal(panel.previewDimensions, null);
 
   panel.previewDestination({ id: 4, fullPathJoin: "World / Cave" });
   assert.deepEqual(panel.previewMap, { id: 4, name: "World / Cave" });
 
   panel.previewDestination(null);
   assert.deepEqual(panel.previewMap, { id: 4, name: "World / Cave" });
+});
+
+test("TeleportPanel.onPreviewLoaded / selectMapCenter：只填中心坐标", () => {
+  const panel = makePanel(TeleportPanel, {
+    previewMap: { id: 3, name: "Town" },
+    previewDimensions: null,
+    inputX: "0",
+    inputY: "0",
+  });
+
+  // 过期的预览结果不能覆盖当前目的地。
+  panel.onPreviewLoaded({ mapId: 4, width: 40, height: 30 });
+  assert.equal(panel.previewDimensions, null);
+
+  panel.onPreviewLoaded({ mapId: 3, width: 40, height: 30 });
+  assert.deepEqual(panel.previewDimensions, {
+    mapId: 3,
+    width: 40,
+    height: 30,
+  });
+
+  panel.selectMapCenter();
+  assert.equal(panel.inputX, "20");
+  assert.equal(panel.inputY, "15");
+
+  panel.previewDimensions = null;
+  panel.inputX = "1";
+  panel.inputY = "2";
+  panel.selectMapCenter();
+  assert.equal(panel.inputX, "1");
+  assert.equal(panel.inputY, "2");
 });
 
 test("SaveRecallPanel.copyLocation：复制位置并保留标签", () => {

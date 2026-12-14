@@ -1113,6 +1113,9 @@ export default {
   teleport: {
     currentMap: "現在のマップ",
     currentTeleport: "現在地へ移動",
+    mapCenter: "マップ中央",
+    mapCenterHint:
+      "中央座標を入力するだけです。テレポートを押すまで移動しません。",
     hideFullPath: "フルパスを隠す",
     nameHeader: "名前",
     fullPathHeader: "フルパス",

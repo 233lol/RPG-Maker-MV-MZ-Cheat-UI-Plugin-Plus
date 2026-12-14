@@ -37,6 +37,8 @@ function gameWindow() {
 export default defineComponent({
   name: "MapPreview",
 
+  emits: ["loaded"],
+
   props: {
     mapId: { type: Number, default: 0 },
     x: { type: Number, default: 0 },
@@ -110,6 +112,15 @@ export default defineComponent({
 
         this.mapData = data;
         this.hint = "";
+
+        if (typeof (this as any).$emit === "function") {
+          (this as any).$emit("loaded", {
+            mapId,
+            width: Number(data.width) || 0,
+            height: Number(data.height) || 0,
+          });
+        }
+
         this.$nextTick(() => this.draw());
       } catch (error: any) {
         if (requestId === this.requestId) {

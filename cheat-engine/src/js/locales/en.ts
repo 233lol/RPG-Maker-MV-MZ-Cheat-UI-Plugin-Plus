@@ -1105,6 +1105,9 @@ export default {
   teleport: {
     currentMap: "Current map",
     currentTeleport: "Teleport here",
+    mapCenter: "Map center",
+    mapCenterHint:
+      "Selects the center coordinates; nothing moves until you teleport.",
     hideFullPath: "Hide full path",
     nameHeader: "Name",
     fullPathHeader: "Full path",

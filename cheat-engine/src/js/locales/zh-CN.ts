@@ -1082,6 +1082,8 @@ export default {
   teleport: {
     currentMap: "当前地图",
     currentTeleport: "当前传送",
+    mapCenter: "地图中心",
+    mapCenterHint: "只填入中心坐标，确认后再点传送",
     hideFullPath: "隐藏完整路径",
     nameHeader: "名称",
     fullPathHeader: "完整路径",
