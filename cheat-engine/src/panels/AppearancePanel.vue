@@ -54,6 +54,14 @@
         @update:model-value="onSidebarChange"
       >
       </v-checkbox>
+      <v-checkbox
+        v-model="fadeWhenIdle"
+        density="compact"
+        hide-details
+        :label="t('appearance.fadeWhenIdle')"
+        @update:model-value="onFadeChange"
+      >
+      </v-checkbox>
       <v-select
         v-model="themeStyle"
         :items="themeStyleOptions"
@@ -189,6 +197,7 @@ export default defineComponent({
       darkTheme: appearance.theme === "dark",
       gameFont: appearance.gameFont,
       sidebarVisible: appearance.sidebarVisible,
+      fadeWhenIdle: appearance.fadeWhenIdle,
       themeStyle: appearance.themeStyle,
       accent: appearance.accent,
       accentColors: ACCENT_COLORS,
@@ -219,6 +228,7 @@ export default defineComponent({
       this.darkTheme = appearance.theme === "dark";
       this.gameFont = appearance.gameFont;
       this.sidebarVisible = appearance.sidebarVisible;
+      this.fadeWhenIdle = appearance.fadeWhenIdle;
       this.themeStyle = appearance.themeStyle;
       this.accent = appearance.accent;
     },
@@ -254,6 +264,11 @@ export default defineComponent({
 
     onSidebarChange(visible: any) {
       setAppearance({ sidebarVisible: !!visible });
+      this.syncFromAppearance();
+    },
+
+    onFadeChange(enabled: any) {
+      setAppearance({ fadeWhenIdle: !!enabled });
       this.syncFromAppearance();
     },
 

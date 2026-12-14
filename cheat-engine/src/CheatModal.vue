@@ -2,6 +2,7 @@
   <v-card
     ref="cardRoot"
     class="z-index-cheat-0 cheat-window d-flex flex-column"
+    :class="{ 'cheat-window-idle-fade': fadeActive }"
     tabindex="-1"
     role="dialog"
     aria-modal="true"
@@ -21,6 +22,26 @@
         @click="$emit('open-feature-finder')"
       >
         <v-icon size="small" aria-hidden="true">mdi-magnify</v-icon>
+      </v-btn>
+      <v-btn
+        icon
+        size="x-small"
+        variant="text"
+        :title="
+          fadeWhenIdle
+            ? t('appearance.fadeDisable')
+            : t('appearance.fadeEnable')
+        "
+        :aria-label="
+          fadeWhenIdle
+            ? t('appearance.fadeDisable')
+            : t('appearance.fadeEnable')
+        "
+        @click="toggleFade"
+      >
+        <v-icon size="small" aria-hidden="true">{{
+          fadeWhenIdle ? "mdi-eye-off-outline" : "mdi-eye-outline"
+        }}</v-icon>
       </v-btn>
       <v-btn
         icon
@@ -288,6 +309,7 @@ export default defineComponent({
       // 语言切换后展开状态不会对不上。
       openedGroups: ["items"],
       sidebarVisible: getAppearance().sidebarVisible,
+      fadeWhenIdle: getAppearance().fadeWhenIdle,
     };
   },
 
@@ -295,6 +317,7 @@ export default defineComponent({
     (this as any).__unsubscribeAppearance = subscribeAppearance(
       (appearance: any) => {
         this.sidebarVisible = appearance.sidebarVisible !== false;
+        this.fadeWhenIdle = appearance.fadeWhenIdle !== false;
       },
     );
 
@@ -374,6 +397,10 @@ export default defineComponent({
         ...(kind ? { kind } : {}),
       };
     },
+
+    fadeActive() {
+      return this.fadeWhenIdle && !isStandaloneWindow() && !isPreviewWindow();
+    },
   },
 
   mounted() {
@@ -426,6 +453,11 @@ export default defineComponent({
     toggleSidebar() {
       setAppearance({ sidebarVisible: !this.sidebarVisible });
       this.sidebarVisible = getAppearance().sidebarVisible;
+    },
+
+    toggleFade() {
+      setAppearance({ fadeWhenIdle: !this.fadeWhenIdle });
+      this.fadeWhenIdle = getAppearance().fadeWhenIdle;
     },
 
     onExternalWindowResize(event: any) {

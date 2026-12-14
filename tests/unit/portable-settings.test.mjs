@@ -137,7 +137,6 @@ test("previewPortableProfile：逐项列出差异并格式化显示值", () => {
   const invalidId = shortcutIds[2];
 
   const differentAppearance = {
-    ...getAppearance(),
     opacity: 0.5,
     theme: "light",
     accent: "#9c27b0",

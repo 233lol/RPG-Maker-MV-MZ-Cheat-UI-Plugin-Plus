@@ -170,6 +170,17 @@ body::-webkit-scrollbar {
   opacity: 1;
 }
 
+/* 空闲淡出：鼠标不在窗口上、也没有键盘焦点时降到几乎透明；
+   悬停或窗口内有焦点时恢复为完全不透明。 */
+.cheat-window-idle-fade.opaque-on-mouseover {
+  opacity: var(--cheat-window-idle-opacity, 0.12);
+}
+
+.cheat-window-idle-fade.opaque-on-mouseover:hover,
+.cheat-window-idle-fade.opaque-on-mouseover:focus-within {
+  opacity: 1;
+}
+
 /* cheat app container - always on top of game canvas */
 #app {
   position: fixed !important;

@@ -133,6 +133,7 @@ test("setAppearance：非法字体 / 侧栏 / 主题样式回退默认值", () =
   setAppearance({
     gameFont: "yes",
     sidebarVisible: "no",
+    fadeWhenIdle: "no",
     themeStyle: "unknown",
     opacity: Number.NaN,
   });
@@ -142,6 +143,7 @@ test("setAppearance：非法字体 / 侧栏 / 主题样式回退默认值", () =
     getAppearance().sidebarVisible,
     DEFAULT_APPEARANCE.sidebarVisible,
   );
+  assert.equal(getAppearance().fadeWhenIdle, DEFAULT_APPEARANCE.fadeWhenIdle);
   assert.equal(getAppearance().themeStyle, "current");
   assert.equal(getAppearance().opacity, DEFAULT_APPEARANCE.opacity);
 
@@ -444,6 +446,11 @@ test("AppearancePanel：透明度 / 强调色 / 重置 / 无 DOM 时安全返回
   panel.reset();
   assert.equal(getAppearance().opacity, DEFAULT_APPEARANCE.opacity);
   assert.equal(getAppearance().accent, DEFAULT_APPEARANCE.accent);
+
+  panel.onFadeChange(false);
+  assert.equal(getAppearance().fadeWhenIdle, false);
+  panel.onFadeChange(true);
+  assert.equal(getAppearance().fadeWhenIdle, true);
 
   assert.doesNotThrow(() => panel.syncSize());
   assert.doesNotThrow(() => panel.applySize());

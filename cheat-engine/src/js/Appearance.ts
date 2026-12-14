@@ -12,6 +12,7 @@ interface Appearance {
   accent: string;
   gameFont: boolean;
   sidebarVisible: boolean;
+  fadeWhenIdle: boolean;
   themeStyle: "current" | "legacy";
 }
 
@@ -24,6 +25,7 @@ const DEFAULT_APPEARANCE: Appearance = {
   accent: "#2196f3",
   gameFont: false,
   sidebarVisible: true,
+  fadeWhenIdle: true,
   themeStyle: "current",
 };
 
@@ -119,6 +121,10 @@ function normalizeAppearance(source: any): Appearance {
       typeof value.sidebarVisible === "boolean"
         ? value.sidebarVisible
         : DEFAULT_APPEARANCE.sidebarVisible,
+    fadeWhenIdle:
+      typeof value.fadeWhenIdle === "boolean"
+        ? value.fadeWhenIdle
+        : DEFAULT_APPEARANCE.fadeWhenIdle,
     themeStyle: value.themeStyle === "legacy" ? "legacy" : "current",
   };
 }
