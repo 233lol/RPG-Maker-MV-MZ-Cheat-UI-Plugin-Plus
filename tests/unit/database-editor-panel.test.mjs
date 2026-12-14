@@ -420,7 +420,7 @@ test("CheatModal：数据库编辑器导航与动态面板映射", () => {
     CheatModal.computed.activePanelComponent.call({
       modelValue: "general-panel",
     }),
-    "general-panel",
+    "GeneralPanel",
   );
   assert.deepEqual(
     CheatModal.computed.activePanelProps.call({ modelValue: "general-panel" }),

@@ -199,29 +199,25 @@ import {
 import { panelStateMixin } from "./js/PanelState.js";
 import PanelErrorBoundary from "./components/PanelErrorBoundary.vue";
 import { buildNavTreeItems } from "./js/nav-items.js";
+import { PANEL_DEFINITIONS, getPanelDefinition } from "./js/panel-registry.js";
 
 // 面板按需加载：启动时只解析窗口骨架、导航和当前面板，避免把全部面板
 // （以及它们依赖的地图 / 存档 / 事件分析模块）都塞进首屏模块图。
 const asyncPanel = (loader: () => Promise<any>) => defineAsyncComponent(loader);
 
-const DATABASE_EDITOR_KINDS: Record<string, string> = {
-  "enemy-database-panel": "enemy",
-  "skill-database-panel": "skill",
-  "class-database-panel": "class",
-};
+// 注册表里多个面板 key 可以共用一个组件（角色 / 属性编辑器、数据库编辑器），
+// 这里按组件名去重，只创建一次 async component。
+function buildPanelComponents(): Record<string, any> {
+  const components: Record<string, any> = {};
 
-// 「角色」和「等级/属性」共用同一个编辑器组件：前者遍历数据库里的全部角色，
-// 后者只看队伍成员。分开注册让两个导航项各自拥有独立的面板状态和 keep-alive
-// 缓存，同时不需要复制整套编辑逻辑。
-const PANEL_COMPONENT_ALIASES: Record<
-  string,
-  { component: string; props?: Record<string, unknown> }
-> = {
-  "actor-setting-panel": {
-    component: "StatsSettingPanel",
-    props: { scope: "all" },
-  },
-};
+  for (const definition of PANEL_DEFINITIONS) {
+    if (!components[definition.component]) {
+      components[definition.component] = asyncPanel(definition.loader);
+    }
+  }
+
+  return components;
+}
 
 function isStandaloneWindow() {
   return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
@@ -270,54 +266,7 @@ export default defineComponent({
 
   components: {
     PanelErrorBoundary,
-    GeneralPanel: asyncPanel(() => import("./panels/GeneralPanel.vue")),
-    GameSystemPanel: asyncPanel(() => import("./panels/GameSystemPanel.vue")),
-    HealthSettingPanel: asyncPanel(
-      () => import("./panels/HealthSettingPanel.vue"),
-    ),
-    StatsSettingPanel: asyncPanel(
-      () => import("./panels/StatsSettingPanel.vue"),
-    ),
-    PartyPanel: asyncPanel(() => import("./panels/PartyPanel.vue")),
-    ItemSettingPanel: asyncPanel(() => import("./panels/ItemSettingPanel.js")),
-    WeaponSettingPanel: asyncPanel(
-      () => import("./panels/WeaponSettingPanel.js"),
-    ),
-    ArmorSettingPanel: asyncPanel(
-      () => import("./panels/ArmorSettingPanel.js"),
-    ),
-    SkillSettingPanel: asyncPanel(
-      () => import("./panels/SkillSettingPanel.vue"),
-    ),
-    TroopPanel: asyncPanel(() => import("./panels/TroopPanel.vue")),
-    VariableSettingPanel: asyncPanel(
-      () => import("./panels/VariableSettingPanel.vue"),
-    ),
-    GlobalVariablePanel: asyncPanel(
-      () => import("./panels/GlobalVariablePanel.vue"),
-    ),
-    SwitchSettingPanel: asyncPanel(
-      () => import("./panels/SwitchSettingPanel.vue"),
-    ),
-    SaveRecallPanel: asyncPanel(() => import("./panels/SaveRecallPanel.vue")),
-    SaveSlotPanel: asyncPanel(() => import("./panels/SaveSlotPanel.vue")),
-    SaveBackupPanel: asyncPanel(() => import("./panels/SaveBackupPanel.vue")),
-    SnapshotPanel: asyncPanel(() => import("./panels/SnapshotPanel.vue")),
-    TeleportPanel: asyncPanel(() => import("./panels/TeleportPanel.vue")),
-    MapEventPanel: asyncPanel(() => import("./panels/MapEventPanel.vue")),
-    MessageLogPanel: asyncPanel(() => import("./panels/MessageLogPanel.vue")),
-    EventAnalyzerPanel: asyncPanel(
-      () => import("./panels/EventAnalyzerPanel.vue"),
-    ),
-    DatabaseEditorPanel: asyncPanel(
-      () => import("./panels/DatabaseEditorPanel.vue"),
-    ),
-    WatcherPanel: asyncPanel(() => import("./panels/WatcherPanel.vue")),
-    UtilityPanel: asyncPanel(() => import("./panels/UtilityPanel.vue")),
-    GameOptionsPanel: asyncPanel(() => import("./panels/GameOptionsPanel.vue")),
-    AppearancePanel: asyncPanel(() => import("./panels/AppearancePanel.vue")),
-    ShortcutPanel: asyncPanel(() => import("./panels/ShortcutPanel.vue")),
-    AboutPanel: asyncPanel(() => import("./panels/AboutPanel.vue")),
+    ...buildPanelComponents(),
   },
 
   emits: ["update:modelValue", "close", "open-feature-finder"],
@@ -417,27 +366,18 @@ export default defineComponent({
     },
 
     activePanelComponent() {
-      const alias = PANEL_COMPONENT_ALIASES[this.modelValue];
-
-      if (alias) {
-        return alias.component;
-      }
-
-      return DATABASE_EDITOR_KINDS[this.modelValue]
-        ? "DatabaseEditorPanel"
-        : this.modelValue;
+      return getPanelDefinition(this.modelValue)?.component || this.modelValue;
     },
 
     activePanelProps() {
-      const kind = DATABASE_EDITOR_KINDS[this.modelValue];
-      const alias = PANEL_COMPONENT_ALIASES[this.modelValue];
+      const definition = getPanelDefinition(this.modelValue);
 
       return {
-        ...(alias?.props || {}),
+        ...(definition?.props || {}),
         ...(this.panelProps && typeof this.panelProps === "object"
           ? this.panelProps
           : {}),
-        ...(kind ? { kind } : {}),
+        ...(definition?.fixedProps || {}),
       };
     },
 
