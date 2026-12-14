@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   AUTO_PAGE_MIN_ROWS,
   measureAutoItemsPerPage,
+  measureAutoPageLayout,
 } from "../../cheat-engine/www/cheat/js/AutoPageSize.js";
 import { autoPageSizeMixin } from "../../cheat-engine/www/cheat/js/AutoPageSizeMixin.js";
 
@@ -88,7 +89,7 @@ function setupFakeDom() {
     selector === ".cheat-panel-scroll" ? pane : null;
   root.querySelectorAll = () => [table];
 
-  return { pane, table, root };
+  return { pane, table, root, header, footer, row };
 }
 
 test("autoPageSizeMixin.data：自动行数从最小行数开始", () => {
@@ -112,7 +113,9 @@ test("autoPageSizeMixin：生命周期启动 / 重新测量 / 清理", () => {
   });
 
   autoPageSizeMixin.mounted.call(panel);
+  panel.__autoPageRowHeight = 40;
   autoPageSizeMixin.activated.call(panel);
+  assert.equal(panel.__autoPageRowHeight, 0);
   autoPageSizeMixin.updated.call(panel);
   autoPageSizeMixin.beforeUnmount.call(panel);
 
@@ -154,8 +157,10 @@ test("autoPageSizeMixin.startAutoPageSizeWatch：监听滚动容器并在回调�
   assert.equal(observed, pane);
   assert.ok(panel.__autoPageObserver);
 
+  panel.__autoPageRowHeight = 40;
   panel.__autoPageObserver.callback();
   assert.equal(scheduled, 1);
+  assert.equal(panel.__autoPageRowHeight, 0, "面板尺寸变化后重新采样行高");
 
   // 关闭自动的面板不注册观察器
   const disabled = makePanel({
@@ -236,18 +241,26 @@ test("autoPageSizeMixin.scheduleAutoPageSizeMeasure：rAF 合并并调用测量"
   assert.equal(panel.__autoPageFrame, 3);
 });
 
-test("autoPageSizeMixin.measureAutoPageSize：写入测量结果，关闭时不动", () => {
+test("autoPageSizeMixin.measureAutoPageSize：写入测量结果并缓存行高", () => {
   try {
-    const { root } = setupFakeDom();
+    const { root, row } = setupFakeDom();
     const panel = makePanel({ $el: root });
 
     methods.measureAutoPageSize.call(panel);
     assert.equal(panel.autoItemsPerPage, 15);
+    assert.equal(panel.__autoPageRowHeight, 33);
 
-    // 结果没变时不重复赋值
-    const before = panel.autoItemsPerPage;
+    // 行内容换行导致行高变化时，沿用首次行高，避免页大小来回跳
+    row.rect.height = 66;
     methods.measureAutoPageSize.call(panel);
-    assert.equal(panel.autoItemsPerPage, before);
+    assert.equal(panel.autoItemsPerPage, 15);
+    assert.equal(panel.__autoPageRowHeight, 33);
+
+    // 面板尺寸变化 / 重新激活后清空缓存，重新采样
+    panel.__autoPageRowHeight = 0;
+    methods.measureAutoPageSize.call(panel);
+    assert.equal(panel.autoItemsPerPage, 7);
+    assert.equal(panel.__autoPageRowHeight, 66);
 
     // 关闭自动 / 无法测量时保留原值
     const disabled = makePanel({ $el: root, autoPageSizeEnabled: false });
@@ -257,6 +270,24 @@ test("autoPageSizeMixin.measureAutoPageSize：写入测量结果，关闭时不�
     const noDom = makePanel({ $el: null });
     methods.measureAutoPageSize.call(noDom);
     assert.equal(noDom.autoItemsPerPage, AUTO_PAGE_MIN_ROWS);
+  } finally {
+    restoreGlobals();
+  }
+});
+
+test("measureAutoPageLayout：返回行数与测量行高，可复用缓存行高", () => {
+  try {
+    const { root } = setupFakeDom();
+
+    assert.deepEqual(measureAutoPageLayout(root), { rows: 15, rowHeight: 33 });
+    assert.deepEqual(measureAutoPageLayout(root, 66), {
+      rows: 7,
+      rowHeight: 33,
+    });
+    assert.deepEqual(measureAutoPageLayout(root, -1), {
+      rows: 15,
+      rowHeight: 33,
+    });
   } finally {
     restoreGlobals();
   }

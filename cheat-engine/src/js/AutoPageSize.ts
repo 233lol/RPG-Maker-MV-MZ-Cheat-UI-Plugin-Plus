@@ -87,13 +87,28 @@ function isVisible(element: Element): boolean {
   return rect.width > 0 && rect.height > 0;
 }
 
+export interface AutoPageLayout {
+  rows: number;
+  rowHeight: number;
+}
+
 /**
- * 测量面板里第一个可见数据表格的可用高度，算出自动每页行数。
+ * 测量面板里第一个可见数据表格的可用高度，返回自动每页行数和实际行高。
  *
- * 返回 0 表示当前环境无法测量（面板还没渲染 / 没有表格 / Node 单测），
+ * `rowHeightOverride` 用于复用首次测量的行高。表格行会随内容换行变高，
+ * 而换行又可能受滚动条 / 页大小影响；如果每次都重新测量行高，行数会在
+ * 两个值之间反复变化，表现为表格疯狂闪烁。调用方缓存行高后，页大小只
+ * 在窗口尺寸变化、重新激活或首次渲染时重新测量。
+ *
+ * 返回 0 行表示当前环境无法测量（面板还没渲染 / 没有表格 / Node 单测），
  * 调用方应保留上一次的结果。
  */
-export function measureAutoItemsPerPage(root: any): number {
+export function measureAutoPageLayout(
+  root: any,
+  rowHeightOverride = 0,
+): AutoPageLayout {
+  const empty = { rows: 0, rowHeight: 0 };
+
   if (
     typeof window === "undefined" ||
     typeof document === "undefined" ||
@@ -101,7 +116,7 @@ export function measureAutoItemsPerPage(root: any): number {
     !root ||
     !(root instanceof Element)
   ) {
-    return 0;
+    return empty;
   }
 
   const pane: Element | null =
@@ -109,7 +124,7 @@ export function measureAutoItemsPerPage(root: any): number {
     root.closest(".cheat-window-content");
 
   if (!pane) {
-    return 0;
+    return empty;
   }
 
   // 物品 / 技能面板用 v-window 分了多个表格，只量当前可见的那个；
@@ -119,7 +134,7 @@ export function measureAutoItemsPerPage(root: any): number {
   );
 
   if (!table) {
-    return 0;
+    return empty;
   }
 
   const style = window.getComputedStyle(pane);
@@ -132,11 +147,26 @@ export function measureAutoItemsPerPage(root: any): number {
     tableRect.top - paneRect.top - paddingTop + (pane as HTMLElement).scrollTop;
   const availableHeight =
     (pane as HTMLElement).clientHeight - paddingTop - paddingBottom - tableTop;
+  const measuredRowHeight = elementHeight(table.querySelector("tbody tr"));
+  const rowHeight =
+    Number.isFinite(rowHeightOverride) && rowHeightOverride > 0
+      ? rowHeightOverride
+      : measuredRowHeight;
 
-  return computeAutoItemsPerPage({
-    availableHeight,
-    headerHeight: elementHeight(table.querySelector("thead")),
-    footerHeight: elementHeight(table.querySelector(".pagination-footer")),
-    rowHeight: elementHeight(table.querySelector("tbody tr")),
-  });
+  return {
+    rows: computeAutoItemsPerPage({
+      availableHeight,
+      headerHeight: elementHeight(table.querySelector("thead")),
+      footerHeight: elementHeight(table.querySelector(".pagination-footer")),
+      rowHeight,
+    }),
+    rowHeight: measuredRowHeight,
+  };
+}
+
+export function measureAutoItemsPerPage(
+  root: any,
+  rowHeightOverride = 0,
+): number {
+  return measureAutoPageLayout(root, rowHeightOverride).rows;
 }

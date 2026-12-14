@@ -212,6 +212,9 @@ body::-webkit-scrollbar {
 .cheat-panel-scroll {
   /* 顶部留白只给面板标题一条细缝，把高度留给内容。 */
   padding: 6px 12px 10px;
+  /* 始终给滚动条留位置，避免出现滚动条时内容宽度变化导致表格行换行，
+     进而让「自动」分页在两个行数之间反复跳动。旧版 Chromium 会忽略。 */
+  scrollbar-gutter: stable;
 }
 
 .cheat-nav {
