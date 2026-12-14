@@ -19,6 +19,7 @@ import {
 import zhCN from "../../cheat-engine/www/cheat/js/locales/zh-CN.js";
 import en from "../../cheat-engine/www/cheat/js/locales/en.js";
 import ja from "../../cheat-engine/www/cheat/js/locales/ja.js";
+import ko from "../../cheat-engine/www/cheat/js/locales/ko.js";
 import { effect } from "../../cheat-engine/www/cheat/libs/vue.js";
 
 test("t：读取共享文案", () => {
@@ -267,7 +268,7 @@ test("英文文案不应残留中文标点或汉字", () => {
   }
 });
 
-test("所有文案都不为空，且占位符在三种语言里保持一致", () => {
+test("所有文案都不为空，且占位符在其余三种语言里保持一致", () => {
   const PLURAL_FORMS = new Set(["zero", "one", "two", "few", "many", "other"]);
 
   const flatten = (value, prefix = "", result = {}) => {
@@ -301,13 +302,22 @@ test("所有文案都不为空，且占位符在三种语言里保持一致", ()
     [...new Set(textOf(entry).match(/\{(\w+)\}/g) || [])].sort().join(",");
 
   const zhTexts = flatten(zhCN);
-  const enTexts = flatten(en);
-  const jaTexts = flatten(ja);
+  const dictionaries = [
+    ["英文", flatten(en)],
+    ["日文", flatten(ja)],
+    ["韩文", flatten(ko)],
+  ];
 
   for (const [key, entry] of Object.entries(zhTexts)) {
     assert.notEqual(textOf(entry).trim(), "", key);
-    assert.equal(placeholders(enTexts[key]), placeholders(entry), key);
-    assert.equal(placeholders(jaTexts[key]), placeholders(entry), key);
+
+    for (const [name, texts] of dictionaries) {
+      assert.equal(
+        placeholders(texts[key]),
+        placeholders(entry),
+        `${name} ${key}`,
+      );
+    }
   }
 });
 

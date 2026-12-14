@@ -63,6 +63,53 @@ function readKey(keys, key) {
   );
 }
 
+const PLURAL_FORMS = new Set(["zero", "one", "two", "few", "many", "other"]);
+
+function isPluralEntry(value) {
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    return false;
+  }
+
+  const keys = Object.keys(value);
+
+  return keys.length > 0 && keys.every((key) => PLURAL_FORMS.has(key));
+}
+
+// 复数条目按整体比较：不同语言的复数形式数量可能不同（例如英语有 one /
+// other，而部分语言只有 other），不能按 .one / .other 逐个 key 对齐。
+function collectTextEntries(value, prefix = "", result = new Map()) {
+  for (const [key, child] of Object.entries(value)) {
+    const pathText = prefix ? `${prefix}.${key}` : key;
+
+    if (
+      child &&
+      typeof child === "object" &&
+      !Array.isArray(child) &&
+      !isPluralEntry(child)
+    ) {
+      collectTextEntries(child, pathText, result);
+    } else {
+      result.set(pathText, child);
+    }
+  }
+
+  return result;
+}
+
+function textOf(entry) {
+  if (entry && typeof entry === "object") {
+    return Object.values(entry)
+      .filter((form) => typeof form === "string")
+      .join(" ");
+  }
+
+  return typeof entry === "string" ? entry : "";
+}
+
+function placeholdersOf(entry) {
+  return [...new Set(textOf(entry).match(/\{(\w+)\}/g) || [])].sort();
+}
+
 test('源码里用到的 t("...") key 都存在于四种语言文案里', () => {
   const zhKeys = collectKeys(zhCN);
   const enKeys = collectKeys(en);
@@ -106,6 +153,75 @@ test("四种语言文案的 key 保持一致", () => {
   for (const [name, keys] of dictionaries) {
     for (const key of zhKeys.keys()) {
       assert.equal(readKey(keys, key), true, `${name}缺少 ${key}`);
+    }
+  }
+});
+
+test("四种语言文案的 key 双向一致（复数条目按整体比较）", () => {
+  const zhEntries = collectTextEntries(zhCN);
+  const dictionaries = [
+    ["英文", collectTextEntries(en)],
+    ["日文", collectTextEntries(ja)],
+    ["韩文", collectTextEntries(ko)],
+  ];
+
+  for (const [name, entries] of dictionaries) {
+    // 中文有、目标语言没有
+    for (const key of zhEntries.keys()) {
+      assert.equal(entries.has(key), true, `${name}缺少 ${key}`);
+    }
+
+    // 目标语言有、中文没有（防止只往单个语言里加 key）
+    for (const key of entries.keys()) {
+      assert.equal(zhEntries.has(key), true, `中文缺少 ${key}（${name} 多出）`);
+    }
+
+    assert.equal(
+      entries.size,
+      zhEntries.size,
+      `${name} 与中文的 key 数量不一致`,
+    );
+  }
+});
+
+test("四种语言文案都不为空、占位符一致，复数条目都有 other 回退", () => {
+  const dictionaries = [
+    ["中文", zhCN],
+    ["英文", en],
+    ["日文", ja],
+    ["韩文", ko],
+  ];
+
+  for (const [name, dictionary] of dictionaries) {
+    for (const [key, entry] of collectTextEntries(dictionary)) {
+      if (isPluralEntry(entry)) {
+        // t() 在缺少当前语言复数形式时会回退到 other。
+        assert.equal(
+          typeof entry.other,
+          "string",
+          `${name} ${key} 缺少复数回退形式 other`,
+        );
+      }
+
+      assert.notEqual(textOf(entry).trim(), "", `${name} ${key} 为空`);
+    }
+  }
+
+  const zhEntries = collectTextEntries(zhCN);
+
+  for (const [name, dictionary] of [
+    ["英文", en],
+    ["日文", ja],
+    ["韩文", ko],
+  ]) {
+    const entries = collectTextEntries(dictionary);
+
+    for (const [key, entry] of zhEntries) {
+      assert.deepEqual(
+        placeholdersOf(entries.get(key)),
+        placeholdersOf(entry),
+        `${name} ${key} 的占位符与中文不一致`,
+      );
     }
   }
 });
