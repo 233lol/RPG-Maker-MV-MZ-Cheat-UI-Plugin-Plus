@@ -100,7 +100,7 @@ body::-webkit-scrollbar {
 .cheat-window {
   position: fixed !important;
   overflow: hidden;
-  resize: both;
+  resize: none;
   /* 视口小于最小窗口时允许继续收缩，避免窗口被顶出屏幕 */
   min-width: min(320px, 100vw);
   min-height: min(240px, 100vh);
@@ -3339,4 +3339,95 @@ body > .v-overlay__content {
 .items-sort-select {
   max-width: 170px;
   min-width: 130px;
+}
+
+
+/* 主窗口四边 / 四角缩放手柄 */
+.cheat-resize-handle {
+  position: absolute;
+  z-index: 5;
+  touch-action: none;
+}
+
+.cheat-resize-handle--n,
+.cheat-resize-handle--s {
+  left: 8px;
+  right: 8px;
+  height: 6px;
+  cursor: ns-resize;
+}
+
+.cheat-resize-handle--n {
+  top: -3px;
+}
+
+.cheat-resize-handle--s {
+  bottom: -3px;
+}
+
+.cheat-resize-handle--e,
+.cheat-resize-handle--w {
+  top: 8px;
+  bottom: 8px;
+  width: 6px;
+  cursor: ew-resize;
+}
+
+.cheat-resize-handle--e {
+  right: -3px;
+}
+
+.cheat-resize-handle--w {
+  left: -3px;
+}
+
+.cheat-resize-handle--ne,
+.cheat-resize-handle--nw,
+.cheat-resize-handle--se,
+.cheat-resize-handle--sw {
+  width: 14px;
+  height: 14px;
+}
+
+.cheat-resize-handle--ne {
+  top: -4px;
+  right: -4px;
+  cursor: nesw-resize;
+}
+
+.cheat-resize-handle--nw {
+  top: -4px;
+  left: -4px;
+  cursor: nwse-resize;
+}
+
+.cheat-resize-handle--se {
+  right: -4px;
+  bottom: -4px;
+  cursor: nwse-resize;
+}
+
+.cheat-resize-handle--sw {
+  left: -4px;
+  bottom: -4px;
+  cursor: nesw-resize;
+}
+
+/* 折叠导航：只留图标 */
+.cheat-nav--collapsed .v-list-item-title,
+.cheat-nav--collapsed .v-list-item__spacer {
+  display: none;
+}
+
+.cheat-nav--collapsed .v-list-item {
+  justify-content: center;
+  padding-inline: 0;
+}
+
+.cheat-nav--collapsed .v-list-item__prepend {
+  margin-inline-end: 0;
+}
+
+.cheat-nav--collapsed .v-list-group__header__append-icon {
+  display: none;
 }

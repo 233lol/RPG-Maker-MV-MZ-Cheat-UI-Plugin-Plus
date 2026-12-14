@@ -1694,6 +1694,8 @@ export default {
     sidebarVisible: "Show sidebar",
     hideSidebar: "Hide sidebar",
     showSidebar: "Show sidebar",
+    collapseNavigation: "Collapse navigation (icons only)",
+    expandNavigation: "Expand navigation",
     fadeWhenIdle: "Fade when not in use",
     fadeEnable: "Fade when not in use",
     fadeDisable: "Keep the window fully visible",

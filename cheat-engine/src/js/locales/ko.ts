@@ -1685,6 +1685,8 @@ export default {
     sidebarVisible: "사이드바 표시",
     hideSidebar: "사이드바 숨기기",
     showSidebar: "사이드바 표시",
+    collapseNavigation: "탐색 접기(아이콘만)",
+    expandNavigation: "탐색 펼치기",
     fadeWhenIdle: "사용하지 않을 때 흐리게",
     fadeEnable: "사용하지 않을 때 흐리게",
     fadeDisable: "창을 항상 선명하게 표시",

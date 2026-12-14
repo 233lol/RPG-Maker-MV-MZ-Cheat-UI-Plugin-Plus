@@ -64,6 +64,27 @@
         }}</v-icon>
       </v-btn>
       <v-btn
+        v-if="sidebarVisible"
+        icon
+        size="x-small"
+        variant="text"
+        :title="
+          navCollapsed
+            ? t('appearance.expandNavigation')
+            : t('appearance.collapseNavigation')
+        "
+        :aria-label="
+          navCollapsed
+            ? t('appearance.expandNavigation')
+            : t('appearance.collapseNavigation')
+        "
+        @click="toggleNavCollapsed"
+      >
+        <v-icon size="small" aria-hidden="true">{{
+          navCollapsed ? "mdi-arrow-expand-right" : "mdi-arrow-collapse-left"
+        }}</v-icon>
+      </v-btn>
+      <v-btn
         icon
         size="x-small"
         variant="text"
@@ -74,6 +95,16 @@
         <v-icon size="small" aria-hidden="true">mdi-close</v-icon>
       </v-btn>
     </div>
+    <template v-if="!standaloneWindow">
+      <div
+        v-for="direction in resizeDirections"
+        :key="direction"
+        class="cheat-resize-handle"
+        :class="'cheat-resize-handle--' + direction"
+        :data-resize-edge="direction"
+        @pointerdown.stop.prevent="startResize($event, direction)"
+      ></div>
+    </template>
     <div class="d-flex flex-grow-1 ma-0 pa-0 cheat-window-content">
       <div
         v-if="sidebarVisible"
@@ -84,6 +115,7 @@
           density="compact"
           nav
           class="text-body-small cheat-nav"
+          :class="{ 'cheat-nav--collapsed': navCollapsed }"
           v-model:opened="openedGroups"
         >
           <template
@@ -305,11 +337,12 @@ export default defineComponent({
   data() {
     return {
       geometry: getInitialGeometry(),
-      navWidth: 160,
+      resizeDirections: ["n", "s", "e", "w", "ne", "nw", "se", "sw"],
       // 默认展开「物品」分组；分组用稳定 id（不是本地化名称），
       // 语言切换后展开状态不会对不上。
       openedGroups: ["items"],
       sidebarVisible: getAppearance().sidebarVisible,
+      navCollapsed: getAppearance().navCollapsed,
       fadeWhenIdle: getAppearance().fadeWhenIdle,
     };
   },
@@ -318,6 +351,7 @@ export default defineComponent({
     (this as any).__unsubscribeAppearance = subscribeAppearance(
       (appearance: any) => {
         this.sidebarVisible = appearance.sidebarVisible !== false;
+        this.navCollapsed = appearance.navCollapsed === true;
         this.fadeWhenIdle = appearance.fadeWhenIdle !== false;
       },
     );
@@ -340,6 +374,14 @@ export default defineComponent({
 
     navTreeItems() {
       return buildNavTreeItems();
+    },
+
+    navWidth(): number {
+      return this.navCollapsed ? 56 : 160;
+    },
+
+    standaloneWindow(): boolean {
+      return isStandaloneWindow();
     },
 
     cardStyle(): any {
@@ -423,6 +465,7 @@ export default defineComponent({
 
   beforeUnmount() {
     this.stopDrag();
+    this.stopResize();
 
     if ((this as any).__unsubscribeAppearance) {
       (this as any).__unsubscribeAppearance();
@@ -454,6 +497,77 @@ export default defineComponent({
     toggleSidebar() {
       setAppearance({ sidebarVisible: !this.sidebarVisible });
       this.sidebarVisible = getAppearance().sidebarVisible;
+    },
+
+    toggleNavCollapsed() {
+      setAppearance({ navCollapsed: !this.navCollapsed });
+      this.navCollapsed = getAppearance().navCollapsed;
+    },
+
+    startResize(event: PointerEvent, direction: string) {
+      if (isStandaloneWindow() || event.button !== 0) {
+        return;
+      }
+
+      (this as any).__resizeState = {
+        direction,
+        startX: event.clientX,
+        startY: event.clientY,
+        origin: { ...this.geometry },
+      };
+
+      window.addEventListener("pointermove", this.onResizeMove);
+      window.addEventListener("pointerup", this.stopResize, { once: true });
+      window.addEventListener("pointercancel", this.stopResize, {
+        once: true,
+      });
+    },
+
+    onResizeMove(event: PointerEvent) {
+      const state = (this as any).__resizeState;
+
+      if (!state) {
+        return;
+      }
+
+      if (event.buttons === 0) {
+        this.stopResize();
+        return;
+      }
+
+      const direction = String(state.direction || "");
+      const dx = event.clientX - state.startX;
+      const dy = event.clientY - state.startY;
+      const origin = state.origin;
+      let { x, y, width, height } = origin;
+
+      if (direction.includes("e")) {
+        width = origin.width + dx;
+      }
+      if (direction.includes("s")) {
+        height = origin.height + dy;
+      }
+      if (direction.includes("w")) {
+        width = origin.width - dx;
+        x = origin.x + dx;
+      }
+      if (direction.includes("n")) {
+        height = origin.height - dy;
+        y = origin.y + dy;
+      }
+
+      this.updateGeometry({ x, y, width, height });
+    },
+
+    stopResize() {
+      if (!(this as any).__resizeState) {
+        return;
+      }
+
+      (this as any).__resizeState = null;
+      window.removeEventListener("pointermove", this.onResizeMove);
+      window.removeEventListener("pointerup", this.stopResize);
+      window.removeEventListener("pointercancel", this.stopResize);
     },
 
     toggleFade() {

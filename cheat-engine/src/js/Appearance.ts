@@ -12,6 +12,7 @@ interface Appearance {
   accent: string;
   gameFont: boolean;
   sidebarVisible: boolean;
+  navCollapsed: boolean;
   fadeWhenIdle: boolean;
   themeStyle: "current" | "legacy";
 }
@@ -25,6 +26,7 @@ const DEFAULT_APPEARANCE: Appearance = {
   accent: "#2196f3",
   gameFont: false,
   sidebarVisible: true,
+  navCollapsed: false,
   fadeWhenIdle: true,
   themeStyle: "current",
 };
@@ -121,6 +123,10 @@ function normalizeAppearance(source: any): Appearance {
       typeof value.sidebarVisible === "boolean"
         ? value.sidebarVisible
         : DEFAULT_APPEARANCE.sidebarVisible,
+    navCollapsed:
+      typeof value.navCollapsed === "boolean"
+        ? value.navCollapsed
+        : DEFAULT_APPEARANCE.navCollapsed,
     fadeWhenIdle:
       typeof value.fadeWhenIdle === "boolean"
         ? value.fadeWhenIdle

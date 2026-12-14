@@ -1701,6 +1701,8 @@ export default {
     sidebarVisible: "サイドバーを表示",
     hideSidebar: "サイドバーを隠す",
     showSidebar: "サイドバーを表示",
+    collapseNavigation: "ナビを折りたたむ（アイコンのみ）",
+    expandNavigation: "ナビを展開",
     fadeWhenIdle: "未使用時に薄く表示",
     fadeEnable: "未使用時に薄く表示",
     fadeDisable: "ウィンドウを常に表示",

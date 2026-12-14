@@ -1657,6 +1657,8 @@ export default {
     sidebarVisible: "显示侧栏",
     hideSidebar: "隐藏侧栏",
     showSidebar: "显示侧栏",
+    collapseNavigation: "折叠导航（只显示图标）",
+    expandNavigation: "展开导航",
     fadeWhenIdle: "未使用时淡出",
     fadeEnable: "未使用时淡出",
     fadeDisable: "窗口保持完全可见",
