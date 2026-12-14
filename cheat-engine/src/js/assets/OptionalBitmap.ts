@@ -17,6 +17,7 @@ import {
 const MAX_CACHE = 64;
 const MAX_COMPOSITE_DEPTH = 8;
 const READY_TIMEOUT_MS = 8000;
+const EXTENSION_PROBE_TIMEOUT_MS = 1500;
 // 素材文件不常变动；同一张缺失头像被多个角色 / 多个格子引用时只探测一次。
 const MAX_EXISTENCE_CACHE = 256;
 
@@ -157,7 +158,7 @@ async function resolveNormalAsset(
   // 可选素材（数据库里引用但磁盘上不存在的头像、插件代理文件等）绝不能走
   // 这条路：能读到文件系统时先确认文件，缺失直接回退占位；否则用下面的
   // 独立加载器，失败只返回 null。
-  if (hasAssetFile(game, asset) === false) {
+  if ((await hasAssetFile(game, asset)) === false) {
     return null;
   }
 
@@ -384,7 +385,10 @@ function assetImageUrl(game: any, asset: GameAssetDescriptor): string | null {
  * 原逻辑加载；只有确认「目录可读且没有同名文件」时才返回 `false`，避免因为
  * 路径解析错误把正常头像全部屏蔽。
  */
-function hasAssetFile(game: any, asset: GameAssetDescriptor): boolean | null {
+async function hasAssetFile(
+  game: any,
+  asset: GameAssetDescriptor,
+): Promise<boolean | null> {
   try {
     const url = assetImageUrl(game, asset);
 
@@ -398,7 +402,13 @@ function hasAssetFile(game: any, asset: GameAssetDescriptor): boolean | null {
       return cached;
     }
 
-    const exists = probeAssetFile(game, url);
+    let exists: boolean | null = null;
+
+    if (/^file:/i.test(url)) {
+      exists = probeAssetFile(game, url);
+    } else if (/^chrome-extension:/i.test(url)) {
+      exists = await probeExtensionAsset(game, url);
+    }
 
     if (existenceCache.size >= MAX_EXISTENCE_CACHE) {
       existenceCache.clear();
@@ -410,6 +420,112 @@ function hasAssetFile(game: any, asset: GameAssetDescriptor): boolean | null {
   } catch (error: any) {
     return null;
   }
+}
+
+/**
+ * Chrome 扩展页面里游戏资源就在扩展包内，可以用 chrome.runtime 的
+ * getPackageDirectoryEntry 先确认文件是否存在，避免浏览器对缺失文件打
+ * 网络错误日志。目录看不到（虚拟文件系统 / 权限不足）时返回 null，
+ * 交回普通加载流程。
+ */
+function probeExtensionAsset(
+  game: any,
+  url: string,
+): Promise<boolean | null> {
+  return new Promise((resolve) => {
+    try {
+      const chromeApi =
+        (game && game.chrome) || (globalThis as any).chrome || null;
+      const runtime = chromeApi && chromeApi.runtime;
+
+      if (
+        !runtime ||
+        typeof runtime.getPackageDirectoryEntry !== "function"
+      ) {
+        resolve(null);
+        return;
+      }
+
+      const parsed = new URL(url);
+      const pathname = decodeURIComponent(parsed.pathname).replace(/^\/+/, "");
+      const slash = pathname.lastIndexOf("/");
+      const dirPath = slash > 0 ? pathname.slice(0, slash) : "";
+      const fileName = pathname.slice(slash + 1).replace(/\.png$/i, "");
+
+      if (!dirPath || !fileName) {
+        resolve(null);
+        return;
+      }
+
+      let settled = false;
+      let timer: any = null;
+
+      const finish = (value: boolean | null) => {
+        if (settled) {
+          return;
+        }
+
+        settled = true;
+
+        if (timer) {
+          clearTimeout(timer);
+          timer = null;
+        }
+
+        resolve(value);
+      };
+
+      timer = setTimeout(
+        () => finish(null),
+        EXTENSION_PROBE_TIMEOUT_MS,
+      );
+
+      const checkFile = (dir: any, candidates: string[]): void => {
+        if (!dir || candidates.length === 0) {
+          finish(false);
+          return;
+        }
+
+        try {
+          dir.getFile(
+            candidates[0],
+            { create: false },
+            () => finish(true),
+            () => checkFile(dir, candidates.slice(1)),
+          );
+        } catch (error: any) {
+          finish(null);
+        }
+      };
+
+      runtime.getPackageDirectoryEntry((root: any) => {
+        if (!root || typeof root.getDirectory !== "function") {
+          finish(null);
+          return;
+        }
+
+        try {
+          root.getDirectory(
+            dirPath,
+            { create: false },
+            (dir: any) =>
+              checkFile(dir, [
+                `${fileName}.png`,
+                `${fileName}.rpgmvp`,
+                `${fileName}.png_`,
+              ]),
+            // 目录不存在既可能是素材缺失，也可能是游戏资源不在扩展包内
+            // （虚拟文件系统），此时不屏蔽加载。
+            () => finish(null),
+          );
+        } catch (error: any) {
+          finish(null);
+        }
+      });
+    } catch (error: any) {
+      resolve(null);
+    }
+  });
 }
 
 function probeAssetFile(game: any, url: string): boolean | null {

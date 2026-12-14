@@ -351,6 +351,117 @@ test("loadOptionalAssetBitmap：chrome-extension 等自定义协议也走独立�
   }
 });
 
+function makeExtensionGame(game, { dirs = [], files = [] } = {}) {
+  const dirSet = new Set(dirs);
+  const fileSet = new Set(files);
+
+  game.chrome = {
+    runtime: {
+      getPackageDirectoryEntry(callback) {
+        callback({
+          getDirectory(dirPath, _options, onDir, onError) {
+            if (!dirSet.has(dirPath)) {
+              onError();
+              return;
+            }
+
+            onDir({
+              getFile(name, _options, onFile, onFileError) {
+                if (fileSet.has(`${dirPath}/${name}`)) {
+                  onFile({});
+                } else {
+                  onFileError();
+                }
+              },
+            });
+          },
+        });
+      },
+    },
+  };
+
+  return game;
+}
+
+test("loadOptionalAssetBitmap：扩展包内缺失的头像不发请求", async () => {
+  clearOptionalAssetCache();
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-asset-"));
+
+  try {
+    const { game, requested, calls } = makeDiskGame(dir);
+
+    game.location = { href: "chrome-extension://abc/www/index.html" };
+    makeExtensionGame(game, { dirs: ["www/img/faces"], files: [] });
+
+    assert.equal(
+      await loadOptionalAssetBitmap(game, {
+        type: "face",
+        name: "Actor-face01",
+      }),
+      null,
+    );
+    assert.equal(calls(), 0);
+    assert.deepEqual(requested, []);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("loadOptionalAssetBitmap：扩展包内存在的头像正常加载", async () => {
+  clearOptionalAssetCache();
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-asset-"));
+
+  try {
+    const { game, requested, calls } = makeDiskGame(dir);
+
+    game.location = { href: "chrome-extension://abc/www/index.html" };
+    makeExtensionGame(game, {
+      dirs: ["www/img/faces"],
+      files: ["www/img/faces/Actor-face01.png"],
+    });
+
+    const bitmap = await loadOptionalAssetBitmap(game, {
+      type: "face",
+      name: "Actor-face01",
+    });
+
+    assert.equal(bitmap.width, 96);
+    assert.equal(calls(), 0);
+    assert.deepEqual(requested, [
+      "chrome-extension://abc/www/img/faces/Actor-face01.png",
+    ]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("loadOptionalAssetBitmap：扩展目录不可见时回退到普通加载", async () => {
+  clearOptionalAssetCache();
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-asset-"));
+
+  try {
+    const { game, requested } = makeDiskGame(dir);
+
+    game.location = { href: "chrome-extension://abc/www/index.html" };
+    makeExtensionGame(game, { dirs: [], files: [] });
+
+    const bitmap = await loadOptionalAssetBitmap(game, {
+      type: "face",
+      name: "Actor-face01",
+    });
+
+    assert.equal(bitmap.width, 96);
+    assert.deepEqual(requested, [
+      "chrome-extension://abc/www/img/faces/Actor-face01.png",
+    ]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("loadOptionalAssetBitmap：目录不可读时不触发引擎的加载错误", async () => {
   clearOptionalAssetCache();
 
