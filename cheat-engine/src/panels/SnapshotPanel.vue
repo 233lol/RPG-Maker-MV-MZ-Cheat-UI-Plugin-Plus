@@ -188,41 +188,97 @@
             </v-tab>
           </v-tabs>
 
-          <v-alert
-            v-if="omittedCount > 0"
-            type="info"
-            variant="tonal"
-            density="compact"
-            class="mt-1"
-          >
-            {{ t("snapshot.omittedChanges", { count: omittedCount }) }}
-          </v-alert>
-
-          <v-data-table
-            density="compact"
-            :headers="headers"
-            :items="rows"
-            :no-data-text="t('snapshot.noChanges')"
-            :items-per-page="25"
-            :items-per-page-options="[10, 25, 50, 100]"
-            class="mt-1"
-          >
-            <template #item.kind="{ item }">
-              <v-chip
-                size="x-small"
-                variant="tonal"
-                :color="kindColor(item.kind)"
+          <template v-if="tab === 'home'">
+            <v-row dense class="mt-1">
+              <v-col
+                v-for="group in homeGroups"
+                :key="group.key"
+                cols="12"
+                sm="6"
+                md="4"
               >
-                {{ kindLabel(item.kind) }}
-              </v-chip>
-            </template>
-            <template #item.before="{ item }">
-              <span class="text-body-small">{{ item.before }}</span>
-            </template>
-            <template #item.after="{ item }">
-              <span class="text-body-small">{{ item.after }}</span>
-            </template>
-          </v-data-table>
+                <v-card
+                  variant="tonal"
+                  :color="group.count > 0 ? 'primary' : undefined"
+                  class="pa-2 h-100 snapshot-group-card"
+                  @click="openGroup(group.key)"
+                >
+                  <div class="d-flex align-center justify-space-between mb-1">
+                    <span class="text-body-small font-weight-medium">
+                      {{ group.label }}
+                    </span>
+                    <v-chip
+                      size="x-small"
+                      variant="tonal"
+                      :color="group.count > 0 ? 'primary' : undefined"
+                    >
+                      {{ group.count }}
+                    </v-chip>
+                  </div>
+                  <div
+                    v-for="row in previewRows(group.key)"
+                    :key="row.key"
+                    class="text-caption text-truncate"
+                  >
+                    <span class="text-medium-emphasis">{{ row.label }}</span>
+                    : {{ row.before }} → {{ row.after }}
+                  </div>
+                  <div
+                    v-if="group.count === 0"
+                    class="text-caption text-medium-emphasis"
+                  >
+                    —
+                  </div>
+                </v-card>
+              </v-col>
+            </v-row>
+
+            <empty-hint
+              v-if="diff && diff.total === 0"
+              :text="t('snapshot.noChanges')"
+              icon="mdi-check-circle-outline"
+              class="mt-2"
+            >
+            </empty-hint>
+          </template>
+
+          <template v-else>
+            <v-alert
+              v-if="omittedCount > 0"
+              type="info"
+              variant="tonal"
+              density="compact"
+              class="mt-1"
+            >
+              {{ t("snapshot.omittedChanges", { count: omittedCount }) }}
+            </v-alert>
+
+            <v-data-table
+              density="compact"
+              :headers="headers"
+              :items="rows"
+              :no-data-text="t('snapshot.noChanges')"
+              :items-per-page="25"
+              :items-per-page-options="[10, 25, 50, 100]"
+              class="mt-1"
+            >
+              <template #item.kind="{ item }">
+                <v-chip
+                  size="x-small"
+                  variant="tonal"
+                  :color="kindColor(item.kind)"
+                >
+                  {{ kindLabel(item.kind) }}
+                </v-chip>
+              </template>
+              <template #item.before="{ item }">
+                <span class="text-body-small">{{ item.before }}</span>
+              </template>
+              <template #item.after="{ item }">
+                <span class="text-body-small">{{ item.after }}</span>
+              </template>
+            </v-data-table>
+          </template>
         </v-col>
       </v-row>
     </template>
@@ -285,6 +341,7 @@ import {
   updateSnapshotSummary,
 } from "../js/snapshot/SnapshotService.js";
 import type {
+  DiffGroupKey,
   DiffKind,
   DiffRow,
   Snapshot,
@@ -292,21 +349,10 @@ import type {
 } from "../js/snapshot/SnapshotService.js";
 import { t } from "../js/strings.js";
 
-type TabKey = keyof Pick<
-  SnapshotDiff,
-  | "variables"
-  | "switches"
-  | "events"
-  | "actors"
-  | "enemies"
-  | "party"
-  | "location"
-  | "screen"
-  | "plugins"
-  | "items"
->;
+type TabKey = "home" | DiffGroupKey;
 
 const TABS: TabKey[] = [
+  "home",
   "variables",
   "switches",
   "events",
@@ -333,7 +379,7 @@ export default defineComponent({
       targetId: "current",
       currentSnapshot: null as Snapshot | null,
       diff: null as SnapshotDiff | null,
-      tab: "variables" as TabKey,
+      tab: "home" as TabKey,
       renameOpen: false,
       editingId: "",
       editName: "",
@@ -374,6 +420,14 @@ export default defineComponent({
 
     tabItems() {
       return TABS.map((key) => {
+        if (key === "home") {
+          return {
+            key,
+            label: t("snapshot.tab_home"),
+            count: this.diff ? this.diff.total : 0,
+          };
+        }
+
         const visible = this.diff ? this.diff[key].length : 0;
         const omitted = this.diff ? this.diff.omitted[key] : 0;
 
@@ -389,12 +443,16 @@ export default defineComponent({
       return this.tabItems.filter((item) => item.key !== this.tab);
     },
 
+    homeGroups() {
+      return this.tabItems.filter((item) => item.key !== "home");
+    },
+
     diffNotes() {
       return this.diff ? this.diff.notes : [];
     },
 
     omittedCount() {
-      return this.diff ? this.diff.omitted[this.tab] : 0;
+      return this.diff && this.tab !== "home" ? this.diff.omitted[this.tab] : 0;
     },
 
     breakdownText() {
@@ -417,7 +475,11 @@ export default defineComponent({
     },
 
     rows(): DiffRow[] {
-      return this.diff ? this.diff[this.tab] : [];
+      if (!this.diff || this.tab === "home") {
+        return [];
+      }
+
+      return this.diff[this.tab];
     },
 
     headers() {
@@ -607,6 +669,18 @@ export default defineComponent({
 
     formatTime(timestamp: number) {
       return formatSnapshotTime(timestamp);
+    },
+
+    previewRows(key: string) {
+      if (!this.diff || key === "home") {
+        return [];
+      }
+
+      return this.diff[key as DiffGroupKey].slice(0, 3);
+    },
+
+    openGroup(key: string) {
+      this.tab = key as TabKey;
     },
 
     playtimeText(seconds: number) {

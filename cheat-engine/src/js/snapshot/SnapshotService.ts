@@ -136,6 +136,7 @@ export type Snapshot = {
   playtime: number;
   steps: number;
   gold: number;
+  currencyUnit?: string;
   variables: Record<string, { name: string; value: unknown }>;
   switches: Record<string, { name: string; value: boolean }>;
   actors: Record<string, SnapshotActor>;
@@ -363,6 +364,20 @@ function vehicleText(type: string): string {
   const text = t(key);
 
   return text === key ? type : text;
+}
+
+function onOffText(value: unknown): string {
+  return value ? t("snapshot.valueOn") : t("snapshot.valueOff");
+}
+
+function yesNoText(value: unknown): string {
+  return value ? t("snapshot.valueYes") : t("snapshot.valueNo");
+}
+
+function goldText(snapshot: Snapshot): string {
+  const unit = String(snapshot.currencyUnit || "");
+
+  return unit ? `${snapshot.gold} ${unit}` : String(snapshot.gold);
 }
 
 export function isSnapshotAvailable(): boolean {
@@ -1298,6 +1313,7 @@ function collectPluginValues(): Record<string, SnapshotPluginValue> {
 
 export function buildSnapshot(name = ""): Snapshot {
   const gameSystem = readGlobal("$gameSystem");
+  const dataSystem = readGlobal("$dataSystem");
   const party = readGlobal("$gameParty");
   const mapId = currentMapId();
   const mapName = mapNameOf(mapId);
@@ -1320,6 +1336,7 @@ export function buildSnapshot(name = ""): Snapshot {
         : gameSystem && gameSystem._steps,
     ),
     gold: Number(party && party._gold) || 0,
+    currencyUnit: String((dataSystem && dataSystem.currencyUnit) || ""),
     variables: collectVariables(),
     switches: collectSwitches(),
     actors: collectActors(),
@@ -1375,6 +1392,7 @@ function normalizeSnapshot(raw: unknown): Snapshot | null {
     playtime: Number(value.playtime) || 0,
     steps: Number(value.steps) || 0,
     gold: Number(value.gold) || 0,
+    currencyUnit: String(value.currencyUnit || ""),
     variables:
       value.variables && typeof value.variables === "object"
         ? value.variables
@@ -1531,6 +1549,7 @@ function pushRow(
 function diffNamedValues(
   before: Record<string, { name: string; value: unknown }>,
   after: Record<string, { name: string; value: unknown }>,
+  format: (value: unknown) => string = displayValue,
 ): DiffRow[] {
   const rows: DiffRow[] = [];
   const ids = new Set([...Object.keys(before), ...Object.keys(after)]);
@@ -1540,8 +1559,8 @@ function diffNamedValues(
     const right = after[id];
     const name = String(right?.name || left?.name || `#${id}`);
     const label = `#${id} ${name}`.trim();
-    const beforeValue = left ? displayValue(left.value) : "—";
-    const afterValue = right ? displayValue(right.value) : "—";
+    const beforeValue = left ? format(left.value) : "—";
+    const afterValue = right ? format(right.value) : "—";
 
     if (!left) {
       pushRow(rows, id, label, "—", afterValue, "added");
@@ -1558,6 +1577,7 @@ function diffNamedValues(
 function diffLabeledValues(
   before: Record<string, { name?: string; value: unknown }> | undefined,
   after: Record<string, { name?: string; value: unknown }> | undefined,
+  format: (value: unknown) => string = displayValue,
 ): DiffRow[] {
   if (!before || !after) {
     return [];
@@ -1570,8 +1590,8 @@ function diffLabeledValues(
     const left = before[key];
     const right = after[key];
     const label = String(right?.name || left?.name || key);
-    const beforeValue = left ? displayValue(left.value) : "—";
-    const afterValue = right ? displayValue(right.value) : "—";
+    const beforeValue = left ? format(left.value) : "—";
+    const afterValue = right ? format(right.value) : "—";
 
     if (!left) {
       pushRow(rows, key, label, "—", afterValue, "added");
@@ -1780,7 +1800,11 @@ function diffActors(
 }
 
 function diffEvents(before: Snapshot, after: Snapshot): DiffRow[] {
-  const rows = diffLabeledValues(before.selfSwitches, after.selfSwitches);
+  const rows = diffLabeledValues(
+    before.selfSwitches,
+    after.selfSwitches,
+    onOffText,
+  );
 
   if (before.mapId !== after.mapId) {
     return rows;
@@ -1798,6 +1822,7 @@ function diffEvents(before: Snapshot, after: Snapshot): DiffRow[] {
     key: string;
     labelKey: string;
     read: (event: SnapshotMapEvent) => unknown;
+    format?: (value: unknown) => string;
   }> = [
     {
       key: "page",
@@ -1818,6 +1843,7 @@ function diffEvents(before: Snapshot, after: Snapshot): DiffRow[] {
       key: "erased",
       labelKey: "snapshot.fieldErased",
       read: (event) => event.erased,
+      format: yesNoText,
     },
     {
       key: "image",
@@ -1828,11 +1854,13 @@ function diffEvents(before: Snapshot, after: Snapshot): DiffRow[] {
       key: "through",
       labelKey: "snapshot.fieldThrough",
       read: (event) => event.through,
+      format: yesNoText,
     },
     {
       key: "transparent",
       labelKey: "snapshot.fieldTransparent",
       read: (event) => event.transparent,
+      format: yesNoText,
     },
     {
       key: "opacity",
@@ -1858,12 +1886,14 @@ function diffEvents(before: Snapshot, after: Snapshot): DiffRow[] {
     }
 
     for (const field of fields) {
+      const format = field.format || displayValue;
+
       pushRow(
         rows,
         `event:${id}:${field.key}`,
         `${name} · ${t(field.labelKey as any)}`,
-        displayValue(field.read(left)),
-        displayValue(field.read(right)),
+        format(field.read(left)),
+        format(field.read(right)),
         "changed",
       );
     }
@@ -1972,8 +2002,8 @@ function diffScreen(before: Snapshot, after: Snapshot): DiffRow[] {
     rows,
     "screen:timer:working",
     `${timer} · ${t("snapshot.fieldWorking")}`,
-    displayValue(left.timer.working),
-    displayValue(right.timer.working),
+    onOffText(left.timer.working),
+    onOffText(right.timer.working),
     "changed",
   );
   pushRow(
@@ -2111,6 +2141,7 @@ function diffEnemies(before: Snapshot, after: Snapshot): DiffRow[] {
     key: string;
     labelKey: string;
     read: (enemy: SnapshotEnemy) => unknown;
+    format?: (value: unknown) => string;
   }> = [
     { key: "hp", labelKey: "snapshot.fieldHp", read: (enemy) => enemy.hp },
     { key: "mp", labelKey: "snapshot.fieldMp", read: (enemy) => enemy.mp },
@@ -2134,6 +2165,7 @@ function diffEnemies(before: Snapshot, after: Snapshot): DiffRow[] {
       key: "hidden",
       labelKey: "snapshot.fieldHidden",
       read: (enemy) => enemy.hidden,
+      format: yesNoText,
     },
   ];
 
@@ -2155,12 +2187,14 @@ function diffEnemies(before: Snapshot, after: Snapshot): DiffRow[] {
     }
 
     for (const field of fields) {
+      const format = field.format || displayValue;
+
       pushRow(
         rows,
         `enemy:${index}:${field.key}`,
         `${label} · ${t(field.labelKey as any)}`,
-        displayValue(field.read(left)),
-        displayValue(field.read(right)),
+        format(field.read(left)),
+        format(field.read(right)),
         "changed",
       );
     }
@@ -2191,8 +2225,8 @@ function diffParty(before: Snapshot, after: Snapshot): DiffRow[] {
     rows,
     "party:gold",
     t("snapshot.gold"),
-    String(before.gold),
-    String(after.gold),
+    goldText(before),
+    goldText(after),
   );
   pushRow(
     rows,
@@ -2207,6 +2241,7 @@ function diffParty(before: Snapshot, after: Snapshot): DiffRow[] {
       key: string;
       labelKey: string;
       read: (system: SnapshotSystem) => unknown;
+      format?: (value: unknown) => string;
     }> = [
       {
         key: "battleCount",
@@ -2232,31 +2267,37 @@ function diffParty(before: Snapshot, after: Snapshot): DiffRow[] {
         key: "saveEnabled",
         labelKey: "snapshot.fieldSaveEnabled",
         read: (system) => system.saveEnabled,
+        format: onOffText,
       },
       {
         key: "menuEnabled",
         labelKey: "snapshot.fieldMenuEnabled",
         read: (system) => system.menuEnabled,
+        format: onOffText,
       },
       {
         key: "encounterEnabled",
         labelKey: "snapshot.fieldEncounterEnabled",
         read: (system) => system.encounterEnabled,
+        format: onOffText,
       },
       {
         key: "formationEnabled",
         labelKey: "snapshot.fieldFormationEnabled",
         read: (system) => system.formationEnabled,
+        format: onOffText,
       },
     ];
 
     for (const field of fields) {
+      const format = field.format || displayValue;
+
       pushRow(
         rows,
         `party:system:${field.key}`,
         t(field.labelKey as any),
-        displayValue(field.read(before.system)),
-        displayValue(field.read(after.system)),
+        format(field.read(before.system)),
+        format(field.read(after.system)),
         "changed",
       );
     }
@@ -2348,7 +2389,7 @@ export function compareSnapshots(
   );
   const switches = finalizeRows(
     "switches",
-    diffNamedValues(before.switches, after.switches),
+    diffNamedValues(before.switches, after.switches, onOffText),
     omitted,
     breakdown,
   );

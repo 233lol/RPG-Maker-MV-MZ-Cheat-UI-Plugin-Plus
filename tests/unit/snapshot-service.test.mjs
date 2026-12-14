@@ -12,6 +12,7 @@ import {
   updateSnapshotSummary,
   writeSnapshots,
 } from "../../cheat-engine/www/cheat/js/snapshot/SnapshotService.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
 const GLOBALS = [
   "$dataSystem",
@@ -107,6 +108,7 @@ function installGame() {
     variables: ["", "Quest", "Count"],
     switches: ["", "Door"],
     equipTypes: [null, "Weapon", "Shield", "Head"],
+    currencyUnit: "G",
   };
   globalThis.$gameVariables = {
     value: (id) => (id === 1 ? 3 : 0),
@@ -240,6 +242,7 @@ test("buildSnapshot：记录变量 / 开关 / 角色 / 队伍 / 事件 / 画面 
   assert.equal(snapshot.playtime, 10);
   assert.equal(snapshot.steps, 42);
   assert.equal(snapshot.gold, 120);
+  assert.equal(snapshot.currencyUnit, "G");
   assert.deepEqual(snapshot.variables["1"], { name: "Quest", value: 3 });
   assert.deepEqual(snapshot.switches["1"], { name: "Door", value: true });
   assert.deepEqual(snapshot.actors["1"], {
@@ -383,6 +386,7 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
   globalThis.$gameScreen._pictures[0]._x = 30;
   globalThis.$gameTimer._frames = 300;
   globalThis.$gameSystem._battleCount = 4;
+  globalThis.$gameSystem._saveEnabled = false;
   globalThis.$gameSystem._questFlag = "done";
   globalThis.$gameTroop.members = () => [
     makeEnemy({
@@ -416,8 +420,8 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
   assert.deepEqual(diff.switches[0], {
     key: "1",
     label: "#1 Door",
-    before: "true",
-    after: "false",
+    before: t("snapshot.valueOn"),
+    after: t("snapshot.valueOff"),
     kind: "changed",
   });
   assert.ok(diff.actors.some((row) => row.key === "actor:1:level"));
@@ -435,8 +439,24 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
     diff.enemies.some((row) => row.key === "enemy:0:plugin:_pluginFlag"),
   );
   assert.ok(diff.party.some((row) => row.key === "party:gold"));
+  assert.equal(
+    diff.party.find((row) => row.key === "party:gold")?.before,
+    "120 G",
+  );
+  assert.equal(
+    diff.party.find((row) => row.key === "party:gold")?.after,
+    "30 G",
+  );
   assert.ok(diff.party.some((row) => row.key === "party:steps"));
   assert.ok(diff.party.some((row) => row.key === "party:system:battleCount"));
+  assert.equal(
+    diff.party.find((row) => row.key === "party:system:saveEnabled")?.before,
+    t("snapshot.valueOn"),
+  );
+  assert.equal(
+    diff.party.find((row) => row.key === "party:system:saveEnabled")?.after,
+    t("snapshot.valueOff"),
+  );
   assert.ok(
     diff.events.some((row) => row.key === "2,1,A" && row.kind === "removed"),
   );

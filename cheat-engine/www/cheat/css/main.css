@@ -3288,3 +3288,7 @@ body > .v-overlay__content {
   display: inline-flex;
   align-items: center;
 }
+
+.snapshot-group-card {
+  cursor: pointer;
+}
