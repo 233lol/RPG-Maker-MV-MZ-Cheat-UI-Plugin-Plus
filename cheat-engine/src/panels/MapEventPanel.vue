@@ -788,6 +788,61 @@
                   </v-btn>
                 </div>
 
+                <div class="d-flex flex-wrap align-center ga-2 mt-2">
+                  <v-btn
+                    size="x-small"
+                    variant="tonal"
+                    :color="
+                      getSelectedInspectorRow()?.erased ? 'success' : 'error'
+                    "
+                    :prepend-icon="
+                      getSelectedInspectorRow()?.erased
+                        ? 'mdi-restore'
+                        : 'mdi-delete-outline'
+                    "
+                    :disabled="!eventTools.selectedEventId"
+                    @click="confirmEraseSelectedEvent"
+                  >
+                    {{
+                      getSelectedInspectorRow()?.erased
+                        ? t("mapEvent.restore")
+                        : t("mapEvent.erase")
+                    }}
+                  </v-btn>
+                  <v-btn
+                    size="x-small"
+                    variant="tonal"
+                    prepend-icon="mdi-cursor-move"
+                    :color="pendingMoveEventId ? 'warning' : undefined"
+                    :disabled="!eventTools.selectedEventId"
+                    @click="beginMoveSelectedEvent"
+                  >
+                    {{ t("mapEvent.moveEvent") }}
+                  </v-btn>
+                  <v-btn
+                    size="x-small"
+                    variant="text"
+                    prepend-icon="mdi-map-marker-radius-outline"
+                    :disabled="!eventTools.selectedEventId"
+                    @click="movePlayerNearSelectedEvent"
+                  >
+                    {{ t("mapEvent.moveNear") }}
+                  </v-btn>
+                  <span
+                    v-if="pendingMoveEventId"
+                    class="text-caption text-warning"
+                  >
+                    {{ t("mapEvent.movePending") }}
+                    <v-btn
+                      size="x-small"
+                      variant="text"
+                      @click="cancelMoveSelectedEvent"
+                    >
+                      {{ t("common.cancel") }}
+                    </v-btn>
+                  </span>
+                </div>
+
                 <v-divider class="my-3"></v-divider>
 
                 <div class="font-weight-bold">
@@ -1011,6 +1066,7 @@ export default defineComponent({
       mapLayers: readMapLayers(),
       mapSearch: "",
       selectedMarker: null as any,
+      pendingMoveEventId: 0,
       actorPickerOpen: false,
       actorPickerSearch: "",
       followPlayer: true,

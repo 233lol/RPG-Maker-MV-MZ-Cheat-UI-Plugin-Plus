@@ -784,3 +784,85 @@ test("reloadEventTools：刷新行并保留当前固定的选中事件", () => {
     "未选中时不改动固定标记",
   );
 });
+
+test("事件擦除 / 恢复：只改运行时状态并刷新行", () => {
+  const event = {
+    _x: 2,
+    _y: 3,
+    _erased: false,
+    erase() {
+      this._erased = true;
+    },
+    refresh() {
+      this.refreshed = (this.refreshed || 0) + 1;
+    },
+  };
+
+  globalThis.$gameMap = { event: () => event };
+  globalThis.$gamePlayer = {};
+  globalThis.$gameParty = {};
+  globalThis.$gameSystem = {};
+
+  const panel = makePanel();
+  panel.eventTools.selectedEventId = 1;
+  panel.eventTools.rows = [{ id: 1, erased: false }];
+
+  assert.equal(panel.setSelectedEventErased(true), true);
+  assert.equal(event._erased, true);
+
+  assert.equal(panel.setSelectedEventErased(false), true);
+  assert.equal(event._erased, false);
+  assert.equal(event.refreshed, 1);
+});
+
+test("移动事件：定位到目标格子并结束移动模式", () => {
+  const calls = [];
+  const event = {
+    locate(x, y) {
+      calls.push(["locate", x, y]);
+    },
+    refresh() {
+      calls.push(["refresh"]);
+    },
+  };
+
+  globalThis.$gameMap = { event: () => event, mapId: () => 4 };
+  globalThis.$gamePlayer = {};
+  globalThis.$gameParty = {};
+  globalThis.$gameSystem = {};
+  globalThis.$gameSwitches = {};
+  globalThis.$gameVariables = {};
+  globalThis.$gameSelfSwitches = {};
+  globalThis.$dataItems = [];
+  globalThis.$dataCommonEvents = [];
+
+  const panel = makePanel({ pendingMoveEventId: 1 });
+
+  assert.equal(panel.moveSelectedEventTo(7, 8), true);
+  assert.deepEqual(calls, [["locate", 7, 8], ["refresh"]]);
+  assert.equal(panel.pendingMoveEventId, 0);
+});
+
+test("移动到事件旁边：选择第一个可通行格子", () => {
+  const event = { _x: 5, _y: 5 };
+  const teleports = [];
+
+  globalThis.$gameMap = {
+    event: () => event,
+    isValid: () => true,
+    isPassable: (x, y) => !(x === 6 && y === 5),
+  };
+  globalThis.$gamePlayer = {};
+  globalThis.$gameParty = {};
+  globalThis.$gameSystem = {};
+
+  const panel = makePanel({
+    teleportPlayerTo(x, y) {
+      teleports.push([x, y]);
+    },
+  });
+  panel.eventTools.selectedEventId = 1;
+
+  assert.equal(panel.movePlayerNearSelectedEvent(), true);
+  assert.deepEqual(teleports, [[4, 5]]);
+});

@@ -62,6 +62,215 @@ export const mapEventToolsMethods = {
     );
   },
 
+  // 擦除 / 恢复当前事件。擦除与「暂时消除事件」相同：只改运行时 _erased，
+  // 不删除地图数据；恢复时清掉标记并重新计算活动页。
+  setSelectedEventErased(erased: boolean) {
+    if (!requireGameReady(t("mapEvent.eraseFeature"))) {
+      return false;
+    }
+
+    const id = Number(this.eventTools && this.eventTools.selectedEventId);
+    const event = this.getGameEvent(id);
+
+    if (!event) {
+      Alert.warn(t("mapEvent.selectEvent"));
+      return false;
+    }
+
+    try {
+      if (erased) {
+        if (typeof event.erase === "function") {
+          event.erase();
+        } else {
+          event._erased = true;
+        }
+      } else {
+        event._erased = false;
+        if (typeof event.refresh === "function") {
+          event.refresh();
+        }
+      }
+
+      this.refreshEventRows();
+      this.needsRedraw = true;
+      this.$nextTick(() => this.renderMap());
+      Alert.success(
+        t(erased ? "mapEvent.erasedDone" : "mapEvent.restoredDone", { id }),
+      );
+      return true;
+    } catch (error: any) {
+      Alert.error(t("mapEvent.eraseFailed"), error);
+      return false;
+    }
+  },
+
+  confirmEraseSelectedEvent() {
+    const row = this.getSelectedInspectorRow();
+    const id = Number(row && row.id);
+
+    if (!id) {
+      return;
+    }
+
+    const erased = !!(row && row.erased);
+    const self = this;
+
+    ConfirmDialog.show({
+      width: 480,
+      message: t(erased ? "mapEvent.restoreConfirm" : "mapEvent.eraseConfirm", {
+        id,
+      }),
+      actions: [
+        {
+          icon: "mdi-close",
+          label: t("common.cancel"),
+          color: "white",
+          action: ConfirmDialog.close,
+        },
+        {
+          icon: erased ? "mdi-restore" : "mdi-delete-outline",
+          color: erased ? "green" : "deep-orange",
+          label: t(erased ? "mapEvent.restore" : "mapEvent.erase"),
+          action() {
+            self.setSelectedEventErased(!erased);
+            ConfirmDialog.close();
+          },
+        },
+      ],
+    });
+  },
+
+  // 「移动事件」：先点按钮，再在真实地图上点一个格子；点击处理见 canvas.ts。
+  beginMoveSelectedEvent() {
+    const id = Number(this.eventTools && this.eventTools.selectedEventId);
+
+    if (!id || !this.getGameEvent(id)) {
+      Alert.warn(t("mapEvent.selectEvent"));
+      return false;
+    }
+
+    this.pendingMoveEventId = id;
+    Alert.info(t("mapEvent.moveHint"));
+    return true;
+  },
+
+  cancelMoveSelectedEvent() {
+    this.pendingMoveEventId = 0;
+  },
+
+  moveSelectedEventTo(x: number, y: number) {
+    const id = Number(this.pendingMoveEventId);
+    const event = this.getGameEvent(id);
+
+    if (!event) {
+      this.pendingMoveEventId = 0;
+      return false;
+    }
+
+    const targetX = Number(x);
+    const targetY = Number(y);
+
+    if (
+      !Number.isInteger(targetX) ||
+      !Number.isInteger(targetY) ||
+      targetX < 0 ||
+      targetY < 0
+    ) {
+      return false;
+    }
+
+    try {
+      if (typeof event.locate === "function") {
+        event.locate(targetX, targetY);
+      } else {
+        event._x = targetX;
+        event._y = targetY;
+        event._realX = targetX;
+        event._realY = targetY;
+      }
+
+      if (typeof event.refresh === "function") {
+        event.refresh();
+      }
+
+      this.pendingMoveEventId = 0;
+      this.refreshEventRows();
+      this.needsRedraw = true;
+      this.$nextTick(() => this.renderMap());
+      Alert.success(t("mapEvent.movedDone", { id, x: targetX, y: targetY }));
+      return true;
+    } catch (error: any) {
+      this.pendingMoveEventId = 0;
+      Alert.error(t("mapEvent.moveFailed"), error);
+      return false;
+    }
+  },
+
+  // 站到事件旁边：依次尝试上下左右四格，挑第一个可通行的位置。
+  movePlayerNearSelectedEvent() {
+    if (!requireGameReady(t("mapEvent.moveNearFeature"))) {
+      return false;
+    }
+
+    const id = Number(this.eventTools && this.eventTools.selectedEventId);
+    const event = this.getGameEvent(id);
+
+    if (!event) {
+      Alert.warn(t("mapEvent.selectEvent"));
+      return false;
+    }
+
+    const x = Number(event._x ?? event.x);
+    const y = Number(event._y ?? event.y);
+    const candidates: Array<[number, number]> = [
+      [x + 1, y],
+      [x - 1, y],
+      [x, y + 1],
+      [x, y - 1],
+    ];
+    let target: [number, number] | null = null;
+
+    for (const [tx, ty] of candidates) {
+      try {
+        if (
+          typeof $gameMap !== "undefined" &&
+          $gameMap &&
+          typeof $gameMap.isValid === "function" &&
+          !$gameMap.isValid(tx, ty)
+        ) {
+          continue;
+        }
+
+        if (
+          typeof $gameMap !== "undefined" &&
+          $gameMap &&
+          typeof $gameMap.isPassable === "function" &&
+          !$gameMap.isPassable(tx, ty, 2) &&
+          !$gameMap.isPassable(tx, ty, 4) &&
+          !$gameMap.isPassable(tx, ty, 6) &&
+          !$gameMap.isPassable(tx, ty, 8)
+        ) {
+          continue;
+        }
+
+        target = [tx, ty];
+        break;
+      } catch (error: any) {
+        target = [tx, ty];
+        break;
+      }
+    }
+
+    if (!target) {
+      Alert.warn(t("mapEvent.moveNearFailed"));
+      return false;
+    }
+
+    const [targetX, targetY] = target;
+    this.teleportPlayerTo(targetX, targetY);
+    return true;
+  },
+
   selectEventRow(row: any) {
     const id = Number(row && row.id);
 

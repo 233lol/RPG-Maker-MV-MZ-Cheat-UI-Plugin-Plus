@@ -505,6 +505,11 @@ export const mapEventCanvasMethods = {
       return;
     }
 
+    if (this.pendingMoveEventId) {
+      this.moveSelectedEventTo(marker.x, marker.y);
+      return;
+    }
+
     this.selectedMarker = marker;
 
     if (marker.eventId && typeof this.syncEventToolsSelection === "function") {
