@@ -362,11 +362,17 @@ export default defineComponent({
         return;
       }
 
+      const id = Number(item.id) || 0;
+      const changed = !this.previewMap || Number(this.previewMap.id) !== id;
+
       this.previewMap = {
-        id: Number(item.id) || 0,
+        id,
         name: String(item.name || item.fullPathJoin || ""),
       };
-      this.previewDimensions = null;
+
+      if (changed) {
+        this.previewDimensions = null;
+      }
     },
 
     onPreviewLoaded(dimensions: any) {

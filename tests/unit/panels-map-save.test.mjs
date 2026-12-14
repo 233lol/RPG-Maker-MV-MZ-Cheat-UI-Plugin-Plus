@@ -584,6 +584,14 @@ test("TeleportPanel.onPreviewLoaded / selectMapCenter：只填中心坐标", () 
   assert.equal(panel.inputX, "20");
   assert.equal(panel.inputY, "15");
 
+  // 再次预览同一张地图时保留已加载的尺寸，按钮不会失效。
+  panel.previewDestination({ id: 3, name: "Town" });
+  assert.deepEqual(panel.previewDimensions, {
+    mapId: 3,
+    width: 40,
+    height: 30,
+  });
+
   panel.previewDimensions = null;
   panel.inputX = "1";
   panel.inputY = "2";
