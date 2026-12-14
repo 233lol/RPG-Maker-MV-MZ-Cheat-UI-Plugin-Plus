@@ -51,6 +51,11 @@ function makeActor(overrides = {}) {
     _tp: 0,
     _nickname: "Brave",
     _buffs: [0, 0, 0, 0, 0, 0, 0, 0],
+    _faceName: "Actor1",
+    _faceIndex: 0,
+    _characterName: "Actor1",
+    _characterIndex: 1,
+    _battlerName: "HeroBattler",
     _skills: [10],
     _states: [1],
     name: () => "Hero",
@@ -246,6 +251,11 @@ test("buildSnapshot：记录变量 / 开关 / 角色 / 队伍 / 事件 / 画面 
     skills: ["Fire"],
     states: ["Poison"],
     equips: ["Sword", ""],
+    faceName: "Actor1",
+    faceIndex: 0,
+    characterName: "Actor1",
+    characterIndex: 1,
+    battlerName: "HeroBattler",
   });
   assert.deepEqual(snapshot.party, [1]);
   assert.deepEqual(snapshot.items, {
@@ -342,6 +352,7 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
       _states: [],
       _nickname: "Veteran",
       _buffs: [0, 1, 0, 0, 0, 0, 0, 0],
+      _faceIndex: 2,
     });
   globalThis.$gameParty._gold = 30;
   globalThis.$gameParty._steps = 100;
@@ -393,6 +404,7 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
   assert.ok(diff.actors.some((row) => row.key === "actor:1:states"));
   assert.ok(diff.actors.some((row) => row.key === "actor:1:nickname"));
   assert.ok(diff.actors.some((row) => row.key === "actor:1:buffs"));
+  assert.ok(diff.actors.some((row) => row.key === "actor:1:face"));
   assert.ok(diff.enemies.some((row) => row.key === "enemy:0:hp"));
   assert.ok(diff.enemies.some((row) => row.key === "enemy:0:states"));
   assert.ok(diff.enemies.some((row) => row.key === "enemy:0:hidden"));
@@ -489,6 +501,33 @@ test("旧版 v1 快照仍可读取，新增分组缺失时跳过对比", () => {
   assert.equal(snapshot.selfSwitches, undefined);
   assert.equal(snapshot.location, undefined);
   assert.equal(compareSnapshots(snapshot, snapshot).total, 0);
+});
+
+test("compareSnapshots：每组最多显示 200 条并统计省略与新增/移除/修改", () => {
+  const before = buildSnapshot("Before");
+  const after = buildSnapshot("After");
+
+  before.variables = {};
+  after.variables = {};
+
+  for (let index = 1; index <= 250; index += 1) {
+    before.variables[String(index)] = { name: `V${index}`, value: 0 };
+    after.variables[String(index)] = { name: `V${index}`, value: 1 };
+  }
+
+  after.switches = { ...after.switches, added: { name: "New", value: true } };
+  delete after.switches["1"];
+
+  const diff = compareSnapshots(before, after);
+
+  assert.equal(diff.variables.length, 200);
+  assert.equal(diff.omitted.variables, 50);
+  assert.equal(diff.total, 252);
+  assert.deepEqual(diff.breakdown, {
+    added: 1,
+    removed: 1,
+    changed: 250,
+  });
 });
 
 test("快照名称与说明可修改，内容与时间保持不变", () => {

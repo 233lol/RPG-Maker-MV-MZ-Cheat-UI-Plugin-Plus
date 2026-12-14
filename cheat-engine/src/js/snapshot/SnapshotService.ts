@@ -25,6 +25,11 @@ export type SnapshotActor = {
   skills: string[];
   states: string[];
   equips: string[];
+  faceName?: string;
+  faceIndex?: number;
+  characterName?: string;
+  characterIndex?: number;
+  battlerName?: string;
 };
 
 export type SnapshotSelfSwitch = {
@@ -152,6 +157,24 @@ export type Snapshot = {
 
 export type DiffKind = "added" | "removed" | "changed";
 
+export type DiffGroupKey =
+  | "variables"
+  | "switches"
+  | "events"
+  | "actors"
+  | "enemies"
+  | "party"
+  | "location"
+  | "screen"
+  | "plugins"
+  | "items";
+
+export type DiffBreakdown = {
+  added: number;
+  removed: number;
+  changed: number;
+};
+
 export type DiffRow = {
   key: string;
   label: string;
@@ -171,12 +194,15 @@ export type SnapshotDiff = {
   screen: DiffRow[];
   plugins: DiffRow[];
   items: DiffRow[];
+  omitted: Record<DiffGroupKey, number>;
+  breakdown: DiffBreakdown;
   notes: string[];
   total: number;
 };
 
 const STORAGE_KEY = "data";
 const MAX_SNAPSHOTS = 30;
+const MAX_DIFF_ROWS = 200;
 const LEGACY_VERSION = 1;
 const VERSION = 2;
 
@@ -460,6 +486,11 @@ function collectActors(): Snapshot["actors"] {
       skills,
       states,
       equips,
+      faceName: String(actor._faceName || ""),
+      faceIndex: toNumber(actor._faceIndex),
+      characterName: String(actor._characterName || ""),
+      characterIndex: toNumber(actor._characterIndex),
+      battlerName: String(actor._battlerName || ""),
     };
   }
 
@@ -1418,6 +1449,30 @@ function actorFieldRows(
     Array.isArray(before?.equips) ? before?.equips.join(", ") : undefined,
     Array.isArray(after?.equips) ? after?.equips.join(", ") : undefined,
   );
+  push(
+    "face",
+    "snapshot.fieldFaceName",
+    before?.faceName
+      ? `${before.faceName} [${before.faceIndex || 0}]`
+      : undefined,
+    after?.faceName ? `${after.faceName} [${after.faceIndex || 0}]` : undefined,
+  );
+  push(
+    "character",
+    "snapshot.fieldCharacterName",
+    before?.characterName
+      ? `${before.characterName} [${before.characterIndex || 0}]`
+      : undefined,
+    after?.characterName
+      ? `${after.characterName} [${after.characterIndex || 0}]`
+      : undefined,
+  );
+  push(
+    "battler",
+    "snapshot.fieldBattlerName",
+    before?.battlerName,
+    after?.battlerName,
+  );
 
   return rows;
 }
@@ -1977,20 +2032,101 @@ function diffItems(
   return rows;
 }
 
+function finalizeRows(
+  key: DiffGroupKey,
+  rows: DiffRow[],
+  omitted: Record<DiffGroupKey, number>,
+  breakdown: DiffBreakdown,
+): DiffRow[] {
+  for (const row of rows) {
+    breakdown[row.kind] += 1;
+  }
+
+  if (rows.length > MAX_DIFF_ROWS) {
+    omitted[key] = rows.length - MAX_DIFF_ROWS;
+    return rows.slice(0, MAX_DIFF_ROWS);
+  }
+
+  return rows;
+}
+
 export function compareSnapshots(
   before: Snapshot,
   after: Snapshot,
 ): SnapshotDiff {
-  const variables = diffNamedValues(before.variables, after.variables);
-  const switches = diffNamedValues(before.switches, after.switches);
-  const events = diffEvents(before, after);
-  const actors = diffActors(before.actors, after.actors);
-  const enemies = diffEnemies(before, after);
-  const party = diffParty(before, after);
-  const location = diffLocation(before, after);
-  const screen = diffScreen(before, after);
-  const plugins = diffPlugins(before, after);
-  const items = diffItems(before.items, after.items);
+  const omitted: Record<DiffGroupKey, number> = {
+    variables: 0,
+    switches: 0,
+    events: 0,
+    actors: 0,
+    enemies: 0,
+    party: 0,
+    location: 0,
+    screen: 0,
+    plugins: 0,
+    items: 0,
+  };
+  const breakdown: DiffBreakdown = { added: 0, removed: 0, changed: 0 };
+  const variables = finalizeRows(
+    "variables",
+    diffNamedValues(before.variables, after.variables),
+    omitted,
+    breakdown,
+  );
+  const switches = finalizeRows(
+    "switches",
+    diffNamedValues(before.switches, after.switches),
+    omitted,
+    breakdown,
+  );
+  const events = finalizeRows(
+    "events",
+    diffEvents(before, after),
+    omitted,
+    breakdown,
+  );
+  const actors = finalizeRows(
+    "actors",
+    diffActors(before.actors, after.actors),
+    omitted,
+    breakdown,
+  );
+  const enemies = finalizeRows(
+    "enemies",
+    diffEnemies(before, after),
+    omitted,
+    breakdown,
+  );
+  const party = finalizeRows(
+    "party",
+    diffParty(before, after),
+    omitted,
+    breakdown,
+  );
+  const location = finalizeRows(
+    "location",
+    diffLocation(before, after),
+    omitted,
+    breakdown,
+  );
+  const screen = finalizeRows(
+    "screen",
+    diffScreen(before, after),
+    omitted,
+    breakdown,
+  );
+  const plugins = finalizeRows(
+    "plugins",
+    diffPlugins(before, after),
+    omitted,
+    breakdown,
+  );
+  const items = finalizeRows(
+    "items",
+    diffItems(before.items, after.items),
+    omitted,
+    breakdown,
+  );
   const notes: string[] = [];
 
   if (before.mapEvents !== undefined && after.mapEvents !== undefined) {
@@ -2022,18 +2158,10 @@ export function compareSnapshots(
     screen,
     plugins,
     items,
+    omitted,
+    breakdown,
     notes,
-    total:
-      variables.length +
-      switches.length +
-      events.length +
-      actors.length +
-      enemies.length +
-      party.length +
-      location.length +
-      screen.length +
-      plugins.length +
-      items.length,
+    total: breakdown.added + breakdown.removed + breakdown.changed,
   };
 }
 

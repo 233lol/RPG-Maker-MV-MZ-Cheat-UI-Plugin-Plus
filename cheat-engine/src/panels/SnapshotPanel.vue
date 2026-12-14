@@ -152,6 +152,7 @@
           <div class="d-flex flex-wrap align-center ga-2 mb-2">
             <span class="text-body-small text-medium-emphasis">
               {{ t("snapshot.summary", { count: diff ? diff.total : 0 }) }}
+              <template v-if="breakdownText"> · {{ breakdownText }}</template>
             </span>
             <v-chip
               v-for="group in summaryChips"
@@ -176,6 +177,16 @@
               >
             </v-tab>
           </v-tabs>
+
+          <v-alert
+            v-if="omittedCount > 0"
+            type="info"
+            variant="tonal"
+            density="compact"
+            class="mt-1"
+          >
+            {{ t("snapshot.omittedChanges", { count: omittedCount }) }}
+          </v-alert>
 
           <v-data-table
             density="compact"
@@ -350,11 +361,16 @@ export default defineComponent({
     },
 
     tabItems() {
-      return TABS.map((key) => ({
-        key,
-        label: t(`snapshot.tab_${key}` as any),
-        count: this.diff ? this.diff[key].length : 0,
-      }));
+      return TABS.map((key) => {
+        const visible = this.diff ? this.diff[key].length : 0;
+        const omitted = this.diff ? this.diff.omitted[key] : 0;
+
+        return {
+          key,
+          label: t(`snapshot.tab_${key}` as any),
+          count: visible + omitted,
+        };
+      });
     },
 
     summaryChips() {
@@ -363,6 +379,22 @@ export default defineComponent({
 
     diffNotes() {
       return this.diff ? this.diff.notes : [];
+    },
+
+    omittedCount() {
+      return this.diff ? this.diff.omitted[this.tab] : 0;
+    },
+
+    breakdownText() {
+      if (!this.diff || this.diff.total === 0) {
+        return "";
+      }
+
+      return t("snapshot.breakdown", {
+        added: this.diff.breakdown.added,
+        removed: this.diff.breakdown.removed,
+        changed: this.diff.breakdown.changed,
+      });
     },
 
     canSwap() {
