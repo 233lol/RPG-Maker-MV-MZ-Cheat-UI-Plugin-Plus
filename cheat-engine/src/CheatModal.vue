@@ -270,6 +270,7 @@ export default defineComponent({
     SaveRecallPanel: asyncPanel(() => import("./panels/SaveRecallPanel.vue")),
     SaveSlotPanel: asyncPanel(() => import("./panels/SaveSlotPanel.vue")),
     SaveBackupPanel: asyncPanel(() => import("./panels/SaveBackupPanel.vue")),
+    SnapshotPanel: asyncPanel(() => import("./panels/SnapshotPanel.vue")),
     TeleportPanel: asyncPanel(() => import("./panels/TeleportPanel.vue")),
     MapEventPanel: asyncPanel(() => import("./panels/MapEventPanel.vue")),
     MessageLogPanel: asyncPanel(() => import("./panels/MessageLogPanel.vue")),

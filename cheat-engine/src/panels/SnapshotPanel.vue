@@ -1,0 +1,429 @@
+<template>
+  <v-card class="panel-root ma-0 pa-0" flat>
+    <panel-header :title="t('nav.snapshots')" icon="mdi-camera-outline">
+      <template #actions>
+        <v-btn
+          color="primary"
+          size="small"
+          variant="tonal"
+          prepend-icon="mdi-camera-plus-outline"
+          :disabled="!available"
+          @click="takeSnapshot"
+        >
+          {{ t("snapshot.take") }}
+        </v-btn>
+        <refresh-button variant="text" @click="refresh"> </refresh-button>
+      </template>
+    </panel-header>
+
+    <v-alert
+      v-if="!available"
+      type="info"
+      variant="tonal"
+      density="compact"
+      class="mb-2"
+    >
+      {{ t("snapshot.unavailable") }}
+    </v-alert>
+
+    <template>
+      <div class="cheat-toolbar">
+        <v-select
+          v-model="baseId"
+          :items="baseOptions"
+          item-title="title"
+          item-value="value"
+          :label="t('snapshot.compareBefore')"
+          hide-details
+          class="flex-grow-1"
+          @update:model-value="compare"
+        >
+        </v-select>
+        <v-select
+          v-model="targetId"
+          :items="targetOptions"
+          item-title="title"
+          item-value="value"
+          :label="t('snapshot.compareAfter')"
+          hide-details
+          class="flex-grow-1"
+          @update:model-value="compare"
+        >
+        </v-select>
+        <v-btn
+          size="small"
+          variant="tonal"
+          prepend-icon="mdi-compare"
+          @click="compare"
+        >
+          {{ t("snapshot.compare") }}
+        </v-btn>
+      </div>
+
+      <empty-hint
+        v-if="snapshots.length === 0"
+        :text="t('snapshot.empty')"
+        icon="mdi-camera-off-outline"
+      >
+      </empty-hint>
+
+      <v-row v-else dense class="mt-1">
+        <v-col cols="12" md="4">
+          <v-list density="compact" class="snapshot-list py-0">
+            <v-list-item
+              v-for="snapshot in snapshots"
+              :key="snapshot.id"
+              :active="snapshot.id === baseId"
+              active-color="primary"
+              @click="selectBase(snapshot.id)"
+            >
+              <v-list-item-title class="text-body-small">
+                {{ snapshot.name }}
+              </v-list-item-title>
+              <v-list-item-subtitle class="text-caption">
+                {{ formatTime(snapshot.createdAt) }} ·
+                {{ snapshot.mapName || `#${snapshot.mapId}` }} ·
+                {{ playtimeText(snapshot.playtime) }}
+              </v-list-item-subtitle>
+              <template #append>
+                <v-btn
+                  icon
+                  size="x-small"
+                  variant="text"
+                  :title="t('snapshot.delete')"
+                  :aria-label="t('snapshot.delete')"
+                  @click.stop="removeSnapshot(snapshot)"
+                >
+                  <v-icon size="small">mdi-delete-outline</v-icon>
+                </v-btn>
+              </template>
+            </v-list-item>
+          </v-list>
+        </v-col>
+
+        <v-col cols="12" md="8">
+          <div class="d-flex flex-wrap align-center ga-2 mb-2">
+            <span class="text-body-small text-medium-emphasis">
+              {{ t("snapshot.summary", { count: diff ? diff.total : 0 }) }}
+            </span>
+            <v-chip
+              v-for="group in summaryChips"
+              :key="group.key"
+              size="x-small"
+              variant="tonal"
+              :color="group.count > 0 ? 'primary' : undefined"
+            >
+              {{ group.label }} {{ group.count }}
+            </v-chip>
+          </div>
+
+          <v-tabs v-model="tab" density="compact" color="primary" show-arrows>
+            <v-tab
+              v-for="group in tabItems"
+              :key="group.key"
+              :value="group.key"
+            >
+              {{ group.label }}
+              <span v-if="group.count > 0" class="ml-1"
+                >({{ group.count }})</span
+              >
+            </v-tab>
+          </v-tabs>
+
+          <v-data-table
+            density="compact"
+            :headers="headers"
+            :items="rows"
+            :no-data-text="t('snapshot.noChanges')"
+            :items-per-page="25"
+            :items-per-page-options="[10, 25, 50, 100]"
+            class="mt-1"
+          >
+            <template #item.kind="{ item }">
+              <v-chip
+                size="x-small"
+                variant="tonal"
+                :color="kindColor(item.kind)"
+              >
+                {{ kindLabel(item.kind) }}
+              </v-chip>
+            </template>
+            <template #item.before="{ item }">
+              <span class="text-body-small">{{ item.before }}</span>
+            </template>
+            <template #item.after="{ item }">
+              <span class="text-body-small">{{ item.after }}</span>
+            </template>
+          </v-data-table>
+        </v-col>
+      </v-row>
+    </template>
+  </v-card>
+</template>
+
+<script lang="ts">
+import { defineComponent } from "../libs/vue.js";
+import PanelHeader from "../components/PanelHeader.vue";
+import RefreshButton from "../components/RefreshButton.vue";
+import EmptyHint from "../components/EmptyHint.vue";
+import { ConfirmDialog } from "../js/DialogHelper.js";
+import {
+  buildSnapshot,
+  compareSnapshots,
+  deleteSnapshot,
+  formatSnapshotTime,
+  isSnapshotAvailable,
+  readSnapshots,
+  saveSnapshot,
+} from "../js/snapshot/SnapshotService.js";
+import type {
+  DiffKind,
+  DiffRow,
+  Snapshot,
+  SnapshotDiff,
+} from "../js/snapshot/SnapshotService.js";
+import { t } from "../js/strings.js";
+
+type TabKey = keyof Pick<
+  SnapshotDiff,
+  "variables" | "switches" | "actors" | "party" | "items"
+>;
+
+const TABS: TabKey[] = ["variables", "switches", "actors", "party", "items"];
+
+export default defineComponent({
+  name: "SnapshotPanel",
+
+  components: { PanelHeader, RefreshButton, EmptyHint },
+
+  data() {
+    return {
+      available: false,
+      snapshots: [] as Snapshot[],
+      baseId: "",
+      targetId: "current",
+      currentSnapshot: null as Snapshot | null,
+      diff: null as SnapshotDiff | null,
+      tab: "variables" as TabKey,
+    };
+  },
+
+  created() {
+    this.refresh();
+  },
+
+  activated() {
+    this.refreshCurrent();
+    this.compare();
+  },
+
+  computed: {
+    baseOptions() {
+      return this.snapshots.map((snapshot) => ({
+        value: snapshot.id,
+        title: `${snapshot.name} · ${formatSnapshotTime(snapshot.createdAt)}`,
+      }));
+    },
+
+    targetOptions() {
+      return [
+        ...(this.available
+          ? [{ value: "current", title: t("snapshot.currentGame") }]
+          : []),
+        ...this.snapshots
+          .filter((snapshot) => snapshot.id !== this.baseId)
+          .map((snapshot) => ({
+            value: snapshot.id,
+            title: `${snapshot.name} · ${formatSnapshotTime(snapshot.createdAt)}`,
+          })),
+      ];
+    },
+
+    tabItems() {
+      return TABS.map((key) => ({
+        key,
+        label: t(`snapshot.tab_${key}` as any),
+        count: this.diff ? this.diff[key].length : 0,
+      }));
+    },
+
+    summaryChips() {
+      return this.tabItems.filter((item) => item.key !== this.tab);
+    },
+
+    rows(): DiffRow[] {
+      return this.diff ? this.diff[this.tab] : [];
+    },
+
+    headers() {
+      return [
+        { title: t("snapshot.kind"), key: "kind", width: 90 },
+        { title: t("snapshot.target"), key: "label" },
+        { title: t("snapshot.before"), key: "before" },
+        { title: t("snapshot.after"), key: "after" },
+      ];
+    },
+  },
+
+  methods: {
+    t,
+
+    refresh() {
+      this.available = isSnapshotAvailable();
+      this.snapshots = readSnapshots();
+
+      if (!this.snapshots.some((item) => item.id === this.baseId)) {
+        this.baseId = this.snapshots[0]?.id || "";
+      }
+
+      if (!this.available) {
+        const other = this.snapshots.find((item) => item.id !== this.baseId);
+
+        if (this.targetId === "current") {
+          this.targetId = other?.id || "";
+        }
+      } else if (this.targetId && this.targetId !== "current") {
+        const exists = this.snapshots.some((item) => item.id === this.targetId);
+
+        if (!exists) {
+          this.targetId = "current";
+        }
+      }
+
+      this.refreshCurrent();
+      this.compare();
+    },
+
+    refreshCurrent() {
+      this.currentSnapshot = this.available ? buildSnapshot() : null;
+    },
+
+    selectBase(id: string) {
+      this.baseId = id;
+
+      if (this.targetId === id) {
+        this.targetId = "current";
+      }
+
+      this.compare();
+    },
+
+    takeSnapshot() {
+      if (!this.available) {
+        return;
+      }
+
+      const now = new Date();
+      const suggested = `${t("snapshot.defaultName")} ${now.toLocaleString()}`;
+      let name = suggested;
+
+      try {
+        if (
+          typeof window !== "undefined" &&
+          typeof window.prompt === "function"
+        ) {
+          const input = window.prompt(t("snapshot.namePrompt"), suggested);
+
+          if (input === null) {
+            return;
+          }
+
+          name = String(input).trim() || suggested;
+        }
+      } catch (error: any) {
+        // 没有 prompt 时使用建议名称
+      }
+
+      const snapshot = buildSnapshot(name);
+
+      this.snapshots = saveSnapshot(snapshot);
+      this.baseId = snapshot.id;
+      this.refreshCurrent();
+      this.compare();
+    },
+
+    removeSnapshot(snapshot: Snapshot) {
+      const self = this;
+
+      ConfirmDialog.show({
+        width: 460,
+        message: t("snapshot.deleteConfirm", { name: snapshot.name }),
+        actions: [
+          {
+            icon: "mdi-close",
+            label: t("common.cancel"),
+            color: "white",
+            action: ConfirmDialog.close,
+          },
+          {
+            icon: "mdi-delete-outline",
+            color: "deep-orange",
+            label: t("common.delete"),
+            action() {
+              self.snapshots = deleteSnapshot(snapshot.id);
+
+              if (self.baseId === snapshot.id) {
+                self.baseId = self.snapshots[0]?.id || "";
+              }
+
+              self.compare();
+              ConfirmDialog.close();
+            },
+          },
+        ],
+      });
+    },
+
+    compare() {
+      const base = this.snapshots.find((item) => item.id === this.baseId);
+
+      if (!base) {
+        this.diff = null;
+        return;
+      }
+
+      let target: Snapshot | null = null;
+
+      if (this.targetId === "current") {
+        if (!this.currentSnapshot) {
+          this.refreshCurrent();
+        }
+
+        target = this.currentSnapshot;
+      } else {
+        target =
+          this.snapshots.find((item) => item.id === this.targetId) || null;
+      }
+
+      this.diff = target ? compareSnapshots(base, target) : null;
+    },
+
+    formatTime(timestamp: number) {
+      return formatSnapshotTime(timestamp);
+    },
+
+    playtimeText(seconds: number) {
+      const total = Math.max(0, Math.floor(Number(seconds) || 0));
+      const hours = Math.floor(total / 3600);
+      const minutes = Math.floor((total % 3600) / 60);
+      const rest = total % 60;
+
+      return hours > 0
+        ? `${hours}:${String(minutes).padStart(2, "0")}:${String(rest).padStart(2, "0")}`
+        : `${minutes}:${String(rest).padStart(2, "0")}`;
+    },
+
+    kindLabel(kind: DiffKind) {
+      return t(`snapshot.kind_${kind}` as any);
+    },
+
+    kindColor(kind: DiffKind) {
+      return kind === "added"
+        ? "success"
+        : kind === "removed"
+          ? "error"
+          : "primary";
+    },
+  },
+});
+</script>

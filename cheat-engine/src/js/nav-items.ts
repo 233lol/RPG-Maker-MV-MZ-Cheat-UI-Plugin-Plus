@@ -144,6 +144,11 @@ export function buildNavTreeItems(): NavItem[] {
       component: "map-event-panel",
     },
     {
+      name: t("nav.snapshots"),
+      icon: "mdi-camera-outline",
+      component: "snapshot-panel",
+    },
+    {
       name: t("nav.messageLog"),
       icon: "mdi-message-text-outline",
       component: "message-log-panel",
