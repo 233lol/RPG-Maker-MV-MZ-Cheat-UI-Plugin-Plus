@@ -9,7 +9,7 @@ import {
   BACKUP_KIND_MANUAL,
   MAX_IMPORT_BYTES,
   MAX_NAME_LENGTH,
-  WARN_NO_NWJS,
+  warnNoNwjs,
 } from "./save-backup/constants.js";
 import { SaveBackupCodec } from "./save-backup/codec.js";
 import { SaveBackupFormat } from "./save-backup/format.js";
@@ -815,7 +815,7 @@ export class SaveBackupCheat {
     slot = Number(slot);
 
     if (!this.isLocalMode()) {
-      throw new Error(WARN_NO_NWJS);
+      throw new Error(warnNoNwjs());
     }
 
     if (!Number.isInteger(slot) || slot < 1) {
@@ -985,7 +985,7 @@ export class SaveBackupCheat {
     entry.label = label;
 
     if (!this.isLocalMode()) {
-      throw new Error(WARN_NO_NWJS);
+      throw new Error(warnNoNwjs());
     }
 
     this.writeIndex(entries);
@@ -1005,7 +1005,7 @@ export class SaveBackupCheat {
 
   static deleteBackupUnlocked(this: any, id) {
     if (!this.isLocalMode()) {
-      throw new Error(WARN_NO_NWJS);
+      throw new Error(warnNoNwjs());
     }
 
     const entries = this.readIndex();
@@ -1025,7 +1025,7 @@ export class SaveBackupCheat {
 
   static clearBackupsUnlocked(this: any, kind = null) {
     if (!this.isLocalMode()) {
-      throw new Error(WARN_NO_NWJS);
+      throw new Error(warnNoNwjs());
     }
 
     const entries = this.readIndex();
@@ -1356,7 +1356,7 @@ export class SaveBackupCheat {
   // 这是唯一直接操作引擎存档路径的功能，失败不影响时间机器本身。
   static copySaveFileToLocal(this: any, slot) {
     if (!this.isLocalMode()) {
-      throw new Error(WARN_NO_NWJS);
+      throw new Error(warnNoNwjs());
     }
 
     const fs = this.requireFs();

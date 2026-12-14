@@ -134,7 +134,7 @@ test("SaveSlotPanel.formatMapText：空槽 / 无地图 / 有地图名", () => {
   );
 });
 
-test("SaveSlotPanel.created：可见时语言变化后重建槽位文案", () => {
+test("SaveSlotPanel.created：可见时语言变化后重建槽位文案", async () => {
   let rebuilt = 0;
   const panel = {
     initializeVariables() {
@@ -152,19 +152,19 @@ test("SaveSlotPanel.created：可见时语言变化后重建槽位文案", () =>
   try {
     assert.equal(rebuilt, 1);
 
-    assert.equal(setLocale(nextLocale), true);
+    assert.equal(await setLocale(nextLocale), true);
     assert.equal(rebuilt, 2, "槽位里的缓存文案应随语言重建");
 
     panel.__unsubscribeLocale();
-    assert.equal(setLocale(originalLocale), true);
+    assert.equal(await setLocale(originalLocale), true);
     assert.equal(rebuilt, 2, "取消订阅后不应再重建");
   } finally {
     panel.__unsubscribeLocale();
-    setLocale(originalLocale);
+    await setLocale(originalLocale);
   }
 });
 
-test("SaveSlotPanel：隐藏时语言变化只标脏，activated 后再重建", () => {
+test("SaveSlotPanel：隐藏时语言变化只标脏，activated 后再重建", async () => {
   let rebuilt = 0;
   const panel = {
     initializeVariables() {
@@ -180,7 +180,7 @@ test("SaveSlotPanel：隐藏时语言变化只标脏，activated 后再重建", 
   try {
     assert.equal(rebuilt, 1);
 
-    assert.equal(setLocale(nextLocale), true);
+    assert.equal(await setLocale(nextLocale), true);
     assert.equal(rebuilt, 1, "隐藏面板不应立即读盘");
     assert.equal(panel.__localeDirty, true);
 
@@ -189,12 +189,12 @@ test("SaveSlotPanel：隐藏时语言变化只标脏，activated 后再重建", 
     assert.equal(panel.__localeDirty, false);
 
     SaveSlotPanel.deactivated.call(panel);
-    assert.equal(setLocale(originalLocale), true);
+    assert.equal(await setLocale(originalLocale), true);
     assert.equal(rebuilt, 2);
     assert.equal(panel.__localeDirty, true);
   } finally {
     panel.__unsubscribeLocale();
-    setLocale(originalLocale);
+    await setLocale(originalLocale);
   }
 });
 

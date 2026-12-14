@@ -323,8 +323,15 @@ export default defineComponent({
       this.syncFromAppearance();
     },
 
-    onLocaleChange(locale: string) {
+    async onLocaleChange(locale: string) {
       if (!locale || locale === getLocale()) {
+        return;
+      }
+
+      // 非默认语言会先动态加载文案；失败时保持原语言，也不写入设置。
+      const changed = await setLocale(locale);
+
+      if (!changed || getLocale() !== locale) {
         return;
       }
 
@@ -332,7 +339,6 @@ export default defineComponent({
       // 只切换运行时语言；t() 的响应式版本号会让界面自动更新，
       // 不重载游戏窗口，也不重建作弊窗口。
       this.locale = locale;
-      setLocale(locale);
     },
 
     reset() {

@@ -8,6 +8,7 @@ import {
   getIntlLocale,
   getLocale,
   hasTranslation,
+  loadLocale,
   setLocale,
   subscribeLocaleChange,
   t,
@@ -107,29 +108,61 @@ test("getLocale / getAvailableLocales：默认语言与支持列表", () => {
   );
 });
 
-test("setLocale：切换后 t() 立即变化，并通知订阅者", () => {
+test("setLocale：切换后 t() 立即变化，并通知订阅者", async () => {
   const seen = [];
   const unsubscribe = subscribeLocaleChange((locale) => seen.push(locale));
 
   try {
-    assert.equal(setLocale("en"), true);
+    assert.equal(await setLocale("en"), true);
     assert.equal(getLocale(), "en");
     assert.equal(t("common.search"), "Search...");
     assert.equal(t("common.perPage"), "Per page");
 
-    assert.equal(setLocale("zh-CN"), true);
+    assert.equal(await setLocale("zh-CN"), true);
     assert.equal(t("common.search"), "搜索...");
     assert.deepEqual(seen, ["en", "zh-CN"]);
 
-    assert.equal(setLocale("not-a-locale"), false);
+    assert.equal(await setLocale("not-a-locale"), false);
     assert.equal(getLocale(), "zh-CN");
   } finally {
     unsubscribe();
-    setLocale("zh-CN");
+    await setLocale("zh-CN");
   }
 });
 
-test("setLocale：读取 t() 的 Vue effect 会自动重新求值", () => {
+test("loadLocale：按需加载、并发去重、不支持的语言", async () => {
+  await assert.doesNotReject(() => loadLocale("zh-CN"));
+
+  // 同一语言的并发请求共享同一个加载 Promise。
+  const [first, second] = await Promise.all([
+    loadLocale("ko"),
+    loadLocale("ko"),
+  ]);
+
+  assert.equal(first, undefined);
+  assert.equal(second, undefined);
+
+  await assert.rejects(() => loadLocale("not-a-locale"), /不支持的语言/);
+});
+
+test("setLocale：并发切换只有最后一次生效", async () => {
+  const originalLocale = getLocale();
+
+  try {
+    const [enChanged, jaChanged] = await Promise.all([
+      setLocale("en"),
+      setLocale("ja"),
+    ]);
+
+    assert.equal(enChanged, false, "过期请求不应生效");
+    assert.equal(jaChanged, true);
+    assert.equal(getLocale(), "ja");
+  } finally {
+    await setLocale(originalLocale);
+  }
+});
+
+test("setLocale：读取 t() 的 Vue effect 会自动重新求值", async () => {
   const texts = [];
   const stop = effect(() => {
     texts.push(t("common.search"));
@@ -138,31 +171,31 @@ test("setLocale：读取 t() 的 Vue effect 会自动重新求值", () => {
   try {
     assert.deepEqual(texts, ["搜索..."]);
 
-    assert.equal(setLocale("en"), true);
+    assert.equal(await setLocale("en"), true);
     assert.deepEqual(texts, ["搜索...", "Search..."]);
 
-    assert.equal(setLocale("ja"), true);
+    assert.equal(await setLocale("ja"), true);
     assert.deepEqual(texts, ["搜索...", "Search...", "検索..."]);
   } finally {
-    setLocale("zh-CN");
+    await setLocale("zh-CN");
     stop();
   }
 });
 
-test("setLocale：同步 <html lang>，没有 document 时不报错", () => {
+test("setLocale：同步 <html lang>，没有 document 时不报错", async () => {
   const originalDocument = globalThis.document;
   const documentElement = { lang: "" };
 
   globalThis.document = { documentElement };
 
   try {
-    assert.equal(setLocale("en"), true);
+    assert.equal(await setLocale("en"), true);
     assert.equal(documentElement.lang, "en");
 
-    assert.equal(setLocale("ja"), true);
+    assert.equal(await setLocale("ja"), true);
     assert.equal(documentElement.lang, "ja");
   } finally {
-    setLocale("zh-CN");
+    await setLocale("zh-CN");
 
     if (originalDocument === undefined) {
       delete globalThis.document;
@@ -321,42 +354,42 @@ test("所有文案都不为空，且占位符在其余三种语言里保持一�
   }
 });
 
-test("hasTranslation / getIntlLocale：判断文案并映射 Intl 语言标签", () => {
+test("hasTranslation / getIntlLocale：判断文案并映射 Intl 语言标签", async () => {
   assert.equal(hasTranslation("common.search"), true);
   assert.equal(hasTranslation("common.notExist"), false);
   assert.equal(hasTranslation("nope"), false);
 
   try {
     assert.equal(getIntlLocale(), "zh-CN");
-    setLocale("en");
+    await setLocale("en");
     assert.equal(getIntlLocale(), "en-US");
-    setLocale("ja");
+    await setLocale("ja");
     assert.equal(getIntlLocale(), "ja-JP");
   } finally {
-    setLocale("zh-CN");
+    await setLocale("zh-CN");
   }
 });
 
-test("subscribeLocaleChange：忽略非函数监听器，取消订阅后不再通知", () => {
+test("subscribeLocaleChange：忽略非函数监听器，取消订阅后不再通知", async () => {
   assert.doesNotThrow(() => subscribeLocaleChange(null));
 
   const seen = [];
   const unsubscribe = subscribeLocaleChange((locale) => seen.push(locale));
 
   try {
-    setLocale("en");
+    await setLocale("en");
     assert.deepEqual(seen, ["en"]);
 
     unsubscribe();
-    setLocale("zh-CN");
+    await setLocale("zh-CN");
     assert.deepEqual(seen, ["en"]);
   } finally {
     unsubscribe();
-    setLocale("zh-CN");
+    await setLocale("zh-CN");
   }
 });
 
-test("setLocale：异常监听器不影响其他监听器与语言切换", () => {
+test("setLocale：异常监听器不影响其他监听器与语言切换", async () => {
   const originalWarn = console.warn;
   const warnings = [];
   console.warn = (...args) => warnings.push(args);
@@ -368,7 +401,7 @@ test("setLocale：异常监听器不影响其他监听器与语言切换", () =>
   const unsubscribeGood = subscribeLocaleChange((locale) => seen.push(locale));
 
   try {
-    assert.equal(setLocale("en"), true);
+    assert.equal(await setLocale("en"), true);
     assert.deepEqual(seen, ["en"]);
     assert.equal(warnings.length, 1);
     assert.equal(getLocale(), "en");
@@ -376,7 +409,7 @@ test("setLocale：异常监听器不影响其他监听器与语言切换", () =>
     unsubscribeBad();
     unsubscribeGood();
     console.warn = originalWarn;
-    setLocale("zh-CN");
+    await setLocale("zh-CN");
   }
 });
 
@@ -397,7 +430,7 @@ test("formatNumber / formatDateTime：非有限值与 Date 实例", () => {
   );
 });
 
-test("setLocale：<html lang> 写入失败时静默忽略", () => {
+test("setLocale：<html lang> 写入失败时静默忽略", async () => {
   const originalDocument = globalThis.document;
   const originalLocale = getLocale();
 
@@ -410,12 +443,12 @@ test("setLocale：<html lang> 写入失败时静默忽略", () => {
       },
     };
 
-    assert.doesNotThrow(() => setLocale("en"));
+    await assert.doesNotReject(() => setLocale("en"));
   } finally {
     globalThis.document = originalDocument;
 
     if (getLocale() !== originalLocale) {
-      setLocale(originalLocale);
+      await setLocale(originalLocale);
     }
   }
 });

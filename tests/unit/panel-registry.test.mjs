@@ -101,6 +101,16 @@ test("面板注册表：每个面板在导航里恰好出现一次", () => {
   assert.equal(unique.size, PANEL_DEFINITIONS.length);
 });
 
+test("面板注册表：导航引用未注册的面板时给出明确错误", () => {
+  PANEL_NAV_TREE.push({ panel: "not-registered-panel" });
+
+  try {
+    assert.throws(() => buildNavTreeItems(), /未注册的面板/);
+  } finally {
+    PANEL_NAV_TREE.pop();
+  }
+});
+
 test("面板注册表：导航分组 id 唯一，buildNavTreeItems 使用注册表文案 / 图标", () => {
   const groupIds = PANEL_NAV_TREE.filter((node) => "children" in node).map(
     (node) => node.id,
@@ -127,6 +137,15 @@ test("面板注册表：功能搜索引用的面板都存在", () => {
       true,
       `功能搜索引用了未注册的面板: ${entry.id} -> ${entry.panel}`,
     );
+  }
+});
+
+test("面板注册表：所有 loader 都能解析到组件", async () => {
+  for (const definition of PANEL_DEFINITIONS) {
+    const module = await definition.loader();
+
+    assert.ok(module, `${definition.key} 的 loader 返回空`);
+    assert.ok(module.default, `${definition.key} 的 loader 没有默认导出`);
   }
 });
 

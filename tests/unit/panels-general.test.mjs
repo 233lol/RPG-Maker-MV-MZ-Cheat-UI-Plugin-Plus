@@ -1130,7 +1130,7 @@ test("ShortcutPanel.initializeVariables / restoreToDefault", () => {
   assert.equal(ShortcutPanel.computed.panelStateId.call(panel), "shortcuts");
 });
 
-test("ShortcutPanel.created：语言变化后重建快捷键文案", () => {
+test("ShortcutPanel.created：语言变化后重建快捷键文案", async () => {
   let rebuilt = 0;
   const panel = {
     initializeVariables() {
@@ -1146,15 +1146,15 @@ test("ShortcutPanel.created：语言变化后重建快捷键文案", () => {
   try {
     assert.equal(rebuilt, 1);
 
-    assert.equal(setLocale(nextLocale), true);
+    assert.equal(await setLocale(nextLocale), true);
     assert.equal(rebuilt, 2, "快捷键名称是缓存字符串，切语言后应重建一次");
 
     panel.__unsubscribeLocale();
-    assert.equal(setLocale(originalLocale), true);
+    assert.equal(await setLocale(originalLocale), true);
     assert.equal(rebuilt, 2, "取消订阅后不应再重建");
   } finally {
     panel.__unsubscribeLocale?.();
-    setLocale(originalLocale);
+    await setLocale(originalLocale);
   }
 });
 

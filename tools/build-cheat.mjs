@@ -450,7 +450,29 @@ async function mergeSharedChunks(buildResult) {
         "direct-eval": "silent",
       },
       logLevel: "warning",
-      plugins: [bundleExternalPlugin(tempDir)],
+      plugins: [
+        bundleExternalPlugin(tempDir),
+        // 共享 chunk 里可能包含按需加载的动态 chunk（例如 locale 的
+        // en-<hash>.js）。这些文件不在 tempDir 里，重新打包时必须保持
+        // 外部引用，否则 esbuild 会报 Could not resolve；稍后由
+        // renameHashedChunks 统一改写成稳定的 en.js。
+        {
+          name: "keep-external-split-chunks",
+          setup(build) {
+            build.onResolve({ filter: /^\.\/[^/]+\.js$/ }, (args) => {
+              if (args.kind !== "dynamic-import") {
+                return undefined;
+              }
+
+              const target = path.resolve(args.resolveDir, args.path);
+
+              return existsSync(target)
+                ? undefined
+                : { path: args.path, external: true };
+            });
+          },
+        },
+      ],
     });
 
     const sharedText = merged.outputFiles[0].text;

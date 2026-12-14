@@ -7,8 +7,8 @@ import { isChildCheatWindow } from "../WindowRole.js";
 import {
   BACKUP_KIND_AUTO,
   DEFAULT_AUTO_KEEP,
-  WARN_NO_NWJS,
   getBackupDir,
+  warnNoNwjs,
 } from "./constants.js";
 
 export class SaveBackupSettings {
@@ -81,7 +81,7 @@ export class SaveBackupSettings {
 
   static writeSettings(this: SaveBackupApi, patch) {
     if (!this.isLocalMode()) {
-      throw new Error(WARN_NO_NWJS);
+      throw new Error(warnNoNwjs());
     }
 
     const next = { ...this.getSettings(), ...(patch || {}) };

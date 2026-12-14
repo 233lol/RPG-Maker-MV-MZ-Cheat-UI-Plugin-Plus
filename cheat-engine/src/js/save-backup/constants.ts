@@ -19,8 +19,11 @@ export const IMPORT_EXPORT_VERSION = 1;
 export const MAX_IMPORT_BYTES = 64 * 1024 * 1024;
 export const MAX_IMPORT_BACKUPS = 5000;
 
-// 时间机器自身出问题时不静默：这些只是提示文案，不参与控制流
-export const WARN_NO_NWJS = t("saveBackup.noNwjs");
+// 时间机器自身出问题时不静默：这些只是提示文案，不参与控制流。
+// 文案按需读取：语言改成动态加载后，模块顶层求值会停留在默认语言。
+export function warnNoNwjs(): string {
+  return t("saveBackup.noNwjs");
+}
 
 export function getBackupDir() {
   return getCheatSettingsPath("save-backups");

@@ -507,7 +507,7 @@ test("MainComponent.data：恢复上次面板 / 空输入状态", () => {
   assert.equal(data.currentComponentName.includes("-panel"), true);
 });
 
-test("MainComponent：浏览器预览模式自动显示并注册预览桥接", () => {
+test("MainComponent：浏览器预览模式自动显示并注册预览桥接", async () => {
   globalThis.window = { __CHEAT_PREVIEW__: true };
 
   const data = MainComponent.data.call({});
@@ -555,9 +555,9 @@ test("MainComponent：浏览器预览模式自动显示并注册预览桥接", (
   assert.ok(bridge.locales().some((item) => item.value === "en"));
 
   const previousLocale = bridge.getLocale();
-  assert.equal(bridge.setLocale("en"), true);
+  assert.equal(await bridge.setLocale("en"), true);
   assert.equal(bridge.getLocale(), "en");
-  bridge.setLocale(previousLocale);
+  await bridge.setLocale(previousLocale);
 
   // 没有 cheatModal ref 时返回空列表而不是抛错
   assert.deepEqual(makeMain({ preview: true }).previewNavItems(), []);

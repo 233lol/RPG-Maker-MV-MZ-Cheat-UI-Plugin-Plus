@@ -14,11 +14,13 @@
 // 复数条目写成 { one, other }（需要时也可以写 zero / two / few / many），
 // `t()` 会按当前语言的 Intl.PluralRules 选择对应形式。
 import zhCN from "./locales/zh-CN.js";
-import en from "./locales/en.js";
-import ja from "./locales/ja.js";
-import ko from "./locales/ko.js";
 import { loadSavedLocale } from "./LocaleService.js";
 import { ref } from "../libs/vue.js";
+
+// 各语言的复数条目结构可能不同（中文可能是普通字符串，英文是 { one, other }），
+// 加载器只要求「模块默认导出一个文案对象」；key 的类型仍以 zhCN 为准。
+type LocaleDictionary = Record<string, any>;
+type LocaleModule = { default: LocaleDictionary };
 
 type PluralForm = "zero" | "one" | "two" | "few" | "many" | "other";
 
@@ -46,12 +48,19 @@ type TranslationKeys<T, Prefix extends string = ""> = {
 // 以简体中文（默认语言）为基准；四种语言的 key 一致性由单测保证。
 export type TranslationKey = TranslationKeys<typeof zhCN>;
 
-const DICTIONARIES: Record<string, any> = {
-  "zh-CN": zhCN,
-  en,
-  ja,
-  ko,
+// 默认语言同步保留（t() 必须能立即工作）；其余语言在启动 / 切换时按需
+// 动态 import，避免英文 / 日文 / 韩文用户在首屏解析四份文案。
+const DEFAULT_LOCALE = "zh-CN";
+const SUPPORTED_LOCALES = ["zh-CN", "en", "ja", "ko"] as const;
+const LOCALE_LOADERS: Record<string, () => Promise<LocaleModule>> = {
+  en: () => import("./locales/en.js"),
+  ja: () => import("./locales/ja.js"),
+  ko: () => import("./locales/ko.js"),
 };
+
+function isSupportedLocale(locale: string): boolean {
+  return (SUPPORTED_LOCALES as readonly string[]).includes(locale);
+}
 
 const LOCALE_TITLES: Record<string, string> = {
   "zh-CN": "简体中文",
@@ -96,14 +105,50 @@ function flattenDictionary(
   return result;
 }
 
-const FLAT_DICTIONARIES: Record<string, Map<string, any>> = {
-  "zh-CN": flattenDictionary(zhCN),
-  en: flattenDictionary(en),
-  ja: flattenDictionary(ja),
-  ko: flattenDictionary(ko),
-};
+const FLAT_DICTIONARIES = new Map<string, Map<string, any>>([
+  [DEFAULT_LOCALE, flattenDictionary(zhCN)],
+]);
+
+// 同一语言的并发加载只 import 一次。
+const localeLoadPromises = new Map<string, Promise<void>>();
+
+/**
+ * 确保指定语言的文案已经加载。t() 是同步的，所以调用方（启动流程 /
+ * 语言切换）必须先 await 这个函数，再依赖新语言的文案。
+ */
+export function loadLocale(locale: string): Promise<void> {
+  if (locale === DEFAULT_LOCALE || FLAT_DICTIONARIES.has(locale)) {
+    return Promise.resolve();
+  }
+
+  const loader = LOCALE_LOADERS[locale];
+
+  if (!loader) {
+    return Promise.reject(new Error(`[cheat plugin] 不支持的语言: ${locale}`));
+  }
+
+  const pending = localeLoadPromises.get(locale);
+
+  if (pending) {
+    return pending;
+  }
+
+  const promise = loader()
+    .then((module) => {
+      FLAT_DICTIONARIES.set(locale, flattenDictionary(module.default));
+    })
+    .finally(() => {
+      localeLoadPromises.delete(locale);
+    });
+
+  localeLoadPromises.set(locale, promise);
+
+  return promise;
+}
 
 let currentLocale: string = loadSavedLocale();
+// 语言切换请求序号：快速连续切换时，只有最后一次请求能真正生效。
+let localeRequestId = 0;
 const localeChangeListeners = new Set<(locale: string) => void>();
 
 // 语言版本号：t() / 数字 / 时间格式化都会读它一次。
@@ -139,17 +184,31 @@ export function getLocale(): string {
 }
 
 /**
- * 切换当前界面语言。
+ * 切换当前界面语言。非默认语言会先按需加载文案；加载失败时保持原语言。
  * 递增 localeVersion 会触发所有读取 t() 的 Vue 渲染 / computed，
  * 同时通知需要执行额外逻辑的订阅者（例如重新加载非响应式数据）。
- * 只接受 DICTIONARIES 里存在的语言；返回是否真的发生了变化。
+ * 只接受 SUPPORTED_LOCALES 里的语言；返回是否真的发生了变化。
  */
-export function setLocale(locale: string): boolean {
+export async function setLocale(locale: string): Promise<boolean> {
   if (
     typeof locale !== "string" ||
-    !Object.hasOwnProperty.call(DICTIONARIES, locale) ||
+    !isSupportedLocale(locale) ||
     locale === currentLocale
   ) {
+    return false;
+  }
+
+  const requestId = ++localeRequestId;
+
+  try {
+    await loadLocale(locale);
+  } catch (error) {
+    console.warn(`[cheat plugin] 加载语言文案失败: ${locale}`, error);
+    return false;
+  }
+
+  // 加载期间用户又切换了别的语言：放弃这次过期请求。
+  if (requestId !== localeRequestId) {
     return false;
   }
 
@@ -186,7 +245,7 @@ export function subscribeLocaleChange(
 }
 
 export function getAvailableLocales(): Array<{ value: string; title: string }> {
-  return Object.keys(DICTIONARIES).map((value) => ({
+  return SUPPORTED_LOCALES.map((value) => ({
     value,
     title: LOCALE_TITLES[value] || value,
   }));
@@ -269,7 +328,7 @@ function pickPlural(entry: any, count: any): any {
 }
 
 function resolveText(key: TranslationKey, params: any): string | null {
-  const dictionary = FLAT_DICTIONARIES[currentLocale];
+  const dictionary = FLAT_DICTIONARIES.get(currentLocale);
   let text = dictionary ? dictionary.get(key) : undefined;
 
   if (isPluralEntry(text)) {
@@ -278,7 +337,7 @@ function resolveText(key: TranslationKey, params: any): string | null {
 
   if (typeof text !== "string") {
     // 当前语言缺这条时回退到简体中文，避免切到一半出现空白。
-    const fallback = FLAT_DICTIONARIES["zh-CN"];
+    const fallback = FLAT_DICTIONARIES.get(DEFAULT_LOCALE);
     text = fallback ? fallback.get(key) : undefined;
 
     if (isPluralEntry(text)) {

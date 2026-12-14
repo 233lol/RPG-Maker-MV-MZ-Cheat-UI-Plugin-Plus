@@ -18,7 +18,7 @@ import {
   applyAppearanceToDom,
   subscribeAppearance,
 } from "../js/Appearance.js";
-import { t } from "../js/strings.js";
+import { getLocale, loadLocale, t } from "../js/strings.js";
 import { initializeHoldSpeedBoost } from "../js/HoldSpeedBoost.js";
 import { initializeMouseControls } from "../js/MouseControls.js";
 import { installPinnedGameOptions } from "../js/GameOptions.js";
@@ -229,4 +229,16 @@ if (!isChildCheatWindow()) {
   installPinnedGameOptions();
 }
 
-app.mount("#app");
+// 非默认语言的文案按需加载：首屏 mount 前先确保当前语言可用，避免界面
+// 先以简体中文渲染、随后再闪一次。加载失败时回退默认语言继续启动。
+async function bootstrap() {
+  try {
+    await loadLocale(getLocale());
+  } catch (error) {
+    console.warn("[cheat plugin] 加载界面语言失败，使用简体中文", error);
+  }
+
+  app.mount("#app");
+}
+
+void bootstrap();

@@ -13,7 +13,7 @@ import {
   MAX_IMPORT_BACKUPS,
   MAX_IMPORT_BYTES,
   MAX_NAME_LENGTH,
-  WARN_NO_NWJS,
+  warnNoNwjs,
 } from "./constants.js";
 
 export class SaveBackupTransfer {
@@ -23,7 +23,7 @@ export class SaveBackupTransfer {
   // ids 为空时导出全部；指定 ids 时只导出选中的快照。
   static exportBackups(this: SaveBackupApi, ids = null) {
     if (!this.isLocalMode()) {
-      throw new Error(WARN_NO_NWJS);
+      throw new Error(warnNoNwjs());
     }
 
     const path = require("path");
@@ -79,7 +79,7 @@ export class SaveBackupTransfer {
 
   static importFromJsonUnlocked(this: SaveBackupApi, text) {
     if (!this.isLocalMode()) {
-      throw new Error(WARN_NO_NWJS);
+      throw new Error(warnNoNwjs());
     }
 
     const textValue = String(text ?? "");

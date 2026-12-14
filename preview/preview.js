@@ -450,13 +450,11 @@ function setupToolbar() {
     bridge.openPanel(panelSelect.value);
   });
 
-  localeSelect?.addEventListener("change", () => {
-    bridge.setLocale(localeSelect.value);
-    // t() 是响应式的；等 Vue 重新求值后再刷新下拉框里的面板名称。
-    setTimeout(() => {
-      fillPanelSelect();
-      fillLocaleSelect();
-    }, 0);
+  localeSelect?.addEventListener("change", async () => {
+    // 非当前语言会先动态加载文案；加载完成后再刷新下拉框里的面板名称。
+    await bridge.setLocale(localeSelect.value);
+    fillPanelSelect();
+    fillLocaleSelect();
   });
 
   document.addEventListener("cheat-preview-panel-changed", (event) => {
