@@ -229,23 +229,47 @@ test("loadOptionalAssetBitmap：自引用合成脸不会无限递归", async () 
   );
 });
 
-function makeDiskGame(dir) {
+function makeDiskGame(dir, options = {}) {
   const modules = { fs, path, url: { fileURLToPath } };
-  const bitmap = { isReady: () => true, canvas: { width: 576, height: 288 } };
+  const requested = [];
   let calls = 0;
+
+  class FakeImage {
+    set src(value) {
+      requested.push(value);
+
+      if (options.failImages) {
+        queueMicrotask(() => this.onerror && this.onerror());
+        return;
+      }
+
+      this.naturalWidth = 96;
+      this.naturalHeight = 48;
+      queueMicrotask(() => this.onload && this.onload());
+    }
+  }
+
+  const canvas = {
+    width: 0,
+    height: 0,
+    getContext: () => ({ drawImage() {} }),
+  };
 
   return {
     game: {
       location: { href: pathToFileURL(path.join(dir, "index.html")).href },
       require: (name) => modules[name],
+      Image: FakeImage,
+      document: { createElement: () => canvas },
       ImageManager: {
         loadFace: () => {
           calls += 1;
-          return bitmap;
+          return null;
         },
       },
     },
-    bitmap,
+    requested,
+    canvas,
     calls: () => calls,
   };
 }
@@ -267,23 +291,22 @@ test("loadOptionalAssetBitmap：缺失的头像文件不发请求", async () => 
     fs.writeFileSync(path.join(faces, "Encrypted.rpgmvp"), "");
     fs.writeFileSync(path.join(faces, "Actor face.png"), "");
 
-    const { game, bitmap, calls } = makeDiskGame(dir);
+    const { game, requested, calls } = makeDiskGame(dir);
 
-    assert.equal(
-      await loadOptionalAssetBitmap(game, { type: "face", name: "Actor1" }),
-      bitmap,
-    );
-    assert.equal(
-      await loadOptionalAssetBitmap(game, { type: "face", name: "Encrypted" }),
-      bitmap,
-    );
-    assert.equal(
-      await loadOptionalAssetBitmap(game, { type: "face", name: "Actor face" }),
-      bitmap,
-    );
-    assert.equal(calls(), 3);
+    for (const name of ["Actor1", "Encrypted", "Actor face"]) {
+      const bitmap = await loadOptionalAssetBitmap(game, {
+        type: "face",
+        name,
+      });
 
-    // 同一张缺失头像被多个格子引用时只探测一次，也不调用 ImageManager。
+      assert.equal(bitmap.width, 96);
+    }
+
+    // 不走游戏 ImageManager / Bitmap.load，避免失败时触发 Loading Error。
+    assert.equal(calls(), 0);
+    assert.equal(requested.length, 3);
+
+    // 同一张缺失头像被多个格子引用时只探测一次，也不发请求。
     for (const index of [0, 1, 2, 3]) {
       assert.equal(
         await loadOptionalAssetBitmap(game, {
@@ -295,7 +318,8 @@ test("loadOptionalAssetBitmap：缺失的头像文件不发请求", async () => 
       );
     }
 
-    assert.equal(calls(), 3);
+    assert.equal(calls(), 0);
+    assert.equal(requested.length, 3);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
@@ -309,12 +333,14 @@ test("loadOptionalAssetBitmap：目录不可读时不触发引擎的加载错误
   try {
     const { game, calls } = makeDiskGame(dir);
 
-    // 目录读不到 → 无法判断，但游戏是 file: 环境，改用独立加载器；
-    // 这个假 game 没有 Image / document，所以最终回退占位图标。
-    assert.equal(
-      await loadOptionalAssetBitmap(game, { type: "face", name: "Ghost" }),
-      null,
-    );
+    // 目录读不到 → 无法判断文件是否存在，改用独立加载器（这里假 Image 成功），
+    // 但绝不调用 ImageManager / Bitmap.load。
+    const bitmap = await loadOptionalAssetBitmap(game, {
+      type: "face",
+      name: "Ghost",
+    });
+
+    assert.equal(bitmap.width, 96);
     assert.equal(calls(), 0);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });

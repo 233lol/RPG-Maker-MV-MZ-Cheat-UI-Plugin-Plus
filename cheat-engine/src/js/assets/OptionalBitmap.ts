@@ -152,35 +152,30 @@ async function resolveNormalAsset(
   game: any,
   asset: GameAssetDescriptor,
 ): Promise<any> {
-  // 游戏本身可能从不绘制这些可选素材（未使用角色、合成头像的代理文件等），
-  // 但 RPG Maker 的 Bitmap 加载失败会调用 Graphics.printError，直接切到
-  // 游戏的「Loading Error / Retry」画面。因此：
-  //   1. 能读文件系统（NW.js）时先确认文件存在，缺失直接回退占位；
-  //   2. 无法探测（浏览器 / 本地服务器）时不走 ImageManager，改用独立加载器，
-  //      失败只返回 null，不触发引擎的全局错误界面。
-  const exists = hasAssetFile(game, asset);
-
-  if (exists === false) {
+  // ImageManager / Bitmap.load 失败会重试 3 次后调用
+  // Graphics.printLoadingError，把整个游戏切到「Loading Error / Retry」。
+  // 可选素材（数据库里引用但磁盘上不存在的头像、插件代理文件等）绝不能走
+  // 这条路：能读到文件系统时先确认文件，缺失直接回退占位；否则用下面的
+  // 独立加载器，失败只返回 null。
+  if (hasAssetFile(game, asset) === false) {
     return null;
   }
 
-  if (exists === null) {
-    const url = assetImageUrl(game, asset);
+  const url = assetImageUrl(game, asset);
 
-    // 只有拿到绝对地址（file: / http:）时才用独立加载器。相对地址（浏览器
-    // 预览的 mock ImageManager、非标准环境）保持原来的 ImageManager 路径。
-    if (url && /^(file|https?):/i.test(url)) {
-      const direct = await loadPlainBitmap(game, url, asset);
-
-      if (direct) {
-        return direct;
-      }
-
-      return loadEncryptedFallback(game, asset);
-    }
+  // 相对地址（浏览器预览的 mock ImageManager、非标准环境）保持原路径；
+  // 真实游戏（file: / http:）一律走独立加载器。
+  if (!url || !/^(file|https?):/i.test(url)) {
+    return loadFromImageManager(game, asset);
   }
 
-  return loadFromImageManager(game, asset);
+  const direct = await loadPlainBitmap(game, url, asset);
+
+  if (direct) {
+    return direct;
+  }
+
+  return loadEncryptedFallback(game, asset);
 }
 
 async function loadFromImageManager(
