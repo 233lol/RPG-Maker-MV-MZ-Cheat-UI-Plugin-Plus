@@ -19,6 +19,7 @@ test("ENGINE_GLOBALS 覆盖真实地图渲染需要的 Tilemap / ImageManager / 
     "$dataMap",
     "$dataTilesets",
     "Graphics",
+    "KCDev",
   ]) {
     assert.ok(ENGINE_GLOBALS.includes(name), `缺少全局代理 ${name}`);
   }

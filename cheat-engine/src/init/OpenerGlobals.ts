@@ -23,6 +23,8 @@ export const ENGINE_GLOBALS = [
   "FontManager",
   "EffectManager",
   "PluginManager",
+  // KC_CompositeBitmaps 等插件的合成素材登记表（合成头像 / 行走图）。
+  "KCDev",
   "Input",
   "TouchInput",
   "Graphics",

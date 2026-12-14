@@ -1,5 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { fileURLToPath, pathToFileURL } from "node:url";
 
 import {
   compositeSource,
@@ -223,4 +227,94 @@ test("loadOptionalAssetBitmap：自引用合成脸不会无限递归", async () 
     await loadOptionalAssetBitmap(game, { type: "face", name: "Loop" }),
     null,
   );
+});
+
+function makeDiskGame(dir) {
+  const modules = { fs, path, url: { fileURLToPath } };
+  const bitmap = { isReady: () => true, canvas: { width: 576, height: 288 } };
+  let calls = 0;
+
+  return {
+    game: {
+      location: { href: pathToFileURL(path.join(dir, "index.html")).href },
+      require: (name) => modules[name],
+      ImageManager: {
+        loadFace: () => {
+          calls += 1;
+          return bitmap;
+        },
+      },
+    },
+    bitmap,
+    calls: () => calls,
+  };
+}
+
+function makeAssetDir() {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-asset-"));
+  fs.mkdirSync(path.join(dir, "img", "faces"), { recursive: true });
+  return dir;
+}
+
+test("loadOptionalAssetBitmap：缺失的头像文件不发请求", async () => {
+  clearOptionalAssetCache();
+
+  const dir = makeAssetDir();
+
+  try {
+    const faces = path.join(dir, "img", "faces");
+    fs.writeFileSync(path.join(faces, "Actor1.png"), "");
+    fs.writeFileSync(path.join(faces, "Encrypted.rpgmvp"), "");
+    fs.writeFileSync(path.join(faces, "Actor face.png"), "");
+
+    const { game, bitmap, calls } = makeDiskGame(dir);
+
+    assert.equal(
+      await loadOptionalAssetBitmap(game, { type: "face", name: "Actor1" }),
+      bitmap,
+    );
+    assert.equal(
+      await loadOptionalAssetBitmap(game, { type: "face", name: "Encrypted" }),
+      bitmap,
+    );
+    assert.equal(
+      await loadOptionalAssetBitmap(game, { type: "face", name: "Actor face" }),
+      bitmap,
+    );
+    assert.equal(calls(), 3);
+
+    // 同一张缺失头像被多个格子引用时只探测一次，也不调用 ImageManager。
+    for (const index of [0, 1, 2, 3]) {
+      assert.equal(
+        await loadOptionalAssetBitmap(game, {
+          type: "face",
+          name: "Actor-face01",
+          index,
+        }),
+        null,
+      );
+    }
+
+    assert.equal(calls(), 3);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("loadOptionalAssetBitmap：目录不可读时保持原有加载路径", async () => {
+  clearOptionalAssetCache();
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-asset-"));
+
+  try {
+    const { game, bitmap, calls } = makeDiskGame(dir);
+
+    assert.equal(
+      await loadOptionalAssetBitmap(game, { type: "face", name: "Ghost" }),
+      bitmap,
+    );
+    assert.equal(calls(), 1);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
