@@ -83,6 +83,7 @@ function setupFakeDom() {
     if (selector === "tbody tr") return row;
     return null;
   };
+  table.querySelectorAll = (selector) => (selector === "tbody tr" ? [row] : []);
 
   const root = new FakeElement();
   root.closest = (selector) =>
@@ -250,17 +251,23 @@ test("autoPageSizeMixin.measureAutoPageSize：写入测量结果并缓存行高"
     assert.equal(panel.autoItemsPerPage, 15);
     assert.equal(panel.__autoPageRowHeight, 33);
 
-    // 行内容换行导致行高变化时，沿用首次行高，避免页大小来回跳
+    // 行内容换行导致行高变大时立即减少页大小，保证分页栏留在可视区
     row.rect.height = 66;
     methods.measureAutoPageSize.call(panel);
-    assert.equal(panel.autoItemsPerPage, 15);
-    assert.equal(panel.__autoPageRowHeight, 33);
+    assert.equal(panel.autoItemsPerPage, 7);
+    assert.equal(panel.__autoPageRowHeight, 66);
+
+    // 行高回落也不把页大小调回去，避免再次换行形成循环
+    row.rect.height = 33;
+    methods.measureAutoPageSize.call(panel);
+    assert.equal(panel.autoItemsPerPage, 7);
+    assert.equal(panel.__autoPageRowHeight, 66);
 
     // 面板尺寸变化 / 重新激活后清空缓存，重新采样
     panel.__autoPageRowHeight = 0;
     methods.measureAutoPageSize.call(panel);
-    assert.equal(panel.autoItemsPerPage, 7);
-    assert.equal(panel.__autoPageRowHeight, 66);
+    assert.equal(panel.autoItemsPerPage, 15);
+    assert.equal(panel.__autoPageRowHeight, 33);
 
     // 关闭自动 / 无法测量时保留原值
     const disabled = makePanel({ $el: root, autoPageSizeEnabled: false });
@@ -277,7 +284,7 @@ test("autoPageSizeMixin.measureAutoPageSize：写入测量结果并缓存行高"
 
 test("measureAutoPageLayout：返回行数与测量行高，可复用缓存行高", () => {
   try {
-    const { root } = setupFakeDom();
+    const { root, table } = setupFakeDom();
 
     assert.deepEqual(measureAutoPageLayout(root), { rows: 15, rowHeight: 33 });
     assert.deepEqual(measureAutoPageLayout(root, 66), {
@@ -288,6 +295,13 @@ test("measureAutoPageLayout：返回行数与测量行高，可复用缓存行�
       rows: 15,
       rowHeight: 33,
     });
+
+    // 只取第一行会低估后续长描述行的高度，取当前页最高行。
+    table.querySelectorAll = (selector) =>
+      selector === "tbody tr"
+        ? [new FakeElement({ height: 33 }), new FakeElement({ height: 66 })]
+        : [];
+    assert.deepEqual(measureAutoPageLayout(root), { rows: 7, rowHeight: 66 });
   } finally {
     restoreGlobals();
   }

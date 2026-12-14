@@ -113,7 +113,8 @@ export const autoPageSizeMixin = {
         this.__autoPageRowHeight || 0,
       );
 
-      if (!this.__autoPageRowHeight && layout.rowHeight > 0) {
+      if (layout.rowHeight > (this.__autoPageRowHeight || 0)) {
+        // 只增不减：行高变大时及时减少页大小，避免分页栏被挤出可视区。
         this.__autoPageRowHeight = layout.rowHeight;
       }
 

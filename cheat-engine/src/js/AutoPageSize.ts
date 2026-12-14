@@ -147,11 +147,18 @@ export function measureAutoPageLayout(
     tableRect.top - paneRect.top - paddingTop + (pane as HTMLElement).scrollTop;
   const availableHeight =
     (pane as HTMLElement).clientHeight - paddingTop - paddingBottom - tableTop;
-  const measuredRowHeight = elementHeight(table.querySelector("tbody tr"));
-  const rowHeight =
+  // 取当前页最高的一行。只取第一行时，后面的长描述换行会撑出分页栏，
+  // 表现为「显示不全」；取最大值可以保证按最坏情况预留高度。
+  const measuredRowHeight = Array.from(
+    table.querySelectorAll("tbody tr"),
+  ).reduce((height, row) => Math.max(height, elementHeight(row)), 0);
+  const override =
     Number.isFinite(rowHeightOverride) && rowHeightOverride > 0
       ? rowHeightOverride
-      : measuredRowHeight;
+      : 0;
+  // 缓存的行高只增不减：页大小变化可能让当前行暂时变矮，但下一次换行
+  // 又会变高，允许变矮会重新进入振荡。
+  const rowHeight = Math.max(override, measuredRowHeight);
 
   return {
     rows: computeAutoItemsPerPage({
