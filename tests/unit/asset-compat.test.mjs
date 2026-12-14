@@ -325,6 +325,32 @@ test("loadOptionalAssetBitmap：缺失的头像文件不发请求", async () => 
   }
 });
 
+test("loadOptionalAssetBitmap：chrome-extension 等自定义协议也走独立加载", async () => {
+  clearOptionalAssetCache();
+
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-asset-"));
+
+  try {
+    const { game, requested, calls } = makeDiskGame(dir);
+
+    // Chrome 扩展里运行的游戏，图片地址是 chrome-extension://…
+    game.location = { href: "chrome-extension://abc/www/index.html" };
+
+    const bitmap = await loadOptionalAssetBitmap(game, {
+      type: "face",
+      name: "Actor-face01",
+    });
+
+    assert.equal(bitmap.width, 96);
+    assert.equal(calls(), 0);
+    assert.deepEqual(requested, [
+      "chrome-extension://abc/www/img/faces/Actor-face01.png",
+    ]);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("loadOptionalAssetBitmap：目录不可读时不触发引擎的加载错误", async () => {
   clearOptionalAssetCache();
 

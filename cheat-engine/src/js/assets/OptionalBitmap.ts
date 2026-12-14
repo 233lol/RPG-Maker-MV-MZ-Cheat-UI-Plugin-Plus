@@ -164,8 +164,9 @@ async function resolveNormalAsset(
   const url = assetImageUrl(game, asset);
 
   // 相对地址（浏览器预览的 mock ImageManager、非标准环境）保持原路径；
-  // 真实游戏（file: / http:）一律走独立加载器。
-  if (!url || !/^(file|https?):/i.test(url)) {
+  // 其它绝对地址（file: / http: / https: / chrome-extension: …）一律走
+  // 独立加载器，避免 ImageManager 失败时触发引擎的 Loading Error。
+  if (!url || !isAbsoluteUrl(url)) {
     return loadFromImageManager(game, asset);
   }
 
@@ -176,6 +177,10 @@ async function resolveNormalAsset(
   }
 
   return loadEncryptedFallback(game, asset);
+}
+
+function isAbsoluteUrl(url: string): boolean {
+  return /^[a-z][a-z0-9+.-]*:/i.test(url);
 }
 
 async function loadFromImageManager(
