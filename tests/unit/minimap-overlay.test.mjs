@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 
 import MinimapOverlay from "../../cheat-engine/www/cheat/components/MinimapOverlay.js";
+import { GeneralCheat } from "../../cheat-engine/www/cheat/js/CheatHelper.js";
+import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 import { KEY_VALUE_STORAGE } from "../../cheat-engine/www/cheat/js/KeyValueStorage.js";
 import {
   MINIMAP_DEFAULTS,
@@ -449,5 +451,358 @@ test("MinimapOverlay.savePickedTile：写入保存位置，未选格子时拒绝
     delete globalThis.$dataMapInfos;
     globalThis.window = originalWindow;
     globalThis.localStorage = originalLocalStorage;
+  }
+});
+
+test("MinimapOverlay data：包含缓存与拖动字段", () => {
+  const data = MinimapOverlay.data.call({});
+
+  assert.equal(typeof data.settings, "object");
+  assert.equal(data.timer, null);
+  assert.equal(data.unsubscribe, null);
+  assert.equal(data.drawTick, 0);
+  assert.equal(data.lastDrawKey, "");
+  assert.equal(data.lastSavedPointsMapId, 0);
+  assert.deepEqual(data.cachedSavedPoints, []);
+  assert.equal(data.dragPosition, null);
+  assert.equal(data.selectedTile, null);
+});
+
+test("MinimapOverlay.tileAtEvent：缺少画布 / 视图 / 尺寸为 0 时返回 null", () => {
+  const panel = makeInteractivePanel();
+
+  panel.$refs = {};
+  assert.equal(panel.tileAtEvent({ clientX: 1, clientY: 1 }), null);
+
+  panel.$refs = { canvas: null };
+  assert.equal(panel.tileAtEvent({ clientX: 1, clientY: 1 }), null);
+
+  panel.$refs = { canvas: {} };
+  assert.equal(panel.tileAtEvent({ clientX: 1, clientY: 1 }), null);
+
+  panel.$refs = {
+    canvas: {
+      width: 100,
+      height: 100,
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
+    },
+  };
+  assert.equal(panel.tileAtEvent({ clientX: 1, clientY: 1 }), null);
+
+  panel.$refs.canvas.getBoundingClientRect = () => ({
+    left: 0,
+    top: 0,
+    width: 100,
+    height: 100,
+  });
+  panel.lastView = null;
+  assert.equal(panel.tileAtEvent({ clientX: 1, clientY: 1 }), null);
+});
+
+test("MinimapOverlay.markerAtTile：空格子与没有标记时返回 null", () => {
+  const originalWindow = globalThis.window;
+  const panel = makeInteractivePanel();
+
+  globalThis.window = { $gameMap: { events: () => [] } };
+
+  try {
+    assert.equal(panel.markerAtTile(null), null);
+    assert.equal(panel.markerAtTile({ x: 1, y: 1 }), null);
+
+    globalThis.window = undefined;
+    assert.equal(panel.markerAtTile({ x: 1, y: 1 }), null);
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
+test("MinimapOverlay.onCanvasClick：移动模式 / 空格子 / 标记打开面板", () => {
+  const originalOpen = GeneralCheat.openCheatModal;
+  const opened = [];
+  GeneralCheat.openCheatModal = (name, props) => opened.push([name, props]);
+
+  try {
+    const panel = makeInteractivePanel();
+    panel.settings.moveMode = true;
+    panel.onCanvasClick({ clientX: 1, clientY: 1 });
+    assert.deepEqual(opened, []);
+
+    panel.settings.moveMode = false;
+    panel.tileAtEvent = () => null;
+    panel.onCanvasClick({ clientX: 1, clientY: 1 });
+    assert.deepEqual(opened, []);
+
+    let drawn = 0;
+    panel.draw = () => {
+      drawn++;
+    };
+    panel.tileAtEvent = () => ({ x: 3, y: 4 });
+
+    panel.markerAtTile = () => ({ eventId: 8 });
+    panel.onCanvasClick({});
+    assert.deepEqual(opened, [["map-event-panel", undefined]]);
+    assert.deepEqual(panel.selectedTile, { x: 3, y: 4 });
+
+    panel.markerAtTile = () => ({ actorId: 9 });
+    panel.onCanvasClick({});
+    assert.deepEqual(opened.at(-1), [
+      "actor-setting-panel",
+      { initialActorId: 9 },
+    ]);
+
+    panel.markerAtTile = () => null;
+    panel.onCanvasClick({});
+    assert.equal(opened.length, 2);
+    assert.equal(drawn, 3);
+  } finally {
+    GeneralCheat.openCheatModal = originalOpen;
+  }
+});
+
+test("MinimapOverlay.onCanvasDoubleClick：移动模式 / 未就绪 / 玩家缺失 / 传送异常", () => {
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+  const names = ["$gamePlayer", "$gameParty", "$gameMap", "$gameSystem"];
+  const original = new Map(names.map((name) => [name, globalThis[name]]));
+  const globalBackup = globalThis.$gamePlayer;
+
+  try {
+    const panel = makeInteractivePanel();
+
+    panel.settings.moveMode = true;
+    panel.onCanvasDoubleClick({ clientX: 25, clientY: 35 });
+
+    panel.settings.moveMode = false;
+    panel.tileAtEvent = () => null;
+    panel.onCanvasDoubleClick({ clientX: 25, clientY: 35 });
+
+    globalThis.$gamePlayer =
+      globalThis.$gameParty =
+      globalThis.$gameMap =
+      globalThis.$gameSystem =
+        undefined;
+    panel.onCanvasDoubleClick({ clientX: 25, clientY: 35 });
+
+    globalThis.$gamePlayer = null;
+    globalThis.$gameParty = {};
+    globalThis.$gameMap = {};
+    globalThis.$gameSystem = {};
+    panel.tileAtEvent = () => ({ x: 1, y: 1 });
+    panel.onCanvasDoubleClick({});
+
+    globalThis.$gamePlayer = {
+      setPosition() {
+        throw new Error("teleport failed");
+      },
+    };
+    panel.onCanvasDoubleClick({});
+
+    assert.equal(warnings.length >= 1, true);
+  } finally {
+    console.warn = originalWarn;
+    for (const name of names) {
+      globalThis[name] = original.get(name);
+    }
+    globalThis.$gamePlayer = globalBackup;
+  }
+});
+
+test("MinimapOverlay.openMapEvents：打开地图事件面板", () => {
+  const originalOpen = GeneralCheat.openCheatModal;
+  const opened = [];
+  GeneralCheat.openCheatModal = (name) => opened.push(name);
+
+  try {
+    MinimapOverlay.methods.openMapEvents.call({});
+    assert.deepEqual(opened, ["map-event-panel"]);
+  } finally {
+    GeneralCheat.openCheatModal = originalOpen;
+  }
+});
+
+test("MinimapOverlay.savePickedTile：各种失败分支与异常兜底", () => {
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const originalSetItem = KEY_VALUE_STORAGE.setItem;
+  const stored = new Map();
+  const alerts = [];
+  const names = [
+    "$gamePlayer",
+    "$gameParty",
+    "$gameMap",
+    "$gameSystem",
+    "$dataMapInfos",
+  ];
+  const original = new Map(names.map((name) => [name, globalThis[name]]));
+
+  Alert.setHandler((level, msg) => alerts.push({ level, msg }));
+  globalThis.localStorage = {
+    getItem: (key) => (stored.has(key) ? stored.get(key) : null),
+    setItem: (key, value) => stored.set(key, String(value)),
+    removeItem: (key) => stored.delete(key),
+  };
+  globalThis.window = {
+    prompt: () => "Picked",
+    $dataMapInfos: [null, { name: "Cave" }],
+  };
+
+  try {
+    const panel = makeInteractivePanel();
+
+    delete globalThis.$gamePlayer;
+    delete globalThis.$gameParty;
+    delete globalThis.$gameMap;
+    delete globalThis.$gameSystem;
+    panel.savePickedTile();
+    assert.equal(alerts.at(-1).level, "warn");
+
+    globalThis.$gamePlayer = {};
+    globalThis.$gameParty = {};
+    globalThis.$gameMap = null;
+    globalThis.$gameSystem = {};
+    panel.savePickedTile();
+
+    globalThis.$gameMap = { mapId: () => 1 };
+    panel.selectedTile = { x: 2, y: 3 };
+
+    globalThis.window.prompt = () => null;
+    panel.savePickedTile();
+    assert.equal(KEY_VALUE_STORAGE.getItem("cheat.locations"), null);
+
+    globalThis.window.prompt = () => {
+      throw new Error("no prompt");
+    };
+    KEY_VALUE_STORAGE.setItem("cheat.locations", "{broken");
+    panel.savePickedTile();
+
+    const saved = JSON.parse(KEY_VALUE_STORAGE.getItem("cheat.locations"));
+    assert.equal(saved.length, 1);
+    assert.equal(saved[0].mapId, 1);
+    assert.equal(alerts.at(-1).level, "success");
+
+    KEY_VALUE_STORAGE.setItem = () => {
+      throw new Error("disk full");
+    };
+    panel.savePickedTile();
+    assert.equal(alerts.at(-1).level, "error");
+
+    KEY_VALUE_STORAGE.setItem = originalSetItem;
+    globalThis.$gameMap = {
+      mapId() {
+        throw new Error("map unavailable");
+      },
+    };
+    globalThis.window.$gameMap = globalThis.$gameMap;
+    panel.savePickedTile();
+    const fallback = JSON.parse(KEY_VALUE_STORAGE.getItem("cheat.locations"));
+    assert.equal(fallback.at(-1).mapId, 0);
+    assert.match(fallback.at(-1).name, /2,3|Picked/);
+  } finally {
+    KEY_VALUE_STORAGE.setItem = originalSetItem;
+    Alert.handler = null;
+    Alert.pending = [];
+    for (const name of names) {
+      globalThis[name] = original.get(name);
+    }
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
+  }
+});
+
+test("MinimapOverlay.savePickedTile：没有窗口时安全返回", () => {
+  const originalWindow = globalThis.window;
+  const names = ["$gamePlayer", "$gameParty", "$gameMap", "$gameSystem"];
+  const original = new Map(names.map((name) => [name, globalThis[name]]));
+
+  globalThis.$gamePlayer = {};
+  globalThis.$gameParty = {};
+  globalThis.$gameMap = { mapId: () => 1 };
+  globalThis.$gameSystem = {};
+  delete globalThis.window;
+
+  try {
+    const panel = makeInteractivePanel();
+    panel.selectedTile = { x: 1, y: 1 };
+    assert.doesNotThrow(() => panel.savePickedTile());
+  } finally {
+    for (const name of names) {
+      globalThis[name] = original.get(name);
+    }
+    globalThis.window = originalWindow;
+  }
+});
+
+test("MinimapOverlay.onHandleKey：左 / 上方向键移动", () => {
+  const originalWindow = globalThis.window;
+  let local = new Map();
+  globalThis.localStorage = {
+    getItem: (key) => (local.has(key) ? local.get(key) : null),
+    setItem: (key, value) => local.set(key, String(value)),
+    removeItem: (key) => local.delete(key),
+  };
+  globalThis.window = {
+    innerWidth: 800,
+    innerHeight: 600,
+    addEventListener() {},
+    removeEventListener() {},
+  };
+
+  try {
+    const panel = {
+      settings: { ...MINIMAP_DEFAULTS, enabled: true, x: 50, y: 50 },
+      clampPosition: MinimapOverlay.methods.clampPosition,
+    };
+    const prevented = [];
+    panel.onHandleKey = MinimapOverlay.methods.onHandleKey;
+    panel.onHandleKey({
+      key: "ArrowLeft",
+      shiftKey: false,
+      preventDefault: () => prevented.push(1),
+    });
+    panel.onHandleKey({
+      key: "ArrowUp",
+      shiftKey: true,
+      preventDefault: () => prevented.push(1),
+    });
+
+    assert.equal(prevented.length, 2);
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.localStorage = undefined;
+    local = null;
+  }
+});
+
+test("MinimapOverlay.draw：地图尺寸为 0 / 取地图 ID 抛错时安全返回", () => {
+  const originalWindow = globalThis.window;
+  const ctx = createContext();
+  const canvas = { width: 240, height: 160, getContext: () => ctx };
+  const game = makeMapGame();
+
+  game.$gameMap.mapId = () => {
+    throw new Error("map not ready");
+  };
+  game.$dataMap.width = 0;
+  game.$dataMap.height = 0;
+
+  try {
+    globalThis.window = game;
+
+    const panel = {
+      $refs: { canvas },
+      settings: { ...MINIMAP_DEFAULTS, enabled: true, showMarkers: false },
+      draw: MinimapOverlay.methods.draw,
+    };
+
+    assert.doesNotThrow(() => panel.draw());
+    assert.equal(ctx.calls.length, 0, "尺寸为 0 时不绘制");
+
+    game.$dataMap.width = 10;
+    game.$dataMap.height = 8;
+    assert.doesNotThrow(() => panel.draw());
+    assert.equal(ctx.calls.length > 0, true);
+  } finally {
+    globalThis.window = originalWindow;
   }
 });

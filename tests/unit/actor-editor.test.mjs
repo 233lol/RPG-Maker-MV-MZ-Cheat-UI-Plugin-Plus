@@ -297,6 +297,45 @@ test("states：当前状态与可添加状态分开，名字缺失时回退到�
   ]);
 });
 
+test("状态读取：名称 / 图标回退与缺失数据", () => {
+  assert.deepEqual(getActiveStates(null, []), []);
+
+  const dataStates = [null, { name: "Poison", iconIndex: 3 }];
+  assert.deepEqual(
+    getActiveStates(
+      {
+        states: () => [
+          { id: 1, iconIndex: null },
+          { id: 2, name: null },
+          { id: 3, name: "", iconIndex: 7 },
+          null,
+          { id: 0 },
+        ],
+      },
+      dataStates,
+    ),
+    [
+      { id: 1, name: "Poison", iconIndex: 3 },
+      { id: 2, name: "#2", iconIndex: 0 },
+      { id: 3, name: "", iconIndex: 7 },
+    ],
+  );
+
+  assert.deepEqual(getAvailableStates(null, "bad"), []);
+  assert.deepEqual(
+    getAvailableStates({}, [
+      null,
+      { id: 0 },
+      { id: 1, name: "" },
+      { id: 2, name: "Sleep" },
+    ]),
+    [
+      { title: "#1", value: 1 },
+      { title: "Sleep", value: 2 },
+    ],
+  );
+});
+
 /* --------------------------------------------------------------- party */
 
 function makePartyActor(id, level = 5, className = "Hero") {

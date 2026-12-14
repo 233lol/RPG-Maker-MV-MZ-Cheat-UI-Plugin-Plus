@@ -41,6 +41,36 @@ test("MapPreview.watch：地图变化重新加载，坐标变化重绘", () => {
   assert.equal(draws, 2);
 });
 
+test("MapPreview.mounted：挂载后立即加载", () => {
+  let loads = 0;
+  MapPreview.mounted.call({
+    load() {
+      loads++;
+    },
+  });
+  assert.equal(loads, 1);
+});
+
+test("MapPreview.load：首次加载时创建事件数据库", async () => {
+  const originalWindow = globalThis.window;
+  globalThis.window = {
+    $dataMap: { width: 1, height: 1, data: [0] },
+    $dataMapInfos: [null, { name: "Map" }],
+    $dataCommonEvents: [],
+    $dataTroops: [],
+  };
+
+  try {
+    const panel = makePreview({ mapId: 1, db: null });
+    await panel.load();
+
+    assert.ok(panel.db);
+    assert.equal(typeof panel.db.loadMapData, "function");
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
 test("MapPreview.load：opener 访问失败时回退当前窗口", async () => {
   const originalWindow = globalThis.window;
   const target = { __CHEAT_STANDALONE__: true };

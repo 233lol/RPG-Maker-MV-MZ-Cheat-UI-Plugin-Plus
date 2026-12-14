@@ -782,6 +782,332 @@ test("VariableSettingPanel.onItemChange：数字 / 字符串 / 复杂值分别�
   assert.equal(writes.length, 2, "数据未就绪时不写回");
 });
 
+test("VariableSettingPanel.filteredTableItems：收藏 / 监视过滤与三种排序", () => {
+  const items = [
+    { id: 1, name: "bravo", value: 10, favorite: false, lockEnabled: false },
+    { id: 2, name: "alpha", value: 5, favorite: true, lockEnabled: false },
+    { id: 3, name: "charlie", value: 0, favorite: true, lockEnabled: false },
+    { id: 4, name: "delta", value: "x", favorite: false, lockEnabled: false },
+  ];
+  const panel = makeVariablePanel({
+    tableItems: items,
+    excludeNameless: false,
+    lockFilter: "all",
+    favoriteFilter: "all",
+    watchFilter: false,
+    sortMode: "id",
+    isWatched: (_kind, id) => id === 4,
+  });
+
+  const ids = () =>
+    VariableSettingPanel.computed.filteredTableItems
+      .call(panel)
+      .map((item) => item.id);
+
+  assert.deepEqual(ids(), [1, 2, 3, 4]);
+
+  panel.favoriteFilter = "favorite";
+  assert.deepEqual(ids(), [2, 3]);
+
+  panel.favoriteFilter = "other";
+  assert.deepEqual(ids(), [1, 4]);
+
+  panel.favoriteFilter = "all";
+  panel.watchFilter = true;
+  assert.deepEqual(ids(), [4]);
+
+  panel.watchFilter = false;
+  panel.sortMode = "name";
+  assert.deepEqual(ids(), [2, 1, 3, 4]);
+
+  panel.sortMode = "value";
+  panel.tableItems = [
+    { id: 1, name: "ten", value: 10 },
+    { id: 2, name: "five", value: 5 },
+    { id: 3, name: "zero", value: 0 },
+  ];
+  assert.deepEqual(ids(), [3, 2, 1]);
+
+  panel.tableItems = [
+    { id: 1, name: "b", value: "b" },
+    { id: 2, name: "a", value: "a" },
+  ];
+  assert.deepEqual(ids(), [2, 1]);
+
+  panel.tableItems = [
+    { id: 1, name: "object", value: { a: 1 } },
+    { id: 2, name: "string", value: "text" },
+    { id: 3, name: "array", value: [] },
+    { id: 4, name: "number", value: 2 },
+    { id: 5, name: "empty", value: null },
+    { id: 6, name: "boolean", value: true },
+  ];
+  panel.sortMode = "kind";
+  const kinds = VariableSettingPanel.computed.filteredTableItems
+    .call(panel)
+    .map((item) => panel.valueKind(item.value));
+  assert.deepEqual(kinds, [
+    "array",
+    "boolean",
+    "empty",
+    "number",
+    "object",
+    "string",
+  ]);
+});
+
+test("VariableSettingPanel：值类型判断与日期转换", () => {
+  const panel = makeVariablePanel();
+
+  assert.equal(panel.valueKind(null), "empty");
+  assert.equal(panel.valueKind(undefined), "empty");
+  assert.equal(panel.valueKind(new Date()), "date");
+  assert.equal(panel.valueKind([]), "array");
+  assert.equal(panel.valueKind({}), "object");
+  assert.equal(panel.valueKind(1), "number");
+  assert.equal(panel.valueKind("x"), "string");
+  assert.equal(panel.valueKind(true), "boolean");
+  assert.equal(
+    panel.valueKind(() => {}),
+    "function",
+  );
+  assert.equal(panel.valueKind(Symbol("x")), "object");
+
+  assert.equal(typeof panel.kindLabel(null), "string");
+  assert.equal(panel.isBooleanValue(true), true);
+  assert.equal(panel.isBooleanValue(1), false);
+
+  assert.equal(panel.isDateValue(new Date()), true);
+  assert.equal(panel.isDateValue("2024-01-01"), false);
+
+  assert.equal(
+    panel.toDateTimeLocal(new Date(2024, 0, 2, 3, 4)),
+    "2024-01-02T03:04",
+  );
+  assert.equal(panel.toDateTimeLocal(new Date("invalid")), "");
+  assert.equal(panel.toDateTimeLocal("2024-01-01"), "");
+});
+
+test("VariableSettingPanel：布尔 / 日期 / 条目修改写入游戏变量", () => {
+  const writes = [];
+  let refreshed = 0;
+  const values = {
+    1: false,
+    2: new Date(2024, 0, 1, 10, 30),
+    3: 7,
+    4: { a: 1 },
+  };
+  globalThis.$gameVariables = {
+    value: (id) => values[id],
+    setValue: (id, value) => {
+      writes.push([id, value]);
+      values[id] = value;
+    },
+  };
+
+  const panel = makeVariablePanel({
+    tableItems: [{ id: 1, name: "Flag", value: false }],
+    afterValueChange() {
+      refreshed++;
+    },
+  });
+
+  const flag = { id: 1, value: false };
+  panel.onBooleanChange(flag, 1);
+  assert.deepEqual(writes.at(-1), [1, true]);
+  assert.equal(refreshed, 1);
+
+  const dateItem = { id: 2, value: values[2] };
+  panel.onDateChange(dateItem, "2024-05-06T07:08");
+  assert.equal(writes.at(-1)[0], 2);
+  assert.equal(writes.at(-1)[1] instanceof Date, true);
+
+  dateItem.value = values[2];
+  panel.onDateChange(dateItem, "not-a-date");
+  assert.equal(writes.filter(([id]) => id === 2).length, 1);
+  assert.equal(dateItem.value, values[2], "非法日期回滚显示");
+
+  delete globalThis.$gameVariables;
+  panel.onDateChange(dateItem, "2024-05-06T07:08");
+  assert.equal(
+    writes.filter(([id]) => id === 2).length,
+    1,
+    "数据未就绪时不写回",
+  );
+});
+
+test("VariableSettingPanel：复杂对象树展开、路径写入与字段编辑", () => {
+  const panel = makeVariablePanel({
+    jsonDialog: {
+      show: true,
+      id: 9,
+      name: "Party",
+      mode: "fields",
+      text: "",
+      draft: null,
+      error: "",
+    },
+  });
+
+  const date = new Date(2024, 0, 2, 3, 4);
+  const value = {
+    first: 1,
+    list: [2, { nested: "x" }],
+    when: date,
+    empty: null,
+  };
+
+  const rows = [];
+  panel.collectTreeRows(value, [], rows, 0, new Set());
+
+  const byPath = new Map(rows.map((row) => [row.path.join("."), row]));
+  assert.equal(byPath.get("first").kind, "number");
+  assert.equal(byPath.get("list.0").value, 2);
+  assert.equal(byPath.get("list.1.nested").value, "x");
+  assert.equal(byPath.get("when").kind, "string");
+  assert.equal(byPath.get("when").value, "2024-01-02T03:04");
+  assert.equal(byPath.get("empty").kind, "empty");
+  assert.equal(byPath.get("empty").value, "");
+
+  const circular = { name: "loop" };
+  circular.self = circular;
+  const circularRows = [];
+  panel.collectTreeRows(circular, [], circularRows, 0, new Set());
+  assert.deepEqual(
+    circularRows.map((row) => row.path.join(".")),
+    ["name"],
+  );
+
+  const limited = [];
+  for (let index = 0; index < 300; index++) {
+    limited.push({ path: [] });
+  }
+  panel.collectTreeRows({ a: 1 }, [], limited, 0, new Set());
+  assert.equal(limited.length, 300);
+
+  let deep = { leaf: true };
+  for (let index = 0; index < 11; index++) {
+    deep = { child: deep };
+  }
+  const deepRows = [];
+  panel.collectTreeRows(deep, [], deepRows, 0, new Set());
+  assert.ok(deepRows.length > 0);
+  assert.ok(deepRows.every((row) => row.path.length <= 12));
+
+  let tooDeep = { leaf: true };
+  for (let index = 0; index < 15; index++) {
+    tooDeep = { child: tooDeep };
+  }
+  const tooDeepRows = [];
+  panel.collectTreeRows(tooDeep, [], tooDeepRows, 0, new Set());
+  assert.deepEqual(tooDeepRows, []);
+
+  const target = { a: { b: 1 }, list: [{ c: 2 }] };
+  panel.setAtPath(target, ["a", "b"], 5);
+  panel.setAtPath(target, ["list", "0", "c"], 6);
+  panel.setAtPath(target, ["a", "b", "x"], 7);
+  panel.setAtPath(target, ["missing", "x"], 8);
+  panel.setAtPath(target, ["list", undefined], 9);
+  assert.deepEqual(target, { a: { b: 5 }, list: [{ c: 6 }] });
+
+  panel.jsonDialog.draft = { flag: false, count: 1, empty: null, text: "old" };
+  panel.jsonDialog.text = "";
+
+  panel.onTreeFieldChange({ path: ["flag"], kind: "boolean", value: false }, 1);
+  panel.onTreeFieldChange({ path: ["count"], kind: "number", value: 1 }, "3");
+  panel.onTreeFieldChange({ path: ["count"], kind: "number", value: 3 }, "bad");
+  panel.onTreeFieldChange(
+    { path: ["empty"], kind: "empty", value: null },
+    "  ",
+  );
+  panel.onTreeFieldChange({ path: ["text"], kind: "string", value: "old" }, 5);
+
+  assert.deepEqual(panel.jsonDialog.draft, {
+    flag: true,
+    count: 3,
+    empty: null,
+    text: "5",
+  });
+  assert.equal(
+    panel.jsonDialog.text,
+    JSON.stringify(panel.jsonDialog.draft, null, 2),
+  );
+
+  panel.onTreeFieldChange(
+    { path: ["empty"], kind: "empty", value: null },
+    "filled",
+  );
+  assert.equal(panel.jsonDialog.draft.empty, "filled");
+});
+
+test("VariableSettingPanel：JSON 对话框在字段 / 文本模式间切换", () => {
+  const panel = makeVariablePanel();
+  const watcher = VariableSettingPanel.watch["jsonDialog.mode"];
+
+  panel.jsonDialog = {
+    show: false,
+    id: 1,
+    name: "A",
+    mode: "json",
+    text: "",
+    draft: { a: 1 },
+    error: "old",
+  };
+  watcher.call(panel, "fields");
+  assert.equal(panel.jsonDialog.error, "old", "关闭时不处理");
+
+  panel.jsonDialog.show = true;
+  panel.jsonDialog.mode = "json";
+  panel.jsonDialog.draft = { a: 1 };
+  watcher.call(panel, "json");
+  assert.equal(panel.jsonDialog.text, JSON.stringify({ a: 1 }, null, 2));
+  assert.equal(panel.jsonDialog.error, "");
+
+  panel.jsonDialog.text = '{"b":2}';
+  watcher.call(panel, "fields");
+  assert.deepEqual(panel.jsonDialog.draft, { b: 2 });
+  assert.equal(panel.jsonDialog.error, "");
+
+  panel.jsonDialog.text = "{bad";
+  watcher.call(panel, "fields");
+  assert.match(panel.jsonDialog.error, /JSON|格式/);
+  assert.equal(panel.jsonDialog.mode, "json", "解析失败退回文本模式");
+});
+
+test("VariableSettingPanel：生命周期与复杂值克隆兜底", () => {
+  const focused = [];
+  const cleared = [];
+  const panel = makeVariablePanel({
+    initialVariableId: 5,
+    focusInitialId(id) {
+      focused.push(id);
+    },
+    clearHighlight() {
+      cleared.push(true);
+    },
+  });
+
+  VariableSettingPanel.created.call(panel);
+  VariableSettingPanel.mounted.call(panel);
+  VariableSettingPanel.deactivated.call(panel);
+  VariableSettingPanel.beforeUnmount.call(panel);
+
+  assert.deepEqual(focused, [5, 5]);
+  assert.equal(cleared.length, 2);
+
+  const noFocus = makeVariablePanel();
+  assert.doesNotThrow(() => VariableSettingPanel.created.call(noFocus));
+  assert.doesNotThrow(() => VariableSettingPanel.mounted.call(noFocus));
+
+  const circular = { a: 1 };
+  circular.self = circular;
+  assert.equal(panel.cloneComplexValue(circular), circular);
+
+  const clone = panel.cloneComplexValue({ a: [1, 2] });
+  assert.deepEqual(clone, { a: [1, 2] });
+  assert.notEqual(clone, panel.cloneComplexValue({ a: [1, 2] }));
+});
+
 /* --------------------------------------------------------------- StatsSettingPanel */
 
 function makeStatsPanel(overrides = {}) {

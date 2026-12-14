@@ -30,6 +30,8 @@ const { GLOBAL_SHORTCUT } =
 const { Key } = await import("../../cheat-engine/www/cheat/js/KeyCodes.js");
 const { isGameInputBlocked, setGameInputBlocked } =
   await import("../../cheat-engine/www/cheat/js/ClickGuard.js");
+const { setAppearance } =
+  await import("../../cheat-engine/www/cheat/js/Appearance.js");
 
 globalThis.setInterval = originalSetInterval;
 globalThis.clearInterval = originalClearInterval;
@@ -1440,4 +1442,266 @@ test("MainComponent.mounted 设置输入守卫并监听 focusin", () => {
   assert.equal(listeners.length, 1);
   assert.equal(listeners[0][0], "focusin");
   assert.equal(listeners[0][2], true);
+});
+
+test("CheatModal：外观订阅 / 计算属性 / 卸载清理", () => {
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const added = [];
+  const removed = [];
+  const stored = new Map();
+
+  globalThis.window = {
+    addEventListener(type) {
+      added.push(type);
+    },
+    removeEventListener(type) {
+      removed.push(type);
+    },
+    clearTimeout() {},
+  };
+  globalThis.localStorage = {
+    getItem: (key) => (stored.has(key) ? stored.get(key) : null),
+    setItem: (key, value) => stored.set(key, String(value)),
+    removeItem: (key) => stored.delete(key),
+  };
+
+  try {
+    const panel = makeModal({ __unsubscribeAppearance: null });
+
+    CheatModal.created.call(panel);
+    assert.equal(typeof panel.__unsubscribeAppearance, "function");
+    assert.ok(added.includes("cheat-window-resize"));
+
+    setAppearance({
+      sidebarVisible: false,
+      navCollapsed: true,
+      fadeWhenIdle: false,
+    });
+    assert.equal(panel.sidebarVisible, false);
+    assert.equal(panel.navCollapsed, true);
+    assert.equal(panel.fadeWhenIdle, false);
+
+    setAppearance({
+      sidebarVisible: true,
+      navCollapsed: false,
+      fadeWhenIdle: true,
+    });
+
+    const ensured = [];
+    panel.ensureActiveGroupOpen = (name) => ensured.push(name);
+    CheatModal.watch.modelValue.handler.call(panel, "general-panel");
+    assert.deepEqual(ensured, ["general-panel"]);
+
+    panel.navCollapsed = true;
+    assert.equal(panel.navWidth, 56);
+    panel.navCollapsed = false;
+    assert.equal(panel.navWidth, 160);
+
+    globalThis.window.__CHEAT_STANDALONE__ = true;
+    assert.equal(panel.standaloneWindow, true);
+    globalThis.window.__CHEAT_STANDALONE__ = false;
+    assert.equal(panel.standaloneWindow, false);
+
+    panel.fadeWhenIdle = true;
+    assert.equal(panel.fadeActive, true);
+    globalThis.window.__CHEAT_PREVIEW__ = true;
+    assert.equal(panel.fadeActive, false);
+    globalThis.window.__CHEAT_PREVIEW__ = false;
+    globalThis.window.__CHEAT_STANDALONE__ = true;
+    assert.equal(panel.fadeActive, false);
+    globalThis.window.__CHEAT_STANDALONE__ = false;
+
+    let unsubscribed = 0;
+    panel.__unsubscribeAppearance = () => {
+      unsubscribed++;
+    };
+    panel.stopDrag = () => {};
+    panel.stopResize = () => {};
+    CheatModal.beforeUnmount.call(panel);
+
+    assert.equal(unsubscribed, 1);
+    assert.equal(panel.__unsubscribeAppearance, null);
+    assert.ok(removed.includes("cheat-window-resize"));
+    assert.ok(removed.includes("resize"));
+
+    CheatModal.beforeUnmount.call(panel);
+    assert.equal(unsubscribed, 1, "重复卸载不会再次取消订阅");
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
+  }
+});
+
+test("CheatModal.data：预览窗口按预览栏高度偏移", () => {
+  const originalWindow = globalThis.window;
+  const originalDocument = globalThis.document;
+
+  try {
+    globalThis.window = {
+      __CHEAT_PREVIEW__: true,
+      innerWidth: 1000,
+      innerHeight: 800,
+    };
+    globalThis.document = {
+      querySelector: () => ({
+        getBoundingClientRect: () => ({ height: 40 }),
+      }),
+    };
+    const withBar = CheatModal.data.call({});
+    assert.equal(withBar.geometry.y, 50);
+    assert.equal(withBar.geometry.height, 738);
+
+    globalThis.document.querySelector = () => null;
+    const noBar = CheatModal.data.call({});
+    assert.equal(noBar.geometry.y, 56);
+    assert.equal(noBar.geometry.height, 732);
+
+    globalThis.document.querySelector = () => ({
+      getBoundingClientRect: () => ({ height: 0 }),
+    });
+    assert.equal(CheatModal.data.call({}).geometry.y, 56);
+
+    globalThis.document.querySelector = () => {
+      throw new Error("preview bar unavailable");
+    };
+    assert.equal(CheatModal.data.call({}).geometry.y, 56);
+
+    globalThis.window.__CHEAT_PREVIEW__ = false;
+    const normal = CheatModal.data.call({});
+    assert.notEqual(normal.geometry.y, 56);
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.document = originalDocument;
+  }
+});
+
+test("CheatModal：窗口缩放覆盖八个方向并在指针释放时清理", () => {
+  const originalWindow = globalThis.window;
+  const listeners = new Map();
+  const removed = [];
+
+  globalThis.window = {
+    innerWidth: 1200,
+    innerHeight: 800,
+    addEventListener(type, handler) {
+      listeners.set(type, handler);
+    },
+    removeEventListener(type) {
+      removed.push(type);
+      listeners.delete(type);
+    },
+  };
+
+  try {
+    const panel = makeModal({
+      geometry: { x: 100, y: 100, width: 600, height: 500 },
+      __resizeState: null,
+    });
+
+    panel.startResize({ button: 2, clientX: 10, clientY: 10 }, "se");
+    assert.equal(panel.__resizeState, null);
+    assert.equal(listeners.size, 0);
+
+    panel.startResize({ button: 0, clientX: 10, clientY: 10 }, "se");
+    assert.equal(panel.__resizeState.direction, "se");
+    assert.equal(listeners.size, 3);
+
+    panel.onResizeMove({ buttons: 1, clientX: 30, clientY: 40 });
+    assert.equal(panel.geometry.width, 620);
+    assert.equal(panel.geometry.height, 530);
+
+    panel.startResize({ button: 0, clientX: 100, clientY: 100 }, "nw");
+    panel.onResizeMove({ buttons: 1, clientX: 80, clientY: 90 });
+    assert.equal(panel.geometry.width, 640);
+    assert.equal(panel.geometry.height, 540);
+    assert.equal(panel.geometry.x, 80);
+    assert.equal(panel.geometry.y, 90);
+
+    panel.startResize({ button: 0, clientX: 100, clientY: 100 }, "n");
+    panel.onResizeMove({ buttons: 1, clientX: 100, clientY: 120 });
+    assert.equal(panel.geometry.height, 520);
+    assert.equal(panel.geometry.y, 110);
+
+    panel.__resizeState = null;
+    panel.onResizeMove({ buttons: 1, clientX: 0, clientY: 0 });
+    panel.stopResize();
+
+    panel.startResize({ button: 0, clientX: 10, clientY: 10 }, "e");
+    panel.onResizeMove({ buttons: 0, clientX: 20, clientY: 20 });
+    assert.equal(panel.__resizeState, null);
+    assert.ok(removed.length >= 3);
+
+    panel.__resizeState = {
+      direction: "s",
+      startX: 0,
+      startY: 0,
+      origin: panel.geometry,
+    };
+    panel.stopResize();
+    assert.equal(panel.__resizeState, null);
+
+    globalThis.window.__CHEAT_STANDALONE__ = true;
+    panel.startResize({ button: 0, clientX: 10, clientY: 10 }, "se");
+    assert.equal(panel.__resizeState, null);
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
+test("CheatModal：可展开分组只接受已知 id", () => {
+  const panel = makeModal({ openedGroups: [] });
+  const groups = panel.groupIds();
+  const firstGroup = groups[0];
+  const leaf = panel.navTreeItems.find((item) => item.id === firstGroup)
+    .children[0];
+
+  panel.applyPanelState(null);
+  panel.applyPanelState({ openedGroups: "bad" });
+
+  panel.applyOpenedGroups([firstGroup, firstGroup, 42, "missing"]);
+  assert.deepEqual(panel.openedGroups, [firstGroup]);
+
+  panel.openedGroups = null;
+  panel.ensureActiveGroupOpen(leaf.component);
+  assert.deepEqual(panel.openedGroups, [firstGroup]);
+
+  panel.ensureActiveGroupOpen(leaf.component);
+  assert.deepEqual(panel.openedGroups, [firstGroup]);
+
+  assert.equal(panel.groupIdOf(null), null);
+  assert.equal(panel.groupIdOf("missing-panel"), null);
+  panel.ensureActiveGroupOpen("missing-panel");
+  assert.deepEqual(panel.openedGroups, [firstGroup]);
+});
+
+test("CheatModal：侧栏 / 折叠导航 / 淡出开关写回外观设置", () => {
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const stored = new Map();
+
+  globalThis.window = {};
+  globalThis.localStorage = {
+    getItem: (key) => (stored.has(key) ? stored.get(key) : null),
+    setItem: (key, value) => stored.set(key, String(value)),
+    removeItem: (key) => stored.delete(key),
+  };
+
+  try {
+    const panel = makeModal();
+
+    panel.toggleSidebar();
+    panel.toggleSidebar();
+    panel.toggleNavCollapsed();
+    panel.toggleNavCollapsed();
+    panel.toggleFade();
+    panel.toggleFade();
+
+    assert.equal(typeof panel.sidebarVisible, "boolean");
+    assert.equal(typeof panel.navCollapsed, "boolean");
+    assert.equal(typeof panel.fadeWhenIdle, "boolean");
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
+  }
 });

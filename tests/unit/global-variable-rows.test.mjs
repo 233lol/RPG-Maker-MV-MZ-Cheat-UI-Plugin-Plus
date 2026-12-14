@@ -143,6 +143,7 @@ test("entriesShallowEqual：长度 / 显示字段 / 引用比较", () => {
 
   assert.equal(entriesShallowEqual(first, first), true);
   assert.equal(entriesShallowEqual([first], [second]), true);
+  assert.equal(entriesShallowEqual([first, first], [first, first]), true);
 
   assert.equal(entriesShallowEqual([first], []), false);
   assert.equal(entriesShallowEqual([first], [make(2)]), false);

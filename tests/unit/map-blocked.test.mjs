@@ -36,3 +36,51 @@ test("readBlockedCells：同一张地图复用缓存，缺数据时返回空集�
   assert.equal(readBlockedCells(null).size, 0);
   assert.equal(readBlockedCells({ $dataMap: { width: 3, height: 2 } }).size, 0);
 });
+
+test("readBlockedCells：尺寸非法 / 缺少地图方法 / 引擎抛错时安全降级", () => {
+  const noWidth = {
+    $dataMap: { width: 0, height: 2, data: [1, 2, 3] },
+    $gameMap: { isPassable: () => true },
+  };
+  assert.equal(readBlockedCells(noWidth).size, 0);
+
+  const noHeight = {
+    $dataMap: { width: 3, height: 0, data: [1, 2, 3] },
+    $gameMap: { isPassable: () => true },
+  };
+  assert.equal(readBlockedCells(noHeight).size, 0);
+
+  const noMap = {
+    $dataMap: { width: 3, height: 2, data: [1, 2, 3] },
+  };
+  assert.equal(readBlockedCells(noMap).size, 0);
+
+  const noMethod = {
+    $dataMap: { width: 3, height: 2, data: [1, 2, 3] },
+    $gameMap: {},
+  };
+  assert.equal(readBlockedCells(noMethod).size, 0);
+
+  const throwing = {
+    $dataMap: { width: 3, height: 2, data: [1, 2, 3] },
+    $gameMap: {
+      isPassable() {
+        throw new Error("engine not ready");
+      },
+    },
+  };
+  assert.equal(readBlockedCells(throwing).size, 0);
+
+  const partiallyBlocked = {
+    $dataMap: { width: 2, height: 1, data: [1, 2] },
+    $gameMap: {
+      isPassable(x) {
+        if (x === 1) {
+          throw new Error("edge tile");
+        }
+        return false;
+      },
+    },
+  };
+  assert.deepEqual([...readBlockedCells(partiallyBlocked)], ["0,0"]);
+});

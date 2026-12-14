@@ -1,0 +1,466 @@
+import test, { afterEach, beforeEach } from "node:test";
+import assert from "node:assert/strict";
+
+import SnapshotPanel from "../../cheat-engine/www/cheat/panels/SnapshotPanel.js";
+import {
+  buildSnapshot,
+  formatSnapshotTime,
+  readSnapshots,
+  writeSnapshots,
+} from "../../cheat-engine/www/cheat/js/snapshot/SnapshotService.js";
+import { ConfirmDialog } from "../../cheat-engine/www/cheat/js/DialogHelper.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
+
+const GLOBALS = [
+  "$gameParty",
+  "$gameMap",
+  "$dataMapInfos",
+  "$dataMap",
+  "$gameSystem",
+  "$dataSystem",
+  "$gameVariables",
+  "$gameSwitches",
+  "$gameActors",
+  "$dataActors",
+  "$gameSelfSwitches",
+  "$gamePlayer",
+  "$gameScreen",
+  "$gameTimer",
+  "$gameTroop",
+  "$gameMyPlugin",
+  "$dataEnemies",
+  "$dataItems",
+  "$dataWeapons",
+  "$dataArmors",
+  "$dataClasses",
+  "$dataSkills",
+  "$dataStates",
+  "$dataSystem",
+];
+
+const originalWindow = globalThis.window;
+const originalLocalStorage = globalThis.localStorage;
+
+let storageValues;
+
+function installGame() {
+  globalThis.$gameParty = {
+    _actors: [],
+    _steps: 12,
+    _gold: 300,
+    inBattle: () => false,
+    numItems: () => 0,
+  };
+  globalThis.$gameMap = {
+    mapId: () => 1,
+    events: () => [],
+    _vehicles: [],
+  };
+  globalThis.$dataMapInfos = [null, { name: "Town" }];
+  globalThis.$dataMap = { events: [] };
+  globalThis.$gameSystem = { _frames: 600 };
+  globalThis.$dataSystem = { variables: [], switches: [], currencyUnit: "G" };
+  globalThis.$gameVariables = { value: () => 0 };
+  globalThis.$gameSwitches = { value: () => false };
+  globalThis.$gameActors = { actor: () => null };
+  globalThis.$dataActors = [];
+  globalThis.$dataItems = [];
+  globalThis.$dataWeapons = [];
+  globalThis.$dataArmors = [];
+  globalThis.$dataClasses = [];
+  globalThis.$dataSkills = [];
+  globalThis.$dataStates = [];
+  globalThis.$dataEnemies = [];
+  globalThis.$gameSelfSwitches = { _data: {} };
+  globalThis.$gamePlayer = { x: 1, y: 2, _direction: 2, _vehicleType: "" };
+  globalThis.$gameScreen = { _pictures: [] };
+  globalThis.$gameTimer = { _working: false, _frames: 0 };
+  globalThis.$gameTroop = { _inBattle: false, members: () => [] };
+  globalThis.$gameMyPlugin = {};
+}
+
+function makePanel(overrides = {}) {
+  const panel = {
+    ...SnapshotPanel.methods,
+    ...SnapshotPanel.data.call({}),
+    ...overrides,
+  };
+
+  for (const [name, fn] of Object.entries(SnapshotPanel.computed)) {
+    Object.defineProperty(panel, name, {
+      configurable: true,
+      get: () => fn.call(panel),
+    });
+  }
+
+  return panel;
+}
+
+function snapshot(name, overrides = {}) {
+  const base = buildSnapshot(name);
+
+  return {
+    ...base,
+    id: `snap-${name}`,
+    createdAt: 1_700_000_000_000,
+    ...overrides,
+  };
+}
+
+beforeEach(() => {
+  storageValues = new Map();
+  globalThis.window = {};
+  globalThis.localStorage = {
+    getItem: (key) => (storageValues.has(key) ? storageValues.get(key) : null),
+    setItem: (key, value) => storageValues.set(key, String(value)),
+    removeItem: (key) => storageValues.delete(key),
+  };
+  installGame();
+});
+
+afterEach(() => {
+  for (const name of GLOBALS) {
+    delete globalThis[name];
+  }
+
+  globalThis.window = originalWindow;
+  globalThis.localStorage = originalLocalStorage;
+});
+
+test("SnapshotPanel：created / activated 刷新快照列表与当前游戏", () => {
+  const panel = makePanel();
+
+  SnapshotPanel.created.call(panel);
+
+  assert.equal(panel.available, true);
+  assert.deepEqual(panel.snapshots, []);
+  assert.equal(panel.baseId, "");
+  assert.equal(panel.targetId, "current");
+  assert.ok(panel.currentSnapshot);
+  assert.equal(panel.diff, null);
+  assert.equal(panel.readFailed, false);
+
+  panel.currentSnapshot = null;
+  SnapshotPanel.activated.call(panel);
+  assert.ok(panel.currentSnapshot);
+});
+
+test("SnapshotPanel：refresh 选择最新快照、修复失效目标并报告读取失败", () => {
+  const older = snapshot("older", { createdAt: 100 });
+  const newer = snapshot("newer", { createdAt: 200 });
+
+  writeSnapshots([older, newer]);
+
+  const panel = makePanel();
+  panel.refresh();
+
+  assert.deepEqual(
+    panel.snapshots.map((item) => item.id),
+    [newer.id, older.id],
+  );
+  assert.equal(panel.baseId, newer.id);
+  assert.equal(panel.diff.total, 0);
+
+  panel.targetId = "missing";
+  panel.refresh();
+  assert.equal(panel.targetId, "current");
+
+  delete globalThis.$gameParty;
+  panel.targetId = "current";
+  panel.refresh();
+  assert.equal(panel.available, false);
+  assert.equal(panel.targetId, older.id, "不可用时不与当前游戏比较");
+  assert.equal(panel.currentSnapshot, null);
+
+  for (const key of storageValues.keys()) {
+    if (key.endsWith(":data")) {
+      storageValues.set(key, "{broken");
+    }
+  }
+
+  panel.refresh();
+  assert.equal(panel.readFailed, true);
+  assert.deepEqual(panel.snapshots, []);
+});
+
+test("SnapshotPanel：选项、标签、总览与行使用 diff 数据", () => {
+  const older = snapshot("older", { createdAt: 100 });
+  const newer = snapshot("newer", { createdAt: 200 });
+  const panel = makePanel({
+    available: true,
+    snapshots: [newer, older],
+    baseId: newer.id,
+    targetId: "current",
+    currentSnapshot: snapshot("current"),
+    tab: "variables",
+  });
+
+  assert.deepEqual(
+    panel.baseOptions.map((item) => item.value),
+    [newer.id, older.id],
+  );
+  assert.equal(
+    panel.targetOptions.some((item) => item.value === "current"),
+    true,
+  );
+  assert.equal(
+    panel.targetOptions.some((item) => item.value === newer.id),
+    false,
+    "目标列表排除基准快照",
+  );
+
+  panel.diff = {
+    variables: [
+      { key: "1", label: "Gold", before: "1", after: "2", kind: "changed" },
+    ],
+    switches: [],
+    events: [],
+    actors: [],
+    enemies: [],
+    party: [],
+    location: [],
+    screen: [],
+    plugins: [],
+    items: [],
+    omitted: { variables: 3 },
+    notes: ["note"],
+    breakdown: { added: 1, removed: 2, changed: 1 },
+    total: 4,
+  };
+
+  assert.equal(panel.tabItems.find((item) => item.key === "home").count, 4);
+  assert.equal(
+    panel.tabItems.find((item) => item.key === "variables").count,
+    4,
+  );
+  assert.deepEqual(panel.diffNotes, ["note"]);
+  assert.equal(panel.omittedCount, 3);
+  assert.match(panel.breakdownText, /1|2/);
+  assert.deepEqual(panel.rows, panel.diff.variables);
+  assert.equal(panel.canSwap, false);
+
+  panel.tab = "home";
+  assert.deepEqual(panel.rows, []);
+  assert.equal(panel.omittedCount, 0);
+  assert.equal(
+    panel.summaryChips.some((item) => item.key === "home"),
+    false,
+  );
+  assert.equal(
+    panel.homeGroups.some((item) => item.key === "variables"),
+    true,
+  );
+  assert.equal(panel.headers[0].key, "kind");
+
+  panel.targetId = older.id;
+  assert.equal(panel.canSwap, true);
+});
+
+test("SnapshotPanel：选择、对比、交换与按组预览", () => {
+  const older = snapshot("older", { createdAt: 100 });
+  const newer = snapshot("newer", { createdAt: 200 });
+  const panel = makePanel({
+    available: true,
+    snapshots: [newer, older],
+    baseId: newer.id,
+    targetId: "current",
+  });
+
+  assert.equal(panel.diff, null);
+  panel.compare();
+  assert.ok(panel.diff);
+
+  panel.targetId = newer.id;
+  panel.selectBase(newer.id);
+  assert.equal(panel.targetId, "current");
+  assert.ok(panel.diff);
+
+  panel.selectBase("missing");
+  assert.equal(panel.diff, null, "基准不存在时清空对比");
+
+  panel.baseId = newer.id;
+  panel.targetId = older.id;
+  panel.swapCompare();
+  assert.equal(panel.baseId, older.id);
+  assert.equal(panel.targetId, newer.id);
+
+  panel.targetId = "current";
+  panel.swapCompare();
+  assert.equal(panel.baseId, older.id, "不可交换时保持原样");
+
+  panel.compareWithCurrent(newer);
+  assert.equal(panel.baseId, newer.id);
+  assert.equal(panel.targetId, "current");
+
+  panel.diff = {
+    variables: Array.from({ length: 5 }, (_, index) => ({
+      key: String(index),
+      label: `var${index}`,
+      before: "0",
+      after: "1",
+      kind: "changed",
+    })),
+  };
+  assert.equal(panel.previewRows("variables").length, 3);
+  assert.deepEqual(panel.previewRows("home"), []);
+
+  panel.openGroup("actors");
+  assert.equal(panel.tab, "actors");
+
+  assert.equal(panel.formatTime(0), formatSnapshotTime(0));
+  assert.equal(panel.playtimeText(-5), "0:00");
+  assert.equal(panel.playtimeText("bad"), "0:00");
+  assert.equal(panel.playtimeText(59), "0:59");
+  assert.equal(panel.playtimeText(60), "1:00");
+  assert.equal(panel.playtimeText(3599), "59:59");
+  assert.equal(panel.playtimeText(3600), "1:00:00");
+  assert.equal(panel.playtimeText(3661), "1:01:01");
+
+  assert.equal(panel.kindColor("added"), "success");
+  assert.equal(panel.kindColor("removed"), "error");
+  assert.equal(panel.kindColor("changed"), "primary");
+  assert.equal(panel.kindLabel("added"), t("snapshot.kind_added"));
+});
+
+test("SnapshotPanel：没有基准时 compare 不读取当前游戏", () => {
+  let built = 0;
+  const panel = makePanel({
+    snapshots: [],
+    baseId: "",
+    currentSnapshot: null,
+    refreshCurrent() {
+      built++;
+    },
+  });
+
+  panel.compare();
+  assert.equal(panel.diff, null);
+  assert.equal(built, 0);
+});
+
+test("SnapshotPanel：compare 在目标为当前游戏时按需刷新", () => {
+  const older = snapshot("older", { createdAt: 100 });
+  const panel = makePanel({
+    available: true,
+    snapshots: [older],
+    baseId: older.id,
+    targetId: "current",
+    currentSnapshot: null,
+  });
+
+  panel.compare();
+
+  assert.ok(panel.currentSnapshot);
+  assert.ok(panel.diff);
+});
+
+test("SnapshotPanel：编辑名称与说明并关闭对话框", () => {
+  const target = snapshot("older", { description: "old" });
+  writeSnapshots([target]);
+
+  const panel = makePanel();
+  panel.refresh();
+
+  panel.renameSnapshot(panel.snapshots[0]);
+  assert.equal(panel.editingId, target.id);
+  assert.equal(panel.editName, "older");
+  assert.equal(panel.editDescription, "old");
+  assert.equal(panel.renameOpen, true);
+
+  panel.editName = "  renamed  ";
+  panel.editDescription = " new description ";
+  panel.readFailed = true;
+  panel.saveSnapshotSummary();
+
+  assert.equal(panel.renameOpen, false);
+  assert.equal(panel.readFailed, false);
+  assert.equal(panel.snapshots[0].name, "renamed");
+  assert.equal(panel.snapshots[0].description, "new description");
+  assert.equal(readSnapshots()[0].name, "renamed");
+
+  panel.renameOpen = true;
+  panel.editingId = "";
+  panel.saveSnapshotSummary();
+  assert.equal(panel.renameOpen, false);
+
+  panel.renameOpen = true;
+  panel.editingId = "missing";
+  panel.saveSnapshotSummary();
+  assert.equal(panel.renameOpen, false, "快照不存在时也关闭对话框");
+});
+
+test("SnapshotPanel：拍摄快照处理提示输入、取消与异常", () => {
+  const panel = makePanel({ available: false });
+  panel.takeSnapshot();
+  assert.deepEqual(panel.snapshots, []);
+
+  panel.available = true;
+
+  globalThis.window.prompt = () => null;
+  panel.takeSnapshot();
+  assert.deepEqual(panel.snapshots, [], "取消时不保存");
+
+  globalThis.window.prompt = () => "  Custom Name  ";
+  panel.takeSnapshot();
+  assert.equal(panel.snapshots.length, 1);
+  assert.equal(panel.snapshots[0].name, "Custom Name");
+  assert.equal(panel.baseId, panel.snapshots[0].id);
+  assert.ok(panel.currentSnapshot);
+  assert.ok(panel.diff);
+
+  globalThis.window.prompt = () => "   ";
+  panel.takeSnapshot();
+  assert.equal(panel.snapshots.length, 2);
+  assert.ok(panel.snapshots[0].name.startsWith(t("snapshot.defaultName")));
+
+  globalThis.window.prompt = () => {
+    throw new Error("prompt unavailable");
+  };
+  panel.takeSnapshot();
+  assert.equal(panel.snapshots.length, 3);
+  assert.ok(panel.snapshots[0].name.startsWith(t("snapshot.defaultName")));
+});
+
+test("SnapshotPanel：删除快照走确认对话框并在基准被删时切换", () => {
+  const older = snapshot("older", { createdAt: 100 });
+  const newer = snapshot("newer", { createdAt: 200 });
+  writeSnapshots([older, newer]);
+
+  const dialogs = [];
+  let closed = 0;
+  const originalShow = ConfirmDialog.show;
+  const originalClose = ConfirmDialog.close;
+  ConfirmDialog.show = (options) => dialogs.push(options);
+  ConfirmDialog.close = () => {
+    closed++;
+  };
+
+  try {
+    const panel = makePanel();
+    panel.refresh();
+    assert.equal(panel.baseId, newer.id);
+
+    panel.removeSnapshot(panel.snapshots.find((item) => item.id === newer.id));
+    assert.equal(dialogs.length, 1);
+    assert.match(dialogs[0].message, /newer/);
+
+    dialogs[0].actions[1].action();
+
+    assert.equal(closed, 1);
+    assert.deepEqual(
+      panel.snapshots.map((item) => item.id),
+      [older.id],
+    );
+    assert.equal(panel.baseId, older.id);
+    assert.equal(readSnapshots().length, 1);
+
+    panel.removeSnapshot(older);
+    dialogs[1].actions[1].action();
+    assert.deepEqual(panel.snapshots, []);
+    assert.equal(panel.baseId, "");
+    assert.equal(panel.readFailed, false);
+  } finally {
+    ConfirmDialog.show = originalShow;
+    ConfirmDialog.close = originalClose;
+  }
+});

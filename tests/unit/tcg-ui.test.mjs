@@ -15,6 +15,7 @@ import EventAnalyzerPanel from "../../cheat-engine/www/cheat/panels/EventAnalyze
 import {
   closeTcgCard,
   getTcgCardState,
+  isTcgCardPinned,
   openTcgCard,
 } from "../../cheat-engine/www/cheat/js/tcg/TcgCardController.js";
 import { clearOptionalAssetCache } from "../../cheat-engine/www/cheat/js/assets/OptionalBitmap.js";
@@ -249,6 +250,24 @@ test("TcgCard：计算属性、翻面与键盘操作", () => {
   assert.equal(TcgCard.computed.ariaLabel.call({ card: null }), "");
   assert.deepEqual(TcgCard.computed.stats.call({ card }), card.stats);
 
+  assert.equal(TcgCard.computed.rarityClass.call({ card: null }), "");
+  assert.equal(TcgCard.computed.rarityClass.call({ card: {} }), "");
+  assert.equal(TcgCard.computed.foilClass.call({ card: null }), "");
+  assert.equal(TcgCard.computed.foilClass.call({ card: { rarity: null } }), "");
+  assert.equal(
+    TcgCard.computed.foilClass.call({ card: { rarity: { foil: false } } }),
+    "",
+  );
+  assert.equal(TcgCard.computed.monogram.call({ card: null }), "?");
+  assert.deepEqual(TcgCard.computed.stats.call({}), []);
+  assert.deepEqual(TcgCard.computed.badges.call({}), []);
+  assert.deepEqual(TcgCard.computed.facts.call({}), []);
+  assert.equal(TcgCard.computed.footerFacts.call({}), "");
+  assert.equal(
+    TcgCard.computed.footerFacts.call({ card: { footer: "not-array" } }),
+    "",
+  );
+
   const emitted = [];
   const panel = {
     $emit: (name) => emitted.push(name),
@@ -307,6 +326,11 @@ test("TcgCard：计算属性、翻面与键盘操作", () => {
     },
   });
   assert.equal(focused, true);
+
+  assert.doesNotThrow(() =>
+    TcgCard.methods.focusCard.call({ $refs: { root: {} } }),
+  );
+  assert.doesNotThrow(() => TcgCard.methods.focusCard.call({ $refs: {} }));
 });
 
 test("TcgCardTooltip：悬停 / 固定打开与关闭", async () => {
@@ -358,6 +382,61 @@ test("TcgCardTooltip：悬停 / 固定打开与关闭", async () => {
   } finally {
     restore();
   }
+});
+
+test("TcgCardTooltip：data / 延迟打开回调 / 固定时不关闭", () => {
+  assert.equal(TcgCardTooltip.data.call({}).openTimer, null);
+
+  const originalSetTimeout = globalThis.setTimeout;
+  const originalClearTimeout = globalThis.clearTimeout;
+  const timers = [];
+  globalThis.setTimeout = (callback) => {
+    timers.push(callback);
+    return timers.length;
+  };
+  globalThis.clearTimeout = () => {};
+
+  try {
+    const opened = [];
+    const panel = {
+      openTimer: null,
+      open: (pinned) => opened.push(pinned),
+      cancelOpen: TcgCardTooltip.methods.cancelOpen,
+      scheduleOpen: TcgCardTooltip.methods.scheduleOpen,
+    };
+
+    TcgCardTooltip.methods.scheduleOpen.call(panel);
+    assert.equal(timers.length, 1);
+    timers[0]();
+    assert.equal(panel.openTimer, null);
+    assert.deepEqual(opened, [false]);
+
+    let cancelled = 0;
+    TcgCardTooltip.beforeUnmount.call({
+      cancelOpen() {
+        cancelled++;
+      },
+    });
+    assert.equal(cancelled, 1);
+  } finally {
+    globalThis.setTimeout = originalSetTimeout;
+    globalThis.clearTimeout = originalClearTimeout;
+  }
+
+  closeTcgCard();
+  openTcgCard({ kind: "item", recordId: 2, label: "Pinned", pinned: true });
+  const panel = {
+    openTimer: null,
+    cancelOpen() {},
+  };
+  TcgCardTooltip.methods.onPointerLeave.call(panel);
+  TcgCardTooltip.methods.onBlur.call(panel);
+  assert.equal(isTcgCardPinned(), true);
+
+  openTcgCard({ kind: "item", recordId: 3, label: "Hover", pinned: false });
+  TcgCardTooltip.methods.onPointerLeave.call(panel);
+  TcgCardTooltip.methods.onBlur.call(panel);
+  closeTcgCard();
 });
 
 test("TcgCardTooltip：aria 文案与卸载清理定时器", () => {

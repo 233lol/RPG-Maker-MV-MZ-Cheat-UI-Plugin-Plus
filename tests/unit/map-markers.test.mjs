@@ -249,6 +249,82 @@ test("标记读取：坐标 / 角色名回退与隐藏跟随者", () => {
   assert.equal(rows[0].name, "Hero");
 });
 
+test("标记读取：角色方法 / 坐标缺失 / 页面异常时降级", () => {
+  const named = makeEvent({
+    id: 10,
+    characterName: "Actor9",
+    event: {
+      characterName: () => "Actor9",
+      characterIndex: () => 2,
+      page: () => ({ image: {}, list: [] }),
+      _characterName: undefined,
+    },
+  });
+  const indexThrows = makeEvent({
+    id: 11,
+    event: {
+      _characterName: undefined,
+      characterIndex() {
+        throw new Error("index unavailable");
+      },
+      page: () => ({ image: { characterName: "Actor2" }, list: [] }),
+    },
+  });
+  const noPosition = {
+    _eventId: 12,
+    _pageIndex: 0,
+    event: () => ({ name: "NoPosition", pages: [] }),
+    page: () => null,
+  };
+  const pageThrows = makeEvent({
+    id: 13,
+    event: {
+      page() {
+        throw new Error("page unavailable");
+      },
+    },
+  });
+
+  const game = {
+    $gameMap: { events: () => [named, indexThrows, noPosition, pageThrows] },
+    $dataMap: {
+      events: {
+        10: { name: "Actor", pages: [] },
+        11: { name: "Actor2", pages: [] },
+        13: { name: "Broken", pages: [] },
+      },
+    },
+  };
+
+  const markers = readMapMarkers(game);
+  assert.deepEqual(
+    markers.map((marker) => marker.eventId),
+    [10, 11],
+  );
+  assert.equal(markers[0].characterName, "Actor9");
+  assert.equal(markers[0].characterIndex, 2);
+  assert.equal(markers[1].characterIndex, 0, "读取失败回退到 0");
+
+  const partyGame = {
+    $gamePlayer: {
+      _realX: 0,
+      _realY: 0,
+      followers: () => ({
+        _data: [
+          { _realX: 1, _realY: 1, actor: () => ({}) },
+          { _realX: 2, _realY: 2 },
+          { _realX: 3, _realY: 3, actor: () => ({ actorId: () => 0 }) },
+        ],
+      }),
+    },
+    $gameParty: { leader: () => ({ actorId: () => 0 }) },
+  };
+  assert.deepEqual(readPartyMarkers(partyGame), []);
+
+  assert.equal(markerVisible(null, {}, true), false);
+  assert.equal(markerVisible({ kind: "event" }, {}, false), false);
+});
+
 test("标记读取：缺少 $dataMap / $gameParty 时安全返回", () => {
   assert.deepEqual(readMapMarkers({ $gameMap: { events: () => [] } }), []);
   assert.deepEqual(readPartyMarkers({ $gamePlayer: {} }), []);

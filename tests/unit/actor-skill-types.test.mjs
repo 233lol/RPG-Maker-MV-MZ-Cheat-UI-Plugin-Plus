@@ -82,6 +82,100 @@ test("setActorSkillTypeEnabled：开启和封印都会立即生效", () => {
   assert.equal(rows.find((row) => row.id === 1).sealed, true);
 });
 
+test("SkillTypes：异常数据与无效角色降级", () => {
+  installActorClass();
+
+  const throwingAdded = {
+    actorId: () => 0,
+    addedSkillTypes() {
+      throw new Error("not ready");
+    },
+  };
+  assert.equal(isActorSkillTypeUsable(throwingAdded, 1), false);
+
+  const throwingSealed = {
+    addedSkillTypes: () => [1],
+    isSkillTypeSealed() {
+      throw new Error("sealed check failed");
+    },
+  };
+  assert.equal(isActorSkillTypeUsable(throwingSealed, 1), true);
+  assert.equal(isActorSkillTypeUsable(throwingSealed, 0), false);
+  assert.equal(isActorSkillTypeUsable(throwingSealed, 1.5), false);
+
+  const badSkills = {
+    addedSkillTypes: () => [1],
+    isSkillTypeSealed: () => false,
+    skills() {
+      throw new Error("skills unavailable");
+    },
+  };
+  assert.deepEqual(
+    getActorSkillTypes(badSkills, { skillTypes: [null, "Magic"] }).map(
+      (row) => [row.id, row.added, row.hasSkills],
+    ),
+    [[1, true, false]],
+  );
+
+  assert.deepEqual(getActorSkillTypes(null, null), []);
+  assert.deepEqual(getActorSkillTypes(null, { skillTypes: [null] }), []);
+
+  assert.equal(setActorSkillTypeEnabled(null, 1, true), false);
+  assert.equal(setActorSkillTypeEnabled({}, 0, true), false);
+  assert.equal(setActorSkillTypeEnabled({}, "bad", true), false);
+  assert.equal(setActorSkillTypeEnabled({ _actorId: 0 }, 1, true), false);
+
+  const byMethod = new globalThis.Game_Actor();
+  byMethod.actorId = () => 201;
+  assert.equal(setActorSkillTypeEnabled(byMethod, 3, true), true);
+  assert.equal(isActorSkillTypeUsable(byMethod, 3), true);
+
+  const byInternalId = new globalThis.Game_Actor();
+  byInternalId.actorId = () => {
+    throw new Error("actor id unavailable");
+  };
+  byInternalId._actorId = 202;
+  assert.equal(setActorSkillTypeEnabled(byInternalId, 4, true), true);
+  assert.equal(isActorSkillTypeUsable(byInternalId, 4), true);
+});
+
+test("getClassLearnings：异常与缺失技能时降级", () => {
+  installActorClass();
+
+  assert.deepEqual(
+    getClassLearnings(
+      {
+        currentClass() {
+          throw new Error("class unavailable");
+        },
+      },
+      [],
+    ),
+    [],
+  );
+
+  const rows = getClassLearnings(
+    {
+      _actorId: 203,
+      currentClass: () => ({ learnings: [{ skillId: 10 }, { skillId: 0 }] }),
+      isLearnedSkill() {
+        throw new Error("learned check failed");
+      },
+    },
+    [null, null, null, null, null, null, null, null, null, null, { name: "" }],
+  );
+
+  assert.deepEqual(
+    rows.map((row) => [row.level, row.skillId, row.name, row.learned]),
+    [[1, 10, "#10", false]],
+  );
+
+  assert.deepEqual(
+    getClassLearnings({ currentClass: () => ({ learnings: null }) }, []),
+    [],
+  );
+});
+
 test("getClassLearnings：按等级排序并标记已学", () => {
   installActorClass();
   const actor = makeActor(103);

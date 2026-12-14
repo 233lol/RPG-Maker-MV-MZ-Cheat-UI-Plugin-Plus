@@ -80,6 +80,48 @@ test("drawCharacterSprite：按格子大小居中绘制", () => {
   assert.deepEqual(calls[0], [sprite.image, 1, 2, 3, 4, 40, 50, 20, 20]);
 });
 
+test("characterSprite：图片缓存字段与空位图", () => {
+  assert.equal(
+    characterSprite(makeGame(null), {
+      characterName: "People1",
+      characterHue: 3,
+    }),
+    null,
+  );
+
+  const legacyCanvas = { width: 144, height: 192 };
+  assert.equal(
+    characterSprite(makeGame({ _canvas: legacyCanvas }), {
+      characterName: "People1",
+      characterHue: 3,
+    }).image,
+    legacyCanvas,
+  );
+
+  const image = { width: 144, height: 192 };
+  assert.equal(
+    characterSprite(makeGame({ _image: image }), {
+      characterName: "People1",
+      characterHue: 3,
+    }).image,
+    image,
+  );
+
+  const throwingReady = {
+    canvas: { width: 144, height: 192 },
+    isReady() {
+      throw new Error("ready check failed");
+    },
+  };
+  assert.equal(
+    characterSprite(makeGame(throwingReady), {
+      characterName: "People1",
+      characterHue: 3,
+    }),
+    null,
+  );
+});
+
 test("characterSprite：加载器缺失 / 图片尺寸非法 / 读取抛错都返回 null", () => {
   assert.equal(
     characterSprite({ ImageManager: {} }, { characterName: "People1" }),
