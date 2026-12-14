@@ -16,6 +16,7 @@
 import zhCN from "./locales/zh-CN.js";
 import en from "./locales/en.js";
 import ja from "./locales/ja.js";
+import ko from "./locales/ko.js";
 import { loadSavedLocale } from "./LocaleService.js";
 import { ref } from "../libs/vue.js";
 
@@ -42,19 +43,21 @@ type TranslationKeys<T, Prefix extends string = ""> = {
       : never;
 }[keyof T & string];
 
-// 以简体中文（默认语言）为基准；三种语言的 key 一致性由单测保证。
+// 以简体中文（默认语言）为基准；四种语言的 key 一致性由单测保证。
 export type TranslationKey = TranslationKeys<typeof zhCN>;
 
 const DICTIONARIES: Record<string, any> = {
   "zh-CN": zhCN,
   en,
   ja,
+  ko,
 };
 
 const LOCALE_TITLES: Record<string, string> = {
   "zh-CN": "简体中文",
   en: "English",
   ja: "日本語",
+  ko: "한국어",
 };
 
 // Intl 的 BCP 47 语言标签（这里是界面语言，不是文案 key）
@@ -62,6 +65,7 @@ const INTL_LOCALES: Record<string, string> = {
   "zh-CN": "zh-CN",
   en: "en-US",
   ja: "ja-JP",
+  ko: "ko-KR",
 };
 
 // 复数形式条目只允许出现这些键，用来和普通嵌套对象区分开
@@ -96,6 +100,7 @@ const FLAT_DICTIONARIES: Record<string, Map<string, any>> = {
   "zh-CN": flattenDictionary(zhCN),
   en: flattenDictionary(en),
   ja: flattenDictionary(ja),
+  ko: flattenDictionary(ko),
 };
 
 let currentLocale: string = loadSavedLocale();

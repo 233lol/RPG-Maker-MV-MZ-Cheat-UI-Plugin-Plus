@@ -8,6 +8,7 @@ import { parse } from "@vue/compiler-sfc";
 import zhCN from "../../cheat-engine/www/cheat/js/locales/zh-CN.js";
 import en from "../../cheat-engine/www/cheat/js/locales/en.js";
 import ja from "../../cheat-engine/www/cheat/js/locales/ja.js";
+import ko from "../../cheat-engine/www/cheat/js/locales/ko.js";
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -62,10 +63,11 @@ function readKey(keys, key) {
   );
 }
 
-test('源码里用到的 t("...") key 都存在于三种语言文案里', () => {
+test('源码里用到的 t("...") key 都存在于四种语言文案里', () => {
   const zhKeys = collectKeys(zhCN);
   const enKeys = collectKeys(en);
   const jaKeys = collectKeys(ja);
+  const koKeys = collectKeys(ko);
   const used = new Map();
 
   for (const file of collectFiles(sourceRoot)) {
@@ -89,16 +91,33 @@ test('源码里用到的 t("...") key 都存在于三种语言文案里', () => 
     assert.equal(readKey(zhKeys, key), true, `中文缺少 ${where}`);
     assert.equal(readKey(enKeys, key), true, `英文缺少 ${where}`);
     assert.equal(readKey(jaKeys, key), true, `日文缺少 ${where}`);
+    assert.equal(readKey(koKeys, key), true, `韩文缺少 ${where}`);
+  }
+});
+
+test("四种语言文案的 key 保持一致", () => {
+  const zhKeys = collectKeys(zhCN);
+  const dictionaries = [
+    ["英文", collectKeys(en)],
+    ["日文", collectKeys(ja)],
+    ["韩文", collectKeys(ko)],
+  ];
+
+  for (const [name, keys] of dictionaries) {
+    for (const key of zhKeys.keys()) {
+      assert.equal(readKey(keys, key), true, `${name}缺少 ${key}`);
+    }
   }
 });
 
 // 配置对象里的 nameKey / labelKey 等由运行时 t(key) 间接调用，不会出现在
 // t("...") 的字面量扫描里；单独校验一遍，避免重命名 locale key 后 UI 直接
 // 显示原始 key。
-test("配置对象里的 *Key 文案 key 都存在于三种语言文案里", () => {
+test("配置对象里的 *Key 文案 key 都存在于四种语言文案里", () => {
   const zhKeys = collectKeys(zhCN);
   const enKeys = collectKeys(en);
   const jaKeys = collectKeys(ja);
+  const koKeys = collectKeys(ko);
   const used = new Map();
   const regex =
     /\b(?:nameKey|descKey|labelKey|titleKey|descTitleKey)\s*:\s*["']([\w.]+)["']/g;
@@ -123,6 +142,7 @@ test("配置对象里的 *Key 文案 key 都存在于三种语言文案里", () 
     assert.equal(readKey(zhKeys, key), true, `中文缺少 ${where}`);
     assert.equal(readKey(enKeys, key), true, `英文缺少 ${where}`);
     assert.equal(readKey(jaKeys, key), true, `日文缺少 ${where}`);
+    assert.equal(readKey(koKeys, key), true, `韩文缺少 ${where}`);
   }
 });
 

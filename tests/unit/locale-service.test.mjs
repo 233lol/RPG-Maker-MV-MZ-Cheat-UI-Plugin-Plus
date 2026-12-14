@@ -66,6 +66,7 @@ test("detectLocale：按 navigator.language 归一化", () => {
   assert.equal(withWindow("zh-TW", detectLocale), "zh-CN");
   assert.equal(withWindow("en-GB", detectLocale), "en");
   assert.equal(withWindow("ja-JP", detectLocale), "ja");
+  assert.equal(withWindow("ko-KR", detectLocale), "ko");
   assert.equal(withWindow("fr-FR", detectLocale), "zh-CN");
   assert.equal(withWindow(undefined, detectLocale), "zh-CN");
 });
@@ -101,6 +102,9 @@ test("loadSavedLocale：优先使用持久化语言，再进行归一化", () =>
 
       store.set(localeKey(), "zh-TW");
       assert.equal(loadSavedLocale(), "zh-CN");
+
+      store.set(localeKey(), "ko");
+      assert.equal(loadSavedLocale(), "ko");
 
       store.set(localeKey(), "fr");
       assert.equal(loadSavedLocale(), "ja", "不支持的语言应退回浏览器语言");
@@ -150,11 +154,14 @@ test("saveLocale：归一化后写入，非法语言不写入", () => {
       saveLocale("zh-Hans");
       assert.equal(store.get(localeKey()), "zh-CN");
 
+      saveLocale("ko-KR");
+      assert.equal(store.get(localeKey()), "ko");
+
       saveLocale("fr");
-      assert.equal(store.get(localeKey()), "zh-CN", "非法语言不应覆盖旧值");
+      assert.equal(store.get(localeKey()), "ko", "非法语言不应覆盖旧值");
 
       saveLocale(null);
-      assert.equal(store.get(localeKey()), "zh-CN");
+      assert.equal(store.get(localeKey()), "ko");
     } finally {
       delete globalThis.localStorage;
     }

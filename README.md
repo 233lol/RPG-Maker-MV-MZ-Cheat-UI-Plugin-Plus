@@ -48,7 +48,7 @@ Vue 2 + Vuetify 2 迁移至 Vue 3，UI 框架升级至 Vuetify 4，源码进一�
 - 添加了「游戏选项」固定：在作弊面板改过的总是奔跑 / 记住指令 / 音量会在每次启动时写回，可逐项取消固定；MZ 触屏 UI 也支持
 - 战斗面板支持设置遇敌步数与冻结遇敌计数；实用工具的计时器支持冻结剩余时间或直接关闭
 - 主窗口支持未使用时自动淡出，鼠标悬停或窗口重新获得焦点时恢复；标题栏眼睛按钮可关闭
-- 界面支持简体中文 / English / 日本語 切换，覆盖导航、全部面板与提示文案
+- 界面支持简体中文 / English / 日本語 / 한국어 切换，覆盖导航、全部面板与提示文案
 - 主窗口支持拖动、缩放，并记住尺寸 / 位置；打开时自动聚焦、Tab 焦点循环并拦截键盘输入，避免打字时角色移动或误开菜单；主窗口、导航当前项与图标按钮提供基础 ARIA 语义
 - 记住上次打开的面板
 - 导航栏新增「设置」「存档」分组：游戏选项 / 外观 / 快捷键 / 关于、保存位置 / 存档槽 / 存档时间机器收进二级菜单，默认折叠并记住展开状态
@@ -320,7 +320,7 @@ pnpm test:mz        # 只测 MZ
 | `cheat-engine/src/js/GameState.ts` | 游戏数据就绪检查 |
 | `cheat-engine/src/js/PaginationHelper.ts` | 统一分页计算（含“全部”，大表格可关闭） |
 | `cheat-engine/src/js/strings.ts` | 共享 UI 文案 + 多语言入口（`t()` / `formatNumber()` / `formatDateTime()`） |
-| `cheat-engine/src/js/locales/` | 简体中文 / English / 日本語 文案表（支持 `{count}` 复数） |
+| `cheat-engine/src/js/locales/` | 简体中文 / English / 日本語 / 한국어 文案表（支持 `{count}` 复数） |
 | `cheat-engine/src/js/LocaleService.ts` | 语言检测与持久化 |
 | `cheat-engine/src/js/PanelState.ts` | 面板筛选 / 分页状态持久化与 mixin |
 | `cheat-engine/src/js/GameDataState.ts` | 统一游戏数据变化事件 |

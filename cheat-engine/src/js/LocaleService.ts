@@ -5,7 +5,7 @@
 import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
 
-const SUPPORTED = new Set(["zh-CN", "en", "ja"]);
+const SUPPORTED = new Set(["zh-CN", "en", "ja", "ko"]);
 const DEFAULT_LOCALE = "zh-CN";
 
 function normalizeLocale(value: any): string | null {
@@ -23,6 +23,10 @@ function normalizeLocale(value: any): string | null {
 
   if (lower.startsWith("ja")) {
     return "ja";
+  }
+
+  if (lower.startsWith("ko")) {
+    return "ko";
   }
 
   if (lower.startsWith("en")) {

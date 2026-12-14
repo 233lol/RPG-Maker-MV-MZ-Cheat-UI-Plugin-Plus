@@ -98,11 +98,11 @@ test("getLocale / getAvailableLocales：默认语言与支持列表", () => {
 
   assert.deepEqual(
     getAvailableLocales().map((item) => item.value),
-    ["zh-CN", "en", "ja"],
+    ["zh-CN", "en", "ja", "ko"],
   );
   assert.deepEqual(
     getAvailableLocales().map((item) => item.title),
-    ["简体中文", "English", "日本語"],
+    ["简体中文", "English", "日本語", "한국어"],
   );
 });
 

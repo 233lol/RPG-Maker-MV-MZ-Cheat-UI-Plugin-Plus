@@ -86,7 +86,9 @@ function validateNwjsVersion(): boolean {
       ? "zh-CN"
       : lang.startsWith("ja")
         ? "ja"
-        : "en";
+        : lang.startsWith("ko")
+          ? "ko"
+          : "en";
 
     const warningMessages = {
       "zh-CN": `游戏使用的 Node Webkit 版本过低，作弊插件可能无法正常工作。
@@ -102,6 +104,10 @@ Click "OK" to see the solution.`,
   - 現在=${nwjsVersion}、最低要件=${minRequiredNwjsVersion}
 
 「OK」を押すと解決方法を表示します。`,
+      ko: `게임의 Node Webkit 버전이 너무 낮아 치트 플러그인이 제대로 동작하지 않을 수 있습니다.
+  - 현재 버전=${nwjsVersion}, 최소 요구=${minRequiredNwjsVersion}
+
+"확인"을 누르면 해결 방법을 보여 줍니다.`,
     };
 
     const docsUrl =
