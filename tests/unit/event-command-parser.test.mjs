@@ -185,6 +185,37 @@ test("CommandParser：父层级回退与空战斗段", () => {
   assert.equal(battle[0].sections.length, 0);
 });
 
+test("CommandParser：嵌套层数超过上限时平铺，不会栈溢出", () => {
+  const list = [];
+
+  for (let indent = 0; indent < 4000; indent++) {
+    list.push({ code: 111, indent, parameters: [0, 1, 0] });
+  }
+
+  list.push({ code: 0, indent: 0, parameters: [] });
+
+  const nodes = parse(list);
+
+  assert.equal(nodes.length, 1);
+
+  let deepest = nodes[0];
+  let branchDepth = 1;
+
+  while (
+    deepest.trueNodes &&
+    deepest.trueNodes.length === 1 &&
+    deepest.trueNodes[0].kind === "branch"
+  ) {
+    deepest = deepest.trueNodes[0];
+    branchDepth++;
+  }
+
+  // 递归在 MAX_PARSE_DEPTH 附近停止，剩下的 111 平铺成普通指令。
+  assert.equal(branchDepth < 200, true);
+  assert.equal(deepest.trueNodes[0].kind, "command");
+  assert.equal(deepest.trueNodes[0].code, 111);
+});
+
 test("CommandParser：起始结束码 / 战斗段空行", () => {
   assert.deepEqual(parse([{ code: 0, indent: 0, parameters: [] }]), []);
 

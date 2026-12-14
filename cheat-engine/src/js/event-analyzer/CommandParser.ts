@@ -6,6 +6,13 @@ import {
 } from "./EventAnalyzerCommands.js";
 
 /**
+ * 递归下降解析的最大嵌套层数。缩进被插件或手改数据写坏时（每行 111 缩进 +1）
+ * 嵌套层数会等于指令条数，直接打爆调用栈；超过该层数后不再细分块结构，
+ * 按普通指令平铺，保证面板还能显示内容。
+ */
+export const MAX_PARSE_DEPTH = 128;
+
+/**
  * 把扁平的事件指令列表解析成树：
  *   command / branch / choices / loop / battle
  */
@@ -14,53 +21,62 @@ export class CommandParser {
   declare db: any | null;
   declare dataSystem: any | null;
   declare i: number;
+  declare depth: number;
 
   constructor(commands: any[], db: any | null, dataSystem: any | null) {
     this.commands = Array.isArray(commands) ? commands : [];
     this.db = db;
     this.dataSystem = dataSystem;
     this.i = 0;
+    this.depth = 0;
   }
 
   parse(): any[] {
     this.i = 0;
+    this.depth = 0;
     return this._parseBlock(-1);
   }
 
   _parseBlock(parentIndent: number): any[] {
     const nodes: any[] = [];
 
-    while (this.i < this.commands.length) {
-      const before = this.i;
-      const cmd = this.commands[this.i];
+    this.depth += 1;
 
-      if (!cmd) {
-        break;
-      }
+    try {
+      while (this.i < this.commands.length) {
+        const before = this.i;
+        const cmd = this.commands[this.i];
 
-      if (cmd.code === 0) {
-        if (cmd.indent === 0) {
+        if (!cmd) {
           break;
         }
 
-        this.i++;
-        continue;
-      }
+        if (cmd.code === 0) {
+          if (cmd.indent === 0) {
+            break;
+          }
 
-      if (parentIndent >= 0 && cmd.indent <= parentIndent) {
-        break;
-      }
+          this.i++;
+          continue;
+        }
 
-      const node = this._parseNextCommand();
+        if (parentIndent >= 0 && cmd.indent <= parentIndent) {
+          break;
+        }
 
-      if (node !== null) {
-        nodes.push(node);
-      }
+        const node = this._parseNextCommand();
 
-      // 损坏 / 手改的数据可能留下没有父级消费的块结束指令。
-      if (this.i === before) {
-        this.i++;
+        if (node !== null) {
+          nodes.push(node);
+        }
+
+        // 损坏 / 手改的数据可能留下没有父级消费的块结束指令。
+        if (this.i === before) {
+          this.i++;
+        }
       }
+    } finally {
+      this.depth -= 1;
     }
 
     return nodes;
@@ -86,34 +102,35 @@ export class CommandParser {
       return null;
     }
 
-    switch (cmd.code) {
-      case 111:
-        return this._parseConditionalBranch();
-      case 112:
-        return this._parseLoop();
-      case 102:
-        return this._parseShowChoices();
-      case 301:
-        return this._parseBattleProcessing();
-      case 101:
-        return this._parseShowText(101, 401);
-      case 105:
-        return this._parseShowText(105, 405);
-      case 108:
-        return this._parseShowText(108, 408);
-      default: {
-        const commandIndex = this.i;
-        this.i++;
-        return {
-          kind: "command",
-          code: cmd.code,
-          commandIndex,
-          params: cmd.parameters || [],
-          indent: cmd.indent,
-          label: formatCommandLabel(cmd, this.db, this.dataSystem),
-        };
+    if (this.depth < MAX_PARSE_DEPTH) {
+      switch (cmd.code) {
+        case 111:
+          return this._parseConditionalBranch();
+        case 112:
+          return this._parseLoop();
+        case 102:
+          return this._parseShowChoices();
+        case 301:
+          return this._parseBattleProcessing();
+        case 101:
+          return this._parseShowText(101, 401);
+        case 105:
+          return this._parseShowText(105, 405);
+        case 108:
+          return this._parseShowText(108, 408);
       }
     }
+
+    const commandIndex = this.i;
+    this.i++;
+    return {
+      kind: "command",
+      code: cmd.code,
+      commandIndex,
+      params: cmd.parameters || [],
+      indent: cmd.indent,
+      label: formatCommandLabel(cmd, this.db, this.dataSystem),
+    };
   }
 
   _parseBattleProcessing(): any {

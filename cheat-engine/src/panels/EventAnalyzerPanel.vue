@@ -1284,6 +1284,14 @@ export function flattenNodes(
     node,
   });
 
+  // 不能写 rows.push(...child)：公共事件展开后的子树可能有十万级节点，
+  // 展开运算符会抛出「Maximum call stack size exceeded」。
+  const append = (child: TreeRow[]) => {
+    for (const childRow of child) {
+      rows.push(childRow);
+    }
+  };
+
   for (const node of nodes || []) {
     if (!node) {
       continue;
@@ -1299,15 +1307,15 @@ export function flattenNodes(
       );
     } else if (node.kind === "branch") {
       rows.push(row("mdi-source-branch", "IF: " + node.condition, node));
-      rows.push(...flattenNodes(node.trueNodes, depth + 1, nextId));
+      append(flattenNodes(node.trueNodes, depth + 1, nextId));
 
       if (node.falseNodes && node.falseNodes.length) {
         rows.push(row("mdi-source-branch", "ELSE", node));
-        rows.push(...flattenNodes(node.falseNodes, depth + 1, nextId));
+        append(flattenNodes(node.falseNodes, depth + 1, nextId));
       }
     } else if (node.kind === "loop") {
       rows.push(row("mdi-repeat", "LOOP", node));
-      rows.push(...flattenNodes(node.bodyNodes, depth + 1, nextId));
+      append(flattenNodes(node.bodyNodes, depth + 1, nextId));
     } else if (node.kind === "choices") {
       rows.push(
         row(
@@ -1321,24 +1329,28 @@ export function flattenNodes(
         rows.push(
           row("mdi-menu-right", "WHEN: " + branch.label, node, depth + 1),
         );
-        rows.push(...flattenNodes(branch.nodes, depth + 2, nextId));
+        append(flattenNodes(branch.nodes, depth + 2, nextId));
       }
     } else if (node.kind === "battle" || node.kind === "battle-ref") {
       rows.push(row("mdi-sword-cross", node.label || "BATTLE", node));
 
       for (const section of node.sections || []) {
         rows.push(row("mdi-chevron-right", section.label, node, depth + 1));
-        rows.push(...flattenNodes(section.nodes, depth + 2, nextId));
+        append(flattenNodes(section.nodes, depth + 2, nextId));
       }
     } else if (node.kind === "event-ref" || node.kind === "cycle-ref") {
       rows.push(
         row(
-          node.kind === "cycle-ref" ? "mdi-sync-alert" : "mdi-link-variant",
+          node.kind === "cycle-ref"
+            ? "mdi-sync-alert"
+            : node.truncated
+              ? "mdi-alert-circle-outline"
+              : "mdi-link-variant",
           node.label || "Common Event",
           node,
         ),
       );
-      rows.push(...flattenNodes(node.nodes, depth + 1, nextId));
+      append(flattenNodes(node.nodes, depth + 1, nextId));
     }
   }
 

@@ -1,21 +1,56 @@
 import { CommandParser } from "./CommandParser.js";
 
 /**
+ * 公共事件互相调用时，正常游戏里最多几层。超过这个层数说明数据是
+ * 生成器批量拼出来的、或者调用关系异常，继续递归只会把调用栈打爆。
+ */
+export const DEFAULT_MAX_TRACE_DEPTH = 64;
+
+/**
+ * 一次追踪最多展开多少个节点。共享的公共事件被多处调用时树会成倍放大
+ * （A 调 B/C，B/C 又各自调 D…），没有上限时一次点击就能生成几十万个节点，
+ * 面板会先卡死再在扁平化时报「Maximum call stack size exceeded」。
+ */
+export const DEFAULT_MAX_TRACE_NODES = 20000;
+
+export interface SequenceTracerOptions {
+  maxDepth?: number;
+  maxNodes?: number;
+}
+
+function positiveLimit(value: unknown, fallback: number): number {
+  const limit = Number(value);
+
+  return Number.isFinite(limit) && limit > 0 ? Math.floor(limit) : fallback;
+}
+
+/**
  * 从地图 / 公共 / 敌群事件出发，递归展开公共事件调用并标记循环引用。
  */
 export class SequenceTracer {
   declare db: any;
   declare dataSystem: any | null;
+  declare maxDepth: number;
+  declare maxNodes: number;
+  declare _nodeCount: number;
+  declare _depth: number;
 
   constructor(
     db: import("./EventDatabase.js").EventDatabase,
     dataSystem: any | null,
+    options: SequenceTracerOptions = {},
   ) {
     this.db = db;
     this.dataSystem = dataSystem;
+    this.maxDepth = positiveLimit(options.maxDepth, DEFAULT_MAX_TRACE_DEPTH);
+    this.maxNodes = positiveLimit(options.maxNodes, DEFAULT_MAX_TRACE_NODES);
+    this._nodeCount = 0;
+    this._depth = 0;
   }
 
   traceMapEvent(mapId: number, eventId: number, pageIndex: number): any | null {
+    this._resetBudget();
+
     const event = this.db.getMapEvent(mapId, eventId);
 
     if (!event || !event.pages || !event.pages[pageIndex]) {
@@ -38,6 +73,8 @@ export class SequenceTracer {
   }
 
   traceCommonEvent(ceId: number): any | null {
+    this._resetBudget();
+
     const ce = this.db.getCommonEvent(ceId);
 
     if (!ce) {
@@ -58,6 +95,8 @@ export class SequenceTracer {
   }
 
   traceBattleEvent(troopId: number, pageIndex: number): any | null {
+    this._resetBudget();
+
     const troop = this.db.getBattleTroop(troopId);
 
     if (!troop || !troop.pages || !troop.pages[pageIndex]) {
@@ -78,6 +117,11 @@ export class SequenceTracer {
     };
   }
 
+  _resetBudget(): void {
+    this._nodeCount = 0;
+    this._depth = 0;
+  }
+
   _traceList(list: any[], stack: Set<string>, eventKey: string): any[] {
     const parsed = new CommandParser(list, this.db, this.dataSystem).parse();
     return this._resolveNodes(parsed, stack, eventKey);
@@ -94,6 +138,21 @@ export class SequenceTracer {
       return null;
     }
 
+    this._nodeCount += 1;
+    this._depth += 1;
+
+    try {
+      return this._resolveNodeInner(node, stack, eventKey);
+    } finally {
+      this._depth -= 1;
+    }
+  }
+
+  _resolveNodeInner(
+    node: any,
+    stack: Set<string>,
+    eventKey: string,
+  ): any | null {
     let result = node;
 
     switch (node.kind) {
@@ -183,6 +242,20 @@ export class SequenceTracer {
       };
     }
 
+    const limitReason = this._expansionLimitReason(stack);
+
+    if (limitReason) {
+      return {
+        kind: "event-ref",
+        ceId,
+        name: ceName,
+        label: `Common Event [${ceId}: ${ceName}] (${limitReason})`,
+        resolved: false,
+        truncated: true,
+        nodes: [],
+      };
+    }
+
     stack.add(key);
     const nodes = this._traceList(ce.list || [], stack, key);
     stack.delete(key);
@@ -195,6 +268,21 @@ export class SequenceTracer {
       resolved: true,
       nodes,
     };
+  }
+
+  /** 返回截断原因；正常展开时返回空字符串。 */
+  _expansionLimitReason(stack: Set<string>): string {
+    // stack.size 只看公共事件链，_depth 还包含分支 / 循环的嵌套，
+    // 两个上限都遵守，扁平化和节点统计的递归深度才有保证。
+    if (this._depth > this.maxDepth || stack.size > this.maxDepth) {
+      return "expansion stopped: depth limit";
+    }
+
+    if (this._nodeCount >= this.maxNodes) {
+      return "expansion stopped: node limit";
+    }
+
+    return "";
   }
 
   _resolveBattleProcessing(params: any[]): any {

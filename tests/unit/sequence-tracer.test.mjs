@@ -179,6 +179,94 @@ test("SequenceTracer：分支 / 循环 / 选项 / 战斗块递归", () => {
   assert.equal(root.nodes[4].resolved, false);
 });
 
+test("SequenceTracer：超深公共事件链按深度上限截断，不会栈溢出", () => {
+  const chain = new Map();
+  const length = 3000;
+
+  for (let id = 1; id <= length; id++) {
+    chain.set(id, {
+      id,
+      name: "CE" + id,
+      trigger: 0,
+      list: [
+        ...(id < length
+          ? [{ code: 117, indent: 0, parameters: [id + 1] }]
+          : []),
+        { code: 0, indent: 0 },
+      ],
+    });
+  }
+
+  const db = { getCommonEvent: (id) => chain.get(Number(id)) || null };
+  const tracer = new SequenceTracer(db, system, { maxDepth: 10 });
+  const root = tracer.traceCommonEvent(1);
+
+  let node = root.nodes[0];
+  let depth = 0;
+
+  while (node && node.kind === "event-ref" && !node.truncated) {
+    node = node.nodes[0];
+    depth++;
+  }
+
+  assert.equal(depth, 10);
+  assert.equal(node.truncated, true);
+  assert.match(node.label, /depth limit/);
+});
+
+test("SequenceTracer：公共事件指数展开受节点上限保护", () => {
+  const common = new Map();
+
+  for (let id = 1; id <= 6; id++) {
+    const list = [];
+
+    for (let i = 0; i < 6; i++) {
+      list.push({ code: 117, indent: 0, parameters: [id + 1] });
+    }
+
+    list.push({ code: 0, indent: 0 });
+    common.set(id, { id, name: "CE" + id, trigger: 0, list });
+  }
+
+  common.set(7, { id: 7, name: "Leaf", trigger: 0, list: [] });
+
+  const db = { getCommonEvent: (id) => common.get(Number(id)) || null };
+  const tracer = new SequenceTracer(db, system, { maxNodes: 500 });
+  const root = tracer.traceCommonEvent(1);
+
+  let truncated = 0;
+  let visited = 0;
+
+  const walk = (nodes) => {
+    for (const node of nodes) {
+      visited++;
+
+      if (node.truncated) {
+        truncated++;
+      }
+
+      walk(node.nodes || []);
+
+      for (const branch of node.branches || []) {
+        walk(branch.nodes || []);
+      }
+
+      for (const section of node.sections || []) {
+        walk(section.nodes || []);
+      }
+
+      walk(node.trueNodes || []);
+      walk(node.falseNodes || []);
+      walk(node.bodyNodes || []);
+    }
+  };
+
+  walk(root.nodes);
+
+  assert.equal(truncated > 0, true);
+  assert.equal(visited < 5000, true);
+});
+
 test("SequenceTracer：空节点与未知节点类型", () => {
   const tracer = new SequenceTracer(createDb(), system);
 

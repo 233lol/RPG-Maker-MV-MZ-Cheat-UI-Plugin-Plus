@@ -51,6 +51,14 @@ export function flattenCommandNodes(
     node,
   });
 
+  // 子树可能有十万级行，不能用 rows.push(...child) 展开参数，
+  // 否则会抛「Maximum call stack size exceeded」。
+  const append = (child: CommandTreeRow[]) => {
+    for (const childRow of child) {
+      rows.push(childRow);
+    }
+  };
+
   for (const node of nodes || []) {
     if (!node) {
       continue;
@@ -66,15 +74,15 @@ export function flattenCommandNodes(
       );
     } else if (node.kind === "branch") {
       rows.push(row("mdi-source-branch", "IF: " + node.condition, node));
-      rows.push(...flattenCommandNodes(node.trueNodes, depth + 1, nextId));
+      append(flattenCommandNodes(node.trueNodes, depth + 1, nextId));
 
       if (node.falseNodes && node.falseNodes.length) {
         rows.push(row("mdi-source-branch", "ELSE", node));
-        rows.push(...flattenCommandNodes(node.falseNodes, depth + 1, nextId));
+        append(flattenCommandNodes(node.falseNodes, depth + 1, nextId));
       }
     } else if (node.kind === "loop") {
       rows.push(row("mdi-repeat", "LOOP", node));
-      rows.push(...flattenCommandNodes(node.bodyNodes, depth + 1, nextId));
+      append(flattenCommandNodes(node.bodyNodes, depth + 1, nextId));
     } else if (node.kind === "choices") {
       rows.push(
         row(
@@ -88,14 +96,14 @@ export function flattenCommandNodes(
         rows.push(
           row("mdi-menu-right", "WHEN: " + branch.label, node, depth + 1),
         );
-        rows.push(...flattenCommandNodes(branch.nodes, depth + 2, nextId));
+        append(flattenCommandNodes(branch.nodes, depth + 2, nextId));
       }
     } else if (node.kind === "battle" || node.kind === "battle-ref") {
       rows.push(row("mdi-sword-cross", node.label || "BATTLE", node));
 
       for (const section of node.sections || []) {
         rows.push(row("mdi-chevron-right", section.label, node, depth + 1));
-        rows.push(...flattenCommandNodes(section.nodes, depth + 2, nextId));
+        append(flattenCommandNodes(section.nodes, depth + 2, nextId));
       }
     } else if (node.kind === "event-ref" || node.kind === "cycle-ref") {
       rows.push(
@@ -105,7 +113,7 @@ export function flattenCommandNodes(
           node,
         ),
       );
-      rows.push(...flattenCommandNodes(node.nodes, depth + 1, nextId));
+      append(flattenCommandNodes(node.nodes, depth + 1, nextId));
     }
   }
 

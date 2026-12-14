@@ -70,6 +70,33 @@ test("flattenNodes：分支 / 循环 / 选项 / 战斗 / 公共事件引用", ()
   assert.equal(new Set(rows.map((row) => row.id)).size, rows.length);
 });
 
+test("flattenNodes：超大子树不会因展开运算符爆栈", () => {
+  const huge = Array.from({ length: 150000 }, (_, index) => ({
+    kind: "command",
+    code: 121,
+    label: "Command " + index,
+  }));
+  const rows = flattenNodes([
+    { kind: "event-ref", label: "Huge Common Event", nodes: huge },
+  ]);
+
+  assert.equal(rows.length, huge.length + 1);
+  assert.equal(rows[1].depth, 1);
+});
+
+test("flattenNodes：截断的公共事件使用警告图标", () => {
+  const rows = flattenNodes([
+    {
+      kind: "event-ref",
+      label: "Common Event [9] (expansion stopped: node limit)",
+      truncated: true,
+      nodes: [],
+    },
+  ]);
+
+  assert.equal(rows[0].icon, "mdi-alert-circle-outline");
+});
+
 test("countNodes：递归统计所有节点", () => {
   const nodes = [
     { kind: "command" },
