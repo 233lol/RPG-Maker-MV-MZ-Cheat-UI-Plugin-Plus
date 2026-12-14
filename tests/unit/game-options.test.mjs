@@ -2,14 +2,23 @@ import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  applyPinnedGameOptions,
   buildPortableGameOptions,
   clearChangedGameOptions,
+  clearPinnedGameOptions,
   discoverGameOptions,
+  hasTouchUiOption,
+  installPinnedGameOptions,
+  isGameOptionPinned,
   isGameOptionsAvailable,
+  pinGameOption,
   readChangedGameOptions,
   readGameOptions,
+  readPinnedGameOptions,
+  readTouchUi,
   saveGameOptions,
   trackGameOptionChange,
+  unpinGameOption,
   writeDiscoveredGameOption,
   writeGameOption,
 } from "../../cheat-engine/www/cheat/js/GameOptions.js";
@@ -509,5 +518,112 @@ test("GameOptions：发现数量上限与写入异常", () => {
     assert.equal(writeGameOption("alwaysDash", true), false);
   } finally {
     console.warn = originalWarn;
+  }
+});
+
+test("固定游戏选项：写入时自动固定 / 取消固定 / 启动时应用", () => {
+  const values = new Map();
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const originalWarn = console.warn;
+
+  globalThis.window = {};
+  globalThis.localStorage = {
+    getItem(key) {
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) {
+      values.set(key, String(value));
+    },
+    removeItem(key) {
+      values.delete(key);
+    },
+  };
+
+  let loadCalls = 0;
+
+  console.warn = () => {};
+
+  try {
+    clearPinnedGameOptions();
+
+    globalThis.ConfigManager = {
+      alwaysDash: false,
+      commandRemember: false,
+      bgmVolume: 100,
+      bgsVolume: 100,
+      meVolume: 100,
+      seVolume: 100,
+      touchUI: true,
+      load() {
+        loadCalls += 1;
+        this.alwaysDash = false;
+        this.touchUI = true;
+      },
+      save() {},
+    };
+    globalThis.AudioManager = {
+      bgmVolume: 100,
+      bgsVolume: 100,
+      meVolume: 100,
+      seVolume: 100,
+    };
+
+    assert.equal(hasTouchUiOption(), true);
+    assert.equal(readTouchUi(), true);
+
+    // 在本面板改过的标准选项会自动固定。
+    assert.equal(writeGameOption("alwaysDash", true), true);
+    assert.equal(writeGameOption("bgmVolume", 30), true);
+    assert.equal(writeGameOption("touchUI", false), true);
+
+    assert.equal(isGameOptionPinned("alwaysDash"), true);
+    assert.deepEqual(readPinnedGameOptions(), {
+      alwaysDash: { kind: "boolean", value: true },
+      bgmVolume: { kind: "number", value: 30 },
+      touchUI: { kind: "boolean", value: false },
+    });
+
+    // 游戏里改掉这些值，启动时固定值会写回。
+    globalThis.ConfigManager.alwaysDash = false;
+    globalThis.ConfigManager.bgmVolume = 90;
+    globalThis.ConfigManager.touchUI = true;
+    globalThis.AudioManager.bgmVolume = 90;
+
+    assert.deepEqual(
+      applyPinnedGameOptions().sort(),
+      ["alwaysDash", "bgmVolume", "touchUI"].sort(),
+    );
+    assert.equal(globalThis.ConfigManager.alwaysDash, true);
+    assert.equal(globalThis.ConfigManager.bgmVolume, 30);
+    assert.equal(globalThis.ConfigManager.touchUI, false);
+    assert.equal(globalThis.AudioManager.bgmVolume, 30);
+
+    // 取消固定后不会再写回。
+    assert.equal(unpinGameOption("alwaysDash"), true);
+    assert.equal(isGameOptionPinned("alwaysDash"), false);
+    globalThis.ConfigManager.alwaysDash = false;
+    applyPinnedGameOptions();
+    assert.equal(globalThis.ConfigManager.alwaysDash, false);
+
+    // 重复安装只包装一次 load；每次 load 后重新应用剩余固定值。
+    installPinnedGameOptions();
+    const wrapped = globalThis.ConfigManager.load;
+    installPinnedGameOptions();
+    assert.equal(globalThis.ConfigManager.load, wrapped);
+
+    globalThis.ConfigManager.bgmVolume = 70;
+    globalThis.ConfigManager.load();
+    assert.equal(loadCalls, 1);
+    assert.equal(globalThis.ConfigManager.bgmVolume, 30);
+
+    // 不支持的 key 不会被固定。
+    assert.equal(pinGameOption("missing"), false);
+    assert.equal(isGameOptionPinned("missing"), false);
+  } finally {
+    clearPinnedGameOptions();
+    console.warn = originalWarn;
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
   }
 });

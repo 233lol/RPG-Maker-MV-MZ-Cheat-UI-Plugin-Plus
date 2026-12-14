@@ -19,26 +19,86 @@
         :title="t('gameOptions.behavior')"
         icon="mdi-gamepad-variant-outline"
       >
-        <v-switch
-          v-model="alwaysDash"
-          density="compact"
-          hide-details
-          color="primary"
-          :label="t('gameOptions.alwaysDash')"
-          @update:model-value="onBooleanChange('alwaysDash', alwaysDash)"
-        >
-        </v-switch>
-        <v-switch
-          v-model="commandRemember"
-          density="compact"
-          hide-details
-          color="primary"
-          :label="t('gameOptions.commandRemember')"
-          @update:model-value="
-            onBooleanChange('commandRemember', commandRemember)
-          "
-        >
-        </v-switch>
+        <div class="d-flex align-center">
+          <v-switch
+            v-model="alwaysDash"
+            class="flex-grow-1"
+            density="compact"
+            hide-details
+            color="primary"
+            :label="t('gameOptions.alwaysDash')"
+            @update:model-value="onBooleanChange('alwaysDash', alwaysDash)"
+          >
+          </v-switch>
+          <v-btn
+            icon
+            size="x-small"
+            variant="text"
+            :color="isPinned('alwaysDash') ? 'warning' : 'grey'"
+            :title="pinTitle('alwaysDash')"
+            :aria-label="pinTitle('alwaysDash')"
+            @click="togglePin('alwaysDash')"
+          >
+            <v-icon size="small">{{
+              isPinned("alwaysDash") ? "mdi-lock" : "mdi-lock-open-variant"
+            }}</v-icon>
+          </v-btn>
+        </div>
+        <div class="d-flex align-center">
+          <v-switch
+            v-model="commandRemember"
+            class="flex-grow-1"
+            density="compact"
+            hide-details
+            color="primary"
+            :label="t('gameOptions.commandRemember')"
+            @update:model-value="
+              onBooleanChange('commandRemember', commandRemember)
+            "
+          >
+          </v-switch>
+          <v-btn
+            icon
+            size="x-small"
+            variant="text"
+            :color="isPinned('commandRemember') ? 'warning' : 'grey'"
+            :title="pinTitle('commandRemember')"
+            :aria-label="pinTitle('commandRemember')"
+            @click="togglePin('commandRemember')"
+          >
+            <v-icon size="small">{{
+              isPinned("commandRemember") ? "mdi-lock" : "mdi-lock-open-variant"
+            }}</v-icon>
+          </v-btn>
+        </div>
+        <div v-if="touchUiSupported" class="d-flex align-center">
+          <v-switch
+            v-model="touchUi"
+            class="flex-grow-1"
+            density="compact"
+            hide-details
+            color="primary"
+            :label="t('gameOptions.touchUi')"
+            @update:model-value="onTouchUiChange"
+          >
+          </v-switch>
+          <v-btn
+            icon
+            size="x-small"
+            variant="text"
+            :color="isPinned('touchUI') ? 'warning' : 'grey'"
+            :title="pinTitle('touchUI')"
+            :aria-label="pinTitle('touchUI')"
+            @click="togglePin('touchUI')"
+          >
+            <v-icon size="small">{{
+              isPinned("touchUI") ? "mdi-lock" : "mdi-lock-open-variant"
+            }}</v-icon>
+          </v-btn>
+        </div>
+        <div class="text-caption text-medium-emphasis mt-1">
+          {{ t("gameOptions.pinHint") }}
+        </div>
       </section-card>
 
       <section-card :title="t('gameOptions.volume')" icon="mdi-volume-high">
@@ -55,6 +115,19 @@
               <span class="text-caption text-medium-emphasis"
                 >{{ volumes[volume.key] }}%</span
               >
+              <v-btn
+                icon
+                size="x-small"
+                variant="text"
+                :color="isPinned(volume.key) ? 'warning' : 'grey'"
+                :title="pinTitle(volume.key)"
+                :aria-label="pinTitle(volume.key)"
+                @click="togglePin(volume.key)"
+              >
+                <v-icon size="small">{{
+                  isPinned(volume.key) ? "mdi-lock" : "mdi-lock-open-variant"
+                }}</v-icon>
+              </v-btn>
             </div>
             <v-slider
               v-model="volumes[volume.key]"
@@ -237,9 +310,14 @@ import SectionCard from "../components/SectionCard.vue";
 import { Alert } from "../js/AlertHelper.js";
 import {
   discoverGameOptions,
+  hasTouchUiOption,
   isGameOptionsAvailable,
+  pinGameOption,
   readGameOptions,
+  readPinnedGameOptions,
+  readTouchUi,
   saveGameOptions,
+  unpinGameOption,
   writeGameOption,
 } from "../js/GameOptions.js";
 import {
@@ -274,6 +352,9 @@ export default defineComponent({
       discoveredOptions: [] as any[],
       alwaysDash: false,
       commandRemember: false,
+      touchUi: false,
+      touchUiSupported: false,
+      pinned: {} as Record<string, unknown>,
       volumes: {
         bgmVolume: 100,
         bgsVolume: 100,
@@ -302,7 +383,12 @@ export default defineComponent({
 
     initializeVariables() {
       this.available = isGameOptionsAvailable();
-      this.discoveredOptions = discoverGameOptions();
+      this.discoveredOptions = discoverGameOptions().filter(
+        (option) => option.key !== "touchUI",
+      );
+      this.touchUiSupported = hasTouchUiOption();
+      this.touchUi = readTouchUi();
+      this.refreshPinnedGameOptions();
       const options = readGameOptions();
 
       this.alwaysDash = options.alwaysDash;
@@ -315,12 +401,45 @@ export default defineComponent({
       };
     },
 
+    refreshPinnedGameOptions() {
+      this.pinned = readPinnedGameOptions();
+    },
+
+    isPinned(key: string) {
+      return !!this.pinned[String(key)];
+    },
+
+    pinTitle(key: string) {
+      return this.isPinned(key) ? t("gameOptions.unpin") : t("gameOptions.pin");
+    },
+
+    togglePin(key: string) {
+      if (this.isPinned(key)) {
+        unpinGameOption(key);
+      } else {
+        pinGameOption(key);
+      }
+
+      this.refreshPinnedGameOptions();
+    },
+
     onBooleanChange(key: string, value: any) {
       if (!writeGameOption(key, value)) {
         return;
       }
 
       saveGameOptions();
+      this.refreshPinnedGameOptions();
+    },
+
+    onTouchUiChange(value: any) {
+      if (!writeGameOption("touchUI", value)) {
+        this.touchUi = readTouchUi();
+        return;
+      }
+
+      saveGameOptions();
+      this.refreshPinnedGameOptions();
     },
 
     onVolumeEnd(key: VolumeKey) {
@@ -330,6 +449,7 @@ export default defineComponent({
 
       saveGameOptions();
       this.volumes[key] = readGameOptions()[key];
+      this.refreshPinnedGameOptions();
     },
 
     onDiscoveredChange(option: any, value: any) {
@@ -339,6 +459,7 @@ export default defineComponent({
       }
 
       saveGameOptions();
+      this.refreshPinnedGameOptions();
       this.initializeVariables();
     },
 
@@ -354,6 +475,7 @@ export default defineComponent({
       writeGameOption("alwaysDash", false);
       writeGameOption("commandRemember", false);
       saveGameOptions();
+      this.refreshPinnedGameOptions();
       Alert.success(t("gameOptions.resetDone"));
     },
 

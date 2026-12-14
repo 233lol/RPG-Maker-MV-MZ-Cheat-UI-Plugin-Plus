@@ -21,6 +21,7 @@ import {
 import { t } from "../js/strings.js";
 import { initializeHoldSpeedBoost } from "../js/HoldSpeedBoost.js";
 import { initializeMouseControls } from "../js/MouseControls.js";
+import { installPinnedGameOptions } from "../js/GameOptions.js";
 import { isChildCheatWindow } from "../js/WindowRole.js";
 import { hydrateEngineState } from "../js/EngineStateSync.js";
 
@@ -224,6 +225,8 @@ app.use(
 if (!isChildCheatWindow()) {
   initializeHoldSpeedBoost();
   initializeMouseControls();
+  // 固定过的游戏选项在每次启动时写回 ConfigManager。
+  installPinnedGameOptions();
 }
 
 app.mount("#app");

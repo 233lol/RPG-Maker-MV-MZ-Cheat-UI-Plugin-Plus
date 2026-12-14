@@ -67,6 +67,18 @@ export function readGameOptions() {
   };
 }
 
+export function hasTouchUiOption(): boolean {
+  const config = getConfigManager();
+
+  return !!config && typeof config.touchUI === "boolean";
+}
+
+export function readTouchUi(): boolean {
+  const config = getConfigManager();
+
+  return !!config && config.touchUI === true;
+}
+
 export function writeGameOption(key: string, value: any): boolean {
   const config = getConfigManager();
 
@@ -83,12 +95,18 @@ export function writeGameOption(key: string, value: any): boolean {
       config[key] = clampVolume(value);
     } else if (writeDiscoveredGameOption(key, value)) {
       trackGameOptionChange(key);
+      if (PINNED_KEYS.has(key)) {
+        pinGameOption(key);
+      }
       return true;
     } else {
       return false;
     }
 
     trackGameOptionChange(key);
+    if (PINNED_KEYS.has(key)) {
+      pinGameOption(key);
+    }
     return true;
   } catch (error: any) {
     console.warn(`[cheat plugin] 修改游戏选项 ${key} 失败`, error);
@@ -348,6 +366,208 @@ export function clearChangedGameOptions(): void {
   } catch (error: any) {
     console.warn("[cheat plugin] 清空已修改游戏选项失败", error);
   }
+}
+
+// ---------------------------------------------------------------------------
+// 游戏选项固定（Pin）：每次游戏启动时把固定值写回 ConfigManager。
+//
+// 单独存一份，和「便携备份改过哪些选项」分开：取消固定不应该丢掉备份信息，
+// 备份也不应该因为重新导入就静默固定所有选项。
+// ---------------------------------------------------------------------------
+
+const PINNED_STORAGE_KEY = "pinned";
+const PINNED_KEYS = new Set<string>([...STANDARD_KEYS, "touchUI"]);
+let pinnedStorage: KeyValueStorage | null = null;
+
+function getPinnedStorage(): KeyValueStorage {
+  if (!pinnedStorage) {
+    pinnedStorage = new KeyValueStorage(
+      getCheatSettingsPath("game-options-pinned.json"),
+    );
+  }
+
+  return pinnedStorage;
+}
+
+export function readPinnedGameOptions(): Record<string, TrackedGameOption> {
+  const result: Record<string, TrackedGameOption> = {};
+
+  try {
+    const raw = getPinnedStorage().getItem(PINNED_STORAGE_KEY);
+
+    if (!raw) {
+      return result;
+    }
+
+    const parsed = JSON.parse(raw);
+
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+      return result;
+    }
+
+    for (const [key, entry] of Object.entries(parsed)) {
+      if (
+        !PINNED_KEYS.has(key) ||
+        !entry ||
+        typeof entry !== "object" ||
+        Array.isArray(entry)
+      ) {
+        continue;
+      }
+
+      const normalized = normalizeTrackedValue(
+        (entry as Record<string, unknown>).value,
+      );
+
+      if (normalized) {
+        result[key] = normalized;
+      }
+    }
+  } catch (error: any) {
+    console.warn("[cheat plugin] 读取固定游戏选项失败", error);
+  }
+
+  return result;
+}
+
+function writePinnedGameOptions(
+  options: Record<string, TrackedGameOption>,
+): void {
+  try {
+    getPinnedStorage().setItem(PINNED_STORAGE_KEY, JSON.stringify(options));
+  } catch (error: any) {
+    console.warn("[cheat plugin] 写入固定游戏选项失败", error);
+  }
+}
+
+export function isGameOptionPinned(key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(
+    readPinnedGameOptions(),
+    String(key),
+  );
+}
+
+export function pinGameOption(key: string): boolean {
+  const name = String(key);
+
+  if (!PINNED_KEYS.has(name)) {
+    return false;
+  }
+
+  const current = currentGameOption(name);
+
+  if (!current) {
+    return false;
+  }
+
+  const pinned = readPinnedGameOptions();
+  pinned[name] = current;
+  writePinnedGameOptions(pinned);
+
+  return true;
+}
+
+export function unpinGameOption(key: string): boolean {
+  const name = String(key);
+  const pinned = readPinnedGameOptions();
+
+  if (!Object.prototype.hasOwnProperty.call(pinned, name)) {
+    return false;
+  }
+
+  delete pinned[name];
+  writePinnedGameOptions(pinned);
+
+  return true;
+}
+
+export function clearPinnedGameOptions(): void {
+  try {
+    getPinnedStorage().removeItem(PINNED_STORAGE_KEY);
+  } catch (error: any) {
+    console.warn("[cheat plugin] 清空固定游戏选项失败", error);
+  }
+}
+
+function syncAudioVolume(key: string, value: number): void {
+  try {
+    if (typeof AudioManager !== "undefined" && AudioManager) {
+      (AudioManager as Record<string, any>)[key] = value;
+    }
+  } catch {
+    // AudioManager 在部分测试 / 独立窗口里不存在，忽略即可。
+  }
+}
+
+export function applyPinnedGameOptions(): string[] {
+  const config = getConfigManager();
+
+  if (!config) {
+    return [];
+  }
+
+  const pinned = readPinnedGameOptions();
+  const applied: string[] = [];
+
+  for (const [key, entry] of Object.entries(pinned)) {
+    if (!PINNED_KEYS.has(key) || !entry) {
+      continue;
+    }
+
+    const current = config[key];
+
+    if (typeof current !== entry.kind) {
+      continue;
+    }
+
+    try {
+      if (entry.kind === "boolean") {
+        config[key] = !!entry.value;
+      } else if (entry.kind === "number") {
+        config[key] = VOLUME_KEYS.includes(key)
+          ? clampVolume(entry.value)
+          : Number(entry.value);
+        syncAudioVolume(key, Number(config[key]));
+      } else {
+        config[key] = String(entry.value).slice(0, STRING_LIMIT);
+      }
+
+      applied.push(key);
+    } catch (error: any) {
+      console.warn(`[cheat plugin] 应用固定游戏选项 ${key} 失败`, error);
+    }
+  }
+
+  return applied;
+}
+
+// 启动时调用：ConfigManager.load() 会从存档目录读回游戏自己的设置，
+// 因此既在加载后立即应用一次，也包一层 load，兼容本模块先于 Scene_Boot 执行的情况。
+export function installPinnedGameOptions(): void {
+  const config = getConfigManager();
+
+  if (!config || typeof config.load !== "function") {
+    return;
+  }
+
+  if (!config.load.__cheatPinnedOptions) {
+    const original = config.load;
+
+    function loadWithPinnedOptions(this: unknown, ...args: unknown[]) {
+      const result = original.apply(this, args);
+      applyPinnedGameOptions();
+      return result;
+    }
+
+    (
+      loadWithPinnedOptions as typeof loadWithPinnedOptions & {
+        __cheatPinnedOptions?: boolean;
+      }
+    ).__cheatPinnedOptions = true;
+    config.load = loadWithPinnedOptions;
+  }
+
+  applyPinnedGameOptions();
 }
 
 // 导出时读取当前值，而不是写入时的快照：用户可能又在游戏里改过同一项。
