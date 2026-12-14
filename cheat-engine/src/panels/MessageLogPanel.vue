@@ -236,6 +236,7 @@ import {
   writeMessageLogViewState,
 } from "../js/message/MessageLogScroll.js";
 import { getMessageHistory } from "../js/message/MessageLogRuntime.js";
+import { getRelativeTimeText } from "../js/message/RelativeTime.js";
 import { subscribeSettingsChanged } from "../js/CrossWindowState.js";
 
 interface MessageLogData {
@@ -371,8 +372,13 @@ export default defineComponent({
     },
 
     formatLine(row: any) {
+      const relative = getRelativeTimeText(row.timestamp);
+      const time = relative
+        ? t(relative.key, relative.params)
+        : formatDateTime(row.timestamp);
+
       return t("messageLog.mapLine", {
-        time: formatDateTime(row.timestamp),
+        time,
         map: row.mapName || t("common.unknown"),
         id: row.mapId,
       });
