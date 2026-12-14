@@ -1876,6 +1876,7 @@ export default {
     tab_switches: "Switches",
     tab_events: "Events",
     tab_actors: "Actors",
+    tab_enemies: "Enemies",
     tab_party: "Party",
     tab_location: "Location",
     tab_screen: "Screen",
@@ -1923,8 +1924,18 @@ export default {
     fieldMenuEnabled: "Menu allowed",
     fieldEncounterEnabled: "Encounters",
     fieldFormationEnabled: "Formation",
-    mapEventsSkipped:
-      "The maps differ, so map events are not compared. Self switches are still compared.",
+    fieldEnemy: "Enemy",
+    fieldHidden: "Hidden",
+    mapEventsOutsideMap:
+      "Map events are not compared because one side is not on a map (title screen, etc.).",
+    mapEventsOtherMap:
+      "Map events are not compared across different maps. Self switches are still compared.",
+    enemiesOutsideBattle:
+      "Enemies are not compared because one side is outside battle. Take both snapshots during battle.",
+    enemiesOtherBattle:
+      "Enemies are not compared because these are different battles.",
+    enemiesUnavailable:
+      "Enemies are not compared because one snapshot has no battle data.",
     vehicleWalk: "On foot",
     vehicleBoat: "Boat",
     vehicleShip: "Ship",

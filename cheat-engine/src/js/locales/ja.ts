@@ -1883,6 +1883,7 @@ export default {
     tab_switches: "スイッチ",
     tab_events: "イベント",
     tab_actors: "キャラクター",
+    tab_enemies: "敵",
     tab_party: "パーティ",
     tab_location: "位置・乗り物",
     tab_screen: "画面",
@@ -1930,8 +1931,17 @@ export default {
     fieldMenuEnabled: "メニュー許可",
     fieldEncounterEnabled: "エンカウント",
     fieldFormationEnabled: "隊列変更",
-    mapEventsSkipped:
+    fieldEnemy: "敵",
+    fieldHidden: "隠れ",
+    mapEventsOutsideMap:
+      "片方がマップの外（タイトルなど）なので、マップイベントは比較しません。",
+    mapEventsOtherMap:
       "マップが違うため、マップイベントは比較しません。セルフスイッチは比較します。",
+    enemiesOutsideBattle:
+      "片方が戦闘外なので敵は比較しません。両方とも戦闘中に撮ると比較できます。",
+    enemiesOtherBattle: "別の戦闘なので敵は比較しません。",
+    enemiesUnavailable:
+      "片方のスナップショットに戦闘データがないため、敵は比較しません。",
     vehicleWalk: "徒歩",
     vehicleBoat: "小船",
     vehicleShip: "船",

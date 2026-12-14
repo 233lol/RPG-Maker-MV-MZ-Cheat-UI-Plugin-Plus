@@ -1868,6 +1868,7 @@ export default {
     tab_switches: "스위치",
     tab_events: "이벤트",
     tab_actors: "캐릭터",
+    tab_enemies: "적",
     tab_party: "파티",
     tab_location: "위치 · 탈것",
     tab_screen: "화면",
@@ -1915,8 +1916,17 @@ export default {
     fieldMenuEnabled: "메뉴 허용",
     fieldEncounterEnabled: "조우",
     fieldFormationEnabled: "대형 변경",
-    mapEventsSkipped:
+    fieldEnemy: "적",
+    fieldHidden: "숨김",
+    mapEventsOutsideMap:
+      "한쪽이 맵 밖(타이틀 등)이라 맵 이벤트는 비교하지 않습니다.",
+    mapEventsOtherMap:
       "맵이 달라서 맵 이벤트는 비교하지 않습니다. 셀프 스위치는 계속 비교합니다.",
+    enemiesOutsideBattle:
+      "한쪽이 전투 밖이라 적은 비교하지 않습니다. 둘 다 전투 중에 찍어야 비교합니다.",
+    enemiesOtherBattle: "다른 전투라 적은 비교하지 않습니다.",
+    enemiesUnavailable:
+      "한쪽 스냅샷에 전투 데이터가 없어 적은 비교하지 않습니다.",
     vehicleWalk: "도보",
     vehicleBoat: "작은 배",
     vehicleShip: "배",

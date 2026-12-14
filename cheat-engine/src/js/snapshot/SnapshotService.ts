@@ -1,8 +1,8 @@
 // 运行状态快照与对比。
 //
-// 快照只读：记录变量、开关、地图事件 / 独立开关、角色、队伍 / 系统统计、
-// 位置与交通工具、画面（天气 / 计时器 / 图片）、插件数值与持有物品，
-// 之后和当前游戏或另一份快照比较。不会修改游戏，也不写入存档。
+// 快照只读：记录变量、开关、地图事件 / 独立开关、角色、战斗中的敌人、
+// 队伍 / 系统统计、位置与交通工具、画面（天气 / 计时器 / 图片）、
+// 插件数值与持有物品，之后和当前游戏或另一份快照比较。不会修改游戏，也不写入存档。
 //
 // 数据存到 cheat-settings/snapshots.json（最多保留 MAX_SNAPSHOTS 份）。
 // 只保存名称 + 值，体积可控；v1 旧快照缺少的分组会在对比时跳过。
@@ -94,6 +94,23 @@ export type SnapshotSystem = {
   formationEnabled: boolean;
 };
 
+export type SnapshotBattle = {
+  inBattle: boolean;
+  troopId: number;
+};
+
+export type SnapshotEnemy = {
+  name: string;
+  enemyId: number;
+  hp: number;
+  mp: number;
+  tp: number;
+  params: number[];
+  states: string[];
+  buffs: number[];
+  hidden: boolean;
+};
+
 export type SnapshotPluginValue = {
   name: string;
   value: unknown;
@@ -127,6 +144,8 @@ export type Snapshot = {
   location?: SnapshotLocation;
   screen?: SnapshotScreen;
   system?: SnapshotSystem;
+  battle?: SnapshotBattle;
+  enemies?: Record<string, SnapshotEnemy>;
   plugins?: Record<string, SnapshotPluginValue>;
 };
 
@@ -145,6 +164,7 @@ export type SnapshotDiff = {
   switches: DiffRow[];
   events: DiffRow[];
   actors: DiffRow[];
+  enemies: DiffRow[];
   party: DiffRow[];
   location: DiffRow[];
   screen: DiffRow[];
@@ -697,6 +717,111 @@ function collectSystem(): SnapshotSystem {
   };
 }
 
+function readBattlerStat(target: any, name: string, fallback: string): number {
+  try {
+    const value = target ? target[name] : undefined;
+
+    if (typeof value === "function") {
+      return toNumber(value.call(target));
+    }
+
+    if (value !== undefined) {
+      return toNumber(value);
+    }
+
+    return toNumber(target && target[fallback]);
+  } catch (error: any) {
+    return toNumber(target && target[fallback]);
+  }
+}
+
+function collectBattle(): {
+  battle: SnapshotBattle;
+  enemies: Record<string, SnapshotEnemy>;
+} {
+  const party = readGlobal("$gameParty");
+  const troop = readGlobal("$gameTroop");
+  let inBattle = false;
+
+  try {
+    inBattle = !!(party && typeof party.inBattle === "function"
+      ? party.inBattle()
+      : troop && troop._inBattle);
+  } catch (error: any) {
+    inBattle = false;
+  }
+
+  if (!inBattle) {
+    return { battle: { inBattle: false, troopId: 0 }, enemies: {} };
+  }
+
+  const dataEnemies = readGlobal("$dataEnemies");
+  const dataStates = readGlobal("$dataStates");
+  const enemies: Record<string, SnapshotEnemy> = {};
+  let members: any[] = [];
+
+  try {
+    members =
+      troop && typeof troop.members === "function"
+        ? troop.members()
+        : (troop && troop._enemies) || [];
+  } catch (error: any) {
+    members = (troop && troop._enemies) || [];
+  }
+
+  listOf(members).forEach((enemy: any, index: number) => {
+    if (!enemy) {
+      return;
+    }
+
+    const enemyId = toNumber(
+      typeof enemy.enemyId === "function" ? enemy.enemyId() : enemy._enemyId,
+    );
+    const enemyData = enemyId > 0 && dataEnemies ? dataEnemies[enemyId] : null;
+    const params: number[] = [];
+    const buffs: number[] = [];
+
+    for (let paramIndex = 0; paramIndex < 8; paramIndex += 1) {
+      try {
+        params.push(
+          typeof enemy.param === "function"
+            ? toNumber(enemy.param(paramIndex))
+            : 0,
+        );
+      } catch (error: any) {
+        params.push(0);
+      }
+
+      buffs.push(
+        Array.isArray(enemy._buffs) ? toNumber(enemy._buffs[paramIndex]) : 0,
+      );
+    }
+
+    const states = listOf(enemy._states)
+      .map((stateId: number) =>
+        String((dataStates && dataStates[stateId]?.name) || ""),
+      )
+      .filter(Boolean);
+
+    enemies[String(index)] = {
+      name: String((enemyData && enemyData.name) || `#${enemyId}`),
+      enemyId,
+      hp: readBattlerStat(enemy, "hp", "_hp"),
+      mp: readBattlerStat(enemy, "mp", "_mp"),
+      tp: readBattlerStat(enemy, "tp", "_tp"),
+      params,
+      states,
+      buffs,
+      hidden: !!enemy._hidden,
+    };
+  });
+
+  return {
+    battle: { inBattle: true, troopId: toNumber(troop && troop._troopId) },
+    enemies,
+  };
+}
+
 const PLUGIN_GLOBALS = [
   "$gameSystem",
   "$gameScreen",
@@ -952,6 +1077,7 @@ export function buildSnapshot(name = ""): Snapshot {
   const mapName = mapNameOf(mapId);
   const mapData = readGlobal("$dataMap");
   const frames = Number(gameSystem && gameSystem._frames) || 0;
+  const battle = collectBattle();
 
   return {
     version: VERSION,
@@ -982,6 +1108,8 @@ export function buildSnapshot(name = ""): Snapshot {
     location: collectLocation(mapId, mapName),
     screen: collectScreen(),
     system: collectSystem(),
+    battle: battle.battle,
+    enemies: battle.enemies,
     plugins: collectPluginValues(),
   };
 }
@@ -1043,6 +1171,8 @@ function normalizeSnapshot(raw: unknown): Snapshot | null {
     ) as Snapshot["location"];
     snapshot.screen = recordOrUndefined(value.screen) as Snapshot["screen"];
     snapshot.system = recordOrUndefined(value.system) as Snapshot["system"];
+    snapshot.battle = recordOrUndefined(value.battle) as Snapshot["battle"];
+    snapshot.enemies = recordOrUndefined(value.enemies) as Snapshot["enemies"];
     snapshot.plugins = (recordOrUndefined(value.plugins) ||
       {}) as Snapshot["plugins"];
   }
@@ -1600,6 +1730,86 @@ function diffPlugins(before: Snapshot, after: Snapshot): DiffRow[] {
   return diffLabeledValues(before.plugins, after.plugins);
 }
 
+function diffEnemies(before: Snapshot, after: Snapshot): DiffRow[] {
+  if (
+    !before.battle ||
+    !after.battle ||
+    !before.battle.inBattle ||
+    !after.battle.inBattle ||
+    before.battle.troopId !== after.battle.troopId ||
+    !before.enemies ||
+    !after.enemies
+  ) {
+    return [];
+  }
+
+  const rows: DiffRow[] = [];
+  const indexes = new Set([
+    ...Object.keys(before.enemies),
+    ...Object.keys(after.enemies),
+  ]);
+  const fields: Array<{
+    key: string;
+    labelKey: string;
+    read: (enemy: SnapshotEnemy) => unknown;
+  }> = [
+    { key: "hp", labelKey: "snapshot.fieldHp", read: (enemy) => enemy.hp },
+    { key: "mp", labelKey: "snapshot.fieldMp", read: (enemy) => enemy.mp },
+    { key: "tp", labelKey: "snapshot.fieldTp", read: (enemy) => enemy.tp },
+    {
+      key: "params",
+      labelKey: "snapshot.fieldParams",
+      read: (enemy) => enemy.params.join(", "),
+    },
+    {
+      key: "states",
+      labelKey: "snapshot.fieldStates",
+      read: (enemy) => enemy.states.join(", "),
+    },
+    {
+      key: "buffs",
+      labelKey: "snapshot.fieldBuffs",
+      read: (enemy) => enemy.buffs.join(", "),
+    },
+    {
+      key: "hidden",
+      labelKey: "snapshot.fieldHidden",
+      read: (enemy) => enemy.hidden,
+    },
+  ];
+
+  for (const index of indexes) {
+    const left = before.enemies[index];
+    const right = after.enemies[index];
+    const name = String(right?.name || left?.name || `#${Number(index) + 1}`);
+    const label = `${t("snapshot.fieldEnemy")} ${Number(index) + 1} · ${name}`;
+
+    if (!left || !right) {
+      rows.push({
+        key: `enemy:${index}`,
+        label,
+        before: left ? t("snapshot.present") : t("snapshot.missing"),
+        after: right ? t("snapshot.present") : t("snapshot.missing"),
+        kind: left ? "removed" : "added",
+      });
+      continue;
+    }
+
+    for (const field of fields) {
+      pushRow(
+        rows,
+        `enemy:${index}:${field.key}`,
+        `${label} · ${t(field.labelKey as any)}`,
+        displayValue(field.read(left)),
+        displayValue(field.read(right)),
+        "changed",
+      );
+    }
+  }
+
+  return rows;
+}
+
 function diffParty(before: Snapshot, after: Snapshot): DiffRow[] {
   const rows: DiffRow[] = [];
   const namesOf = (snapshot: Snapshot) =>
@@ -1740,6 +1950,7 @@ export function compareSnapshots(
   const switches = diffNamedValues(before.switches, after.switches);
   const events = diffEvents(before, after);
   const actors = diffActors(before.actors, after.actors);
+  const enemies = diffEnemies(before, after);
   const party = diffParty(before, after);
   const location = diffLocation(before, after);
   const screen = diffScreen(before, after);
@@ -1747,12 +1958,22 @@ export function compareSnapshots(
   const items = diffItems(before.items, after.items);
   const notes: string[] = [];
 
-  if (
-    before.mapId !== after.mapId &&
-    before.mapEvents !== undefined &&
-    after.mapEvents !== undefined
-  ) {
-    notes.push(t("snapshot.mapEventsSkipped"));
+  if (before.mapEvents !== undefined && after.mapEvents !== undefined) {
+    if (before.mapId <= 0 || after.mapId <= 0) {
+      notes.push(t("snapshot.mapEventsOutsideMap"));
+    } else if (before.mapId !== after.mapId) {
+      notes.push(t("snapshot.mapEventsOtherMap"));
+    }
+  }
+
+  if (before.enemies !== undefined || after.enemies !== undefined) {
+    if (!before.battle || !after.battle) {
+      notes.push(t("snapshot.enemiesUnavailable"));
+    } else if (!before.battle.inBattle || !after.battle.inBattle) {
+      notes.push(t("snapshot.enemiesOutsideBattle"));
+    } else if (before.battle.troopId !== after.battle.troopId) {
+      notes.push(t("snapshot.enemiesOtherBattle"));
+    }
   }
 
   return {
@@ -1760,6 +1981,7 @@ export function compareSnapshots(
     switches,
     events,
     actors,
+    enemies,
     party,
     location,
     screen,
@@ -1771,6 +1993,7 @@ export function compareSnapshots(
       switches.length +
       events.length +
       actors.length +
+      enemies.length +
       party.length +
       location.length +
       screen.length +

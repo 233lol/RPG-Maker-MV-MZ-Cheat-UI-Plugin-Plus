@@ -33,6 +33,8 @@ const GLOBALS = [
   "$gameScreen",
   "$gameTimer",
   "$gameMyPlugin",
+  "$gameTroop",
+  "$dataEnemies",
 ];
 
 const originalWindow = globalThis.window;
@@ -75,6 +77,20 @@ function makeEvent(overrides = {}) {
   };
 }
 
+function makeEnemy(overrides = {}) {
+  return {
+    enemyId: () => 1,
+    hp: 100,
+    mp: 20,
+    tp: 0,
+    _states: [1],
+    _buffs: [0, 0, 0, 0, 0, 0, 0, 0],
+    _hidden: false,
+    param: (index) => [200, 30, 20, 10, 8, 6, 4, 2][index],
+    ...overrides,
+  };
+}
+
 function installGame() {
   globalThis.$dataSystem = {
     variables: ["", "Quest", "Count"],
@@ -108,10 +124,12 @@ function installGame() {
   globalThis.$dataItems = [null, { id: 1, name: "Potion" }];
   globalThis.$dataWeapons = [null, { id: 1, name: "Sword" }];
   globalThis.$dataArmors = [null, { id: 1, name: "Shield" }];
+  globalThis.$dataEnemies = [null, { id: 1, name: "Slime" }];
   globalThis.$gameParty = {
     _gold: 120,
     _steps: 42,
     _actors: [1],
+    inBattle: () => true,
     numItems(item) {
       return item.id === 1 && item === globalThis.$dataItems[1] ? 2 : 0;
     },
@@ -164,6 +182,11 @@ function installGame() {
   };
   globalThis.$gameTimer = { _working: true, _frames: 120 };
   globalThis.$gameMyPlugin = { quest: "ready" };
+  globalThis.$gameTroop = {
+    _troopId: 7,
+    _inBattle: true,
+    members: () => [makeEnemy()],
+  };
 }
 
 beforeEach(() => {
@@ -283,6 +306,18 @@ test("buildSnapshot：记录变量 / 开关 / 角色 / 队伍 / 事件 / 画面 
     encounterEnabled: true,
     formationEnabled: true,
   });
+  assert.deepEqual(snapshot.battle, { inBattle: true, troopId: 7 });
+  assert.deepEqual(snapshot.enemies["0"], {
+    name: "Slime",
+    enemyId: 1,
+    hp: 100,
+    mp: 20,
+    tp: 0,
+    params: [200, 30, 20, 10, 8, 6, 4, 2],
+    states: ["Poison"],
+    buffs: [0, 0, 0, 0, 0, 0, 0, 0],
+    hidden: false,
+  });
   assert.deepEqual(snapshot.plugins["$gameSystem._questFlag"], {
     name: "$gameSystem._questFlag",
     value: "start",
@@ -323,6 +358,9 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
   globalThis.$gameTimer._frames = 300;
   globalThis.$gameSystem._battleCount = 4;
   globalThis.$gameSystem._questFlag = "done";
+  globalThis.$gameTroop.members = () => [
+    makeEnemy({ hp: 40, mp: 5, tp: 10, _states: [], _hidden: true }),
+  ];
 
   const after = buildSnapshot("After");
   const diff = compareSnapshots(before, after);
@@ -353,6 +391,9 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
   assert.ok(diff.actors.some((row) => row.key === "actor:1:states"));
   assert.ok(diff.actors.some((row) => row.key === "actor:1:nickname"));
   assert.ok(diff.actors.some((row) => row.key === "actor:1:buffs"));
+  assert.ok(diff.enemies.some((row) => row.key === "enemy:0:hp"));
+  assert.ok(diff.enemies.some((row) => row.key === "enemy:0:states"));
+  assert.ok(diff.enemies.some((row) => row.key === "enemy:0:hidden"));
   assert.ok(diff.party.some((row) => row.key === "party:gold"));
   assert.ok(diff.party.some((row) => row.key === "party:steps"));
   assert.ok(diff.party.some((row) => row.key === "party:system:battleCount"));
@@ -386,6 +427,38 @@ test("compareSnapshots：地图不同时跳过地图事件并给出提示", () =
     diff.events.some((row) => row.key.startsWith("event:")),
     false,
   );
+});
+
+test("compareSnapshots：不在战斗或不同战斗时跳过敌人并提示", () => {
+  const before = buildSnapshot("Before");
+
+  globalThis.$gameParty.inBattle = () => false;
+  const outside = buildSnapshot("Outside");
+  const outsideDiff = compareSnapshots(before, outside);
+
+  assert.equal(outsideDiff.enemies.length, 0);
+  assert.equal(outsideDiff.notes.length, 1);
+
+  globalThis.$gameParty.inBattle = () => true;
+  globalThis.$gameTroop._troopId = 8;
+  const other = buildSnapshot("Other");
+  const otherDiff = compareSnapshots(before, other);
+
+  assert.equal(otherDiff.enemies.length, 0);
+  assert.equal(otherDiff.notes.length, 1);
+});
+
+test("compareSnapshots：缺少战斗数据时提示未记录", () => {
+  const before = buildSnapshot("Before");
+  const after = buildSnapshot("After");
+
+  delete after.battle;
+  delete after.enemies;
+
+  const diff = compareSnapshots(before, after);
+
+  assert.equal(diff.enemies.length, 0);
+  assert.equal(diff.notes.length, 1);
 });
 
 test("旧版 v1 快照仍可读取，新增分组缺失时跳过对比", () => {

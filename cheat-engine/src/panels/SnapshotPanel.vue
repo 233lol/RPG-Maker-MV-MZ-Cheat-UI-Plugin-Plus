@@ -201,6 +201,7 @@ type TabKey = keyof Pick<
   | "switches"
   | "events"
   | "actors"
+  | "enemies"
   | "party"
   | "location"
   | "screen"
@@ -213,6 +214,7 @@ const TABS: TabKey[] = [
   "switches",
   "events",
   "actors",
+  "enemies",
   "party",
   "location",
   "screen",
