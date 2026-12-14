@@ -285,14 +285,39 @@
                     t("stats.equipSlot", { index: slot.slotId + 1 })
                   }}
                 </v-col>
-                <v-col cols="12" sm="8">
+                <v-col cols="12" sm="8" class="d-flex align-center">
                   <v-select
                     :items="slot.options"
                     :model-value="slot.equipId"
                     hide-details
+                    class="flex-grow-1"
+                    :disabled="isEquipLocked(actor, slot)"
                     @update:model-value="onEquipChange(actor, slot, $event)"
                   >
                   </v-select>
+                  <v-btn
+                    icon
+                    size="x-small"
+                    variant="text"
+                    :color="isEquipLocked(actor, slot) ? 'warning' : 'grey'"
+                    :title="
+                      isEquipLocked(actor, slot)
+                        ? t('stats.unlockEquip')
+                        : t('stats.lockEquip')
+                    "
+                    :aria-label="
+                      isEquipLocked(actor, slot)
+                        ? t('stats.unlockEquip')
+                        : t('stats.lockEquip')
+                    "
+                    @click="onToggleEquipLock(actor, slot)"
+                  >
+                    <v-icon size="small">{{
+                      isEquipLocked(actor, slot)
+                        ? "mdi-lock"
+                        : "mdi-lock-open-variant"
+                    }}</v-icon>
+                  </v-btn>
                 </v-col>
               </v-row>
             </section-card>
@@ -1099,6 +1124,25 @@ export default defineComponent({
 
     onGodModeChange(item: StatsActorRow) {
       GeneralCheat.toggleGodMode(item._actor);
+      this.initializeVariables();
+    },
+
+    isEquipLocked(item: StatsActorRow, slot: any): boolean {
+      const actorId = Number(item._actor && item._actor._actorId) || 0;
+
+      return LockService.hasEquipmentLock(actorId, slot.slotId);
+    },
+
+    onToggleEquipLock(item: StatsActorRow, slot: any) {
+      if (!requirePartyReady(t("features.modifyEquipment"))) return;
+
+      const actorId = Number(item._actor && item._actor._actorId) || 0;
+
+      if (!actorId) {
+        return;
+      }
+
+      LockService.toggleEquipmentLock(actorId, slot.slotId);
       this.initializeVariables();
     },
 

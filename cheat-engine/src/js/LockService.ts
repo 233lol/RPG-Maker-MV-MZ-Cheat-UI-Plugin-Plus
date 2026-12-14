@@ -31,6 +31,63 @@ type GoldLockEntry = { lockEnabled: true; lockValue: number };
 
 type ActorStateLockMap = Record<string, true>;
 
+type EquipmentLockEntry = { kind: "weapon" | "armor" | "none"; id: number };
+
+type EquipmentLockMap = Record<string, EquipmentLockEntry>;
+
+function sanitizeEquipmentLocks(raw: any): EquipmentLockMap {
+  const result: EquipmentLockMap = {};
+
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) {
+    return result;
+  }
+
+  for (const key of Object.keys(raw)) {
+    const [actorText, slotText] = key.split(":");
+    const actorId = Number(actorText);
+    const slotId = Number(slotText);
+    const entry = raw[key];
+
+    if (
+      !Number.isInteger(actorId) ||
+      actorId <= 0 ||
+      !Number.isInteger(slotId) ||
+      slotId < 0 ||
+      !entry ||
+      typeof entry !== "object"
+    ) {
+      continue;
+    }
+
+    const kind =
+      entry.kind === "weapon" || entry.kind === "armor" ? entry.kind : "none";
+    const id = Math.floor(Number(entry.id));
+
+    result[`${actorId}:${slotId}`] = {
+      kind,
+      id: kind === "none" || !Number.isFinite(id) || id <= 0 ? 0 : id,
+    };
+  }
+
+  return result;
+}
+
+function equipmentLockKey(actorId: unknown, slotId: unknown): string {
+  const actor = Number(actorId);
+  const slot = Number(slotId);
+
+  if (
+    !Number.isInteger(actor) ||
+    actor <= 0 ||
+    !Number.isInteger(slot) ||
+    slot < 0
+  ) {
+    return "";
+  }
+
+  return `${actor}:${slot}`;
+}
+
 function sanitizeActorStateLocks(raw: any): ActorStateLockMap {
   const result: ActorStateLockMap = {};
 
@@ -274,11 +331,13 @@ export class LockService {
   declare static itemStorage: KeyValueStorage;
   declare static goldStorage: KeyValueStorage;
   declare static actorStateStorage: KeyValueStorage;
+  declare static equipmentStorage: KeyValueStorage;
   declare static switchLocks: Record<number, LockEntry>;
   declare static variableLocks: Record<number, LockEntry>;
   declare static itemLocks: Record<string, ItemLockEntry>;
   declare static goldLock: GoldLockEntry | null;
   declare static actorStateLocks: ActorStateLockMap;
+  declare static equipmentLocks: EquipmentLockMap;
   declare static timer: number | null;
 
   static ensureLoaded() {
@@ -302,12 +361,18 @@ export class LockService {
     this.actorStateStorage = new KeyValueStorage(
       getCheatSettingsPath("actor-state-locks.json"),
     );
+    this.equipmentStorage = new KeyValueStorage(
+      getCheatSettingsPath("equipment-locks.json"),
+    );
     this.switchLocks = sanitizeLocks(this.readStorage(this.switchStorage));
     this.variableLocks = sanitizeLocks(this.readStorage(this.variableStorage));
     this.itemLocks = sanitizeItemLocks(this.readStorage(this.itemStorage));
     this.goldLock = sanitizeGoldLock(this.readStorage(this.goldStorage));
     this.actorStateLocks = sanitizeActorStateLocks(
       this.readStorage(this.actorStateStorage),
+    );
+    this.equipmentLocks = sanitizeEquipmentLocks(
+      this.readStorage(this.equipmentStorage),
     );
     this.schedule();
 
@@ -331,6 +396,9 @@ export class LockService {
     this.goldLock = sanitizeGoldLock(this.readStorage(this.goldStorage, true));
     this.actorStateLocks = sanitizeActorStateLocks(
       this.readStorage(this.actorStateStorage, true),
+    );
+    this.equipmentLocks = sanitizeEquipmentLocks(
+      this.readStorage(this.equipmentStorage, true),
     );
     this.schedule();
     this.applyAllLocks();
@@ -439,6 +507,113 @@ export class LockService {
     return !!this.actorStateLocks[key];
   }
 
+  static getEquipmentLocks(): EquipmentLockMap {
+    this.ensureLoaded();
+    return { ...this.equipmentLocks };
+  }
+
+  static hasEquipmentLock(actorId: unknown, slotId: unknown): boolean {
+    this.ensureLoaded();
+
+    const key = equipmentLockKey(actorId, slotId);
+
+    return !!key && !!this.equipmentLocks[key];
+  }
+
+  static getEquipmentLock(
+    actorId: unknown,
+    slotId: unknown,
+  ): EquipmentLockEntry | null {
+    this.ensureLoaded();
+
+    const key = equipmentLockKey(actorId, slotId);
+    const entry = key ? this.equipmentLocks[key] : null;
+
+    return entry ? { ...entry } : null;
+  }
+
+  static setEquipmentLocks(locks: any): EquipmentLockMap {
+    this.ensureLoaded();
+    this.equipmentLocks = sanitizeEquipmentLocks(locks);
+
+    try {
+      this.equipmentStorage.setItem(
+        "data",
+        JSON.stringify(this.equipmentLocks),
+      );
+    } catch (error: any) {
+      console.warn("[cheat plugin] 写入装备锁定设置失败", error);
+    }
+
+    this.schedule();
+    this.applyEquipmentLocks();
+    notifySettingsChanged("locks");
+
+    return this.getEquipmentLocks();
+  }
+
+  static toggleEquipmentLock(actorId: unknown, slotId: unknown): boolean {
+    this.ensureLoaded();
+
+    const key = equipmentLockKey(actorId, slotId);
+
+    if (!key) {
+      return false;
+    }
+
+    const next = { ...this.equipmentLocks };
+
+    if (next[key]) {
+      delete next[key];
+    } else {
+      const current = this.readActorEquipment(Number(actorId), Number(slotId));
+
+      if (!current) {
+        return false;
+      }
+
+      next[key] = current;
+    }
+
+    this.setEquipmentLocks(next);
+
+    return !!this.equipmentLocks[key];
+  }
+
+  static readActorEquipment(
+    actorId: number,
+    slotId: number,
+  ): EquipmentLockEntry | null {
+    if (
+      typeof $gameActors === "undefined" ||
+      !$gameActors ||
+      typeof $gameActors.actor !== "function"
+    ) {
+      return null;
+    }
+
+    try {
+      const actor = $gameActors.actor(actorId);
+
+      if (!actor || typeof actor.equips !== "function") {
+        return null;
+      }
+
+      const item = actor.equips()[slotId] || null;
+
+      if (!item) {
+        return { kind: "none", id: 0 };
+      }
+
+      return {
+        kind: item.wtypeId !== undefined ? "weapon" : "armor",
+        id: Number(item.id) || 0,
+      };
+    } catch (error: any) {
+      return null;
+    }
+  }
+
   static setGoldLock(lock: any): GoldLockEntry | null {
     this.ensureLoaded();
     this.goldLock = sanitizeGoldLock(lock);
@@ -501,7 +676,8 @@ export class LockService {
       Object.values(this.variableLocks).some((lock) => lock.lockEnabled) ||
       Object.values(this.itemLocks).some((lock) => lock.lockEnabled) ||
       !!this.goldLock ||
-      Object.keys(this.actorStateLocks).length > 0
+      Object.keys(this.actorStateLocks).length > 0 ||
+      Object.keys(this.equipmentLocks).length > 0
     );
   }
 
@@ -558,6 +734,7 @@ export class LockService {
     this.applyItemLocks();
     this.applyGoldLock();
     this.applyActorStateLocks();
+    this.applyEquipmentLocks();
   }
 
   static applyActorStateLocks(): boolean {
@@ -594,6 +771,76 @@ export class LockService {
         }
       } catch (error: any) {
         // 单个角色异常不影响其它锁定
+      }
+    }
+
+    return changed;
+  }
+
+  static applyEquipmentLocks(): boolean {
+    this.ensureLoaded();
+
+    if (
+      typeof $gameActors === "undefined" ||
+      !$gameActors ||
+      typeof $gameActors.actor !== "function"
+    ) {
+      return false;
+    }
+
+    let changed = false;
+
+    for (const key of Object.keys(this.equipmentLocks)) {
+      const [actorText, slotText] = key.split(":");
+      const actorId = Number(actorText);
+      const slotId = Number(slotText);
+      const lock = this.equipmentLocks[key];
+
+      if (!lock) {
+        continue;
+      }
+
+      try {
+        const actor = $gameActors.actor(actorId);
+
+        if (!actor || typeof actor.equips !== "function") {
+          continue;
+        }
+
+        const current = actor.equips()[slotId] || null;
+        const currentId = current ? Number(current.id) || 0 : 0;
+        const currentKind = current
+          ? current.wtypeId !== undefined
+            ? "weapon"
+            : "armor"
+          : "none";
+
+        if (currentId === lock.id && currentKind === lock.kind) {
+          continue;
+        }
+
+        if (typeof actor.forceChangeEquip !== "function") {
+          continue;
+        }
+
+        let item: any = null;
+
+        if (lock.kind === "weapon") {
+          item =
+            typeof $dataWeapons !== "undefined"
+              ? $dataWeapons[lock.id] || null
+              : null;
+        } else if (lock.kind === "armor") {
+          item =
+            typeof $dataArmors !== "undefined"
+              ? $dataArmors[lock.id] || null
+              : null;
+        }
+
+        actor.forceChangeEquip(slotId, item);
+        changed = true;
+      } catch (error: any) {
+        // 单个角色 / 槽位异常不影响其它锁定
       }
     }
 

@@ -229,6 +229,8 @@ export default {
     noStates: "No active states",
     lockState: "Lock this state",
     unlockState: "Unlock this state",
+    lockEquip: "Lock this equipment slot",
+    unlockEquip: "Unlock this equipment slot",
     addState: "Add state",
     statePlaceholder: "Select a state",
     modifyLevel: "change actor level",

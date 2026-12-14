@@ -228,6 +228,8 @@ export default {
     noStates: "没有状态",
     lockState: "锁定这个状态",
     unlockState: "解除状态锁定",
+    lockEquip: "锁定这个装备槽",
+    unlockEquip: "解除装备槽锁定",
     addState: "添加状态",
     statePlaceholder: "选择状态",
     modifyLevel: "修改角色等级",

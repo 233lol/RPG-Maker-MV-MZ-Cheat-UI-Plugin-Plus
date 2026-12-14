@@ -26,6 +26,7 @@ function resetLocks() {
   LockService.setItemLocks({});
   LockService.setGoldLock(null);
   LockService.setActorStateLocks({});
+  LockService.setEquipmentLocks({});
   delete globalThis.$gameSwitches;
   delete globalThis.$gameVariables;
   delete globalThis.$gameParty;
@@ -667,4 +668,46 @@ test("LockService：角色状态锁定添加缺失状态并参与定时器", () 
   assert.equal(LockService.toggleActorStateLock(0, 1), false);
   assert.equal(LockService.toggleActorStateLock(1, 0), false);
   delete globalThis.$gameActors;
+});
+
+test("LockService：装备槽锁定读取当前装备并在被改动后写回", () => {
+  const weapon = { id: 5, wtypeId: 1, name: "Sword" };
+  const equips = [weapon, null];
+  const forced = [];
+  const actor = {
+    equips: () => equips,
+    forceChangeEquip(slotId, item) {
+      forced.push([slotId, item]);
+      equips[slotId] = item;
+    },
+  };
+
+  globalThis.$gameActors = { actor: () => actor };
+  globalThis.$dataWeapons = [null, null, null, null, null, weapon];
+  globalThis.$dataArmors = [];
+
+  assert.equal(LockService.hasAnyLock(), false);
+  assert.equal(LockService.toggleEquipmentLock(2, 0), true);
+  assert.deepEqual(LockService.getEquipmentLocks(), {
+    "2:0": { kind: "weapon", id: 5 },
+  });
+  assert.equal(LockService.hasEquipmentLock(2, 0), true);
+  assert.equal(LockService.hasAnyLock(), true);
+  assert.equal(LockService.applyEquipmentLocks(), false);
+
+  equips[0] = { id: 9, wtypeId: 1, name: "Other" };
+  assert.equal(LockService.applyEquipmentLocks(), true);
+  assert.deepEqual(forced, [[0, weapon]]);
+
+  assert.equal(LockService.toggleEquipmentLock(2, 0), false);
+  assert.deepEqual(LockService.getEquipmentLocks(), {});
+
+  // 非法槽位 / 不存在的角色不会写入
+  assert.equal(LockService.toggleEquipmentLock(0, 0), false);
+  assert.equal(LockService.toggleEquipmentLock(2, -1), false);
+  globalThis.$gameActors = { actor: () => null };
+  assert.equal(LockService.toggleEquipmentLock(3, 0), false);
+
+  delete globalThis.$gameActors;
+  delete globalThis.$dataWeapons;
 });

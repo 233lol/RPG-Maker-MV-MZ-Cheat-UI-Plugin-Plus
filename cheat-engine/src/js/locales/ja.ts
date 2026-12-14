@@ -229,6 +229,8 @@ export default {
     noStates: "状態異常なし",
     lockState: "この状態を固定",
     unlockState: "状態の固定を解除",
+    lockEquip: "この装備スロットを固定",
+    unlockEquip: "この装備スロットの固定を解除",
     addState: "状態を追加",
     statePlaceholder: "状態を選択",
     modifyLevel: "アクターのレベルを変更",

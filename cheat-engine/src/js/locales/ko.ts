@@ -229,6 +229,8 @@ export default {
     noStates: "걸린 상태가 없습니다",
     lockState: "이 상태 고정",
     unlockState: "상태 고정 해제",
+    lockEquip: "이 장비 슬롯 고정",
+    unlockEquip: "이 장비 슬롯 고정 해제",
     addState: "상태 추가",
     statePlaceholder: "상태 선택",
     modifyLevel: "캐릭터 레벨 변경",
