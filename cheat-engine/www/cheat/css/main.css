@@ -3242,3 +3242,49 @@ body > .v-overlay__content {
   flex: 0 0 auto;
   margin-top: 0;
 }
+
+.database-tooltip__content {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+.database-tooltip {
+  max-width: 340px;
+  padding: 8px 10px;
+  border: 1px solid var(--cheat-divider-strong);
+  border-radius: var(--cheat-radius-sm);
+  background: rgb(var(--v-theme-surface, 19, 26, 35));
+  box-shadow: var(--cheat-shadow);
+  font-size: 11px;
+  line-height: 1.45;
+}
+
+.database-tooltip__title {
+  font-weight: 600;
+  font-size: 12px;
+  margin-bottom: 2px;
+}
+
+.database-tooltip__desc {
+  color: var(--cheat-text-secondary);
+  white-space: pre-wrap;
+  margin-bottom: 4px;
+}
+
+.database-tooltip__row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  border-top: 1px solid var(--cheat-divider);
+  padding-top: 2px;
+  margin-top: 2px;
+}
+
+.database-tooltip__row > span:first-child {
+  color: var(--cheat-text-secondary);
+}
+
+.database-tooltip__target {
+  display: inline-flex;
+  align-items: center;
+}

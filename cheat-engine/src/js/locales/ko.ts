@@ -1825,6 +1825,16 @@ export default {
     encounterUnfrozen: "인카운터 횟수 고정을 해제했습니다",
   },
 
+  tooltip: {
+    priority: "우선도",
+    restriction: "행동 제한",
+    traits: "특성",
+    actions: "행동",
+    drops: "드롭",
+    exp: "EXP",
+    gold: "소지금",
+  },
+
   time: {
     justNow: "방금",
     minutesAgo: { one: "{count}분 전", other: "{count}분 전" },

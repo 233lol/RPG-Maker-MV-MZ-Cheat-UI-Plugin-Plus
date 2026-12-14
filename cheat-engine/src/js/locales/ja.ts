@@ -1840,6 +1840,16 @@ export default {
     encounterUnfrozen: "エンカウント回数の凍結を解除しました",
   },
 
+  tooltip: {
+    priority: "優先度",
+    restriction: "行動制限",
+    traits: "特徴",
+    actions: "行動",
+    drops: "ドロップ",
+    exp: "EXP",
+    gold: "所持金",
+  },
+
   time: {
     justNow: "たった今",
     minutesAgo: { one: "{count} 分前", other: "{count} 分前" },

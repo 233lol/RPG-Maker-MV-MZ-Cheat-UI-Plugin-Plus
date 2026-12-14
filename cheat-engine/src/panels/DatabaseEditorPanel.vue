@@ -72,7 +72,15 @@
             >
             </game-asset>
             <div class="database-editor__heading-body">
-              <div class="text-title-medium">{{ draft.name }}</div>
+              <database-tooltip
+                v-if="kind === 'enemy'"
+                kind="enemy"
+                :record-id="state.selectedId"
+                :label="draft.name"
+              >
+                <span class="text-title-medium">{{ draft.name }}</span>
+              </database-tooltip>
+              <div v-else class="text-title-medium">{{ draft.name }}</div>
               <div class="text-caption text-medium-emphasis">
                 {{ kindLabel }} #{{ state.selectedId }}
                 <span v-if="state.edited">
@@ -598,6 +606,7 @@ import SectionCard from "../components/SectionCard.vue";
 import EmptyHint from "../components/EmptyHint.vue";
 import GameAsset from "../components/GameAsset.vue";
 import TcgCardTooltip from "../components/TcgCardTooltip.vue";
+import DatabaseTooltip from "../components/DatabaseTooltip.vue";
 import DatabaseRowsEditor from "../components/DatabaseRowsEditor.vue";
 import EnemyProfileDialog from "../components/EnemyProfileDialog.vue";
 import { t } from "../js/strings.js";
@@ -678,6 +687,7 @@ export default defineComponent({
     EmptyHint,
     GameAsset,
     TcgCardTooltip,
+    DatabaseTooltip,
     DatabaseRowsEditor,
     EnemyProfileDialog,
   },

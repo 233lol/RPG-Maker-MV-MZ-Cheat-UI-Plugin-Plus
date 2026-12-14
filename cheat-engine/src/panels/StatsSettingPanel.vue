@@ -363,13 +363,19 @@
                   :key="state.id"
                   class="d-inline-flex align-center mr-1 mb-1"
                 >
-                  <v-chip
-                    class="mr-1"
-                    :closable="!state.locked"
-                    @click:close="onRemoveState(actor, state.id)"
+                  <database-tooltip
+                    kind="state"
+                    :record-id="state.id"
+                    :label="state.name"
                   >
-                    {{ state.name }}
-                  </v-chip>
+                    <v-chip
+                      class="mr-1"
+                      :closable="!state.locked"
+                      @click:close="onRemoveState(actor, state.id)"
+                    >
+                      {{ state.name }}
+                    </v-chip>
+                  </database-tooltip>
                   <v-btn
                     icon
                     size="x-small"
@@ -444,6 +450,7 @@ import SectionCard from "../components/SectionCard.vue";
 import EmptyHint from "../components/EmptyHint.vue";
 import ActorProfileDialog from "../components/ActorProfileDialog.vue";
 import TcgCardTooltip from "../components/TcgCardTooltip.vue";
+import DatabaseTooltip from "../components/DatabaseTooltip.vue";
 import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { readActorProfile } from "../js/profile/ActorProfile.js";
@@ -548,6 +555,7 @@ export default defineComponent({
     EmptyHint,
     ActorProfileDialog,
     TcgCardTooltip,
+    DatabaseTooltip,
     WatchToggleButton,
   },
 

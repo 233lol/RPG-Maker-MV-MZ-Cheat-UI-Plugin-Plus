@@ -156,16 +156,22 @@
       <div v-for="row in partyStateRows" :key="row.id" class="mb-2">
         <div class="d-flex align-center flex-wrap">
           <span class="text-body-small mr-2">{{ row.name }}</span>
-          <v-chip
+          <database-tooltip
             v-for="state in row.activeStates"
             :key="state.id"
-            size="small"
-            class="mr-1 mb-1"
-            closable
-            @click:close="removePartyState(row, state.id)"
+            kind="state"
+            :record-id="state.id"
+            :label="state.name"
           >
-            {{ state.name }}
-          </v-chip>
+            <v-chip
+              size="small"
+              class="mr-1 mb-1"
+              closable
+              @click:close="removePartyState(row, state.id)"
+            >
+              {{ state.name }}
+            </v-chip>
+          </database-tooltip>
           <span
             v-if="row.activeStates.length === 0"
             class="text-body-small text-medium-emphasis"
@@ -202,6 +208,7 @@ import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SectionCard from "../components/SectionCard.vue";
 import HealthSettingTab from "./HealthSettingTab.vue";
+import DatabaseTooltip from "../components/DatabaseTooltip.vue";
 import { BattleCheat } from "../js/CheatHelper.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -233,6 +240,7 @@ export default defineComponent({
 
   components: {
     HealthSettingTab,
+    DatabaseTooltip,
     RefreshButton,
     PanelHeader,
     SectionCard,

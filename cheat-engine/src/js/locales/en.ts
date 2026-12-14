@@ -1833,6 +1833,16 @@ export default {
     encounterUnfrozen: "Encounter counter resumed",
   },
 
+  tooltip: {
+    priority: "Priority",
+    restriction: "Restriction",
+    traits: "Traits",
+    actions: "Actions",
+    drops: "Drops",
+    exp: "EXP",
+    gold: "Gold",
+  },
+
   time: {
     justNow: "just now",
     minutesAgo: { one: "{count} minute ago", other: "{count} minutes ago" },

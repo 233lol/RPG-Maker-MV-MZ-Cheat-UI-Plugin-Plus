@@ -1797,6 +1797,16 @@ export default {
     encounterUnfrozen: "已恢复遇敌计数",
   },
 
+  tooltip: {
+    priority: "优先级",
+    restriction: "行动限制",
+    traits: "特性",
+    actions: "行动",
+    drops: "掉落",
+    exp: "EXP",
+    gold: "金钱",
+  },
+
   time: {
     justNow: "刚刚",
     minutesAgo: { one: "{count} 分钟前", other: "{count} 分钟前" },
