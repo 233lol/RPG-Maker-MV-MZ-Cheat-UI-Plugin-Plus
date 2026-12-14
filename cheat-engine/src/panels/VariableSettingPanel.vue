@@ -40,6 +40,10 @@
         :label="t('variable.hideNameless')"
       >
       </v-checkbox>
+      <table-display-toggles
+        v-model:hide-ids="hideIds"
+        :show-images="false"
+      ></table-display-toggles>
       <v-checkbox
         v-model="watchFilter"
         density="compact"
@@ -84,6 +88,11 @@
         <span :class="{ 'cheat-watch-highlight': item.id === highlightId }">{{
           item.name
         }}</span>
+        <span
+          v-if="!hideIds && item.id"
+          class="text-caption text-medium-emphasis ml-1"
+          >#{{ item.id }}</span
+        >
       </template>
       <template #item.kind="{ item }">
         <span class="text-body-small text-medium-emphasis">{{
@@ -288,6 +297,7 @@ import PaginationFooter from "../components/PaginationFooter.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
+import TableDisplayToggles from "../components/TableDisplayToggles.vue";
 import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { lockTableMixin } from "../js/LockTableMixin.js";
 import { matchesFavoriteFilter } from "../js/FavoriteFilter.js";
@@ -312,6 +322,7 @@ export default defineComponent({
     PanelHeader,
     RefreshButton,
     SearchField,
+    TableDisplayToggles,
     WatchToggleButton,
   },
 

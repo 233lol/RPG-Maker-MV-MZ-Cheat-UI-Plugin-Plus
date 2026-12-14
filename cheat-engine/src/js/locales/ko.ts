@@ -35,6 +35,8 @@ export default {
     sectionInfo: "정보",
     noData: "데이터 없음",
     sectionDisplay: "표시",
+    hideIds: "번호 숨기기",
+    hideImages: "아이콘 숨기기",
     plugin: "플러그인",
     reloadTarget: "{target} 다시 읽기",
     restoreDefault: "기본값으로 되돌리기",

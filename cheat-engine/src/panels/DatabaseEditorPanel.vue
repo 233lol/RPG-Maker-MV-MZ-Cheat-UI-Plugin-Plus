@@ -33,6 +33,12 @@
           clearable
         >
         </search-field>
+        <div class="d-flex flex-wrap align-center ga-2">
+          <table-display-toggles
+            v-model:hide-ids="hideIds"
+            v-model:hide-images="hideImages"
+          ></table-display-toggles>
+        </div>
         <div class="database-editor__list hide-scrollbar">
           <button
             v-for="row in filteredRows"
@@ -45,7 +51,7 @@
           >
             <span class="database-editor__choice-main">
               <game-asset
-                v-if="kind !== 'class'"
+                v-if="kind !== 'class' && !hideImages"
                 :kind="kind"
                 :record-id="row.id"
                 :label="row.name"
@@ -55,7 +61,7 @@
               <span class="database-editor__choice-name">{{ row.name }}</span>
             </span>
             <small>
-              #{{ row.id }}
+              <template v-if="!hideIds">#{{ row.id }}</template>
               <span v-if="row.edited" class="database-editor__edited">{{
                 t("databaseEditor.edited")
               }}</span>
@@ -74,7 +80,7 @@
         <template v-if="draft">
           <div class="database-editor__heading">
             <game-asset
-              v-if="kind !== 'class'"
+              v-if="kind !== 'class' && !hideImages"
               :kind="kind"
               :record-id="state.selectedId"
               :label="draft.name"
@@ -92,7 +98,8 @@
               </database-tooltip>
               <div v-else class="text-title-medium">{{ draft.name }}</div>
               <div class="text-caption text-medium-emphasis">
-                {{ kindLabel }} #{{ state.selectedId }}
+                {{ kindLabel }}
+                <template v-if="!hideIds">#{{ state.selectedId }}</template>
                 <span v-if="state.edited">
                   · {{ t("databaseEditor.edited") }}</span
                 >
@@ -611,6 +618,7 @@
 import { defineComponent } from "../libs/vue.js";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
+import TableDisplayToggles from "../components/TableDisplayToggles.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import SectionCard from "../components/SectionCard.vue";
 import EmptyHint from "../components/EmptyHint.vue";
@@ -681,6 +689,8 @@ type DatabaseEditorData = {
   profileOpen: boolean;
   profile: any;
   narrowLayout: boolean;
+  hideIds: boolean;
+  hideImages: boolean;
   __unsubscribe: (() => void) | null;
   __layoutObserver: ResizeObserver | null;
   __externalDirty: boolean;
@@ -692,6 +702,7 @@ export default defineComponent({
   components: {
     PanelHeader,
     SearchField,
+    TableDisplayToggles,
     RefreshButton,
     SectionCard,
     EmptyHint,
@@ -722,6 +733,8 @@ export default defineComponent({
       profileOpen: false,
       profile: null as any,
       narrowLayout: false,
+      hideIds: false,
+      hideImages: false,
       __unsubscribe: null,
       __layoutObserver: null,
       __externalDirty: false,

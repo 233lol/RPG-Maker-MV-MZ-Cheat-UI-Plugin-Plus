@@ -35,6 +35,8 @@ interface TablePanelContext {
   totalCount: number;
   pageCount: number;
   itemsPerPageOptions: any;
+  hideIds: boolean;
+  hideImages: boolean;
   jumpToPage(page: any): void;
   getPanelStateSnapshot(): any;
   applyPanelState(state: any): void;
@@ -53,6 +55,9 @@ export const tablePanelMixin = {
       autoPageSizeEnabled: true,
       // 除 search / pagination 之外，还需要写进 panel-state.json 的字段名
       panelStateExtraKeys: [],
+      // 表格通用显示选项：隐藏编号 / 图标，默认显示。
+      hideIds: false,
+      hideImages: false,
     };
   },
 
@@ -100,6 +105,8 @@ export const tablePanelMixin = {
         search: this.search,
         pagination: this.pagination,
         paginationVersion: PAGINATION_STATE_VERSION,
+        hideIds: !!this.hideIds,
+        hideImages: !!this.hideImages,
       };
 
       for (const key of this.panelStateExtraKeys) {
@@ -153,6 +160,14 @@ export const tablePanelMixin = {
         if (Object.hasOwnProperty.call(state, key)) {
           this[key] = state[key];
         }
+      }
+
+      if (typeof state.hideIds === "boolean") {
+        this.hideIds = state.hideIds;
+      }
+
+      if (typeof state.hideImages === "boolean") {
+        this.hideImages = state.hideImages;
       }
     },
   },

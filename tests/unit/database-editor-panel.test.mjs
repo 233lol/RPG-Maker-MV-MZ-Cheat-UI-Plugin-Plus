@@ -143,6 +143,8 @@ test("DatabaseEditorPanel：data 默认值与 kind 计算属性", () => {
     profileOpen: false,
     profile: null,
     narrowLayout: false,
+    hideIds: false,
+    hideImages: false,
     __unsubscribe: null,
     __layoutObserver: null,
     __externalDirty: false,

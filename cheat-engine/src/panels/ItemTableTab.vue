@@ -44,6 +44,10 @@
         :label="t('items.hideNameless')"
       >
       </v-checkbox>
+      <table-display-toggles
+        v-model:hide-ids="hideIds"
+        :show-images="false"
+      ></table-display-toggles>
       <v-checkbox
         v-model="onlyOwnedItems"
         density="compact"
@@ -137,6 +141,11 @@
             item.name
           }}</span>
         </tcg-card-tooltip>
+        <span
+          v-if="!hideIds && item.id"
+          class="text-caption text-medium-emphasis ml-1"
+          >#{{ item.id }}</span
+        >
       </template>
       <template #item.amount="{ item }">
         <v-text-field
@@ -210,6 +219,7 @@ import { t } from "../js/strings.js";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
+import TableDisplayToggles from "../components/TableDisplayToggles.vue";
 import TcgCardTooltip from "../components/TcgCardTooltip.vue";
 import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { defineComponent, markRaw, toRaw } from "../libs/vue.js";
@@ -286,6 +296,7 @@ export default defineComponent({
     PanelHeader,
     RefreshButton,
     SearchField,
+    TableDisplayToggles,
     TcgCardTooltip,
     WatchToggleButton,
   },

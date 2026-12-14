@@ -35,6 +35,8 @@ export default {
     sectionInfo: "情報",
     noData: "データなし",
     sectionDisplay: "表示",
+    hideIds: "番号を隠す",
+    hideImages: "アイコンを隠す",
     plugin: "プラグイン",
     reloadTarget: "{target}を再読み込み",
     restoreDefault: "既定値に戻す",

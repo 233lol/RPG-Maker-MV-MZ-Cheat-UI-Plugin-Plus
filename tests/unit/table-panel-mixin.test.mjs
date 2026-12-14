@@ -39,6 +39,8 @@ test("tablePanelMixin.data 提供搜索 / 分页默认值", () => {
   assert.equal(data.allItemsPerPageOption, true);
   assert.equal(data.autoPageSizeEnabled, true);
   assert.deepEqual(data.panelStateExtraKeys, []);
+  assert.equal(data.hideIds, false);
+  assert.equal(data.hideImages, false);
   const options = tablePanelMixin.computed.itemsPerPageOptions.call({});
   assert.ok(Array.isArray(options));
   assert.ok(options.length > 0);
@@ -70,6 +72,8 @@ test("tablePanelMixin：快照包含搜索、分页与声明的额外字段", ()
     search: "abc",
     pagination: { page: 2, itemsPerPage: 10 },
     paginationVersion: 2,
+    hideIds: false,
+    hideImages: false,
     excludeNameless: false,
   });
 });
@@ -91,10 +95,15 @@ test("tablePanelMixin：恢复状态时只覆盖存在的字段", () => {
   assert.deepEqual(panel.pagination, { page: 3, itemsPerPage: -2 });
   assert.equal(panel.excludeNameless, false);
 
+  table.applyPanelState.call(panel, { hideIds: true, hideImages: true });
+  assert.equal(panel.hideIds, true);
+  assert.equal(panel.hideImages, true);
+
   // 状态里没有的额外字段保持原值，非字符串搜索词不覆盖
   table.applyPanelState.call(panel, { search: 42 });
   assert.equal(panel.search, "剑");
   assert.equal(panel.excludeNameless, false);
+  assert.equal(panel.hideIds, true);
 });
 
 test("tablePanelMixin：去掉「全部」的面板把旧状态的 -1 回退到 20", () => {

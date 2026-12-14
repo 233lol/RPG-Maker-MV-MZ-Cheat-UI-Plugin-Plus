@@ -35,6 +35,8 @@ export default {
     sectionInfo: "Info",
     noData: "No data",
     sectionDisplay: "Display",
+    hideIds: "Hide numbers",
+    hideImages: "Hide icons",
     plugin: "Plugin",
     reloadTarget: "Reload {target}",
     restoreDefault: "Restore defaults",

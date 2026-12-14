@@ -35,6 +35,8 @@ export default {
     sectionInfo: "信息",
     noData: "暂无数据",
     sectionDisplay: "显示",
+    hideIds: "隐藏编号",
+    hideImages: "隐藏图标",
     plugin: "插件",
     reloadTarget: "重新加载{target}",
     restoreDefault: "恢复默认",
