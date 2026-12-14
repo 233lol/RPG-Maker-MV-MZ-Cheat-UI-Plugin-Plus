@@ -6,15 +6,215 @@ import {
   BattleCheat,
   SpeedCheat,
   MessageCheat,
+  GameSpeedCheat,
 } from "./CheatHelper.js";
 import * as MouseTeleport from "./MouseTeleport.js";
 import { toggleMinimap } from "./map/MinimapSettings.js";
 import { Alert } from "./AlertHelper.js";
+import { KEY_VALUE_STORAGE } from "./KeyValueStorage.js";
+import { requireGameReady } from "./GameState.js";
+import {
+  isInsideMapBounds,
+  mapExists,
+  normalizeTeleportTarget,
+} from "./map/TeleportTarget.js";
 import {
   buildSnapshot,
   isSnapshotAvailable,
   saveSnapshot,
 } from "./snapshot/SnapshotService.js";
+
+type SavedLocation = {
+  name: string;
+  tags?: string[];
+  mapId: number;
+  x: number;
+  y: number;
+};
+
+const SAVED_LOCATIONS_KEY = "cheat.locations";
+
+function readSavedLocations(): SavedLocation[] {
+  try {
+    const raw = KEY_VALUE_STORAGE.getItem(SAVED_LOCATIONS_KEY);
+
+    if (!raw) {
+      return [];
+    }
+
+    const parsed = JSON.parse(raw);
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed.filter(
+      (item: any) =>
+        item &&
+        typeof item === "object" &&
+        typeof item.name === "string" &&
+        Number.isFinite(item.mapId) &&
+        Number.isFinite(item.x) &&
+        Number.isFinite(item.y),
+    );
+  } catch (error: any) {
+    return [];
+  }
+}
+
+function writeSavedLocations(locations: SavedLocation[]): boolean {
+  try {
+    KEY_VALUE_STORAGE.setItem(SAVED_LOCATIONS_KEY, JSON.stringify(locations));
+    return true;
+  } catch (error: any) {
+    return false;
+  }
+}
+
+function saveCurrentLocation() {
+  if (!requireGameReady(t("features.saveLocation"))) {
+    return;
+  }
+
+  try {
+    const mapId = Number($gameMap.mapId());
+    const x = Number($gamePlayer.x);
+    const y = Number($gamePlayer.y);
+    const mapName = String(
+      ($dataMapInfos && $dataMapInfos[mapId] && $dataMapInfos[mapId].name) ||
+        `#${mapId}`,
+    );
+    const locations = readSavedLocations();
+
+    locations.push({
+      name: t("saveRecall.quickName", { map: mapName, x, y }),
+      tags: [],
+      mapId,
+      x,
+      y,
+    });
+
+    if (!writeSavedLocations(locations)) {
+      Alert.warn(t("saveRecall.saveFailed"));
+      return;
+    }
+
+    Alert.success(t("saveRecall.quickSaved"));
+  } catch (error: any) {
+    Alert.error(t("saveRecall.saveFailed"), error);
+  }
+}
+
+function teleportToSavedLocation(index: any) {
+  if (!requireGameReady(t("features.teleportSavedLocation"))) {
+    return;
+  }
+
+  const locationIndex = Number(index) - 1;
+  const locations = readSavedLocations();
+  const location = locations[locationIndex];
+
+  if (!Number.isInteger(locationIndex) || !location) {
+    Alert.warn(t("saveRecall.locationNotFound", { index }));
+    return;
+  }
+
+  const target = normalizeTeleportTarget(
+    location.mapId,
+    location.x,
+    location.y,
+  );
+
+  if (!target) {
+    Alert.warn(t("teleport.invalidCoord"));
+    return;
+  }
+
+  if (
+    typeof $dataMapInfos === "undefined" ||
+    !$dataMapInfos ||
+    !mapExists($dataMapInfos, target.mapId)
+  ) {
+    Alert.warn(t("teleport.mapNotExist", { id: target.mapId }));
+    return;
+  }
+
+  if (
+    typeof $gameMap !== "undefined" &&
+    $gameMap &&
+    $gameMap.mapId() === target.mapId &&
+    !isInsideMapBounds($gameMap, target.x, target.y)
+  ) {
+    Alert.warn(t("teleport.outOfRange", { x: target.x, y: target.y }));
+    return;
+  }
+
+  $gamePlayer.reserveTransfer(
+    target.mapId,
+    target.x,
+    target.y,
+    $gamePlayer.direction(),
+    0,
+  );
+  $gamePlayer.setPosition(target.x, target.y);
+  Alert.success(
+    t("saveRecall.teleported", {
+      name: location.name || t("saveRecall.untitled"),
+    }),
+  );
+}
+
+function toggleGameSpeed() {
+  const current = Number(GameSpeedCheat.getRate()) || 1;
+  const next = current === 1 ? 2 : 1;
+  const sceneOption = GameSpeedCheat.getSceneOption();
+
+  GameSpeedCheat.setGameSpeed(next, sceneOption);
+  GameSpeedCheat.__writeSettings(next, sceneOption);
+}
+
+function toggleMoveSpeedLock() {
+  const current = $gamePlayer ? Number($gamePlayer.moveSpeed()) || 4 : 4;
+
+  if (SpeedCheat.isFixed()) {
+    SpeedCheat.setSpeed(current, false);
+    SpeedCheat.__writeSettings(current, false, false);
+    Alert.info(t("alerts.moveSpeedUnlocked"));
+    return;
+  }
+
+  SpeedCheat.setSpeed(current, true);
+  SpeedCheat.__writeSettings(current, true, false);
+  Alert.success(t("alerts.moveSpeedLocked"));
+}
+
+function toggleKeepMessageSkip() {
+  if ((MessageCheat as any).skip) {
+    MessageCheat.stopSkip();
+    Alert.info(t("alerts.messageSkipOff"));
+    return;
+  }
+
+  MessageCheat.startSkip(1);
+  Alert.success(t("alerts.messageSkipOn"));
+}
+
+function focusPanelSearch() {
+  try {
+    const input = document.querySelector(
+      ".cheat-panel-scroll input, .cheat-panel-scroll textarea",
+    ) as HTMLInputElement | null;
+
+    if (input) {
+      input.focus();
+      if (typeof input.select === "function") {
+        input.select();
+      }
+    }
+  } catch (error: any) {
+    // 面板尚未打开或没有搜索框时静默忽略
+  }
+}
 
 export const defaultShortcutSettings = {
   toggleCheatModal: {
@@ -81,6 +281,45 @@ export const defaultShortcutSettings = {
 
   forceEscape: {
     shortcut: "ctrl e",
+  },
+
+  abortBattle: {
+    shortcut: "",
+  },
+
+  clearPartyStates: {
+    shortcut: "",
+  },
+
+  saveCurrentLocation: {
+    shortcut: "",
+  },
+
+  teleportToSavedLocation: {
+    shortcut: "",
+    param: {
+      location: 1,
+    },
+  },
+
+  toggleGameSpeed: {
+    shortcut: "",
+  },
+
+  toggleMoveSpeed: {
+    shortcut: "",
+  },
+
+  keepMessageSkip: {
+    shortcut: "",
+  },
+
+  closeCheatWindow: {
+    shortcut: "",
+  },
+
+  focusPanelSearch: {
+    shortcut: "",
   },
 
   toggleNoClip: {
@@ -363,6 +602,96 @@ export const shortcutConfig = {
     desc: "",
     enterAction(_param) {
       BattleCheat.escape();
+    },
+  },
+
+  abortBattle: {
+    nameKey: "shortcutAction.abortBattle",
+    descKey: "shortcutAction.abortBattleDesc",
+    enterAction(_param) {
+      BattleCheat.abort();
+    },
+  },
+
+  clearPartyStates: {
+    nameKey: "shortcutAction.clearPartyStates",
+    descKey: "shortcutAction.clearPartyStatesDesc",
+    enterAction(_param) {
+      BattleCheat.clearAllPartyStates();
+    },
+  },
+
+  saveCurrentLocation: {
+    nameKey: "shortcutAction.saveCurrentLocation",
+    descKey: "shortcutAction.saveCurrentLocationDesc",
+    enterAction(_param) {
+      saveCurrentLocation();
+    },
+  },
+
+  teleportToSavedLocation: {
+    nameKey: "shortcutAction.teleportToSavedLocation",
+    descKey: "shortcutAction.teleportToSavedLocationDesc",
+    param: {
+      location: {
+        nameKey: "shortcutAction.locationNumberParam",
+        descKey: "shortcutAction.locationNumberDesc",
+        get name() {
+          return t(this.nameKey);
+        },
+        get desc() {
+          return t(this.descKey);
+        },
+        isInvalidValue(value) {
+          return isInValueInRange(value, 1, 99);
+        },
+        convertValue(value) {
+          return Number(value);
+        },
+      },
+    },
+    enterAction(param) {
+      teleportToSavedLocation(param.location);
+    },
+  },
+
+  toggleGameSpeed: {
+    nameKey: "shortcutAction.toggleGameSpeed",
+    descKey: "shortcutAction.toggleGameSpeedDesc",
+    enterAction(_param) {
+      toggleGameSpeed();
+    },
+  },
+
+  toggleMoveSpeed: {
+    nameKey: "shortcutAction.toggleMoveSpeed",
+    descKey: "shortcutAction.toggleMoveSpeedDesc",
+    enterAction(_param) {
+      toggleMoveSpeedLock();
+    },
+  },
+
+  keepMessageSkip: {
+    nameKey: "shortcutAction.keepMessageSkip",
+    descKey: "shortcutAction.keepMessageSkipDesc",
+    enterAction(_param) {
+      toggleKeepMessageSkip();
+    },
+  },
+
+  closeCheatWindow: {
+    nameKey: "shortcutAction.closeCheatWindow",
+    descKey: "shortcutAction.closeCheatWindowDesc",
+    enterAction(_param) {
+      GeneralCheat.closeCheatModal();
+    },
+  },
+
+  focusPanelSearch: {
+    nameKey: "shortcutAction.focusPanelSearch",
+    descKey: "shortcutAction.focusPanelSearchDesc",
+    enterAction(_param) {
+      focusPanelSearch();
     },
   },
 
