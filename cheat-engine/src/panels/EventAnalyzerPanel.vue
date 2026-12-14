@@ -341,9 +341,9 @@
                 t("eventAnalyzer.runHint")
               }}</span>
             </div>
-            <div class="event-analyzer__commands">
+            <div ref="commandsList" class="event-analyzer__commands">
               <div
-                v-for="row in treeRows"
+                v-for="row in paginatedTreeRows"
                 :key="row.id"
                 class="event-analyzer__command"
                 :style="{ paddingLeft: row.depth * 14 + 'px' }"
@@ -370,6 +370,19 @@
                 {{ t("eventAnalyzer.noCommands") }}
               </p>
             </div>
+            <pagination-footer
+              v-if="showCommandsPaging"
+              :page="commandsPage"
+              :items-per-page="commandsPerPage"
+              :items-per-page-options="commandsPageSizes"
+              :total="treeRows.length"
+              select-width="88px"
+              wrapper-class="pt-1"
+              @update:page="onCommandsPageChange"
+              @update:items-per-page="setCommandsPerPage"
+              @jump="onCommandsPageChange"
+            >
+            </pagination-footer>
           </template>
         </template>
         <div v-else class="text-body-small text-medium-emphasis pa-4">
@@ -409,11 +422,13 @@
 import { defineComponent } from "../libs/vue.js";
 import SearchField from "../components/SearchField.vue";
 import PanelHeader from "../components/PanelHeader.vue";
+import PaginationFooter from "../components/PaginationFooter.vue";
 import EnemyProfileDialog from "../components/EnemyProfileDialog.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { isGameReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
+import { paginate } from "../js/PaginationHelper.js";
 import { t } from "../js/strings.js";
 import { EventDatabase } from "../js/event-analyzer/EventDatabase.js";
 import { SequenceTracer } from "../js/event-analyzer/SequenceTracer.js";
@@ -454,6 +469,11 @@ function gameWindow() {
 }
 
 const TRIGGER_KEYS = ["none", "autorun", "parallel"] as const;
+
+// 事件指令可能成千上万条，一次性渲染会卡死界面。指令树按页渲染，
+// 页大小保持和表格面板一致的可选范围。
+const COMMAND_PAGE_SIZES = [50, 100, 200, 500];
+const DEFAULT_COMMAND_PAGE_SIZE = 100;
 
 interface NearbyEventRow {
   id: number;
@@ -519,6 +539,8 @@ type EventAnalyzerData = {
   pageOptions: PageOption[];
   detailTab: string;
   treeRows: TreeRow[];
+  commandsPage: number;
+  commandsPerPage: number;
   referenceRows: EventReferenceRow[];
   conditionLines: string[];
   commandCount: number;
@@ -549,6 +571,7 @@ export default defineComponent({
   components: {
     PanelHeader,
     SearchField,
+    PaginationFooter,
     EnemyProfileDialog,
     WatchToggleButton,
   },
@@ -588,6 +611,8 @@ export default defineComponent({
       pageOptions: [] as any[],
       detailTab: "overview",
       treeRows: [] as any[],
+      commandsPage: 1,
+      commandsPerPage: DEFAULT_COMMAND_PAGE_SIZE,
       referenceRows: [] as any[],
       conditionLines: [] as any[],
       commandCount: 0,
@@ -686,6 +711,26 @@ export default defineComponent({
         this.referenceRows,
         this.referenceSearch,
         (row) => [row.label, row.source, row.type, row.id],
+      );
+    },
+
+    commandsPageSizes() {
+      return COMMAND_PAGE_SIZES;
+    },
+
+    paginatedTreeRows(): TreeRow[] {
+      return paginate(
+        this.treeRows,
+        this.commandsPage,
+        this.commandsPerPage,
+      ) as TreeRow[];
+    },
+
+    // 大事件才显示分页栏；小事件整棵树直接显示，不额外占一行控件。
+    showCommandsPaging(): boolean {
+      return (
+        this.treeRows.length >
+        Math.min(this.commandsPerPage, DEFAULT_COMMAND_PAGE_SIZE)
       );
     },
 
@@ -1069,6 +1114,7 @@ export default defineComponent({
       this.hasSelection = true;
       this.selectedRecord = trace;
       this.treeRows = flattenNodes(trace.nodes || []);
+      this.commandsPage = 1;
       this.commandCount = countNodes(trace.nodes || []);
       this.conditionLines = formatPageConditions(
         trace.conditions,
@@ -1196,6 +1242,31 @@ export default defineComponent({
 
       this.enemyProfile = profile;
       this.enemyProfileOpen = true;
+    },
+
+    onCommandsPageChange(value: number) {
+      this.commandsPage = Math.max(1, Math.floor(Number(value) || 1));
+      this.resetCommandsScroll();
+    },
+
+    resetCommandsScroll() {
+      const refs = this.$refs as Record<string, any>;
+      const element = refs && refs.commandsList;
+
+      if (element && typeof element.scrollTo === "function") {
+        element.scrollTo({ top: 0 });
+      }
+    },
+
+    setCommandsPerPage(value: number) {
+      const perPage = Number(value);
+
+      this.commandsPerPage =
+        Number.isFinite(perPage) && perPage > 0
+          ? Math.floor(perPage)
+          : DEFAULT_COMMAND_PAGE_SIZE;
+      this.commandsPage = 1;
+      this.resetCommandsScroll();
     },
 
     runWholePage() {

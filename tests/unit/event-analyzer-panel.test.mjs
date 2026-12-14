@@ -139,6 +139,8 @@ function makePanel(overrides = {}) {
     pageOptions: [],
     detailTab: "overview",
     treeRows: [],
+    commandsPage: 1,
+    commandsPerPage: 100,
     referenceRows: [],
     conditionLines: [],
     commandCount: 0,
@@ -263,6 +265,42 @@ test("EventAnalyzerPanel：applyTrace 生成指令树 / 引用 / 条件", () => 
   } finally {
     globalThis.window = originalWindow;
   }
+});
+
+test("EventAnalyzerPanel：指令树按页渲染，大事件只显示当前页", () => {
+  const rows = Array.from({ length: 250 }, (_, index) => ({
+    id: index + 1,
+    depth: 0,
+    icon: "mdi-chevron-right",
+    label: "Command " + index,
+  }));
+  const panel = makePanel({
+    treeRows: rows,
+    commandsPage: 1,
+    commandsPerPage: 100,
+  });
+
+  assert.equal(panel.showCommandsPaging, true);
+  assert.equal(panel.paginatedTreeRows.length, 100);
+  assert.equal(panel.paginatedTreeRows[0].label, "Command 0");
+
+  panel.onCommandsPageChange(3);
+  assert.equal(panel.commandsPage, 3);
+  assert.equal(panel.paginatedTreeRows.length, 50);
+  assert.equal(panel.paginatedTreeRows[0].label, "Command 200");
+
+  panel.setCommandsPerPage(50);
+  assert.equal(panel.commandsPerPage, 50);
+  assert.equal(panel.commandsPage, 1);
+  assert.equal(panel.paginatedTreeRows.length, 50);
+
+  const small = makePanel({
+    treeRows: rows.slice(0, 80),
+    commandsPerPage: 500,
+  });
+
+  assert.equal(small.showCommandsPaging, false);
+  assert.equal(small.paginatedTreeRows.length, 80);
 });
 
 test("EventAnalyzerPanel.applyInitialSelection：定位到指定地图 / 事件", async () => {
