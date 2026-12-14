@@ -30,6 +30,10 @@
       </v-tooltip>
       <lock-filter-button v-model="lockFilter" size="small">
       </lock-filter-button>
+      <favorite-filter-button
+        v-model="favoriteFilter"
+        size="small"
+      ></favorite-filter-button>
     </div>
 
     <div class="cheat-filter-row">
@@ -133,6 +137,22 @@
           @toggle="toggleWatch(item.kind, item.id)"
         />
       </template>
+      <template #item.favorite="{ item }">
+        <v-btn
+          icon
+          size="x-small"
+          variant="text"
+          :title="
+            item.favorite ? t('common.favoriteRemove') : t('common.favoriteAdd')
+          "
+          :color="item.favorite ? 'warning' : 'grey'"
+          @click.stop="toggleFavorite(item)"
+        >
+          <v-icon size="small">{{
+            item.favorite ? "mdi-star" : "mdi-star-outline"
+          }}</v-icon>
+        </v-btn>
+      </template>
       <template #bottom>
         <pagination-footer
           v-model:page="pagination.page"
@@ -151,6 +171,7 @@
 
 <script lang="ts">
 import LockFilterButton from "../components/LockFilterButton.vue";
+import FavoriteFilterButton from "../components/FavoriteFilterButton.vue";
 import PaginationFooter from "../components/PaginationFooter.vue";
 import { t } from "../js/strings.js";
 import RefreshButton from "../components/RefreshButton.vue";
@@ -173,6 +194,11 @@ import {
   matchesItemType,
 } from "../js/ItemTypeFilter.js";
 import { LOCK_FILTER_ALL, matchesLockFilter } from "../js/LockFilter.js";
+import {
+  FAVORITE_FILTER_ALL,
+  matchesFavoriteFilter,
+} from "../js/FavoriteFilter.js";
+import { FavoriteService } from "../js/FavoriteService.js";
 import { LockService } from "../js/LockService.js";
 import { subscribeSettingsChanged } from "../js/CrossWindowState.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
@@ -195,6 +221,7 @@ type ItemTableData = {
   showEffects: boolean;
   showParams: boolean;
   lockFilter: string;
+  favoriteFilter: string;
   typeFilter: string;
   tableItems: any[];
   allItemsPerPageOption: boolean;
@@ -217,6 +244,7 @@ export default defineComponent({
 
   components: {
     LockFilterButton,
+    FavoriteFilterButton,
     PaginationFooter,
     PanelHeader,
     RefreshButton,
@@ -233,6 +261,7 @@ export default defineComponent({
       showEffects: false,
       showParams: false,
       lockFilter: LOCK_FILTER_ALL,
+      favoriteFilter: FAVORITE_FILTER_ALL,
       typeFilter: ITEM_TYPE_ALL,
       tableItems: [] as any[],
       highlightId: 0,
@@ -246,6 +275,7 @@ export default defineComponent({
         "showEffects",
         "showParams",
         "lockFilter",
+        "favoriteFilter",
         "typeFilter",
       ],
     };
@@ -309,8 +339,14 @@ export default defineComponent({
   },
 
   created() {
-    // 另一个窗口改了物品锁定表：重建行，刷新锁定状态和数量。
+    // 另一个窗口改了物品锁定表或收藏：重建行 / 刷新星标。
     this.__unsubscribeLockSettings = subscribeSettingsChanged((kind) => {
+      if (kind === "favorites") {
+        FavoriteService.reload();
+        this.syncFavoriteFlags();
+        return;
+      }
+
       if (kind === "locks") {
         this.initializeVariables();
       }
@@ -354,6 +390,12 @@ export default defineComponent({
           width: 44,
         },
         {
+          title: t("common.favorite"),
+          key: "favorite",
+          sortable: false,
+          width: 44,
+        },
+        {
           title: t("items.lock"),
           key: "lock",
           sortable: false,
@@ -391,6 +433,10 @@ export default defineComponent({
         }
 
         if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
+          return false;
+        }
+
+        if (!matchesFavoriteFilter(this.favoriteFilter, item.favorite)) {
           return false;
         }
 
@@ -518,6 +564,7 @@ export default defineComponent({
           tableItem.lockValue = saved
             ? normalizeItemAmount(saved.lockValue, current)
             : current;
+          tableItem.favorite = FavoriteService.has(kind, id);
 
           return tableItem;
         });
@@ -578,6 +625,24 @@ export default defineComponent({
 
     writePersistedItemLocks() {
       LockService.setItemLocks(buildItemLocksPayload(this.tableItems));
+    },
+
+    toggleFavorite(item: any) {
+      if (!item || !Number.isInteger(item.id) || item.id <= 0) {
+        return;
+      }
+
+      item.favorite = FavoriteService.toggle(this.itemKind, item.id);
+    },
+
+    syncFavoriteFlags() {
+      if (!Array.isArray(this.tableItems)) {
+        return;
+      }
+
+      for (const item of this.tableItems) {
+        item.favorite = FavoriteService.has(this.itemKind, item.id);
+      }
     },
 
     toggleItemLock(item: any) {

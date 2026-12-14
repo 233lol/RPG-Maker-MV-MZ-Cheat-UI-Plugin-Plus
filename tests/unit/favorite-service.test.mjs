@@ -11,6 +11,9 @@ import {
 test("favoriteKey：只接受已知类型和正整数 ID", () => {
   assert.equal(favoriteKey("switch", 3), "switch:3");
   assert.equal(favoriteKey("VARIABLE", "12"), "variable:12");
+  assert.equal(favoriteKey("item", 4), "item:4");
+  assert.equal(favoriteKey("Weapon", "5"), "weapon:5");
+  assert.equal(favoriteKey("armor", 6), "armor:6");
   assert.equal(favoriteKey("switch", 0), "");
   assert.equal(favoriteKey("switch", -1), "");
   assert.equal(favoriteKey("switch", "x"), "");
@@ -23,13 +26,16 @@ test("normalizeFavoriteKeys：去重、过滤非法值并保留顺序", () => {
       "switch:1",
       "switch:1",
       "variable:2",
+      "item:3",
+      "weapon:4",
+      "armor:5",
       "bad",
       "switch:0",
       "actor:3",
       null,
       4,
     ]),
-    ["switch:1", "variable:2"],
+    ["switch:1", "variable:2", "item:3", "weapon:4", "armor:5"],
   );
   assert.deepEqual(normalizeFavoriteKeys(null), []);
   assert.deepEqual(normalizeFavoriteKeys({}), []);

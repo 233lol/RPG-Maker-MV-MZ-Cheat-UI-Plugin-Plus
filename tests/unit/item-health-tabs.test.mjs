@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import HealthSettingTab from "../../cheat-engine/www/cheat/panels/HealthSettingTab.js";
 import ItemTableTab from "../../cheat-engine/www/cheat/panels/ItemTableTab.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
+import { FavoriteService } from "../../cheat-engine/www/cheat/js/FavoriteService.js";
 import { LockService } from "../../cheat-engine/www/cheat/js/LockService.js";
 import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
@@ -11,6 +12,7 @@ const originalAlertHandler = Alert.handler;
 
 afterEach(() => {
   LockService.setItemLocks({});
+  FavoriteService.setKeys([]);
   delete globalThis.$gameParty;
   delete globalThis.$gamePlayer;
   delete globalThis.$dataItems;
@@ -259,7 +261,7 @@ test("ItemTableTab.tableHeaders：价格 / 效果 / 参数列可独立开关", (
 
   assert.deepEqual(
     panel.tableHeaders.map((header) => header.key),
-    ["name", "desc", "amount", "watch", "lock"],
+    ["name", "desc", "amount", "watch", "favorite", "lock"],
   );
 
   panel.showPrice = true;
@@ -268,7 +270,17 @@ test("ItemTableTab.tableHeaders：价格 / 效果 / 参数列可独立开关", (
 
   assert.deepEqual(
     panel.tableHeaders.map((header) => header.key),
-    ["name", "desc", "price", "effects", "params", "amount", "watch", "lock"],
+    [
+      "name",
+      "desc",
+      "price",
+      "effects",
+      "params",
+      "amount",
+      "watch",
+      "favorite",
+      "lock",
+    ],
   );
 });
 
@@ -279,7 +291,7 @@ test("ItemTableTab.initializeVariables：队伍未就绪时只准备表头", () 
 
   assert.deepEqual(
     panel.tableHeaders.map((header) => header.key),
-    ["name", "amount", "watch", "lock"],
+    ["name", "amount", "watch", "favorite", "lock"],
   );
   assert.deepEqual(panel.tableItems, []);
 });
@@ -313,7 +325,7 @@ test("ItemTableTab.initializeVariables：过滤空条目并同步持有数量", 
   // 每次刷新都追加 amount 表头，不应该重复
   assert.deepEqual(
     panel.tableHeaders.map((header) => header.key),
-    ["name", "amount", "watch", "lock"],
+    ["name", "amount", "watch", "favorite", "lock"],
   );
 });
 
@@ -385,6 +397,61 @@ test("ItemTableTab.filteredTableItems：按锁定状态过滤", () => {
 
   panel.lockFilter = "bad";
   assert.deepEqual(names(), ["A", "C"]);
+});
+
+test("ItemTableTab.filteredTableItems：按收藏状态过滤（不重排）", () => {
+  const panel = makeItemPanel({
+    favoriteFilter: "favorite",
+    excludeNameless: false,
+    onlyOwnedItems: false,
+    tableItems: [
+      { name: "A", description: "", amount: 1, favorite: true },
+      { name: "B", description: "", amount: 0, favorite: false },
+      { name: "C", description: "", amount: 2, favorite: true },
+    ],
+  });
+
+  const names = () =>
+    ItemTableTab.computed.filteredTableItems
+      .call(panel)
+      .map((item) => item.name);
+
+  assert.deepEqual(names(), ["A", "C"]);
+
+  panel.favoriteFilter = "other";
+  assert.deepEqual(names(), ["B"]);
+
+  panel.favoriteFilter = "all";
+  assert.deepEqual(names(), ["A", "B", "C"]);
+});
+
+test("ItemTableTab.toggleFavorite / syncFavoriteFlags：按物品类型分别收藏", () => {
+  FavoriteService.setKeys([]);
+
+  const panel = makeItemPanel({
+    itemKind: "weapon",
+    tableItems: [
+      { id: 1, favorite: false },
+      { id: 2, favorite: true },
+    ],
+  });
+
+  panel.toggleFavorite(panel.tableItems[0]);
+  assert.equal(panel.tableItems[0].favorite, true);
+  assert.deepEqual(FavoriteService.getKeys(), ["weapon:1"]);
+
+  panel.toggleFavorite(panel.tableItems[0]);
+  assert.equal(panel.tableItems[0].favorite, false);
+  assert.deepEqual(FavoriteService.getKeys(), []);
+
+  FavoriteService.setKeys(["weapon:2", "item:2"]);
+  panel.syncFavoriteFlags();
+  assert.deepEqual(
+    panel.tableItems.map((item) => item.favorite),
+    [false, true],
+  );
+
+  FavoriteService.setKeys([]);
 });
 
 test("ItemTableTab.onItemChange：队伍未就绪时提示且不写游戏数据", () => {

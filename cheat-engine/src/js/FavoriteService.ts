@@ -1,4 +1,4 @@
-// 开关 / 变量收藏。
+// 开关 / 变量 / 物品 / 武器 / 防具收藏。
 //
 // 收藏只是列表的过滤条件，不改变游戏数据，也不重排列表；
 // 持久化到 cheat-settings/favorites.json，与锁定表分开，避免“收藏”被当成
@@ -11,7 +11,7 @@ import {
 } from "./CrossWindowState.js";
 
 const STORAGE_KEY = "data";
-const VALID_KINDS = ["switch", "variable"] as const;
+const VALID_KINDS = ["switch", "variable", "item", "weapon", "armor"] as const;
 
 export type FavoriteKind = (typeof VALID_KINDS)[number];
 
