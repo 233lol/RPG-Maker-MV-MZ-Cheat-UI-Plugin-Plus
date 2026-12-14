@@ -82,6 +82,38 @@
         :label="t('items.showParams')"
       >
       </v-checkbox>
+      <v-checkbox
+        v-model="showIcons"
+        density="compact"
+        hide-details
+        :label="t('items.showIcons')"
+      >
+      </v-checkbox>
+      <v-checkbox
+        v-model="showNumbers"
+        density="compact"
+        hide-details
+        :label="t('items.showNumbers')"
+      >
+      </v-checkbox>
+      <v-checkbox
+        v-model="favoriteFirst"
+        density="compact"
+        hide-details
+        :label="t('items.favoriteFirst')"
+      >
+      </v-checkbox>
+      <v-select
+        v-model="sortMode"
+        :items="sortOptions"
+        item-title="title"
+        item-value="value"
+        :label="t('items.sortBy')"
+        hide-details
+        class="items-sort-select"
+        @keydown.stop
+      >
+      </v-select>
     </div>
 
     <v-data-table
@@ -99,6 +131,7 @@
           :kind="item.kind"
           :record-id="item.id"
           :label="item.name"
+          :show-asset="showIcons"
         >
           <span :class="{ 'cheat-watch-highlight': item.id === highlightId }">{{
             item.name
@@ -220,6 +253,10 @@ type ItemTableData = {
   showPrice: boolean;
   showEffects: boolean;
   showParams: boolean;
+  showIcons: boolean;
+  showNumbers: boolean;
+  favoriteFirst: boolean;
+  sortMode: string;
   lockFilter: string;
   favoriteFilter: string;
   typeFilter: string;
@@ -260,6 +297,10 @@ export default defineComponent({
       showPrice: false,
       showEffects: false,
       showParams: false,
+      showIcons: true,
+      showNumbers: true,
+      favoriteFirst: false,
+      sortMode: "id",
       lockFilter: LOCK_FILTER_ALL,
       favoriteFilter: FAVORITE_FILTER_ALL,
       typeFilter: ITEM_TYPE_ALL,
@@ -274,6 +315,10 @@ export default defineComponent({
         "showPrice",
         "showEffects",
         "showParams",
+        "showIcons",
+        "showNumbers",
+        "favoriteFirst",
+        "sortMode",
         "lockFilter",
         "favoriteFilter",
         "typeFilter",
@@ -373,9 +418,9 @@ export default defineComponent({
     tableHeaders() {
       const hidden = new Set<string>();
 
-      if (!this.showPrice) hidden.add("price");
+      if (!this.showPrice || !this.showNumbers) hidden.add("price");
       if (!this.showEffects) hidden.add("effects");
-      if (!this.showParams) hidden.add("params");
+      if (!this.showParams || !this.showNumbers) hidden.add("params");
 
       return [
         ...this.headers.filter((header: any) => !hidden.has(header.key)),
@@ -422,6 +467,15 @@ export default defineComponent({
       return this.buildTypeOptions();
     },
 
+    sortOptions() {
+      return [
+        { title: t("items.sortId"), value: "id" },
+        { title: t("items.sortName"), value: "name" },
+        { title: t("items.sortAmount"), value: "amount" },
+        { title: t("items.sortPrice"), value: "price" },
+      ];
+    },
+
     filteredTableItems(): any[] {
       const items = this.tableItems.filter((item) => {
         if (this.excludeNameless && !item.name) {
@@ -449,14 +503,47 @@ export default defineComponent({
 
       // 改版游戏数据里 description 等字段可能为 undefined / null，
       // filterByKeyword 内部统一转成字符串再比较
-      return filterByKeyword(items, this.search, (item) =>
+      const filtered = filterByKeyword(items, this.search, (item: any) =>
         this.searchableAttrs.map((attr) => item[attr]),
       );
+
+      return this.sortTableItems(filtered);
     },
   },
 
   methods: {
     t,
+
+    sortTableItems(items: any[]): any[] {
+      const mode = this.sortMode || "id";
+      const favoriteFirst = !!this.favoriteFirst;
+      const numberValue = (item: any, key: string) =>
+        Number(item && item[key]) || 0;
+      const textValue = (item: any, key: string) =>
+        String((item && item[key]) ?? "");
+
+      return items.slice().sort((left, right) => {
+        if (favoriteFirst && !!left.favorite !== !!right.favorite) {
+          return left.favorite ? -1 : 1;
+        }
+
+        if (mode === "name") {
+          return textValue(left, "name").localeCompare(
+            textValue(right, "name"),
+          );
+        }
+
+        if (mode === "amount") {
+          return numberValue(left, "amount") - numberValue(right, "amount");
+        }
+
+        if (mode === "price") {
+          return numberValue(left, "price") - numberValue(right, "price");
+        }
+
+        return numberValue(left, "id") - numberValue(right, "id");
+      });
+    },
 
     focusInitialItem(value?: number) {
       const id = Number(value ?? this.initialItemId);

@@ -3121,6 +3121,13 @@ body > .v-overlay__content {
   background: var(--cheat-accent-soft);
 }
 
+.database-editor__choice-main {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
 .database-editor__choice-name {
   overflow: hidden;
   font-size: 12px;
@@ -3327,4 +3334,9 @@ body > .v-overlay__content {
 .variable-boolean-field {
   flex: none;
   max-width: 48px;
+}
+
+.items-sort-select {
+  max-width: 170px;
+  min-width: 130px;
 }

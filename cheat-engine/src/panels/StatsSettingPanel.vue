@@ -66,6 +66,14 @@
 
     <v-tabs v-model="selectedTab" color="primary" show-arrows>
       <v-tab v-for="actor in visibleActors" :key="actor.id" :value="actor.id">
+        <game-asset
+          kind="actor"
+          :record-id="actor.id"
+          :label="actor.name"
+          :size="20"
+          class="mr-1"
+        >
+        </game-asset>
         {{ actor.name }}
       </v-tab>
     </v-tabs>
@@ -476,6 +484,7 @@ import EmptyHint from "../components/EmptyHint.vue";
 import ActorProfileDialog from "../components/ActorProfileDialog.vue";
 import TcgCardTooltip from "../components/TcgCardTooltip.vue";
 import DatabaseTooltip from "../components/DatabaseTooltip.vue";
+import GameAsset from "../components/GameAsset.vue";
 import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { readActorProfile } from "../js/profile/ActorProfile.js";
@@ -581,6 +590,7 @@ export default defineComponent({
     ActorProfileDialog,
     TcgCardTooltip,
     DatabaseTooltip,
+    GameAsset,
     WatchToggleButton,
   },
 

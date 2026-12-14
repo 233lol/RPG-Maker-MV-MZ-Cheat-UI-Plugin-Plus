@@ -43,7 +43,17 @@
             :aria-pressed="state.selectedId === row.id"
             @click="choose(row)"
           >
-            <span class="database-editor__choice-name">{{ row.name }}</span>
+            <span class="database-editor__choice-main">
+              <game-asset
+                v-if="kind !== 'class'"
+                :kind="kind"
+                :record-id="row.id"
+                :label="row.name"
+                :size="20"
+              >
+              </game-asset>
+              <span class="database-editor__choice-name">{{ row.name }}</span>
+            </span>
             <small>
               #{{ row.id }}
               <span v-if="row.edited" class="database-editor__edited">{{

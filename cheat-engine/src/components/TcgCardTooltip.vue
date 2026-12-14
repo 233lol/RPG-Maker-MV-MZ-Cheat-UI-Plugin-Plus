@@ -15,7 +15,7 @@
     @keydown.esc.stop.prevent="closeNow"
   >
     <game-asset
-      v-if="kind !== 'class'"
+      v-if="showAsset && kind !== 'class'"
       :kind="kind"
       :record-id="recordId"
       :label="label"
@@ -59,6 +59,10 @@ export default defineComponent({
     label: {
       type: String,
       default: "",
+    },
+    showAsset: {
+      type: Boolean,
+      default: true,
     },
   },
 
