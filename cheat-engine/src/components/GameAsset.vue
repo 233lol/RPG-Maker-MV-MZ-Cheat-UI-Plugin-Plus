@@ -13,9 +13,12 @@
       aria-hidden="true"
     >
     </canvas>
-    <v-icon v-if="!ready" :size="Math.min(size, 24)" aria-hidden="true">{{
-      placeholder
-    }}</v-icon>
+    <v-icon
+      v-if="!ready && visible"
+      :size="Math.min(size, 24)"
+      aria-hidden="true"
+      >{{ placeholder }}</v-icon
+    >
   </span>
 </template>
 
@@ -85,6 +88,10 @@ export default defineComponent({
   data() {
     return {
       ready: false,
+      // 列表里可能有几百个 GameAsset（敌人 / 物品编辑器），滚动到可见时才
+      // 解码图片，避免一次挂载几百张图 + 几百个占位 v-icon。
+      visible: false,
+      observer: null as any,
     };
   },
 
@@ -122,23 +129,78 @@ export default defineComponent({
     descriptor: {
       deep: true,
       handler() {
-        this.draw();
+        if (this.visible) {
+          this.draw();
+        }
       },
     },
     size() {
-      this.draw();
+      if (this.visible) {
+        this.draw();
+      }
     },
   },
 
   mounted() {
-    this.draw();
+    const observe = (this as any).observeVisibility;
+
+    if (typeof observe === "function") {
+      observe.call(this);
+    } else {
+      (this as any).draw();
+    }
   },
 
   beforeUnmount() {
     (this as any)._request = null;
+    const disconnect = (this as any).disconnectObserver;
+
+    if (typeof disconnect === "function") {
+      disconnect.call(this);
+    }
   },
 
   methods: {
+    observeVisibility() {
+      const element = this.$el as any;
+
+      if (!element || typeof IntersectionObserver === "undefined") {
+        this.reveal();
+        return;
+      }
+
+      try {
+        this.observer = new IntersectionObserver(
+          (entries) => {
+            if (entries.some((entry) => entry.isIntersecting)) {
+              this.reveal();
+            }
+          },
+          { rootMargin: "200px 0px" },
+        );
+        this.observer.observe(element);
+      } catch (error: any) {
+        this.reveal();
+      }
+    },
+
+    reveal() {
+      if (this.visible) {
+        return;
+      }
+
+      this.visible = true;
+      this.disconnectObserver();
+      this.draw();
+    },
+
+    disconnectObserver() {
+      if (this.observer) {
+        this.observer.disconnect();
+        this.observer = null;
+      }
+    },
+
     draw() {
       const request = {};
       (this as any)._request = request;

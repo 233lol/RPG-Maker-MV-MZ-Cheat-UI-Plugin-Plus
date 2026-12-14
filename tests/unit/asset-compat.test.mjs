@@ -354,6 +354,7 @@ test("loadOptionalAssetBitmap：chrome-extension 等自定义协议也走独立�
 function makeExtensionGame(game, { dirs = [], files = [] } = {}) {
   const dirSet = new Set(dirs);
   const fileSet = new Set(files);
+  let directoryReads = 0;
 
   game.chrome = {
     runtime: {
@@ -365,13 +366,26 @@ function makeExtensionGame(game, { dirs = [], files = [] } = {}) {
               return;
             }
 
+            directoryReads += 1;
+            const names = [...fileSet]
+              .filter((name) => name.startsWith(dirPath + "/"))
+              .map((name) => name.slice(dirPath.length + 1));
+
             onDir({
-              getFile(name, _options, onFile, onFileError) {
-                if (fileSet.has(`${dirPath}/${name}`)) {
-                  onFile({});
-                } else {
-                  onFileError();
-                }
+              createReader() {
+                let used = false;
+
+                return {
+                  readEntries(onEntries) {
+                    if (used) {
+                      onEntries([]);
+                      return;
+                    }
+
+                    used = true;
+                    onEntries(names.map((name) => ({ name })));
+                  },
+                };
               },
             });
           },
@@ -379,6 +393,8 @@ function makeExtensionGame(game, { dirs = [], files = [] } = {}) {
       },
     },
   };
+
+  game.__directoryReads = () => directoryReads;
 
   return game;
 }
@@ -419,7 +435,10 @@ test("loadOptionalAssetBitmap：扩展包内存在的头像正常加载", async 
     game.location = { href: "chrome-extension://abc/www/index.html" };
     makeExtensionGame(game, {
       dirs: ["www/img/faces"],
-      files: ["www/img/faces/Actor-face01.png"],
+      files: [
+        "www/img/faces/Actor-face01.png",
+        "www/img/faces/Actor-face02.png",
+      ],
     });
 
     const bitmap = await loadOptionalAssetBitmap(game, {
@@ -432,6 +451,13 @@ test("loadOptionalAssetBitmap：扩展包内存在的头像正常加载", async 
     assert.deepEqual(requested, [
       "chrome-extension://abc/www/img/faces/Actor-face01.png",
     ]);
+
+    // 同一目录的第二个素材复用目录列表，不重复读扩展包。
+    await loadOptionalAssetBitmap(game, {
+      type: "face",
+      name: "Actor-face02",
+    });
+    assert.equal(game.__directoryReads(), 1);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

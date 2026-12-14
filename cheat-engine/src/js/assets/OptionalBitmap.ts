@@ -33,6 +33,8 @@ const ASSET_FOLDERS: Record<string, string> = {
 
 const cache = new Map<string, Promise<any>>();
 const existenceCache = new Map<string, boolean | null>();
+const directoryCache = new Map<string, Promise<Set<string> | null>>();
+const diskDirectoryCache = new Map<string, string[] | null>();
 
 function cacheKey(asset: GameAssetDescriptor): string {
   return [
@@ -82,6 +84,8 @@ export function loadOptionalAssetBitmap(
 export function clearOptionalAssetCache(): void {
   cache.clear();
   existenceCache.clear();
+  directoryCache.clear();
+  diskDirectoryCache.clear();
 }
 
 async function resolveAsset(
@@ -428,76 +432,134 @@ async function hasAssetFile(
  * 网络错误日志。目录看不到（虚拟文件系统 / 权限不足）时返回 null，
  * 交回普通加载流程。
  */
-function probeExtensionAsset(
+async function probeExtensionAsset(
   game: any,
   url: string,
 ): Promise<boolean | null> {
-  return new Promise((resolve) => {
-    try {
-      const chromeApi =
-        (game && game.chrome) || (globalThis as any).chrome || null;
-      const runtime = chromeApi && chromeApi.runtime;
+  try {
+    const chromeApi =
+      (game && game.chrome) || (globalThis as any).chrome || null;
+    const runtime = chromeApi && chromeApi.runtime;
 
-      if (
-        !runtime ||
-        typeof runtime.getPackageDirectoryEntry !== "function"
-      ) {
-        resolve(null);
+    if (
+      !runtime ||
+      typeof runtime.getPackageDirectoryEntry !== "function"
+    ) {
+      return null;
+    }
+
+    const parsed = new URL(url);
+    const pathname = decodeURIComponent(parsed.pathname).replace(/^\/+/, "");
+    const slash = pathname.lastIndexOf("/");
+    const dirPath = slash > 0 ? pathname.slice(0, slash) : "";
+    const fileName = pathname
+      .slice(slash + 1)
+      .replace(/\.png$/i, "")
+      .toLowerCase();
+
+    if (!dirPath || !fileName) {
+      return null;
+    }
+
+    // 同一目录里的素材（敌人编辑器一次渲染几百行）只列一次目录。
+    const names = await readExtensionDirectory(runtime, dirPath);
+
+    if (!names) {
+      return null;
+    }
+
+    // 同时接受 png / rpgmvp / png_ 等加密扩展名。
+    return ["png", "rpgmvp", "png_"].some((ext) =>
+      names.has(`${fileName}.${ext}`),
+    );
+  } catch (error: any) {
+    return null;
+  }
+}
+
+function readExtensionDirectory(
+  runtime: any,
+  dirPath: string,
+): Promise<Set<string> | null> {
+  const cached = directoryCache.get(dirPath);
+
+  if (cached) {
+    return cached;
+  }
+
+  const pending = new Promise<Set<string> | null>((resolve) => {
+    let settled = false;
+    let timer: any = null;
+
+    const finish = (value: Set<string> | null) => {
+      if (settled) {
         return;
       }
 
-      const parsed = new URL(url);
-      const pathname = decodeURIComponent(parsed.pathname).replace(/^\/+/, "");
-      const slash = pathname.lastIndexOf("/");
-      const dirPath = slash > 0 ? pathname.slice(0, slash) : "";
-      const fileName = pathname.slice(slash + 1).replace(/\.png$/i, "");
+      settled = true;
 
-      if (!dirPath || !fileName) {
-        resolve(null);
-        return;
+      if (timer) {
+        clearTimeout(timer);
+        timer = null;
       }
 
-      let settled = false;
-      let timer: any = null;
+      resolve(value);
+    };
 
-      const finish = (value: boolean | null) => {
-        if (settled) {
-          return;
-        }
+    timer = setTimeout(
+      () => finish(null),
+      EXTENSION_PROBE_TIMEOUT_MS,
+    );
 
-        settled = true;
-
-        if (timer) {
-          clearTimeout(timer);
-          timer = null;
-        }
-
-        resolve(value);
-      };
-
-      timer = setTimeout(
-        () => finish(null),
-        EXTENSION_PROBE_TIMEOUT_MS,
-      );
-
-      const checkFile = (dir: any, candidates: string[]): void => {
-        if (!dir || candidates.length === 0) {
-          finish(false);
-          return;
-        }
-
-        try {
-          dir.getFile(
-            candidates[0],
-            { create: false },
-            () => finish(true),
-            () => checkFile(dir, candidates.slice(1)),
-          );
-        } catch (error: any) {
+    const readAll = (dir: any) => {
+      try {
+        if (!dir || typeof dir.createReader !== "function") {
           finish(null);
+          return;
         }
-      };
 
+        const reader = dir.createReader();
+        const names = new Set<string>();
+        let batches = 0;
+
+        const readBatch = () => {
+          batches += 1;
+
+          if (batches > 200) {
+            finish(names);
+            return;
+          }
+
+          try {
+            reader.readEntries(
+              (entries: any[]) => {
+                if (!entries || entries.length === 0) {
+                  finish(names);
+                  return;
+                }
+
+                for (const entry of entries) {
+                  if (entry && entry.name) {
+                    names.add(String(entry.name).toLowerCase());
+                  }
+                }
+
+                readBatch();
+              },
+              () => finish(names),
+            );
+          } catch (error: any) {
+            finish(null);
+          }
+        };
+
+        readBatch();
+      } catch (error: any) {
+        finish(null);
+      }
+    };
+
+    try {
       runtime.getPackageDirectoryEntry((root: any) => {
         if (!root || typeof root.getDirectory !== "function") {
           finish(null);
@@ -508,12 +570,7 @@ function probeExtensionAsset(
           root.getDirectory(
             dirPath,
             { create: false },
-            (dir: any) =>
-              checkFile(dir, [
-                `${fileName}.png`,
-                `${fileName}.rpgmvp`,
-                `${fileName}.png_`,
-              ]),
+            readAll,
             // 目录不存在既可能是素材缺失，也可能是游戏资源不在扩展包内
             // （虚拟文件系统），此时不屏蔽加载。
             () => finish(null),
@@ -523,9 +580,17 @@ function probeExtensionAsset(
         }
       });
     } catch (error: any) {
-      resolve(null);
+      finish(null);
     }
   });
+
+  if (directoryCache.size >= MAX_EXISTENCE_CACHE) {
+    directoryCache.clear();
+  }
+
+  directoryCache.set(dirPath, pending);
+
+  return pending;
 }
 
 function probeAssetFile(game: any, url: string): boolean | null {
@@ -568,26 +633,49 @@ function probeAssetFile(game: any, url: string): boolean | null {
       return null;
     }
 
-    let entries: any;
+    const entries = readDiskDirectory(fs, pathModule.dirname(filePath));
 
-    try {
-      entries = fs.readdirSync(pathModule.dirname(filePath));
-    } catch (error: any) {
-      // 目录都不存在时可能是路径解析问题，不能据此认定素材缺失。
-      return null;
-    }
-
-    if (!Array.isArray(entries)) {
+    if (!entries) {
       return null;
     }
 
     // 同时接受 png / rpgmvp / png_ 等加密扩展名，按文件名前缀匹配。
     return entries.some((entry) =>
-      String(entry).toLowerCase().startsWith(base + "."),
+      entry.toLowerCase().startsWith(base + "."),
     );
   } catch (error: any) {
     return null;
   }
+}
+
+function readDiskDirectory(fs: any, dirPath: string): string[] | null {
+  const key = String(dirPath);
+  const cached = diskDirectoryCache.get(key);
+
+  if (cached !== undefined) {
+    return cached;
+  }
+
+  let entries: string[] | null = null;
+
+  try {
+    const list = fs.readdirSync(dirPath);
+
+    entries = Array.isArray(list)
+      ? list.map((entry: any) => String(entry))
+      : null;
+  } catch (error: any) {
+    // 目录都不存在时可能是路径解析问题，不能据此认定素材缺失。
+    entries = null;
+  }
+
+  if (diskDirectoryCache.size >= MAX_EXISTENCE_CACHE) {
+    diskDirectoryCache.clear();
+  }
+
+  diskDirectoryCache.set(key, entries);
+
+  return entries;
 }
 
 function filePathFromUrl(url: string, requireFn: any): string {

@@ -958,6 +958,65 @@ test("GameAsset.draw：bitmap 字段回退 / 空 source / 空 ctx / 空矩形", 
   }
 });
 
+test("GameAsset：按可见性延迟加载 / 立即回退", () => {
+  const restore = restoreGlobals(["IntersectionObserver"]);
+  let drawn = 0;
+
+  try {
+    delete globalThis.IntersectionObserver;
+
+    const immediate = {
+      ...GameAsset.methods,
+      visible: false,
+      observer: null,
+      $el: null,
+      draw() {
+        drawn++;
+      },
+    };
+
+    GameAsset.methods.observeVisibility.call(immediate);
+    assert.equal(immediate.visible, true);
+    assert.equal(drawn, 1);
+
+    const observed = [];
+    globalThis.IntersectionObserver = class {
+      constructor(callback) {
+        this.callback = callback;
+      }
+
+      observe(element) {
+        observed.push(element);
+      }
+
+      disconnect() {}
+    };
+
+    const lazy = {
+      ...GameAsset.methods,
+      $el: { id: "element" },
+      visible: false,
+      observer: null,
+      draw() {
+        drawn++;
+      },
+    };
+
+    GameAsset.methods.observeVisibility.call(lazy);
+    assert.equal(lazy.visible, false);
+    assert.equal(observed.length, 1);
+
+    lazy.observer.callback([{ isIntersecting: true }]);
+    assert.equal(lazy.visible, true);
+    assert.equal(drawn, 2);
+
+    GameAsset.methods.reveal.call(lazy);
+    assert.equal(drawn, 2);
+  } finally {
+    restore();
+  }
+});
+
 test("GameAsset：computed descriptor / watch / mounted", () => {
   const restore = restoreGlobals([
     "window",
@@ -983,22 +1042,48 @@ test("GameAsset：computed descriptor / watch / mounted", () => {
 
     let drawn = 0;
     GameAsset.watch.descriptor.handler.call({
+      visible: true,
       draw() {
         drawn++;
       },
     });
     GameAsset.watch.size.call({
+      visible: true,
       draw() {
         drawn++;
       },
     });
+    assert.equal(drawn, 2);
+
+    // 还没滚到可见区域时不加载图片。
+    let hiddenDrawn = 0;
+    GameAsset.watch.descriptor.handler.call({
+      visible: false,
+      draw() {
+        hiddenDrawn++;
+      },
+    });
+    GameAsset.watch.size.call({
+      visible: false,
+      draw() {
+        hiddenDrawn++;
+      },
+    });
+    assert.equal(hiddenDrawn, 0);
+
+    let observed = 0;
     GameAsset.mounted.call({
-      draw() {
-        drawn++;
+      observeVisibility() {
+        observed++;
       },
     });
-    assert.equal(drawn, 3);
-    assert.deepEqual(GameAsset.data.call({}), { ready: false });
+    assert.equal(observed, 1);
+
+    assert.deepEqual(GameAsset.data.call({}), {
+      ready: false,
+      visible: false,
+      observer: null,
+    });
   } finally {
     restore();
   }
