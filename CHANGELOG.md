@@ -11,6 +11,8 @@
 
 ### Added
 
+- 地图事件浏览器新增页面预览与强制切页：可在「当前 / 预计」页之间翻页、查看每页完整指令树，
+  用「显示此页」直接把事件切到指定页，并支持切换事件「穿透」状态。
 - Go 安装器新增 FOSSIL 兼容：MZ 游戏会同时给 `index.html` 和已存在的
   `FOSSILindex.html` 注入 `cheat/init/import.js`（FOSSIL 重建入口时会继承
   `index.html` 中的标签），并对每个被修改的入口文件生成 `.cheat-backup`；

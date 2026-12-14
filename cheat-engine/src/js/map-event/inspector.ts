@@ -39,7 +39,10 @@ export interface EventInspectorRow {
   erased: boolean;
   active: boolean;
   pageIndex: number;
+  /** 按当前开关 / 变量条件重新计算会切到的页（1 起，0 表示没有满足条件的页）。 */
+  predictedPageIndex: number;
   pageCount: number;
+  through: boolean;
   trigger: number;
   priority: number;
   moveType: number;
@@ -167,6 +170,41 @@ function activePageOf(runtime: any): any {
   }
 
   return null;
+}
+
+/**
+ * 预计页：调用引擎自己的 `findProperPageIndex()`，它只读取页面条件、不会
+ * 改写事件状态。和 `_pageIndex` 不同，这个值能看出「条件已经变化、但事件
+ * 还没刷新页面」的情况。
+ */
+function predictedPageIndexOf(runtime: any, fallback: number): number {
+  if (!runtime || typeof runtime.findProperPageIndex !== "function") {
+    return fallback;
+  }
+
+  try {
+    const index = Number(runtime.findProperPageIndex());
+
+    return Number.isInteger(index) && index >= -1 ? index : fallback;
+  } catch (error: any) {
+    return fallback;
+  }
+}
+
+function isEventThrough(runtime: any): boolean {
+  if (!runtime) {
+    return false;
+  }
+
+  try {
+    if (typeof runtime.isThrough === "function") {
+      return !!runtime.isThrough();
+    }
+  } catch (error: any) {
+    // 回退到内部字段
+  }
+
+  return runtime._through === true;
 }
 
 function readSwitchValue(store: any, id: number): boolean | null {
@@ -435,6 +473,10 @@ export function buildEventInspectorRows(
     const erased = !!runtime && runtime._erased === true;
     const active = !!runtime && !erased && pageIndexRaw >= 0;
     const pageIndex = active ? pageIndexRaw + 1 : 0;
+    const predictedIndexRaw = predictedPageIndexOf(runtime, pageIndexRaw);
+    const predictedPageIndex =
+      predictedIndexRaw >= 0 ? predictedIndexRaw + 1 : 0;
+    const through = isEventThrough(runtime);
     const characterName = characterNameOf(dataEvent, page);
     const x = position.x;
     const y = position.y;
@@ -456,7 +498,9 @@ export function buildEventInspectorRows(
       erased,
       active,
       pageIndex,
+      predictedPageIndex,
       pageCount,
+      through,
       trigger: Number(page && page.trigger) || 0,
       priority: Number(page && page.priority) || 0,
       moveType: Number(page && page.moveType) || 0,

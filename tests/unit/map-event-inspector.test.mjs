@@ -526,3 +526,71 @@ test("filterEventInspectorRows / sortEventInspectorRows：搜索、类型、状�
     [3, 2, 1],
   );
 });
+
+test("buildEventInspectorRows：预计页与穿透状态", () => {
+  installGlobals();
+
+  const dataEvent = baseEvents()[1];
+  dataEvent.pages.push(page({ trigger: 2 }));
+
+  const rows = buildEventInspectorRows({
+    events: [null, dataEvent],
+    mapId: 7,
+    gameMap: {
+      _events: {
+        1: {
+          _eventId: 1,
+          _pageIndex: 0,
+          _through: true,
+          _realX: 3,
+          _realY: 4,
+          findProperPageIndex: () => 1,
+          event: () => dataEvent,
+          page: () => dataEvent.pages[0],
+        },
+      },
+    },
+    gamePlayer: globalThis.$gamePlayer,
+    gameSwitches: globalThis.$gameSwitches,
+    gameVariables: globalThis.$gameVariables,
+    gameSelfSwitches: globalThis.$gameSelfSwitches,
+    gameParty: globalThis.$gameParty,
+    dataItems: globalThis.$dataItems,
+  });
+
+  assert.equal(rows[0].pageIndex, 1);
+  assert.equal(rows[0].predictedPageIndex, 2);
+  assert.equal(rows[0].through, true);
+});
+
+test("buildEventInspectorRows：预计页计算失败时回落到活动页", () => {
+  installGlobals();
+
+  const dataEvent = baseEvents()[1];
+  const rows = buildEventInspectorRows({
+    events: [null, dataEvent],
+    mapId: 7,
+    gameMap: {
+      _events: {
+        1: {
+          _eventId: 1,
+          _pageIndex: 0,
+          findProperPageIndex: () => {
+            throw new Error("broken");
+          },
+          event: () => dataEvent,
+          page: () => dataEvent.pages[0],
+        },
+      },
+    },
+    gamePlayer: globalThis.$gamePlayer,
+    gameSwitches: globalThis.$gameSwitches,
+    gameVariables: globalThis.$gameVariables,
+    gameSelfSwitches: globalThis.$gameSelfSwitches,
+    gameParty: globalThis.$gameParty,
+    dataItems: globalThis.$dataItems,
+  });
+
+  assert.equal(rows[0].predictedPageIndex, rows[0].pageIndex);
+  assert.equal(rows[0].through, false);
+});

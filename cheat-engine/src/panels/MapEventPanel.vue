@@ -591,6 +591,76 @@
                   {{ eventPageLabel(selectedEventRow) }}
                 </div>
 
+                <div class="d-flex flex-wrap align-center ga-2 mb-2">
+                  <v-chip size="x-small" variant="tonal" color="primary">
+                    {{
+                      t("mapEvent.viewingPage", {
+                        page: selectedPageIndex + 1,
+                        total: selectedEventPages.length,
+                      })
+                    }}
+                  </v-chip>
+                  <v-chip
+                    v-if="selectedEventRow.predictedPageIndex > 0"
+                    size="x-small"
+                    variant="tonal"
+                    :color="
+                      selectedEventRow.predictedPageIndex ===
+                      selectedEventRow.pageIndex
+                        ? 'success'
+                        : 'warning'
+                    "
+                  >
+                    {{
+                      t("mapEvent.predictedPage", {
+                        page: selectedEventRow.predictedPageIndex,
+                      })
+                    }}
+                  </v-chip>
+                  <v-btn
+                    icon
+                    size="x-small"
+                    variant="text"
+                    :title="t('mapEvent.previousPage')"
+                    :aria-label="t('mapEvent.previousPage')"
+                    :disabled="selectedPageIndex <= 0"
+                    @click="previousSelectedPage"
+                  >
+                    <v-icon size="small">mdi-chevron-left</v-icon>
+                  </v-btn>
+                  <v-btn
+                    icon
+                    size="x-small"
+                    variant="text"
+                    :title="t('mapEvent.nextPage')"
+                    :aria-label="t('mapEvent.nextPage')"
+                    :disabled="
+                      selectedPageIndex >= selectedEventPages.length - 1
+                    "
+                    @click="nextSelectedPage"
+                  >
+                    <v-icon size="small">mdi-chevron-right</v-icon>
+                  </v-btn>
+                  <v-btn
+                    size="x-small"
+                    variant="tonal"
+                    prepend-icon="mdi-eye-check-outline"
+                    :disabled="!eventTools.selectedEventId"
+                    @click="forceSelectedEventPage"
+                  >
+                    {{ t("mapEvent.showThisPage") }}
+                  </v-btn>
+                  <v-checkbox
+                    :model-value="!!selectedEventRow.through"
+                    density="compact"
+                    hide-details
+                    :label="t('mapEvent.through')"
+                    :disabled="!eventTools.selectedEventId"
+                    @update:model-value="toggleSelectedEventThrough"
+                  >
+                  </v-checkbox>
+                </div>
+
                 <div class="d-flex flex-wrap ga-2 mb-2">
                   <v-btn
                     size="x-small"
@@ -739,6 +809,40 @@
                 </div>
                 <div v-else class="text-body-small text-medium-emphasis mt-1">
                   {{ t("mapEvent.conditionNone") }}
+                </div>
+
+                <v-divider class="my-3"></v-divider>
+
+                <div class="d-flex align-center flex-wrap ga-2">
+                  <div class="font-weight-bold">
+                    {{ t("mapEvent.contents") }}
+                  </div>
+                  <span class="text-caption text-medium-emphasis">
+                    {{
+                      t("mapEvent.contentsPage", {
+                        page: selectedPageIndex + 1,
+                        total: selectedEventPages.length,
+                      })
+                    }}
+                  </span>
+                </div>
+                <div
+                  v-if="selectedPageCommandRows.length > 0"
+                  class="mt-1"
+                  style="max-height: 220px; overflow: auto"
+                >
+                  <div
+                    v-for="row in selectedPageCommandRows"
+                    :key="row.id"
+                    class="d-flex align-center text-body-small"
+                    :style="{ paddingLeft: row.depth * 14 + 'px' }"
+                  >
+                    <v-icon size="x-small" class="mr-1">{{ row.icon }}</v-icon>
+                    <span>{{ row.label }}</span>
+                  </div>
+                </div>
+                <div v-else class="text-body-small text-medium-emphasis mt-1">
+                  {{ t("mapEvent.contentsEmpty") }}
                 </div>
 
                 <v-divider class="my-3"></v-divider>
@@ -921,6 +1025,10 @@ import {
   filterEventInspectorRows,
   sortEventInspectorRows,
 } from "../js/map-event/inspector.js";
+import {
+  buildCommandTreeRows,
+  type CommandTreeRow,
+} from "../js/event-analyzer/CommandTree.js";
 import type {
   EventConditionInfo,
   EventInspectorRow,
@@ -1113,6 +1221,8 @@ export default defineComponent({
         show: false,
         selectedEventId: 0,
         selectionPinned: false,
+        // 浏览器里正在查看的页（0 起）；与运行时 _pageIndex 分开，便于预览 / 强制切页。
+        pageIndex: 0,
         selfSwitches: { A: false, B: false, C: false, D: false },
         commonEventId: null as any,
         search: "",
@@ -1582,6 +1692,40 @@ export default defineComponent({
       );
     },
 
+    selectedEventPages(): any[] {
+      return this.getSelectedDataPages();
+    },
+
+    selectedPageIndex(): number {
+      return this.getSelectedPageIndex();
+    },
+
+    selectedPageCommandRows(): CommandTreeRow[] {
+      const page = this.selectedEventPages[this.selectedPageIndex];
+
+      if (!page || !Array.isArray(page.list)) {
+        return [];
+      }
+
+      const commonEvents =
+        typeof $dataCommonEvents !== "undefined" ? $dataCommonEvents : null;
+      const troops = typeof $dataTroops !== "undefined" ? $dataTroops : null;
+      const db = {
+        getCommonEvent(id: number) {
+          return (commonEvents && commonEvents[id]) || null;
+        },
+        getBattleTroop(id: number) {
+          return (troops && troops[id]) || null;
+        },
+      };
+
+      return buildCommandTreeRows(
+        page.list,
+        db,
+        typeof $dataSystem !== "undefined" ? $dataSystem : null,
+      );
+    },
+
     eventKindOptions() {
       return [
         { title: t("mapEvent.kindAll"), value: "all" },
@@ -1660,6 +1804,16 @@ export default defineComponent({
     eventPageLabel(row: EventInspectorRow): string {
       if (!row.active) {
         return t("mapEvent.noActivePage");
+      }
+
+      const predicted = Number(row.predictedPageIndex) || 0;
+
+      if (predicted > 0 && predicted !== row.pageIndex) {
+        return t("mapEvent.pageInfoPredicted", {
+          page: row.pageIndex,
+          total: row.pageCount,
+          predicted,
+        });
       }
 
       return t("mapEvent.pageInfo", {

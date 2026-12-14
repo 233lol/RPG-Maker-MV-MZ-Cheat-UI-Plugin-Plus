@@ -271,6 +271,14 @@ export const mapEventToolsMethods = {
     return true;
   },
 
+  /** 切换事件后默认浏览它当前的活动页（没有活动页时看第一页）。 */
+  syncSelectedPageIndex() {
+    const row = this.getSelectedInspectorRow();
+
+    this.eventTools.pageIndex =
+      row && row.pageIndex > 0 ? row.pageIndex - 1 : 0;
+  },
+
   selectEventRow(row: any) {
     const id = Number(row && row.id);
 
@@ -280,6 +288,7 @@ export const mapEventToolsMethods = {
 
     this.eventTools.selectedEventId = id;
     this.eventTools.selectionPinned = true;
+    this.eventTools.pageIndex = row.pageIndex > 0 ? row.pageIndex - 1 : 0;
     this.loadSelfSwitches(id);
     this.focusSelectedEventOnMap();
   },
@@ -296,6 +305,7 @@ export const mapEventToolsMethods = {
 
     this.eventTools.selectedEventId = eventId;
     this.eventTools.selectionPinned = true;
+    this.syncSelectedPageIndex();
     this.loadSelfSwitches(eventId);
   },
 
@@ -440,6 +450,137 @@ export const mapEventToolsMethods = {
     }
   },
 
+  /** 当前选中的静态事件数据（不依赖运行时 _pageIndex）。 */
+  getSelectedDataEvent() {
+    const id = Number(this.eventTools && this.eventTools.selectedEventId);
+
+    if (!Number.isInteger(id) || id <= 0) {
+      return null;
+    }
+
+    const list = Array.isArray(this.mapEvents) ? this.mapEvents : [];
+
+    return list.find((event: any) => Number(event && event.id) === id) || null;
+  },
+
+  getSelectedDataPages(): any[] {
+    const event = this.getSelectedDataEvent();
+
+    return event && Array.isArray(event.pages) ? event.pages : [];
+  },
+
+  /** 当前浏览的页（0 起）。越界时回落到活动页 / 第一页。 */
+  getSelectedPageIndex(): number {
+    const pages = this.getSelectedDataPages();
+    const row = this.getSelectedInspectorRow();
+    const fallback =
+      row && row.pageIndex > 0
+        ? Math.min(pages.length - 1, row.pageIndex - 1)
+        : 0;
+    const raw = Number(this.eventTools && this.eventTools.pageIndex);
+    const index = Number.isInteger(raw) && raw >= 0 ? raw : fallback;
+
+    return Math.max(0, Math.min(index, Math.max(0, pages.length - 1)));
+  },
+
+  setSelectedPageIndex(index: number) {
+    const pages = this.getSelectedDataPages();
+
+    if (pages.length === 0) {
+      this.eventTools.pageIndex = 0;
+      return false;
+    }
+
+    const raw = Number(index);
+
+    if (!Number.isInteger(raw)) {
+      return false;
+    }
+
+    this.eventTools.pageIndex = Math.max(0, Math.min(raw, pages.length - 1));
+    return true;
+  },
+
+  previousSelectedPage() {
+    return this.setSelectedPageIndex(this.getSelectedPageIndex() - 1);
+  },
+
+  nextSelectedPage() {
+    return this.setSelectedPageIndex(this.getSelectedPageIndex() + 1);
+  },
+
+  // 强制显示当前浏览页：直接改运行时 _pageIndex 并 setupPage，不重新计算条件。
+  // 这样即使条件不满足，也能查看 / 执行某一页的内容。
+  forceSelectedEventPage() {
+    if (!requireGameReady(t("mapEvent.showPageFeature"))) {
+      return false;
+    }
+
+    const eventId = Number(this.eventTools && this.eventTools.selectedEventId);
+    const event = this.getGameEvent(eventId);
+    const pages = this.getSelectedDataPages();
+    const index = this.getSelectedPageIndex();
+
+    if (!event || !pages[index]) {
+      Alert.warn(t("mapEvent.selectEvent"));
+      return false;
+    }
+
+    try {
+      event._pageIndex = index;
+
+      if (typeof event.setupPage === "function") {
+        event.setupPage();
+      } else if (typeof event.refresh === "function") {
+        event.refresh();
+      }
+
+      this.refreshEventRows();
+      this.loadSelfSwitches(eventId);
+      this.needsRedraw = true;
+      this.$nextTick(() => this.renderMap());
+      Alert.success(t("mapEvent.showPageDone", { page: index + 1 }));
+      return true;
+    } catch (error: any) {
+      Alert.error(t("mapEvent.showPageFailed"), error);
+      return false;
+    }
+  },
+
+  toggleSelectedEventThrough() {
+    if (!requireGameReady(t("mapEvent.throughFeature"))) {
+      return false;
+    }
+
+    const eventId = Number(this.eventTools && this.eventTools.selectedEventId);
+    const event = this.getGameEvent(eventId);
+
+    if (!event) {
+      Alert.warn(t("mapEvent.selectEvent"));
+      return false;
+    }
+
+    try {
+      const next =
+        typeof event.isThrough === "function"
+          ? !event.isThrough()
+          : event._through !== true;
+
+      if (typeof event.setThrough === "function") {
+        event.setThrough(next);
+      } else {
+        event._through = next;
+      }
+
+      this.refreshEventRows();
+      this.needsRedraw = true;
+      return true;
+    } catch (error: any) {
+      Alert.error(t("mapEvent.throughFailed"), error);
+      return false;
+    }
+  },
+
   setAllSelfSwitches(value: boolean | "on" | "off") {
     if (!requireGameReady(t("mapEvent.toolsFeature"))) {
       return false;
@@ -495,6 +636,7 @@ export const mapEventToolsMethods = {
 
     this.eventTools.selectionPinned = false;
     this.eventTools.selectedEventId = selected;
+    this.syncSelectedPageIndex();
     this.loadSelfSwitches(selected);
   },
 
@@ -558,6 +700,7 @@ export const mapEventToolsMethods = {
     const id = Number(value);
 
     this.eventTools.selectedEventId = Number.isInteger(id) && id > 0 ? id : 0;
+    this.syncSelectedPageIndex();
     this.loadSelfSwitches(this.eventTools.selectedEventId);
   },
 
