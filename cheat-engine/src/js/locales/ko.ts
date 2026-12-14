@@ -108,6 +108,7 @@ export default {
 
   general: {
     noClip: "벽 통과",
+    partyGodMode: "파티 전체 무적",
     mouseTeleport: "마우스 순간이동",
     mouseControls: "클릭으로 이동",
     gold: "소지금",
@@ -1476,6 +1477,16 @@ export default {
     forceDefeat: "강제 패배",
     forceEscape: "강제 도주",
     toggleNoClip: "벽 통과 켜기/끄기",
+    togglePartyGodMode: "파티 전체 무적 켜기/끄기",
+    togglePartyGodModeDesc: "모든 파티원의 무적을 켜거나 끕니다",
+    toggleBattlePanel: "전투 패널 열기/닫기",
+    toggleItemsPanel: "아이템 패널 열기/닫기",
+    toggleStatsPanel: "레벨 / 능력치 패널 열기/닫기",
+    toggleSwitchesPanel: "스위치 패널 열기/닫기",
+    toggleVariablesPanel: "변수 패널 열기/닫기",
+    toggleTeleportPanel: "순간이동 패널 열기/닫기",
+    toggleRandomEncounter: "랜덤 인카운터 전환",
+    triggerEncounter: "인카운터 한 번 발생",
     toggleMouseTeleport: "마우스 순간이동 켜기/끄기",
     toggleMouseTeleportDesc:
       "켜 두면 게임 화면을 클릭한 타일로 플레이어가 이동합니다",
@@ -1794,6 +1805,8 @@ export default {
 
   alerts: {
     noClipState: "벽 통과: {value}",
+    partyGodModeOn: "파티 전체 무적: 켜짐",
+    partyGodModeOff: "파티 전체 무적: 꺼짐",
     quickSaved: "세이브 {slot}에 저장했습니다",
     quickSaveFailed: "세이브 {slot}에 저장하지 못했습니다",
     quickLoaded: "세이브 {slot}에서 불러왔습니다",

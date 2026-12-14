@@ -108,6 +108,7 @@ export default {
 
   general: {
     noClip: "No Clip",
+    partyGodMode: "Whole-party god mode",
     mouseTeleport: "Mouse Teleport",
     mouseControls: "Click to move",
     gold: "Gold",
@@ -1482,6 +1483,16 @@ export default {
     forceDefeat: "Force defeat",
     forceEscape: "Force escape",
     toggleNoClip: "Toggle no-clip (walk through walls)",
+    togglePartyGodMode: "Toggle whole-party god mode",
+    togglePartyGodModeDesc: "Turn god mode on or off for every party member",
+    toggleBattlePanel: "Open/close battle panel",
+    toggleItemsPanel: "Open/close items panel",
+    toggleStatsPanel: "Open/close level / stats",
+    toggleSwitchesPanel: "Open/close switches",
+    toggleVariablesPanel: "Open/close variables",
+    toggleTeleportPanel: "Open/close teleport",
+    toggleRandomEncounter: "Toggle random encounters",
+    triggerEncounter: "Trigger an encounter",
     toggleMouseTeleport: "Toggle mouse teleport",
     toggleMouseTeleportDesc:
       "While enabled, clicking the game moves the player to that tile",
@@ -1802,6 +1813,8 @@ export default {
 
   alerts: {
     noClipState: "No-clip: {value}",
+    partyGodModeOn: "Whole-party god mode: on",
+    partyGodModeOff: "Whole-party god mode: off",
     quickSaved: "Saved progress to Save {slot}",
     quickSaveFailed: "Failed to save to Save {slot}",
     quickLoaded: "Loaded game from Save {slot}",

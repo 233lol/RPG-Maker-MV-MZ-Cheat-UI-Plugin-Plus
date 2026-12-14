@@ -77,6 +77,42 @@ export const defaultShortcutSettings = {
     shortcut: "alt w",
   },
 
+  togglePartyGodMode: {
+    shortcut: "",
+  },
+
+  toggleBattlePanel: {
+    shortcut: "",
+  },
+
+  toggleItemsPanel: {
+    shortcut: "",
+  },
+
+  toggleStatsPanel: {
+    shortcut: "",
+  },
+
+  toggleSwitchesPanel: {
+    shortcut: "",
+  },
+
+  toggleVariablesPanel: {
+    shortcut: "",
+  },
+
+  toggleTeleportPanel: {
+    shortcut: "",
+  },
+
+  toggleRandomEncounter: {
+    shortcut: "",
+  },
+
+  triggerEncounter: {
+    shortcut: "",
+  },
+
   toggleMouseTeleport: {
     shortcut: "alt m",
   },
@@ -307,6 +343,78 @@ export const shortcutConfig = {
     desc: "",
     enterAction(_param) {
       GeneralCheat.toggleNoClip(true);
+    },
+  },
+
+  togglePartyGodMode: {
+    nameKey: "shortcutAction.togglePartyGodMode",
+    descKey: "shortcutAction.togglePartyGodModeDesc",
+    enterAction(_param) {
+      GeneralCheat.togglePartyGodMode();
+    },
+  },
+
+  toggleBattlePanel: {
+    nameKey: "shortcutAction.toggleBattlePanel",
+    desc: "",
+    enterAction(_param) {
+      GeneralCheat.toggleCheatModal("health-setting-panel");
+    },
+  },
+
+  toggleItemsPanel: {
+    nameKey: "shortcutAction.toggleItemsPanel",
+    desc: "",
+    enterAction(_param) {
+      GeneralCheat.toggleCheatModal("item-setting-panel");
+    },
+  },
+
+  toggleStatsPanel: {
+    nameKey: "shortcutAction.toggleStatsPanel",
+    desc: "",
+    enterAction(_param) {
+      GeneralCheat.toggleCheatModal("stats-setting-panel");
+    },
+  },
+
+  toggleSwitchesPanel: {
+    nameKey: "shortcutAction.toggleSwitchesPanel",
+    desc: "",
+    enterAction(_param) {
+      GeneralCheat.toggleCheatModal("switch-setting-panel");
+    },
+  },
+
+  toggleVariablesPanel: {
+    nameKey: "shortcutAction.toggleVariablesPanel",
+    desc: "",
+    enterAction(_param) {
+      GeneralCheat.toggleCheatModal("variable-setting-panel");
+    },
+  },
+
+  toggleTeleportPanel: {
+    nameKey: "shortcutAction.toggleTeleportPanel",
+    desc: "",
+    enterAction(_param) {
+      GeneralCheat.toggleCheatModal("teleport-panel");
+    },
+  },
+
+  toggleRandomEncounter: {
+    nameKey: "shortcutAction.toggleRandomEncounter",
+    desc: "",
+    enterAction(_param) {
+      BattleCheat.toggleDisableRandomEncounter();
+    },
+  },
+
+  triggerEncounter: {
+    nameKey: "shortcutAction.triggerEncounter",
+    desc: "",
+    enterAction(_param) {
+      BattleCheat.encounterBattle();
     },
   },
 

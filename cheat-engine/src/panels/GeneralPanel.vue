@@ -39,6 +39,15 @@
           @change="onMouseControlsChange"
         >
         </v-checkbox>
+        <v-checkbox
+          v-model="partyGodMode"
+          class="flex-grow-0"
+          density="compact"
+          hide-details
+          :label="t('general.partyGodMode')"
+          @change="onPartyGodModeChange"
+        >
+        </v-checkbox>
       </div>
     </section-card>
 
@@ -478,6 +487,7 @@ export default defineComponent({
   data() {
     return {
       noClip: false,
+      partyGodMode: false,
       mouseTeleport: false,
       mouseControls: false,
       gold: 0,
@@ -567,6 +577,7 @@ export default defineComponent({
       // 联想到是作弊面板的问题。
       // 4 是引擎自己的默认移动速度（Game_CharacterBase.initialize）。
       this.noClip = $gamePlayer ? $gamePlayer._through : false;
+      this.partyGodMode = GeneralCheat.isPartyGodMode();
       this.mouseTeleport = MouseTeleport.isMouseTeleportEnabled();
       this.mouseControls = isMouseControlsEnabled();
       this.speed = $gamePlayer ? $gamePlayer.moveSpeed() : 4;
@@ -594,6 +605,11 @@ export default defineComponent({
 
     onNoClipChange() {
       GeneralCheat.toggleNoClip();
+      this.initializeVariables();
+    },
+
+    onPartyGodModeChange() {
+      GeneralCheat.setPartyGodMode(!!this.partyGodMode);
       this.initializeVariables();
     },
 

@@ -296,6 +296,69 @@ export class GeneralCheat {
     return godModeData ? godModeData.godMode : false;
   }
 
+  static isPartyGodMode(): boolean {
+    if (isChildCheatWindow()) {
+      return this.getGodModeOnActorIds().length > 0;
+    }
+
+    try {
+      const members =
+        typeof $gameParty !== "undefined" && $gameParty
+          ? $gameParty.members()
+          : [];
+
+      return (
+        Array.isArray(members) &&
+        members.length > 0 &&
+        members.every((actor: any) => this.isGodMode(actor))
+      );
+    } catch (error: any) {
+      return false;
+    }
+  }
+
+  static setPartyGodMode(enabled: boolean): boolean {
+    if (!requireGameReady(t("features.toggleGodMode"))) {
+      return false;
+    }
+
+    const next = !!enabled;
+
+    if (isChildCheatWindow()) {
+      callEngine("setPartyGodMode", next);
+      return next;
+    }
+
+    try {
+      const members =
+        typeof $gameParty !== "undefined" && $gameParty
+          ? $gameParty.members()
+          : [];
+
+      for (const actor of Array.isArray(members) ? members : []) {
+        if (next) {
+          this.godModeOn(actor);
+        } else {
+          this.godModeOff(actor);
+        }
+      }
+
+      publishEngineState();
+      Alert.success(
+        next ? t("alerts.partyGodModeOn") : t("alerts.partyGodModeOff"),
+      );
+
+      return this.isPartyGodMode();
+    } catch (error: any) {
+      console.warn("[cheat plugin] 切换全队无敌失败", error);
+      return false;
+    }
+  }
+
+  static togglePartyGodMode(): boolean {
+    return this.setPartyGodMode(!this.isPartyGodMode());
+  }
+
   // 子窗口启动 / 游戏窗口状态变化时同步 UI 状态；不安装任何补丁。
   static hydrateGodModeState(actorIds: any) {
     const ids = new Set<number>();
@@ -349,6 +412,10 @@ registerEngineHandler("godModeOff", (actorId) => {
   if (actor) {
     GeneralCheat.godModeOff(actor);
   }
+});
+
+registerEngineHandler("setPartyGodMode", (enabled) => {
+  GeneralCheat.setPartyGodMode(!!enabled);
 });
 
 registerEngineStateProvider("god-mode", () => ({

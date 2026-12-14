@@ -107,6 +107,7 @@ export default {
 
   general: {
     noClip: "穿墙",
+    partyGodMode: "全队无敌",
     mouseTeleport: "鼠标点击传送",
     mouseControls: "鼠标点击移动",
     gold: "钱",
@@ -1450,6 +1451,16 @@ export default {
     forceDefeat: "强制失败",
     forceEscape: "强制逃跑",
     toggleNoClip: "切换无碰撞（穿墙）",
+    togglePartyGodMode: "切换全队无敌",
+    togglePartyGodModeDesc: "为所有队伍成员开启或关闭无敌",
+    toggleBattlePanel: "打开 / 关闭战斗面板",
+    toggleItemsPanel: "打开 / 关闭物品面板",
+    toggleStatsPanel: "打开 / 关闭等级 / 属性面板",
+    toggleSwitchesPanel: "打开 / 关闭开关面板",
+    toggleVariablesPanel: "打开 / 关闭变量面板",
+    toggleTeleportPanel: "打开 / 关闭传送面板",
+    toggleRandomEncounter: "切换随机遇敌",
+    triggerEncounter: "触发一次遇敌",
     toggleMouseTeleport: "切换鼠标点击传送",
     toggleMouseTeleportDesc: "开启后点击游戏画面即可把角色移到该位置",
     enemyWound: "设置敌人 HP 为 1",
@@ -1766,6 +1777,8 @@ export default {
 
   alerts: {
     noClipState: "穿墙状态: {value}",
+    partyGodModeOn: "全队无敌：已开启",
+    partyGodModeOff: "全队无敌：已关闭",
     quickSaved: "保存进度到存档 {slot}",
     quickSaveFailed: "保存到存档 {slot} 失败",
     quickLoaded: "从存档 {slot} 加载游戏",

@@ -108,6 +108,7 @@ export default {
 
   general: {
     noClip: "壁抜け",
+    partyGodMode: "パーティ全体の無敵",
     mouseTeleport: "マウスクリックテレポート",
     mouseControls: "クリックで移動",
     gold: "所持金",
@@ -1491,6 +1492,16 @@ export default {
     forceDefeat: "強制敗北",
     forceEscape: "強制逃走",
     toggleNoClip: "壁抜けを切り替え",
+    togglePartyGodMode: "パーティ全体の無敵を切り替え",
+    togglePartyGodModeDesc: "すべてのパーティメンバーの無敵をオン / オフ",
+    toggleBattlePanel: "戦闘パネルを開く / 閉じる",
+    toggleItemsPanel: "アイテムパネルを開く / 閉じる",
+    toggleStatsPanel: "レベル / 能力値パネルを開く / 閉じる",
+    toggleSwitchesPanel: "スイッチパネルを開く / 閉じる",
+    toggleVariablesPanel: "変数パネルを開く / 閉じる",
+    toggleTeleportPanel: "テレポートパネルを開く / 閉じる",
+    toggleRandomEncounter: "ランダムエンカウントを切り替え",
+    triggerEncounter: "エンカウントを発生",
     toggleMouseTeleport: "マウスクリックテレポートを切り替え",
     toggleMouseTeleportDesc:
       "有効にすると、ゲーム画面をクリックした位置へ移動します",
@@ -1809,6 +1820,8 @@ export default {
 
   alerts: {
     noClipState: "壁抜け: {value}",
+    partyGodModeOn: "パーティ全体の無敵：オン",
+    partyGodModeOff: "パーティ全体の無敵：オフ",
     quickSaved: "セーブ {slot} に進行状況を保存しました",
     quickSaveFailed: "セーブ {slot} への保存に失敗しました",
     quickLoaded: "セーブ {slot} からゲームをロードしました",

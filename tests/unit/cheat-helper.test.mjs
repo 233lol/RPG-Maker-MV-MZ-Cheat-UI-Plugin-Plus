@@ -1512,3 +1512,20 @@ test("BattleCheat.syncAfterGameChange tolerates hook errors", () => {
 
   assert.equal(warnings.length, 1);
 });
+
+test("GeneralCheat：整队无敌开关同时作用于所有队员", () => {
+  makeGameReady();
+  const actors = [new Game_Actor(1), new Game_Actor(2)];
+  globalThis.$gameParty._members = actors;
+
+  assert.equal(GeneralCheat.isPartyGodMode(), false);
+  assert.equal(GeneralCheat.setPartyGodMode(true), true);
+  assert.equal(GeneralCheat.isPartyGodMode(), true);
+  assert.equal(GeneralCheat.isGodMode(actors[0]), true);
+  assert.equal(GeneralCheat.isGodMode(actors[1]), true);
+
+  assert.equal(GeneralCheat.togglePartyGodMode(), false);
+  assert.equal(GeneralCheat.isPartyGodMode(), false);
+  assert.equal(GeneralCheat.isGodMode(actors[0]), false);
+  assert.equal(GeneralCheat.isGodMode(actors[1]), false);
+});
