@@ -119,6 +119,9 @@ export default {
     goldUnlocked: "소지금 고정을 해제했습니다",
     moveSpeed: "이동 속도",
     fixedSpeed: "속도 고정",
+    forceFixedSpeed: "강제 고정",
+    forceFixedSpeedHint:
+      "매 프레임 속도를 다시 씁니다. 게임이 속도를 되돌리거나 걸을 때 끊길 때 사용하세요",
     gameSpeed: "게임 속도",
     allScenes: "모든 장면",
     inBattle: "전투 중",

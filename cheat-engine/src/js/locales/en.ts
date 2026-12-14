@@ -119,6 +119,9 @@ export default {
     goldUnlocked: "Gold lock released",
     moveSpeed: "Move Speed",
     fixedSpeed: "Fixed Speed",
+    forceFixedSpeed: "Force lock",
+    forceFixedSpeedHint:
+      "Writes the speed back every frame; use it if the game resets speed or walking stutters",
     gameSpeed: "Game Speed",
     allScenes: "All Scenes",
     inBattle: "In Battle",

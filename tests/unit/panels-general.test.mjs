@@ -196,7 +196,11 @@ test("GeneralPanel.onNoClipChange / onSpeedChange：转调 CheatHelper 并刷新
     SpeedCheat.__writeSettings = originals.writeSettings;
   }
 
-  assert.deepEqual(calls, [["noClip"], ["speed", 7, true], ["write", 7, true]]);
+  assert.deepEqual(calls, [
+    ["noClip"],
+    ["speed", 7, true, false],
+    ["write", 7, true, false],
+  ]);
   assert.equal(panel.refreshed, 2);
 });
 

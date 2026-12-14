@@ -119,6 +119,9 @@ export default {
     goldUnlocked: "所持金の固定を解除しました",
     moveSpeed: "移動速度",
     fixedSpeed: "速度固定",
+    forceFixedSpeed: "強制固定",
+    forceFixedSpeedHint:
+      "毎フレーム速度を書き戻します。ゲームに戻される、または歩行がカクつく場合に使います",
     gameSpeed: "ゲーム速度",
     allScenes: "全シーン",
     inBattle: "戦闘中",

@@ -118,6 +118,8 @@ export default {
     goldUnlocked: "已解除金钱锁定",
     moveSpeed: "移动速度",
     fixedSpeed: "固定速度",
+    forceFixedSpeed: "强力锁定",
+    forceFixedSpeedHint: "每帧写回速度，适合游戏会改回速度或走起来卡顿的情况",
     gameSpeed: "游戏速度",
     allScenes: "全部场景",
     inBattle: "战斗中",

@@ -128,6 +128,18 @@
           @change="onSpeedChange"
         >
         </v-checkbox>
+        <v-checkbox
+          v-if="fixSpeed"
+          v-model="forceFixSpeed"
+          class="pt-0 ml-4"
+          hide-details
+          density="compact"
+          :label="t('general.forceFixedSpeed')"
+          :hint="t('general.forceFixedSpeedHint')"
+          persistent-hint
+          @change="onSpeedChange"
+        >
+        </v-checkbox>
       </div>
 
       <div class="mt-3">
@@ -494,6 +506,7 @@ export default defineComponent({
       goldLock: false,
       speed: 0,
       fixSpeed: false,
+      forceFixSpeed: false,
 
       minSpeed: 1,
       maxSpeed: 10,
@@ -582,6 +595,7 @@ export default defineComponent({
       this.mouseControls = isMouseControlsEnabled();
       this.speed = $gamePlayer ? $gamePlayer.moveSpeed() : 4;
       this.fixSpeed = SpeedCheat.isFixed();
+      this.forceFixSpeed = SpeedCheat.isForceFixed();
       const goldLock = LockService.getGoldLock();
       this.goldLock = !!goldLock;
       this.gold = goldLock
@@ -624,8 +638,8 @@ export default defineComponent({
     },
 
     onSpeedChange() {
-      SpeedCheat.setSpeed(this.speed, this.fixSpeed);
-      SpeedCheat.__writeSettings(this.speed, this.fixSpeed);
+      SpeedCheat.setSpeed(this.speed, this.fixSpeed, this.forceFixSpeed);
+      SpeedCheat.__writeSettings(this.speed, this.fixSpeed, this.forceFixSpeed);
       this.initializeVariables();
     },
 
