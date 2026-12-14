@@ -1889,6 +1889,8 @@ test("设置类面板 data / created / panelStateId 默认值", () => {
     profileOpen: false,
     profile: null,
     highlightStat: "",
+    keepLevel: true,
+    onlyUsableSkills: false,
   });
   assert.equal(StatsSettingPanel.computed.panelStateId.call({}), "stats");
 

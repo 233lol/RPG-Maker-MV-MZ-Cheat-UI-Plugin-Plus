@@ -263,6 +263,34 @@ export default {
     noSkills: "습득한 스킬이 없습니다",
     addSkill: "스킬 습득",
     skillPlaceholder: "스킬 선택",
+    skillTypes: "스킬 타입",
+    skillTypeUsable: "스킬 메뉴에 표시",
+    skillTypeSealed: "봉인됨",
+    skillTypeHidden: "열리지 않음",
+    skillTypeHint:
+      "타입을 열면 이 캐릭터의 스킬 메뉴에 표시됩니다. 봉인하면 해당 타입의 스킬을 사용할 수 없습니다.",
+    noSkillTypes: "이 캐릭터에게 조정할 스킬 타입이 없습니다",
+    openSkillType: "열기",
+    sealSkillType: "봉인",
+    onlyUsableSkills: "사용 가능한 스킬만",
+    noUsableSkills: "사용 가능한 스킬이 없습니다",
+    classLearnings: "레벨업으로 배우는 스킬",
+    noClassLearnings: "이 직업은 레벨업으로 스킬을 배우지 않습니다",
+    learningLevel: "Lv {level}",
+    learned: "습득함",
+    keepLevel: "전직할 때 레벨 유지",
+    classChanged: "{name}: 레벨 {before} → {after}",
+    classUnequipped: "장비할 수 없는 {count}개를 해제했습니다",
+    addToPartyWarning:
+      "{name}은(는) 아직 파티에 없습니다. 일찍 추가하면 파티를 전제로 한 스토리 이벤트가 달라질 수 있습니다. 계속할까요?",
+    addToPartyConfirm: "파티에 추가",
+    partyLockedInBattle:
+      "전투 중에는 파티를 바꿀 수 없습니다. 전투가 끝난 뒤 다시 시도하세요.",
+    lastAliveMemberWarning:
+      "생존한 멤버가 없어집니다. 먼저 부활시키거나 다른 캐릭터를 추가하세요.",
+    skillTypeFailed: "스킬 타입 「{name}」을(를) 바꾸지 못했습니다",
+    skillTypeOpened: "스킬 타입 「{name}」을(를) 열었습니다",
+    skillTypeSealedDone: "스킬 타입 「{name}」을(를) 봉인했습니다",
   },
 
   party: {

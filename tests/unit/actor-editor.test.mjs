@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import StatsSettingPanel from "../../cheat-engine/www/cheat/panels/StatsSettingPanel.js";
 import PartyPanel from "../../cheat-engine/www/cheat/panels/PartyPanel.js";
 import { getClassOptions } from "../../cheat-engine/www/cheat/js/actor/actors.js";
+import { ConfirmDialog } from "../../cheat-engine/www/cheat/js/DialogHelper.js";
 import {
   getEquipItem,
   getEquipOptions,
@@ -1015,9 +1016,15 @@ test("StatsSettingPanel：selectActor / clampSelectedActor 保持选中项有效
 test("StatsSettingPanel：队伍添加 / 移除成员与最后一名成员保护", (t) => {
   const alerts = [];
   Alert.setHandler((level, msg) => alerts.push({ level, msg }));
+  const originalConfirmShow = ConfirmDialog.show;
+  ConfirmDialog.show = (options) => {
+    const confirm = options.actions[options.actions.length - 1];
+    confirm.action();
+  };
   t.after(() => {
     Alert.handler = null;
     Alert.pending = [];
+    ConfirmDialog.show = originalConfirmShow;
   });
 
   let initialized = 0;

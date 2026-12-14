@@ -132,6 +132,63 @@ export function canRemovePartyMember(party: any): boolean {
   return getPartyMemberIds(party).length > 1;
 }
 
+export function isPartyInBattle(party: any): boolean {
+  try {
+    return !!(
+      party &&
+      typeof party.inBattle === "function" &&
+      party.inBattle()
+    );
+  } catch (error: any) {
+    return false;
+  }
+}
+
+function isActorAlive(actor: any): boolean {
+  try {
+    if (actor && typeof actor.isAlive === "function") {
+      return !!actor.isAlive();
+    }
+  } catch (error: any) {
+    // 回退到 HP 字段
+  }
+
+  const hp = Number(actor && (actor.hp ?? actor._hp));
+
+  return Number.isFinite(hp) ? hp > 0 : true;
+}
+
+/**
+ * 移除指定角色是否安全：不在战斗中、不是最后一名成员，且移除后至少还留
+ * 一名存活成员（除非要移除的角色本身已经倒下）。
+ */
+export function canRemovePartyActor(party: any, actorId: number): boolean {
+  if (isPartyInBattle(party)) {
+    return false;
+  }
+
+  const members = getMembers(party);
+  const id = Number(actorId);
+
+  if (!Number.isInteger(id) || id <= 0 || members.length <= 1) {
+    return false;
+  }
+
+  const target = members.find((actor) => getActorId(actor) === id);
+
+  if (!target) {
+    return false;
+  }
+
+  if (!isActorAlive(target)) {
+    return true;
+  }
+
+  return members.some(
+    (actor) => getActorId(actor) !== id && isActorAlive(actor),
+  );
+}
+
 export function getSwapTargetIndex(
   length: number,
   index: number,

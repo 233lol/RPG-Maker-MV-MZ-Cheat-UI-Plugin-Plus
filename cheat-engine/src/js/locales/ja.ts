@@ -263,6 +263,34 @@ export default {
     noSkills: "習得済みスキルはありません",
     addSkill: "スキルを習得",
     skillPlaceholder: "スキルを選択",
+    skillTypes: "スキルタイプ",
+    skillTypeUsable: "スキルメニューに表示",
+    skillTypeSealed: "封印中",
+    skillTypeHidden: "未開放",
+    skillTypeHint:
+      "開放するとこのキャラクターのスキルメニューに表示されます。封印するとそのタイプのスキルを使えなくなります。",
+    noSkillTypes: "このキャラクターに調整できるスキルタイプはありません",
+    openSkillType: "開放",
+    sealSkillType: "封印",
+    onlyUsableSkills: "使用可能なスキルのみ",
+    noUsableSkills: "使用可能なスキルがありません",
+    classLearnings: "レベルアップで覚えるスキル",
+    noClassLearnings: "この職業はレベルアップでスキルを覚えません",
+    learningLevel: "Lv {level}",
+    learned: "習得済み",
+    keepLevel: "転職時にレベルを維持",
+    classChanged: "{name}：レベル {before} → {after}",
+    classUnequipped: "装備できない {count} 点を外しました",
+    addToPartyWarning:
+      "{name} はまだパーティーに参加していません。早めに加入させると、パーティーを前提としたストーリーイベントが変わる場合があります。続行しますか？",
+    addToPartyConfirm: "パーティーに追加",
+    partyLockedInBattle:
+      "戦闘中はパーティーを変更できません。戦闘が終わってからもう一度お試しください。",
+    lastAliveMemberWarning:
+      "生存しているメンバーがいなくなります。先に蘇生するか他のキャラクターを追加してください。",
+    skillTypeFailed: "スキルタイプ「{name}」を変更できませんでした",
+    skillTypeOpened: "スキルタイプ「{name}」を開放しました",
+    skillTypeSealedDone: "スキルタイプ「{name}」を封印しました",
   },
 
   party: {

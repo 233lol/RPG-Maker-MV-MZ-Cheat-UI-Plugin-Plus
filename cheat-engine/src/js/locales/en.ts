@@ -263,6 +263,34 @@ export default {
     noSkills: "No learned skills",
     addSkill: "Learn skill",
     skillPlaceholder: "Select a skill",
+    skillTypes: "Skill types",
+    skillTypeUsable: "Shown in the skill menu",
+    skillTypeSealed: "Sealed",
+    skillTypeHidden: "Not turned on",
+    skillTypeHint:
+      "Turning a type on makes it appear in this character's skill menu. Sealing it makes its skills unusable.",
+    noSkillTypes: "No skill types to adjust for this character",
+    openSkillType: "Turn on",
+    sealSkillType: "Seal",
+    onlyUsableSkills: "Usable only",
+    noUsableSkills: "No usable skills",
+    classLearnings: "Level-up skills",
+    noClassLearnings: "This class doesn't learn any skills by leveling up",
+    learningLevel: "Lv {level}",
+    learned: "Learned",
+    keepLevel: "Keep level when changing class",
+    classChanged: "{name}: level {before} → {after}",
+    classUnequipped: "{count} piece(s) of gear went back to the bag",
+    addToPartyWarning:
+      "{name} hasn't joined the party yet. Adding them early can change story events that depend on the party. Continue?",
+    addToPartyConfirm: "Add to party",
+    partyLockedInBattle:
+      "You can't change the party during a battle. Try again after it ends.",
+    lastAliveMemberWarning:
+      "No living member would be left. Revive or add someone else first.",
+    skillTypeFailed: "Couldn't change skill type {name}",
+    skillTypeOpened: "Turned on {name}",
+    skillTypeSealedDone: "Sealed {name}",
   },
 
   party: {

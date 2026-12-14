@@ -177,6 +177,13 @@
                       </v-btn>
                     </tcg-card-tooltip>
                   </div>
+                  <v-checkbox
+                    v-model="keepLevel"
+                    density="compact"
+                    hide-details
+                    :label="t('stats.keepLevel')"
+                  >
+                  </v-checkbox>
                 </v-col>
               </v-row>
             </section-card>
@@ -333,12 +340,73 @@
 
           <v-window-item value="skills">
             <section-card
+              :title="t('stats.skillTypes')"
+              icon="mdi-shape-outline"
+            >
+              <div v-if="actor.skillTypes.length > 0">
+                <div
+                  v-for="type in actor.skillTypes"
+                  :key="type.id"
+                  class="d-flex align-center flex-wrap ga-2 mb-1"
+                >
+                  <v-chip
+                    size="small"
+                    variant="tonal"
+                    :color="type.usable ? 'success' : 'grey'"
+                  >
+                    {{ type.name }}
+                  </v-chip>
+                  <span class="text-caption text-medium-emphasis">
+                    {{
+                      type.usable
+                        ? t("stats.skillTypeUsable")
+                        : type.sealed
+                          ? t("stats.skillTypeSealed")
+                          : t("stats.skillTypeHidden")
+                    }}
+                  </span>
+                  <v-btn
+                    size="x-small"
+                    variant="text"
+                    :prepend-icon="
+                      type.usable ? 'mdi-lock-outline' : 'mdi-lock-open-variant'
+                    "
+                    @click="onToggleSkillType(actor, type)"
+                  >
+                    {{
+                      type.usable
+                        ? t("stats.sealSkillType")
+                        : t("stats.openSkillType")
+                    }}
+                  </v-btn>
+                </div>
+                <div class="text-caption text-medium-emphasis mt-1">
+                  {{ t("stats.skillTypeHint") }}
+                </div>
+              </div>
+              <empty-hint
+                v-else
+                :text="t('stats.noSkillTypes')"
+                icon="mdi-shape-outline"
+              >
+              </empty-hint>
+            </section-card>
+
+            <section-card
               :title="t('stats.learnedSkills')"
               icon="mdi-lightning-bolt-outline"
             >
-              <div v-if="actor.skills.length > 0">
+              <v-checkbox
+                v-model="onlyUsableSkills"
+                density="compact"
+                hide-details
+                :label="t('stats.onlyUsableSkills')"
+                class="mb-1"
+              >
+              </v-checkbox>
+              <div v-if="visibleSkills(actor).length > 0">
                 <span
-                  v-for="skill in actor.skills"
+                  v-for="skill in visibleSkills(actor)"
                   :key="skill.id"
                   class="d-inline-flex align-center mr-1 mb-1"
                 >
@@ -353,8 +421,44 @@
               </div>
               <empty-hint
                 v-else
-                :text="t('stats.noSkills')"
+                :text="
+                  onlyUsableSkills
+                    ? t('stats.noUsableSkills')
+                    : t('stats.noSkills')
+                "
                 icon="mdi-lightning-bolt-off-outline"
+              >
+              </empty-hint>
+            </section-card>
+
+            <section-card
+              :title="t('stats.classLearnings')"
+              icon="mdi-school-outline"
+            >
+              <div v-if="actor.classLearnings.length > 0">
+                <div
+                  v-for="learning in actor.classLearnings"
+                  :key="learning.skillId"
+                  class="d-flex align-center flex-wrap ga-2 mb-1"
+                >
+                  <v-chip size="x-small" variant="tonal">
+                    {{ t("stats.learningLevel", { level: learning.level }) }}
+                  </v-chip>
+                  <span class="text-body-small">{{ learning.name }}</span>
+                  <v-chip
+                    v-if="learning.learned"
+                    size="x-small"
+                    color="success"
+                    variant="tonal"
+                  >
+                    {{ t("stats.learned") }}
+                  </v-chip>
+                </div>
+              </div>
+              <empty-hint
+                v-else
+                :text="t('stats.noClassLearnings')"
+                icon="mdi-school-outline"
               >
               </empty-hint>
             </section-card>
@@ -487,6 +591,7 @@ import DatabaseTooltip from "../components/DatabaseTooltip.vue";
 import GameAsset from "../components/GameAsset.vue";
 import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { Alert } from "../js/AlertHelper.js";
+import { ConfirmDialog } from "../js/DialogHelper.js";
 import { readActorProfile } from "../js/profile/ActorProfile.js";
 import { GeneralCheat } from "../js/CheatHelper.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
@@ -498,7 +603,21 @@ import { defineComponent, markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
 import { getClassOptions } from "../js/actor/actors.js";
 import { getEquipItem, getEquipmentRows } from "../js/actor/equipment.js";
-import { canRemovePartyMember, getPartyMemberIds } from "../js/actor/party.js";
+import {
+  canRemovePartyActor,
+  getPartyMemberIds,
+  isPartyInBattle,
+} from "../js/actor/party.js";
+import {
+  getActorSkillTypes,
+  getClassLearnings,
+  isActorSkillTypeUsable,
+  setActorSkillTypeEnabled,
+} from "../js/actor/SkillTypes.js";
+import type {
+  ActorSkillTypeRow,
+  ClassLearningRow,
+} from "../js/actor/SkillTypes.js";
 import { getActiveStates, getAvailableStates } from "../js/actor/states.js";
 import { parseNumberInput } from "../js/Tools.js";
 
@@ -541,7 +660,15 @@ type StatsActorRow = {
   availableStateOptions: Array<{ title: string; value: number }>;
   stateToAdd: number | null;
   inParty: boolean;
-  skills: Array<{ id: number; name: string; iconIndex: number }>;
+  skills: Array<{
+    id: number;
+    name: string;
+    iconIndex: number;
+    stypeId: number;
+    usable: boolean;
+  }>;
+  skillTypes: ActorSkillTypeRow[];
+  classLearnings: ClassLearningRow[];
   availableSkillOptions: Array<{ title: string; value: number }>;
   skillToAdd: number | null;
 };
@@ -557,6 +684,8 @@ type StatsSettingData = {
   profileOpen: boolean;
   profile: any;
   highlightStat: string;
+  keepLevel: boolean;
+  onlyUsableSkills: boolean;
 };
 
 export default defineComponent({
@@ -606,6 +735,8 @@ export default defineComponent({
       profileOpen: false,
       profile: null as any,
       highlightStat: "",
+      keepLevel: true,
+      onlyUsableSkills: false,
     };
   },
 
@@ -697,8 +828,11 @@ export default defineComponent({
 
     canRemoveSelectedActor(): boolean {
       try {
-        return canRemovePartyMember(
+        const row = this.selectedActorRow;
+
+        return canRemovePartyActor(
           typeof $gameParty !== "undefined" ? $gameParty : null,
+          row ? Number(row.id) : 0,
         );
       } catch (error: any) {
         return false;
@@ -781,6 +915,8 @@ export default defineComponent({
           id: Number(skill.id),
           name: String(skill.name || `#${skill.id}`),
           iconIndex: Number(skill.iconIndex) || 0,
+          stypeId: Number(skill.stypeId) || 0,
+          usable: isActorSkillTypeUsable(actor, skill.stypeId),
         }));
       const availableSkillOptions = dataSkills
         .filter(
@@ -815,6 +951,11 @@ export default defineComponent({
         param: param,
         inParty: memberIds.has(actorId),
         skills,
+        skillTypes: getActorSkillTypes(
+          actor,
+          typeof $dataSystem !== "undefined" ? $dataSystem : null,
+        ),
+        classLearnings: getClassLearnings(actor, dataSkills),
         availableSkillOptions,
         skillToAdd: null as any,
         equipment,
@@ -963,9 +1104,33 @@ export default defineComponent({
         return;
       }
 
-      $gameParty.addActor(row.id);
-      Alert.success(t("party.added", { name: row.name }));
-      this.initializeVariables();
+      const self = this;
+
+      ConfirmDialog.show({
+        width: 460,
+        message: t("stats.addToPartyWarning", { name: row.name }),
+        actions: [
+          {
+            icon: "mdi-close",
+            label: t("common.cancel"),
+            color: "white",
+            action: ConfirmDialog.close,
+          },
+          {
+            icon: "mdi-account-plus",
+            color: "green",
+            label: t("stats.addToPartyConfirm"),
+            action() {
+              if (!isPartyInBattle($gameParty)) {
+                $gameParty.addActor(row.id);
+                Alert.success(t("party.added", { name: row.name }));
+                self.initializeVariables();
+              }
+              ConfirmDialog.close();
+            },
+          },
+        ],
+      });
     },
 
     removeSelectedActorFromParty() {
@@ -976,8 +1141,13 @@ export default defineComponent({
         return;
       }
 
-      if (!canRemovePartyMember($gameParty)) {
-        Alert.warn(t("party.lastMember"));
+      if (isPartyInBattle($gameParty)) {
+        Alert.warn(t("stats.partyLockedInBattle"));
+        return;
+      }
+
+      if (!canRemovePartyActor($gameParty, row.id)) {
+        Alert.warn(t("stats.lastAliveMemberWarning"));
         return;
       }
 
@@ -1080,7 +1250,67 @@ export default defineComponent({
         return;
       }
 
-      item._actor.changeClass(id, true);
+      const actor = item._actor;
+      const oldLevel = Number(actor.level) || 0;
+      const oldEquipCount = this.countEquippedItems(actor);
+      const actorName = String(item.name || actor.name?.() || "");
+
+      actor.changeClass(id, this.keepLevel !== false);
+
+      const newLevel = Number(actor.level) || 0;
+      const newEquipCount = this.countEquippedItems(actor);
+      const unequipped = Math.max(0, oldEquipCount - newEquipCount);
+      const message = t("stats.classChanged", {
+        name: actorName,
+        before: oldLevel,
+        after: newLevel,
+      });
+
+      if (unequipped > 0) {
+        Alert.success(
+          `${message} · ${t("stats.classUnequipped", { count: unequipped })}`,
+        );
+      } else {
+        Alert.success(message);
+      }
+
+      this.initializeVariables();
+    },
+
+    countEquippedItems(actor: any): number {
+      try {
+        const equips =
+          actor && typeof actor.equips === "function" ? actor.equips() : [];
+
+        return (Array.isArray(equips) ? equips : []).filter(Boolean).length;
+      } catch (error: any) {
+        return 0;
+      }
+    },
+
+    visibleSkills(actor: StatsActorRow): StatsActorRow["skills"] {
+      if (!this.onlyUsableSkills) {
+        return actor.skills;
+      }
+
+      return actor.skills.filter((skill) => skill.usable);
+    },
+
+    onToggleSkillType(actor: StatsActorRow, type: ActorSkillTypeRow): void {
+      if (!requirePartyReady(t("features.modifyActor"))) return;
+
+      const next = !type.usable;
+
+      if (!setActorSkillTypeEnabled(actor._actor, type.id, next)) {
+        Alert.warn(t("stats.skillTypeFailed", { name: type.name }));
+        return;
+      }
+
+      Alert.success(
+        t(next ? "stats.skillTypeOpened" : "stats.skillTypeSealedDone", {
+          name: type.name,
+        }),
+      );
       this.initializeVariables();
     },
 
