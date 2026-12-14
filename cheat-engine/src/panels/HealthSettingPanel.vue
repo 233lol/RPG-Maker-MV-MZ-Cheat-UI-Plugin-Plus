@@ -92,10 +92,40 @@
           >{{ t("battle.hpOne") }}</v-btn
         >
         <v-btn
+          color="error"
+          variant="tonal"
+          @click.prevent="changeAllEnemyMp(0)"
+          >{{ t("battle.mpZero") }}</v-btn
+        >
+        <v-btn
+          color="warning"
+          variant="tonal"
+          @click.prevent="changeAllEnemyMp(1)"
+          >{{ t("battle.mpOne") }}</v-btn
+        >
+        <v-btn
+          color="error"
+          variant="tonal"
+          @click.prevent="changeAllEnemyTp(0)"
+          >{{ t("battle.tpZero") }}</v-btn
+        >
+        <v-btn
+          color="warning"
+          variant="tonal"
+          @click.prevent="changeAllEnemyTp(1)"
+          >{{ t("battle.tpOne") }}</v-btn
+        >
+        <v-btn
           color="success"
           variant="tonal"
           @click.prevent="recoverAllEnemy"
           >{{ t("battle.recover") }}</v-btn
+        >
+        <v-btn
+          color="primary"
+          variant="tonal"
+          @click.prevent="fillMpAllEnemy"
+          >{{ t("battle.fillMp") }}</v-btn
         >
         <v-btn
           color="primary"
@@ -114,6 +144,68 @@
       </div>
     </section-card>
 
+    <section-card
+      v-if="enemyStateRows.length > 0"
+      :title="t('battle.enemyStates')"
+      icon="mdi-flash-outline"
+    >
+      <template #actions>
+        <v-btn
+          size="x-small"
+          variant="text"
+          color="warning"
+          @click="clearEnemyStates"
+          >{{ t("battle.clearStates") }}</v-btn
+        >
+      </template>
+      <div v-for="row in enemyStateRows" :key="row.id" class="mb-2">
+        <div class="d-flex align-center flex-wrap">
+          <span class="text-body-small mr-2">{{ row.name }}</span>
+          <database-tooltip
+            v-for="state in row.activeStates"
+            :key="state.id"
+            kind="state"
+            :record-id="state.id"
+            :label="state.name"
+          >
+            <v-chip
+              size="small"
+              class="mr-1 mb-1"
+              closable
+              @click:close="removeEnemyState(row, state.id)"
+            >
+              {{ state.name }}
+            </v-chip>
+          </database-tooltip>
+          <span
+            v-if="row.activeStates.length === 0"
+            class="text-body-small text-medium-emphasis"
+          >
+            {{ t("stats.noStates") }}
+          </span>
+        </div>
+        <div class="d-flex align-center mt-1" style="gap: 8px">
+          <v-select
+            v-model="row.stateToAdd"
+            :items="row.availableStateOptions"
+            :label="t('stats.statePlaceholder')"
+            hide-details
+            clearable
+            class="flex-grow-1"
+          ></v-select>
+          <v-btn
+            color="primary"
+            variant="tonal"
+            size="small"
+            :disabled="row.stateToAdd == null"
+            @click="addEnemyState(row)"
+          >
+            {{ t("common.add") }}
+          </v-btn>
+        </div>
+      </div>
+    </section-card>
+
     <section-card :title="t('battle.party')" icon="mdi-account-group-outline">
       <div class="cheat-action-grid">
         <v-btn
@@ -129,10 +221,40 @@
           >{{ t("battle.hpOne") }}</v-btn
         >
         <v-btn
+          color="error"
+          variant="tonal"
+          @click.prevent="changeAllPartyMp(0)"
+          >{{ t("battle.mpZero") }}</v-btn
+        >
+        <v-btn
+          color="warning"
+          variant="tonal"
+          @click.prevent="changeAllPartyMp(1)"
+          >{{ t("battle.mpOne") }}</v-btn
+        >
+        <v-btn
+          color="error"
+          variant="tonal"
+          @click.prevent="changeAllPartyTp(0)"
+          >{{ t("battle.tpZero") }}</v-btn
+        >
+        <v-btn
+          color="warning"
+          variant="tonal"
+          @click.prevent="changeAllPartyTp(1)"
+          >{{ t("battle.tpOne") }}</v-btn
+        >
+        <v-btn
           color="success"
           variant="tonal"
           @click.prevent="recoverAllParty"
           >{{ t("battle.recover") }}</v-btn
+        >
+        <v-btn
+          color="primary"
+          variant="tonal"
+          @click.prevent="fillMpAllParty"
+          >{{ t("battle.fillMp") }}</v-btn
         >
         <v-btn
           color="primary"
@@ -158,6 +280,15 @@
       :title="t('battle.partyStates')"
       icon="mdi-flash-outline"
     >
+      <template #actions>
+        <v-btn
+          size="x-small"
+          variant="text"
+          color="warning"
+          @click="clearPartyStates"
+          >{{ t("battle.clearStates") }}</v-btn
+        >
+      </template>
       <div v-for="row in partyStateRows" :key="row.id" class="mb-2">
         <div class="d-flex align-center flex-wrap">
           <span class="text-body-small mr-2">{{ row.name }}</span>
@@ -270,6 +401,7 @@ export default defineComponent({
       freezeEncounterCount: false,
       enemy: [] as any[],
       party: [] as any[],
+      enemyStateRows: [] as PartyStateRow[],
       partyStateRows: [] as PartyStateRow[],
     };
   },
@@ -285,6 +417,7 @@ export default defineComponent({
       if (!isPartyReady() || typeof $gameTroop === "undefined" || !$gameTroop) {
         this.enemy = [];
         this.party = [];
+        this.enemyStateRows = [];
         this.partyStateRows = [];
         this.disableRandomEncounter = BattleCheat.isDisableRandomEncounter();
         this.oneHitKill = BattleCheat.isOneHitKillEnabled();
@@ -297,28 +430,52 @@ export default defineComponent({
       this.party = markRaw($gameParty.members().slice());
       const dataStates =
         typeof $dataStates !== "undefined" ? $dataStates : null;
-      this.partyStateRows = this.party.map((member, index) => {
+      this.enemyStateRows = this.buildStateRows(
+        this.enemy,
+        "enemy",
+        dataStates,
+      );
+      this.partyStateRows = this.buildStateRows(
+        this.party,
+        "party",
+        dataStates,
+      );
+      this.disableRandomEncounter = BattleCheat.isDisableRandomEncounter();
+      this.oneHitKill = BattleCheat.isOneHitKillEnabled();
+      this.encounterSteps = BattleCheat.getEncounterSteps();
+      this.freezeEncounterCount = BattleCheat.isEncounterCountFrozen();
+    },
+
+    buildStateRows(
+      members: any[],
+      kind: "enemy" | "party",
+      dataStates: any,
+    ): PartyStateRow[] {
+      return members.map((member, index) => {
         const actorId =
           typeof member.actorId === "function"
             ? Number(member.actorId()) || 0
             : 0;
+        const enemyIndex =
+          typeof member.index === "function"
+            ? Number(member.index()) || 0
+            : index;
 
         return {
-          id: actorId || `party-${index}`,
+          id:
+            kind === "enemy"
+              ? `enemy-${enemyIndex}`
+              : actorId || `party-${index}`,
           _member: markRaw(member),
           name:
             typeof member.name === "function"
               ? String(member.name())
-              : `#${actorId || index + 1}`,
+              : `#${kind === "enemy" ? enemyIndex + 1 : actorId || index + 1}`,
           stateToAdd: null as any,
           activeStates: getActiveStates(member, dataStates),
           availableStateOptions: getAvailableStates(member, dataStates),
         };
       });
-      this.disableRandomEncounter = BattleCheat.isDisableRandomEncounter();
-      this.oneHitKill = BattleCheat.isOneHitKillEnabled();
-      this.encounterSteps = BattleCheat.getEncounterSteps();
-      this.freezeEncounterCount = BattleCheat.isEncounterCountFrozen();
     },
 
     applyEncounterSteps() {
@@ -350,6 +507,46 @@ export default defineComponent({
 
     fillTpAllParty() {
       BattleCheat.fillTpAllParty();
+      this.initializeVariables();
+    },
+
+    fillMpAllEnemy() {
+      BattleCheat.fillMpAllEnemy();
+      this.initializeVariables();
+    },
+
+    fillMpAllParty() {
+      BattleCheat.fillMpAllParty();
+      this.initializeVariables();
+    },
+
+    changeAllEnemyMp(newMp: number) {
+      BattleCheat.changeAllEnemyMp(newMp);
+      this.initializeVariables();
+    },
+
+    changeAllPartyMp(newMp: number) {
+      BattleCheat.changeAllPartyMp(newMp);
+      this.initializeVariables();
+    },
+
+    changeAllEnemyTp(newTp: number) {
+      BattleCheat.changeAllEnemyTp(newTp);
+      this.initializeVariables();
+    },
+
+    changeAllPartyTp(newTp: number) {
+      BattleCheat.changeAllPartyTp(newTp);
+      this.initializeVariables();
+    },
+
+    clearEnemyStates() {
+      BattleCheat.clearAllEnemyStates();
+      this.initializeVariables();
+    },
+
+    clearPartyStates() {
+      BattleCheat.clearAllPartyStates();
       this.initializeVariables();
     },
 
@@ -429,6 +626,40 @@ export default defineComponent({
           }
         }
       }
+      this.initializeVariables();
+    },
+
+    addEnemyState(row: PartyStateRow) {
+      if (!requirePartyReady(t("features.modifyState"))) return;
+
+      const stateId = Number(row && row.stateToAdd) || 0;
+      const member = row && row._member;
+      if (stateId <= 0 || !member || typeof member.addState !== "function") {
+        return;
+      }
+
+      if (
+        typeof $dataStates !== "undefined" &&
+        $dataStates &&
+        !$dataStates[stateId]
+      ) {
+        return;
+      }
+
+      member.addState(stateId);
+      this.initializeVariables();
+    },
+
+    removeEnemyState(row: PartyStateRow, stateId: any) {
+      if (!requirePartyReady(t("features.modifyState"))) return;
+
+      const id = Number(stateId) || 0;
+      const member = row && row._member;
+      if (id <= 0 || !member || typeof member.removeState !== "function") {
+        return;
+      }
+
+      member.removeState(id);
       this.initializeVariables();
     },
 

@@ -66,6 +66,94 @@ export class BattleCheat {
     Alert.success(t("alerts.filledPartyTp"));
   }
 
+  static fillMpAllEnemy() {
+    if (!requireGameReady(t("features.fillEnemyMp"))) return;
+
+    for (const member of $gameTroop.members()) {
+      member.setMp(member.mmp);
+    }
+
+    Alert.success(t("alerts.filledEnemyMp"));
+  }
+
+  static fillMpAllParty() {
+    if (!requireGameReady(t("features.fillPartyMp"))) return;
+
+    for (const member of $gameParty.members()) {
+      member.setMp(member.mmp);
+    }
+
+    Alert.success(t("alerts.filledPartyMp"));
+  }
+
+  static changeAllEnemyMp(newMp: number) {
+    if (!requireGameReady(t("features.modifyEnemyMp"))) return;
+
+    for (const member of $gameTroop.members()) {
+      member.setMp(Math.max(0, Number(newMp) || 0));
+    }
+
+    Alert.success(t("alerts.enemyMpSet", { mp: newMp }));
+  }
+
+  static changeAllPartyMp(newMp: number) {
+    if (!requireGameReady(t("features.modifyPartyMp"))) return;
+
+    for (const member of $gameParty.members()) {
+      member.setMp(Math.max(0, Number(newMp) || 0));
+    }
+
+    Alert.success(t("alerts.partyMpSet", { mp: newMp }));
+  }
+
+  static changeAllEnemyTp(newTp: number) {
+    if (!requireGameReady(t("features.modifyEnemyTp"))) return;
+
+    for (const member of $gameTroop.members()) {
+      if (typeof member.setTp === "function") {
+        member.setTp(Math.max(0, Number(newTp) || 0));
+      }
+    }
+
+    Alert.success(t("alerts.enemyTpSet", { tp: newTp }));
+  }
+
+  static changeAllPartyTp(newTp: number) {
+    if (!requireGameReady(t("features.modifyPartyTp"))) return;
+
+    for (const member of $gameParty.members()) {
+      if (typeof member.setTp === "function") {
+        member.setTp(Math.max(0, Number(newTp) || 0));
+      }
+    }
+
+    Alert.success(t("alerts.partyTpSet", { tp: newTp }));
+  }
+
+  static clearAllEnemyStates() {
+    if (!requireGameReady(t("features.clearEnemyStates"))) return;
+
+    for (const member of $gameTroop.members()) {
+      if (typeof member.clearStates === "function") {
+        member.clearStates();
+      }
+    }
+
+    Alert.success(t("alerts.enemyStatesCleared"));
+  }
+
+  static clearAllPartyStates() {
+    if (!requireGameReady(t("features.clearPartyStates"))) return;
+
+    for (const member of $gameParty.members()) {
+      if (typeof member.clearStates === "function") {
+        member.clearStates();
+      }
+    }
+
+    Alert.success(t("alerts.partyStatesCleared"));
+  }
+
   static changeAllEnemyHealth(newHp) {
     if (!requireGameReady(t("features.modifyEnemyHp"))) return;
 
