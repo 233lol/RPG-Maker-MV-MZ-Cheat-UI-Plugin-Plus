@@ -1,17 +1,19 @@
 // 运行状态快照与对比。
 //
-// 快照只读：记录变量、开关、角色、队伍 / 金钱 / 步数 / 地图与持有物品，
+// 快照只读：记录变量、开关、地图事件 / 独立开关、角色、队伍 / 系统统计、
+// 位置与交通工具、画面（天气 / 计时器 / 图片）、插件数值与持有物品，
 // 之后和当前游戏或另一份快照比较。不会修改游戏，也不写入存档。
 //
 // 数据存到 cheat-settings/snapshots.json（最多保留 MAX_SNAPSHOTS 份）。
-// 物品 / 变量可能很多，但只保存名称 + 值，体积可控；需要更完整的对比
-// （地图事件、插件数据）时再扩展字段即可。
+// 只保存名称 + 值，体积可控；v1 旧快照缺少的分组会在对比时跳过。
 import { KeyValueStorage } from "../KeyValueStorage.js";
 import { getCheatSettingsPath } from "../SettingsPath.js";
 import { t } from "../strings.js";
 
 export type SnapshotActor = {
   name: string;
+  nickname?: string;
+  className?: string;
   classId: number;
   level: number;
   exp: number;
@@ -19,13 +21,86 @@ export type SnapshotActor = {
   mp: number;
   tp: number;
   params: number[];
+  buffs?: number[];
   skills: string[];
   states: string[];
   equips: string[];
 };
 
+export type SnapshotSelfSwitch = {
+  name: string;
+  value: boolean;
+};
+
+export type SnapshotMapEvent = {
+  name: string;
+  page: number;
+  x: number;
+  y: number;
+  direction: number;
+  erased: boolean;
+  image: string;
+  through: boolean;
+  transparent: boolean;
+  opacity: number;
+};
+
+export type SnapshotVehicle = {
+  mapId: number;
+  mapName: string;
+  x: number;
+  y: number;
+};
+
+export type SnapshotLocation = {
+  player: {
+    mapId: number;
+    mapName: string;
+    x: number;
+    y: number;
+    direction: number;
+    vehicle: string;
+  };
+  vehicles: Record<string, SnapshotVehicle>;
+};
+
+export type SnapshotPicture = {
+  name: string;
+  x: number;
+  y: number;
+  scaleX: number;
+  scaleY: number;
+  opacity: number;
+  blendMode: number;
+  angle: number;
+};
+
+export type SnapshotScreen = {
+  timer: { working: boolean; seconds: number | null };
+  weather: { type: number; power: number };
+  tone: number[];
+  brightness: number;
+  pictures: Record<string, SnapshotPicture>;
+};
+
+export type SnapshotSystem = {
+  battleCount: number;
+  winCount: number;
+  escapeCount: number;
+  saveCount: number;
+  saveEnabled: boolean;
+  menuEnabled: boolean;
+  encounterEnabled: boolean;
+  formationEnabled: boolean;
+};
+
+export type SnapshotPluginValue = {
+  name: string;
+  value: unknown;
+};
+
 export type Snapshot = {
-  version: 1;
+  version: number;
   id: string;
   name: string;
   createdAt: number;
@@ -47,6 +122,12 @@ export type Snapshot = {
       amount: number;
     }
   >;
+  selfSwitches?: Record<string, SnapshotSelfSwitch>;
+  mapEvents?: Record<string, SnapshotMapEvent>;
+  location?: SnapshotLocation;
+  screen?: SnapshotScreen;
+  system?: SnapshotSystem;
+  plugins?: Record<string, SnapshotPluginValue>;
 };
 
 export type DiffKind = "added" | "removed" | "changed";
@@ -62,15 +143,21 @@ export type DiffRow = {
 export type SnapshotDiff = {
   variables: DiffRow[];
   switches: DiffRow[];
+  events: DiffRow[];
   actors: DiffRow[];
   party: DiffRow[];
+  location: DiffRow[];
+  screen: DiffRow[];
+  plugins: DiffRow[];
   items: DiffRow[];
+  notes: string[];
   total: number;
 };
 
 const STORAGE_KEY = "data";
 const MAX_SNAPSHOTS = 30;
-const VERSION = 1;
+const LEGACY_VERSION = 1;
+const VERSION = 2;
 
 let storage: KeyValueStorage | null = null;
 
@@ -146,6 +233,86 @@ function readGlobal(name: string): any {
   }
 }
 
+function toNumber(value: unknown): number {
+  const number = Number(value);
+
+  return Number.isFinite(number) ? number : 0;
+}
+
+function readPosition(target: any): { x: number; y: number } {
+  if (!target) {
+    return { x: 0, y: 0 };
+  }
+
+  try {
+    return {
+      x:
+        typeof target.x === "function"
+          ? toNumber(target.x())
+          : toNumber(target._x),
+      y:
+        typeof target.y === "function"
+          ? toNumber(target.y())
+          : toNumber(target._y),
+    };
+  } catch (error: any) {
+    return { x: toNumber(target._x), y: toNumber(target._y) };
+  }
+}
+
+function currentMapId(): number {
+  const gameMap = readGlobal("$gameMap");
+
+  try {
+    return gameMap && typeof gameMap.mapId === "function"
+      ? toNumber(gameMap.mapId())
+      : toNumber(gameMap && gameMap._mapId);
+  } catch (error: any) {
+    return toNumber(gameMap && gameMap._mapId);
+  }
+}
+
+function mapNameOf(mapId: number): string {
+  const dataMapInfos = readGlobal("$dataMapInfos");
+
+  return mapId > 0 && dataMapInfos && dataMapInfos[mapId]
+    ? String(dataMapInfos[mapId].name || "")
+    : "";
+}
+
+function formatSeconds(value: number | null): string {
+  if (value === null || !Number.isFinite(value)) {
+    return "—";
+  }
+
+  const total = Math.max(0, Math.floor(value));
+  const hours = Math.floor(total / 3600);
+  const minutes = Math.floor((total % 3600) / 60);
+  const seconds = total % 60;
+
+  return hours > 0
+    ? `${hours}:${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`
+    : `${minutes}:${String(seconds).padStart(2, "0")}`;
+}
+
+function weatherText(type: number): string {
+  const keys = ["none", "rain", "storm", "snow"];
+  const key = keys[type];
+
+  return key ? t(`snapshot.weather_${key}` as any) : String(type);
+}
+
+function vehicleText(type: string): string {
+  if (!type) {
+    return t("snapshot.vehicleWalk");
+  }
+
+  const key = `snapshot.vehicle_${type}` as any;
+  const text = t(key);
+
+  return text === key ? type : text;
+}
+
 export function isSnapshotAvailable(): boolean {
   return !!readGlobal("$gameParty") && !!readGlobal("$gameMap");
 }
@@ -198,6 +365,7 @@ function collectActors(): Snapshot["actors"] {
   const result: Snapshot["actors"] = {};
   const gameActors = readGlobal("$gameActors");
   const dataActors = readGlobal("$dataActors");
+  const dataClasses = readGlobal("$dataClasses");
   const dataSkills = readGlobal("$dataSkills");
   const dataStates = readGlobal("$dataStates");
   const list = listOf(dataActors);
@@ -226,10 +394,14 @@ function collectActors(): Snapshot["actors"] {
 
     const classId = Number(actor._classId) || 0;
     const params: number[] = [];
+    const buffs: number[] = [];
 
     for (let index = 0; index < 8; index += 1) {
       params.push(
         typeof actor.param === "function" ? Number(actor.param(index)) || 0 : 0,
+      );
+      buffs.push(
+        Array.isArray(actor._buffs) ? Number(actor._buffs[index]) || 0 : 0,
       );
     }
 
@@ -252,6 +424,10 @@ function collectActors(): Snapshot["actors"] {
 
     result[String(id)] = {
       name: typeof actor.name === "function" ? String(actor.name()) : "",
+      nickname: String(actor._nickname || ""),
+      className: String(
+        (dataClasses && dataClasses[classId]?.name) || actor._className || "",
+      ),
       classId,
       level: Number(actor._level) || 0,
       exp: Number(actor._exp && actor._exp[classId]) || 0,
@@ -259,6 +435,7 @@ function collectActors(): Snapshot["actors"] {
       mp: Number(actor._mp) || 0,
       tp: Number(actor._tp) || 0,
       params,
+      buffs,
       skills,
       states,
       equips,
@@ -315,26 +492,465 @@ function collectItems(): Snapshot["items"] {
   return result;
 }
 
-export function buildSnapshot(name = ""): Snapshot {
-  const gameMap = readGlobal("$gameMap");
-  const dataMapInfos = readGlobal("$dataMapInfos");
-  const gameSystem = readGlobal("$gameSystem");
-  const party = readGlobal("$gameParty");
-  let mapId = 0;
+function collectSelfSwitches(
+  mapId: number,
+  mapData: any,
+): Record<string, SnapshotSelfSwitch> {
+  const result: Record<string, SnapshotSelfSwitch> = {};
+  const gameSelfSwitches = readGlobal("$gameSelfSwitches");
+  const data = gameSelfSwitches && gameSelfSwitches._data;
 
-  try {
-    mapId =
-      gameMap && typeof gameMap.mapId === "function"
-        ? Number(gameMap.mapId()) || 0
-        : 0;
-  } catch (error: any) {
-    mapId = 0;
+  if (!data || typeof data !== "object") {
+    return result;
   }
 
-  const mapName =
-    mapId > 0 && dataMapInfos && dataMapInfos[mapId]
-      ? String(dataMapInfos[mapId].name || "")
-      : "";
+  for (const key of Object.keys(data)) {
+    if (data[key] !== true) {
+      continue;
+    }
+
+    const [mapText, eventText, letter = ""] = String(key).split(",");
+    const eventId = toNumber(eventText);
+    const eventName =
+      toNumber(mapText) === mapId
+        ? String(
+            (mapData && mapData.events && mapData.events[eventId]?.name) || "",
+          )
+        : "";
+
+    result[key] = {
+      name: eventName
+        ? `${eventName} · ${letter}`
+        : letter
+          ? `#${eventId} · ${letter}`
+          : String(key),
+      value: true,
+    };
+  }
+
+  return result;
+}
+
+function collectMapEvents(
+  mapId: number,
+  mapData: any,
+): Record<string, SnapshotMapEvent> {
+  const result: Record<string, SnapshotMapEvent> = {};
+
+  if (mapId <= 0) {
+    return result;
+  }
+
+  const gameMap = readGlobal("$gameMap");
+  let events: any[] = [];
+
+  try {
+    events =
+      gameMap && typeof gameMap.events === "function"
+        ? gameMap.events()
+        : (gameMap && gameMap._events) || [];
+  } catch (error: any) {
+    events = (gameMap && gameMap._events) || [];
+  }
+
+  for (const event of listOf(events)) {
+    if (!event) {
+      continue;
+    }
+
+    let eventId = 0;
+
+    try {
+      eventId =
+        typeof event.eventId === "function"
+          ? toNumber(event.eventId())
+          : toNumber(event._eventId);
+    } catch (error: any) {
+      eventId = toNumber(event._eventId);
+    }
+
+    if (eventId <= 0) {
+      continue;
+    }
+
+    const position = readPosition(event);
+    const tileId = toNumber(event._tileId);
+    const characterName = String(event._characterName || "");
+    const image = characterName
+      ? `${characterName} [${toNumber(event._characterIndex)}]`
+      : tileId > 0
+        ? `tile ${tileId}`
+        : "";
+    const pageIndex = toNumber(event._pageIndex);
+
+    result[String(eventId)] = {
+      name: String(
+        (mapData && mapData.events && mapData.events[eventId]?.name) ||
+          `#${eventId}`,
+      ),
+      page: pageIndex >= 0 ? pageIndex + 1 : 0,
+      x: position.x,
+      y: position.y,
+      direction: toNumber(event._direction),
+      erased: !!event._erased,
+      image,
+      through: !!event._through,
+      transparent: !!event._transparent,
+      opacity: toNumber(event._opacity),
+    };
+  }
+
+  return result;
+}
+
+function collectLocation(mapId: number, mapName: string): SnapshotLocation {
+  const player = readGlobal("$gamePlayer");
+  const gameMap = readGlobal("$gameMap");
+  const position = readPosition(player);
+  const location: SnapshotLocation = {
+    player: {
+      mapId,
+      mapName,
+      x: position.x,
+      y: position.y,
+      direction: toNumber(player && player._direction),
+      vehicle: String((player && player._vehicleType) || ""),
+    },
+    vehicles: {},
+  };
+
+  for (const vehicle of listOf(gameMap && gameMap._vehicles)) {
+    const type = String((vehicle && vehicle._type) || "");
+
+    if (!type) {
+      continue;
+    }
+
+    const vehicleMapId = toNumber(vehicle._mapId);
+    const vehiclePosition = readPosition(vehicle);
+
+    location.vehicles[type] = {
+      mapId: vehicleMapId,
+      mapName: mapNameOf(vehicleMapId),
+      x: vehiclePosition.x,
+      y: vehiclePosition.y,
+    };
+  }
+
+  return location;
+}
+
+function collectScreen(): SnapshotScreen {
+  const screen = readGlobal("$gameScreen");
+  const timer = readGlobal("$gameTimer");
+  const frames = timer && timer._frames;
+  const pictures: Record<string, SnapshotPicture> = {};
+
+  listOf(screen && screen._pictures).forEach((picture: any, index: number) => {
+    if (!picture || !String(picture._name || "")) {
+      return;
+    }
+
+    pictures[String(index)] = {
+      name: String(picture._name || ""),
+      x: toNumber(picture._x),
+      y: toNumber(picture._y),
+      scaleX: toNumber(picture._scaleX),
+      scaleY: toNumber(picture._scaleY),
+      opacity: toNumber(picture._opacity),
+      blendMode: toNumber(picture._blendMode),
+      angle: toNumber(picture._angle),
+    };
+  });
+
+  return {
+    timer: {
+      working: !!(timer && timer._working),
+      seconds: typeof frames === "number" ? Math.floor(frames / 60) : null,
+    },
+    weather: {
+      type: toNumber(screen && screen._weatherType),
+      power: toNumber(
+        screen && screen._weatherPowerTarget !== undefined
+          ? screen._weatherPowerTarget
+          : screen && screen._weatherPower,
+      ),
+    },
+    tone: listOf(screen && screen._tone).map(toNumber),
+    brightness: toNumber(screen && screen._brightness),
+    pictures,
+  };
+}
+
+function collectSystem(): SnapshotSystem {
+  const system = readGlobal("$gameSystem");
+
+  return {
+    battleCount: toNumber(system && system._battleCount),
+    winCount: toNumber(system && system._winCount),
+    escapeCount: toNumber(system && system._escapeCount),
+    saveCount: toNumber(system && system._saveCount),
+    saveEnabled: !!(system && system._saveEnabled),
+    menuEnabled: !!(system && system._menuEnabled),
+    encounterEnabled: !!(system && system._encounterEnabled),
+    formationEnabled: !!(system && system._formationEnabled),
+  };
+}
+
+const PLUGIN_GLOBALS = [
+  "$gameSystem",
+  "$gameScreen",
+  "$gameTimer",
+  "$gameParty",
+  "$gameMap",
+  "$gamePlayer",
+  "$gameSwitches",
+  "$gameVariables",
+  "$gameSelfSwitches",
+  "$gameActors",
+];
+
+const PLUGIN_CORE_FIELDS: Record<string, string[]> = {
+  $gameSystem: [
+    "_battleBgm",
+    "_battleCount",
+    "_bgmOnSave",
+    "_bgsOnSave",
+    "_defeatMe",
+    "_encounterEnabled",
+    "_escapeCount",
+    "_formationEnabled",
+    "_frames",
+    "_framesOnSave",
+    "_menuEnabled",
+    "_saveCount",
+    "_saveEnabled",
+    "_savedBgm",
+    "_savefileId",
+    "_steps",
+    "_versionId",
+    "_victoryMe",
+    "_walkingBgm",
+    "_winCount",
+    "_windowTone",
+  ],
+  $gameScreen: [
+    "_brightness",
+    "_fadeInDuration",
+    "_fadeOutDuration",
+    "_flashColor",
+    "_flashDuration",
+    "_pictures",
+    "_shake",
+    "_shakeDirection",
+    "_shakeDuration",
+    "_shakePower",
+    "_shakeSpeed",
+    "_tone",
+    "_toneDuration",
+    "_toneTarget",
+    "_weatherDuration",
+    "_weatherPower",
+    "_weatherPowerTarget",
+    "_weatherType",
+    "_zoomDuration",
+    "_zoomScale",
+    "_zoomScaleTarget",
+    "_zoomX",
+    "_zoomY",
+  ],
+  $gameTimer: ["_frames", "_working"],
+  $gameParty: [
+    "_inBattle",
+    "_actors",
+    "_armors",
+    "_gold",
+    "_items",
+    "_lastItem",
+    "_menuActorId",
+    "_steps",
+    "_targetActorId",
+    "_weapons",
+  ],
+  $gameMap: [
+    "_battleback1Name",
+    "_battleback2Name",
+    "_commonEvents",
+    "_displayX",
+    "_displayY",
+    "_events",
+    "_interpreter",
+    "_mapId",
+    "_nameDisplay",
+    "_needsRefresh",
+    "_parallaxLoopX",
+    "_parallaxLoopY",
+    "_parallaxName",
+    "_parallaxSx",
+    "_parallaxSy",
+    "_parallaxX",
+    "_parallaxY",
+    "_parallaxZero",
+    "_scrollDirection",
+    "_scrollRest",
+    "_scrollSpeed",
+    "_tileEvents",
+    "_tilesetId",
+    "_vehicles",
+    "tileEvents",
+  ],
+  $gamePlayer: [
+    "_animationCount",
+    "_animationId",
+    "_animationPlaying",
+    "_balloonId",
+    "_balloonPlaying",
+    "_blendMode",
+    "_bushDepth",
+    "_characterIndex",
+    "_characterName",
+    "_dashing",
+    "_direction",
+    "_directionFix",
+    "_encounterCount",
+    "_fadeType",
+    "_followers",
+    "_isObjectCharacter",
+    "_jumpCount",
+    "_jumpPeak",
+    "_mapId",
+    "_moveFrequency",
+    "_moveRoute",
+    "_moveRouteForcing",
+    "_moveRouteIndex",
+    "_moveSpeed",
+    "_movementSuccess",
+    "_needsMapReload",
+    "_newDirection",
+    "_newMapId",
+    "_newX",
+    "_newY",
+    "_opacity",
+    "_originalMoveRoute",
+    "_originalMoveRouteIndex",
+    "_pattern",
+    "_priorityType",
+    "_realX",
+    "_realY",
+    "_stepAnime",
+    "_stopCount",
+    "_through",
+    "_tileId",
+    "_transferring",
+    "_transparent",
+    "_vehicleGettingOff",
+    "_vehicleGettingOn",
+    "_vehicleType",
+    "_waitCount",
+    "_walkAnime",
+    "_x",
+    "_y",
+  ],
+  $gameSwitches: ["_data"],
+  $gameVariables: ["_data"],
+  $gameSelfSwitches: ["_data"],
+  $gameActors: ["_data"],
+};
+
+const STANDARD_GLOBALS = new Set([
+  ...PLUGIN_GLOBALS,
+  "$gameTemp",
+  "$gameMessage",
+  "$gameTroop",
+]);
+
+function readablePluginValue(value: unknown): {
+  ok: boolean;
+  value?: unknown;
+} {
+  if (
+    value === null ||
+    typeof value === "string" ||
+    typeof value === "number" ||
+    typeof value === "boolean"
+  ) {
+    return { ok: true, value };
+  }
+
+  if (typeof value !== "object") {
+    return { ok: false };
+  }
+
+  try {
+    const json = JSON.stringify(value);
+
+    if (!json || json.length > 2000) {
+      return { ok: false };
+    }
+
+    return { ok: true, value: JSON.parse(json) };
+  } catch (error: any) {
+    return { ok: false };
+  }
+}
+
+function collectPluginValues(): Record<string, SnapshotPluginValue> {
+  const result: Record<string, SnapshotPluginValue> = {};
+  const add = (key: string, value: unknown) => {
+    const readable = readablePluginValue(value);
+
+    if (readable.ok) {
+      result[key] = { name: key, value: readable.value };
+    }
+  };
+
+  for (const globalName of PLUGIN_GLOBALS) {
+    const target = readGlobal(globalName);
+
+    if (!target || typeof target !== "object") {
+      continue;
+    }
+
+    const core = new Set(PLUGIN_CORE_FIELDS[globalName] || []);
+
+    for (const key of Object.keys(target)) {
+      if (key === "@" || key === "@c" || key === "@a" || core.has(key)) {
+        continue;
+      }
+
+      const value = (target as any)[key];
+
+      if (typeof value !== "function") {
+        add(`${globalName}.${key}`, value);
+      }
+    }
+  }
+
+  try {
+    for (const globalName of Object.keys(globalThis)) {
+      if (!globalName.startsWith("$game") || STANDARD_GLOBALS.has(globalName)) {
+        continue;
+      }
+
+      const value = readGlobal(globalName);
+
+      if (typeof value !== "function") {
+        add(globalName, value);
+      }
+    }
+  } catch (error: any) {
+    // 某些宿主环境不允许枚举 globalThis
+  }
+
+  return result;
+}
+
+export function buildSnapshot(name = ""): Snapshot {
+  const gameSystem = readGlobal("$gameSystem");
+  const party = readGlobal("$gameParty");
+  const mapId = currentMapId();
+  const mapName = mapNameOf(mapId);
+  const mapData = readGlobal("$dataMap");
   const frames = Number(gameSystem && gameSystem._frames) || 0;
 
   return {
@@ -345,7 +961,11 @@ export function buildSnapshot(name = ""): Snapshot {
     mapId,
     mapName,
     playtime: Math.floor(frames / 60),
-    steps: Number(gameSystem && gameSystem._steps) || 0,
+    steps: toNumber(
+      (party && party._steps) !== undefined
+        ? party._steps
+        : gameSystem && gameSystem._steps,
+    ),
     gold: Number(party && party._gold) || 0,
     variables: collectVariables(),
     switches: collectSwitches(),
@@ -357,13 +977,31 @@ export function buildSnapshot(name = ""): Snapshot {
           ? party._actors.slice()
           : [],
     items: collectItems(),
+    selfSwitches: collectSelfSwitches(mapId, mapData),
+    mapEvents: collectMapEvents(mapId, mapData),
+    location: collectLocation(mapId, mapName),
+    screen: collectScreen(),
+    system: collectSystem(),
+    plugins: collectPluginValues(),
   };
+}
+
+function recordOrUndefined(value: unknown): Record<string, any> | undefined {
+  return value && typeof value === "object"
+    ? (value as Record<string, any>)
+    : undefined;
 }
 
 function normalizeSnapshot(raw: unknown): Snapshot | null {
   const value = raw as any;
 
-  if (!value || typeof value !== "object" || value.version !== VERSION) {
+  if (!value || typeof value !== "object") {
+    return null;
+  }
+
+  const version = Number(value.version);
+
+  if (version !== LEGACY_VERSION && version !== VERSION) {
     return null;
   }
 
@@ -371,8 +1009,8 @@ function normalizeSnapshot(raw: unknown): Snapshot | null {
     return null;
   }
 
-  return {
-    version: VERSION,
+  const snapshot: Snapshot = {
+    version,
     id: value.id,
     name: String(value.name || t("snapshot.defaultName")),
     createdAt: Number(value.createdAt) || 0,
@@ -394,6 +1032,22 @@ function normalizeSnapshot(raw: unknown): Snapshot | null {
     party: Array.isArray(value.party) ? value.party : [],
     items: value.items && typeof value.items === "object" ? value.items : {},
   };
+
+  if (version >= 2) {
+    snapshot.selfSwitches = (recordOrUndefined(value.selfSwitches) ||
+      {}) as Snapshot["selfSwitches"];
+    snapshot.mapEvents = (recordOrUndefined(value.mapEvents) ||
+      {}) as Snapshot["mapEvents"];
+    snapshot.location = recordOrUndefined(
+      value.location,
+    ) as Snapshot["location"];
+    snapshot.screen = recordOrUndefined(value.screen) as Snapshot["screen"];
+    snapshot.system = recordOrUndefined(value.system) as Snapshot["system"];
+    snapshot.plugins = (recordOrUndefined(value.plugins) ||
+      {}) as Snapshot["plugins"];
+  }
+
+  return snapshot;
 }
 
 export function readSnapshots(): Snapshot[] {
@@ -462,7 +1116,7 @@ function pushRow(
   after: string,
   kind?: DiffKind,
 ) {
-  if (before === after && !kind) {
+  if (before === after && kind !== "added" && kind !== "removed") {
     return;
   }
 
@@ -503,6 +1157,36 @@ function diffNamedValues(
   return rows;
 }
 
+function diffLabeledValues(
+  before: Record<string, { name?: string; value: unknown }> | undefined,
+  after: Record<string, { name?: string; value: unknown }> | undefined,
+): DiffRow[] {
+  if (!before || !after) {
+    return [];
+  }
+
+  const rows: DiffRow[] = [];
+  const keys = new Set([...Object.keys(before), ...Object.keys(after)]);
+
+  for (const key of keys) {
+    const left = before[key];
+    const right = after[key];
+    const label = String(right?.name || left?.name || key);
+    const beforeValue = left ? displayValue(left.value) : "—";
+    const afterValue = right ? displayValue(right.value) : "—";
+
+    if (!left) {
+      pushRow(rows, key, label, "—", afterValue, "added");
+    } else if (!right) {
+      pushRow(rows, key, label, beforeValue, "—", "removed");
+    } else if (!sameValue(left.value, right.value)) {
+      pushRow(rows, key, label, beforeValue, afterValue, "changed");
+    }
+  }
+
+  return rows;
+}
+
 function actorFieldRows(
   before: SnapshotActor | undefined,
   after: SnapshotActor | undefined,
@@ -527,7 +1211,13 @@ function actorFieldRows(
     }
   };
 
-  push("class", "snapshot.fieldClass", before?.classId, after?.classId);
+  push(
+    "class",
+    "snapshot.fieldClass",
+    before?.className || before?.classId,
+    after?.className || after?.classId,
+  );
+  push("nickname", "snapshot.fieldNickname", before?.nickname, after?.nickname);
   push("level", "snapshot.fieldLevel", before?.level, after?.level);
   push("exp", "snapshot.fieldExp", before?.exp, after?.exp);
   push("hp", "snapshot.fieldHp", before?.hp, after?.hp);
@@ -538,6 +1228,12 @@ function actorFieldRows(
     "snapshot.fieldParams",
     Array.isArray(before?.params) ? before?.params.join(", ") : undefined,
     Array.isArray(after?.params) ? after?.params.join(", ") : undefined,
+  );
+  push(
+    "buffs",
+    "snapshot.fieldBuffs",
+    Array.isArray(before?.buffs) ? before?.buffs.join(", ") : undefined,
+    Array.isArray(after?.buffs) ? after?.buffs.join(", ") : undefined,
   );
   push(
     "skills",
@@ -598,6 +1294,312 @@ function diffActors(
   return rows;
 }
 
+function diffEvents(before: Snapshot, after: Snapshot): DiffRow[] {
+  const rows = diffLabeledValues(before.selfSwitches, after.selfSwitches);
+
+  if (before.mapId !== after.mapId) {
+    return rows;
+  }
+
+  if (!before.mapEvents || !after.mapEvents) {
+    return rows;
+  }
+
+  const ids = new Set([
+    ...Object.keys(before.mapEvents),
+    ...Object.keys(after.mapEvents),
+  ]);
+  const fields: Array<{
+    key: string;
+    labelKey: string;
+    read: (event: SnapshotMapEvent) => unknown;
+  }> = [
+    {
+      key: "page",
+      labelKey: "snapshot.fieldPage",
+      read: (event) => event.page,
+    },
+    {
+      key: "position",
+      labelKey: "snapshot.fieldPosition",
+      read: (event) => `${event.x}, ${event.y}`,
+    },
+    {
+      key: "direction",
+      labelKey: "snapshot.fieldDirection",
+      read: (event) => event.direction,
+    },
+    {
+      key: "erased",
+      labelKey: "snapshot.fieldErased",
+      read: (event) => event.erased,
+    },
+    {
+      key: "image",
+      labelKey: "snapshot.fieldImage",
+      read: (event) => event.image,
+    },
+    {
+      key: "through",
+      labelKey: "snapshot.fieldThrough",
+      read: (event) => event.through,
+    },
+    {
+      key: "transparent",
+      labelKey: "snapshot.fieldTransparent",
+      read: (event) => event.transparent,
+    },
+    {
+      key: "opacity",
+      labelKey: "snapshot.fieldOpacity",
+      read: (event) => event.opacity,
+    },
+  ];
+
+  for (const id of ids) {
+    const left = before.mapEvents[id];
+    const right = after.mapEvents[id];
+    const name = String(right?.name || left?.name || `#${id}`);
+
+    if (!left || !right) {
+      rows.push({
+        key: `event:${id}`,
+        label: name,
+        before: left ? t("snapshot.present") : t("snapshot.missing"),
+        after: right ? t("snapshot.present") : t("snapshot.missing"),
+        kind: left ? "removed" : "added",
+      });
+      continue;
+    }
+
+    for (const field of fields) {
+      pushRow(
+        rows,
+        `event:${id}:${field.key}`,
+        `${name} · ${t(field.labelKey as any)}`,
+        displayValue(field.read(left)),
+        displayValue(field.read(right)),
+        "changed",
+      );
+    }
+  }
+
+  return rows;
+}
+
+function mapLabel(mapName: string, mapId: number): string {
+  return mapName || `#${mapId}`;
+}
+
+function diffLocation(before: Snapshot, after: Snapshot): DiffRow[] {
+  if (!before.location || !after.location) {
+    return [];
+  }
+
+  const rows: DiffRow[] = [];
+  const left = before.location;
+  const right = after.location;
+
+  pushRow(
+    rows,
+    "location:map",
+    `${t("snapshot.fieldPlayer")} · ${t("snapshot.map")}`,
+    mapLabel(left.player.mapName, left.player.mapId),
+    mapLabel(right.player.mapName, right.player.mapId),
+  );
+  pushRow(
+    rows,
+    "location:position",
+    `${t("snapshot.fieldPlayer")} · ${t("snapshot.fieldPosition")}`,
+    `${left.player.x}, ${left.player.y}`,
+    `${right.player.x}, ${right.player.y}`,
+  );
+  pushRow(
+    rows,
+    "location:direction",
+    `${t("snapshot.fieldPlayer")} · ${t("snapshot.fieldDirection")}`,
+    String(left.player.direction),
+    String(right.player.direction),
+  );
+  pushRow(
+    rows,
+    "location:vehicle",
+    `${t("snapshot.fieldPlayer")} · ${t("snapshot.fieldVehicle")}`,
+    vehicleText(left.player.vehicle),
+    vehicleText(right.player.vehicle),
+  );
+
+  const types = new Set([
+    ...Object.keys(left.vehicles),
+    ...Object.keys(right.vehicles),
+  ]);
+
+  for (const type of types) {
+    const beforeVehicle = left.vehicles[type];
+    const afterVehicle = right.vehicles[type];
+    const label = vehicleText(type);
+
+    if (!beforeVehicle || !afterVehicle) {
+      rows.push({
+        key: `location:vehicle:${type}`,
+        label,
+        before: beforeVehicle ? t("snapshot.present") : t("snapshot.missing"),
+        after: afterVehicle ? t("snapshot.present") : t("snapshot.missing"),
+        kind: beforeVehicle ? "removed" : "added",
+      });
+      continue;
+    }
+
+    pushRow(
+      rows,
+      `location:vehicle:${type}:map`,
+      `${label} · ${t("snapshot.map")}`,
+      mapLabel(beforeVehicle.mapName, beforeVehicle.mapId),
+      mapLabel(afterVehicle.mapName, afterVehicle.mapId),
+    );
+    pushRow(
+      rows,
+      `location:vehicle:${type}:position`,
+      `${label} · ${t("snapshot.fieldPosition")}`,
+      `${beforeVehicle.x}, ${beforeVehicle.y}`,
+      `${afterVehicle.x}, ${afterVehicle.y}`,
+    );
+  }
+
+  return rows;
+}
+
+function diffScreen(before: Snapshot, after: Snapshot): DiffRow[] {
+  if (!before.screen || !after.screen) {
+    return [];
+  }
+
+  const rows: DiffRow[] = [];
+  const left = before.screen;
+  const right = after.screen;
+  const timer = t("snapshot.fieldTimer");
+
+  pushRow(
+    rows,
+    "screen:timer:working",
+    `${timer} · ${t("snapshot.fieldWorking")}`,
+    displayValue(left.timer.working),
+    displayValue(right.timer.working),
+    "changed",
+  );
+  pushRow(
+    rows,
+    "screen:timer:seconds",
+    `${timer} · ${t("snapshot.fieldSeconds")}`,
+    formatSeconds(left.timer.seconds),
+    formatSeconds(right.timer.seconds),
+    "changed",
+  );
+
+  const weather = t("snapshot.fieldWeather");
+
+  pushRow(
+    rows,
+    "screen:weather:type",
+    `${weather} · ${t("snapshot.fieldWeatherType")}`,
+    weatherText(left.weather.type),
+    weatherText(right.weather.type),
+    "changed",
+  );
+  pushRow(
+    rows,
+    "screen:weather:power",
+    `${weather} · ${t("snapshot.fieldWeatherPower")}`,
+    String(left.weather.power),
+    String(right.weather.power),
+    "changed",
+  );
+  pushRow(
+    rows,
+    "screen:tone",
+    t("snapshot.fieldTone"),
+    displayValue(left.tone),
+    displayValue(right.tone),
+    "changed",
+  );
+  pushRow(
+    rows,
+    "screen:brightness",
+    t("snapshot.fieldBrightness"),
+    displayValue(left.brightness),
+    displayValue(right.brightness),
+    "changed",
+  );
+
+  const indexes = new Set([
+    ...Object.keys(left.pictures),
+    ...Object.keys(right.pictures),
+  ]);
+
+  for (const index of indexes) {
+    const beforePicture = left.pictures[index];
+    const afterPicture = right.pictures[index];
+    const label = `${t("snapshot.fieldPicture")} ${Number(index) + 1}`;
+
+    if (!beforePicture || !afterPicture) {
+      rows.push({
+        key: `screen:picture:${index}`,
+        label,
+        before: beforePicture ? t("snapshot.present") : t("snapshot.missing"),
+        after: afterPicture ? t("snapshot.present") : t("snapshot.missing"),
+        kind: beforePicture ? "removed" : "added",
+      });
+      continue;
+    }
+
+    const fields: Array<{
+      key: string;
+      label: string;
+      read: (picture: SnapshotPicture) => unknown;
+    }> = [
+      { key: "name", label: t("snapshot.fieldImage"), read: (p) => p.name },
+      {
+        key: "position",
+        label: t("snapshot.fieldPosition"),
+        read: (p) => `${p.x}, ${p.y}`,
+      },
+      {
+        key: "scale",
+        label: t("snapshot.fieldScale"),
+        read: (p) => `${p.scaleX} × ${p.scaleY}`,
+      },
+      {
+        key: "opacity",
+        label: t("snapshot.fieldOpacity"),
+        read: (p) => p.opacity,
+      },
+      {
+        key: "blendMode",
+        label: t("snapshot.fieldBlendMode"),
+        read: (p) => p.blendMode,
+      },
+      { key: "angle", label: t("snapshot.fieldAngle"), read: (p) => p.angle },
+    ];
+
+    for (const field of fields) {
+      pushRow(
+        rows,
+        `screen:picture:${index}:${field.key}`,
+        `${label} · ${field.label}`,
+        displayValue(field.read(beforePicture)),
+        displayValue(field.read(afterPicture)),
+        "changed",
+      );
+    }
+  }
+
+  return rows;
+}
+
+function diffPlugins(before: Snapshot, after: Snapshot): DiffRow[] {
+  return diffLabeledValues(before.plugins, after.plugins);
+}
+
 function diffParty(before: Snapshot, after: Snapshot): DiffRow[] {
   const rows: DiffRow[] = [];
   const namesOf = (snapshot: Snapshot) =>
@@ -626,13 +1628,66 @@ function diffParty(before: Snapshot, after: Snapshot): DiffRow[] {
     String(before.steps),
     String(after.steps),
   );
-  pushRow(
-    rows,
-    "party:map",
-    t("snapshot.map"),
-    `${before.mapName || `#${before.mapId}`}`,
-    `${after.mapName || `#${after.mapId}`}`,
-  );
+
+  if (before.system && after.system) {
+    const fields: Array<{
+      key: string;
+      labelKey: string;
+      read: (system: SnapshotSystem) => unknown;
+    }> = [
+      {
+        key: "battleCount",
+        labelKey: "snapshot.fieldBattleCount",
+        read: (system) => system.battleCount,
+      },
+      {
+        key: "winCount",
+        labelKey: "snapshot.fieldWinCount",
+        read: (system) => system.winCount,
+      },
+      {
+        key: "escapeCount",
+        labelKey: "snapshot.fieldEscapeCount",
+        read: (system) => system.escapeCount,
+      },
+      {
+        key: "saveCount",
+        labelKey: "snapshot.fieldSaveCount",
+        read: (system) => system.saveCount,
+      },
+      {
+        key: "saveEnabled",
+        labelKey: "snapshot.fieldSaveEnabled",
+        read: (system) => system.saveEnabled,
+      },
+      {
+        key: "menuEnabled",
+        labelKey: "snapshot.fieldMenuEnabled",
+        read: (system) => system.menuEnabled,
+      },
+      {
+        key: "encounterEnabled",
+        labelKey: "snapshot.fieldEncounterEnabled",
+        read: (system) => system.encounterEnabled,
+      },
+      {
+        key: "formationEnabled",
+        labelKey: "snapshot.fieldFormationEnabled",
+        read: (system) => system.formationEnabled,
+      },
+    ];
+
+    for (const field of fields) {
+      pushRow(
+        rows,
+        `party:system:${field.key}`,
+        t(field.labelKey as any),
+        displayValue(field.read(before.system)),
+        displayValue(field.read(after.system)),
+        "changed",
+      );
+    }
+  }
 
   return rows;
 }
@@ -683,21 +1738,43 @@ export function compareSnapshots(
 ): SnapshotDiff {
   const variables = diffNamedValues(before.variables, after.variables);
   const switches = diffNamedValues(before.switches, after.switches);
+  const events = diffEvents(before, after);
   const actors = diffActors(before.actors, after.actors);
   const party = diffParty(before, after);
+  const location = diffLocation(before, after);
+  const screen = diffScreen(before, after);
+  const plugins = diffPlugins(before, after);
   const items = diffItems(before.items, after.items);
+  const notes: string[] = [];
+
+  if (
+    before.mapId !== after.mapId &&
+    before.mapEvents !== undefined &&
+    after.mapEvents !== undefined
+  ) {
+    notes.push(t("snapshot.mapEventsSkipped"));
+  }
 
   return {
     variables,
     switches,
+    events,
     actors,
     party,
+    location,
+    screen,
+    plugins,
     items,
+    notes,
     total:
       variables.length +
       switches.length +
+      events.length +
       actors.length +
       party.length +
+      location.length +
+      screen.length +
+      plugins.length +
       items.length,
   };
 }

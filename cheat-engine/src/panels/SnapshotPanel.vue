@@ -60,6 +60,17 @@
         </v-btn>
       </div>
 
+      <v-alert
+        v-for="(note, index) in diffNotes"
+        :key="index"
+        type="info"
+        variant="tonal"
+        density="compact"
+        class="mb-2"
+      >
+        {{ note }}
+      </v-alert>
+
       <empty-hint
         v-if="snapshots.length === 0"
         :text="t('snapshot.empty')"
@@ -186,10 +197,28 @@ import { t } from "../js/strings.js";
 
 type TabKey = keyof Pick<
   SnapshotDiff,
-  "variables" | "switches" | "actors" | "party" | "items"
+  | "variables"
+  | "switches"
+  | "events"
+  | "actors"
+  | "party"
+  | "location"
+  | "screen"
+  | "plugins"
+  | "items"
 >;
 
-const TABS: TabKey[] = ["variables", "switches", "actors", "party", "items"];
+const TABS: TabKey[] = [
+  "variables",
+  "switches",
+  "events",
+  "actors",
+  "party",
+  "location",
+  "screen",
+  "plugins",
+  "items",
+];
 
 export default defineComponent({
   name: "SnapshotPanel",
@@ -249,6 +278,10 @@ export default defineComponent({
 
     summaryChips() {
       return this.tabItems.filter((item) => item.key !== this.tab);
+    },
+
+    diffNotes() {
+      return this.diff ? this.diff.notes : [];
     },
 
     rows(): DiffRow[] {
