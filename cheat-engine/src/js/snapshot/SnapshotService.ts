@@ -4,10 +4,11 @@
 // 队伍 / 系统统计、位置与交通工具、画面（天气 / 计时器 / 图片）、
 // 插件数值与持有物品，之后和当前游戏或另一份快照比较。不会修改游戏，也不写入存档。
 //
-// 数据存到 cheat-settings/snapshots.json（最多保留 MAX_SNAPSHOTS 份）。
-// 只保存名称 + 值，体积可控；v1 旧快照缺少的分组会在对比时跳过。
+// 数据存到 cheat-settings/snapshots/，每份快照一个 JSON 文件，
+// 最多保留 MAX_SNAPSHOTS 份；浏览器预览下退回 localStorage。
 import { KeyValueStorage } from "../KeyValueStorage.js";
 import { getCheatSettingsPath } from "../SettingsPath.js";
+import { writeJsonAtomic } from "../AtomicFile.js";
 import { t } from "../strings.js";
 
 export type SnapshotActor = {
@@ -211,15 +212,48 @@ const MAX_DIFF_ROWS = 200;
 const LEGACY_VERSION = 1;
 const VERSION = 2;
 
-let storage: KeyValueStorage | null = null;
+let browserStorage: KeyValueStorage | null = null;
 let readFailed = false;
 
-function getStorage(): KeyValueStorage {
-  if (!storage) {
-    storage = new KeyValueStorage(getCheatSettingsPath("snapshots.json"));
+function getBrowserStorage(): KeyValueStorage {
+  if (!browserStorage) {
+    browserStorage = new KeyValueStorage(
+      getCheatSettingsPath("snapshots-browser.json"),
+    );
   }
 
-  return storage;
+  return browserStorage;
+}
+
+function canUseFileSystem(): boolean {
+  try {
+    return (
+      typeof require === "function" &&
+      typeof process === "object" &&
+      !!process.versions &&
+      !!process.versions.node
+    );
+  } catch (error: any) {
+    return false;
+  }
+}
+
+function getSnapshotDir(): string {
+  return getCheatSettingsPath("snapshots");
+}
+
+function snapshotFileName(id: string): string {
+  return `${String(id).replace(/[^a-zA-Z0-9._-]/g, "_")}.json`;
+}
+
+function isSnapshotFileName(name: string): boolean {
+  return name.startsWith("snap-") && name.endsWith(".json");
+}
+
+function snapshotFilePath(id: string): string {
+  const path = require("path");
+
+  return path.join(getSnapshotDir(), snapshotFileName(id));
 }
 
 function cloneValue(value: unknown): unknown {
@@ -1426,15 +1460,9 @@ function normalizeSnapshot(raw: unknown): Snapshot | null {
   return snapshot;
 }
 
-export function didSnapshotReadFail(): boolean {
-  return readFailed;
-}
-
-export function readSnapshots(): Snapshot[] {
-  readFailed = false;
-
+function readSnapshotsFromBrowser(): Snapshot[] {
   try {
-    const raw = getStorage().getItem(STORAGE_KEY);
+    const raw = getBrowserStorage().getItem(STORAGE_KEY);
 
     if (!raw) {
       return [];
@@ -1458,15 +1486,120 @@ export function readSnapshots(): Snapshot[] {
   }
 }
 
+function readSnapshotsFromFiles(): Snapshot[] {
+  const fs = require("fs");
+  const path = require("path");
+  const dir = getSnapshotDir();
+  let names: string[];
+
+  try {
+    names = fs.readdirSync(dir);
+  } catch (error: any) {
+    if (!error || error.code !== "ENOENT") {
+      readFailed = true;
+      console.warn("[cheat plugin] 读取快照目录失败", error);
+    }
+
+    return [];
+  }
+
+  const snapshots: Snapshot[] = [];
+  let failed = false;
+
+  for (const name of names) {
+    if (!isSnapshotFileName(name)) {
+      continue;
+    }
+
+    try {
+      const parsed = JSON.parse(fs.readFileSync(path.join(dir, name), "utf-8"));
+      const snapshot = normalizeSnapshot(parsed);
+
+      if (snapshot) {
+        snapshots.push(snapshot);
+      } else {
+        failed = true;
+      }
+    } catch (error: any) {
+      failed = true;
+      console.warn("[cheat plugin] 读取快照文件失败", name, error);
+    }
+  }
+
+  if (failed) {
+    readFailed = true;
+  }
+
+  return snapshots.sort((a, b) => b.createdAt - a.createdAt);
+}
+
+export function didSnapshotReadFail(): boolean {
+  return readFailed;
+}
+
+export function readSnapshots(): Snapshot[] {
+  readFailed = false;
+
+  return canUseFileSystem()
+    ? readSnapshotsFromFiles()
+    : readSnapshotsFromBrowser();
+}
+
+function writeSnapshotsToBrowser(list: Snapshot[]): void {
+  try {
+    getBrowserStorage().setItem(STORAGE_KEY, JSON.stringify(list));
+  } catch (error: any) {
+    console.warn("[cheat plugin] 写入快照失败", error);
+  }
+}
+
+function writeSnapshotsToFiles(list: Snapshot[]): void {
+  const fs = require("fs");
+  const path = require("path");
+  const dir = getSnapshotDir();
+  const keep = new Set(list.map((snapshot) => snapshotFileName(snapshot.id)));
+
+  try {
+    fs.mkdirSync(dir, { recursive: true });
+  } catch (error: any) {
+    console.warn("[cheat plugin] 创建快照目录失败", error);
+    return;
+  }
+
+  try {
+    for (const name of fs.readdirSync(dir)) {
+      if (!isSnapshotFileName(name) || keep.has(name)) {
+        continue;
+      }
+
+      try {
+        fs.unlinkSync(path.join(dir, name));
+      } catch (error: any) {
+        console.warn("[cheat plugin] 删除旧快照文件失败", name, error);
+      }
+    }
+  } catch (error: any) {
+    console.warn("[cheat plugin] 清理旧快照失败", error);
+  }
+
+  for (const snapshot of list) {
+    try {
+      writeJsonAtomic(snapshotFilePath(snapshot.id), snapshot);
+    } catch (error: any) {
+      console.warn("[cheat plugin] 写入快照失败", error);
+    }
+  }
+}
+
 export function writeSnapshots(snapshots: Snapshot[]): Snapshot[] {
   const list = Array.isArray(snapshots)
     ? snapshots.slice(0, MAX_SNAPSHOTS)
     : [];
 
-  try {
-    getStorage().setItem(STORAGE_KEY, JSON.stringify(list));
-  } catch (error: any) {
-    console.warn("[cheat plugin] 写入快照失败", error);
+  if (canUseFileSystem()) {
+    writeSnapshotsToFiles(list);
+  } else {
+    writeSnapshotsToBrowser(list);
   }
 
   return list;
