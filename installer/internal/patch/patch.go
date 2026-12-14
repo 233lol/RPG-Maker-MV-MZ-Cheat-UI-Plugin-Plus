@@ -4,7 +4,6 @@ package patch
 
 import (
 	"bytes"
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -68,15 +67,12 @@ func Apply(mainJSPath string, engine game.Engine, version string) (Result, error
 
 	// Keep the very first original file: re-running the installer after a manual
 	// restore must not replace the backup with an already modified main.js.
-	if _, err := os.Stat(backupPath); errors.Is(err, os.ErrNotExist) {
-		if writeErr := os.WriteFile(backupPath, original, mode); writeErr != nil {
-			return Result{}, fmt.Errorf("备份 main.js 失败: %w", writeErr)
-		}
-
-		result.BackupCreated = true
-	} else if err != nil {
-		return Result{}, fmt.Errorf("检查备份文件失败: %w", err)
+	backupCreated, err := backupOnce(mainJSPath, original, mode)
+	if err != nil {
+		return Result{}, fmt.Errorf("备份 main.js 失败: %w", err)
 	}
+
+	result.BackupCreated = backupCreated
 
 	patched := buildPatched(original, engine, version)
 

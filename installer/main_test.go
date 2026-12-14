@@ -145,6 +145,103 @@ func TestRunInstallsMZ(t *testing.T) {
 	if !bytes.Contains(patched, []byte("__RPG_CHEAT_UI_ERROR_GUARD__")) {
 		t.Fatal("MZ error guard missing")
 	}
+
+	index, err := os.ReadFile(filepath.Join(root, "index.html"))
+	if err != nil {
+		t.Fatalf("read index.html: %v", err)
+	}
+
+	tagIndex := bytes.Index(index, []byte("cheat/init/import.js"))
+	scriptIndex := bytes.Index(index, []byte(`src="js/main.js"`))
+
+	if tagIndex < 0 || scriptIndex < 0 || tagIndex > scriptIndex {
+		t.Fatalf("index.html bootstrap tag missing or misplaced:\n%s", index)
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "index.html.cheat-backup")); err != nil {
+		t.Fatalf("index.html backup missing: %v", err)
+	}
+
+	// A second run must not duplicate the HTML bootstrap tag.
+	if code, _ := run([]string{"-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("second run failed with code %d", code)
+	}
+
+	again, err := os.ReadFile(filepath.Join(root, "index.html"))
+	if err != nil {
+		t.Fatalf("read index.html: %v", err)
+	}
+
+	if !bytes.Equal(index, again) {
+		t.Fatal("second run modified index.html")
+	}
+}
+
+func TestRunInstallsMZFossil(t *testing.T) {
+	root := mzFixture(t)
+
+	fossilHTML := `<!DOCTYPE html>
+<html>
+<head><meta charset="UTF-8"><title>Game</title></head>
+<body>
+  <script type="text/javascript" src="js/plugins/FOSSIL.js"></script>
+</body>
+</html>
+`
+	writeFixtureFile(t, root, "FOSSILindex.html", fossilHTML)
+
+	code, _ := run([]string{"-path", root, "-no-pause"})
+	if code != 0 {
+		t.Fatalf("run returned code=%d", code)
+	}
+
+	for _, name := range []string{"index.html", "FOSSILindex.html"} {
+		content, err := os.ReadFile(filepath.Join(root, name))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+
+		if !bytes.Contains(content, []byte("cheat/init/import.js")) {
+			t.Fatalf("%s was not patched", name)
+		}
+
+		if _, err := os.Stat(filepath.Join(root, name+".cheat-backup")); err != nil {
+			t.Fatalf("%s backup missing: %v", name, err)
+		}
+	}
+
+	fossil, err := os.ReadFile(filepath.Join(root, "FOSSILindex.html"))
+	if err != nil {
+		t.Fatalf("read FOSSILindex.html: %v", err)
+	}
+
+	if bytes.Index(fossil, []byte("cheat/init/import.js")) > bytes.Index(fossil, []byte("js/plugins/FOSSIL.js")) {
+		t.Fatal("FOSSIL bootstrap tag must come before the FOSSIL script")
+	}
+}
+
+func TestRunLeavesMVHtmlUnchanged(t *testing.T) {
+	root := mvFixture(t)
+
+	indexPath := filepath.Join(root, "www", "index.html")
+
+	before, err := os.ReadFile(indexPath)
+	if err != nil {
+		t.Fatalf("read index.html: %v", err)
+	}
+
+	if code, _ := run([]string{"-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("run returned code=%d", code)
+	}
+
+	after, err := os.ReadFile(indexPath)
+	if err != nil {
+		t.Fatalf("read index.html: %v", err)
+	}
+
+	if !bytes.Equal(before, after) {
+		t.Fatal("MV install must not patch index.html")
+	}
 }
 
 func TestRunRejectsUnknownDirectory(t *testing.T) {

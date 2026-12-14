@@ -107,7 +107,7 @@ func run(args []string) (int, bool) {
 		filepath.Join(detected.WebRoot, "cheat"),
 	)
 
-	fmt.Println("[3/3] 修改 main.js...")
+	fmt.Println("[3/3] 注入作弊入口...")
 
 	mainJSPath := filepath.Join(detected.WebRoot, "js", "main.js")
 
@@ -132,9 +132,63 @@ func run(args []string) (int, bool) {
 		fmt.Println("      已注入作弊入口")
 	}
 
+	// MZ 的 FOSSIL 插件从 FOSSILindex.html 启动游戏，不会执行 js/main.js，
+	// 因此还需要在 HTML 入口里插入 cheat/init/import.js。
+	if detected.Engine == game.EngineMZ {
+		for _, entry := range htmlEntries(detected) {
+			htmlResult, err := patch.ApplyHTML(entry.path, entry.anchor)
+			if err != nil {
+				fmt.Fprintln(os.Stderr, "错误:", err)
+
+				return 1, !*noPause
+			}
+
+			name := filepath.Base(entry.path)
+
+			switch {
+			case htmlResult.AlreadyPatched:
+				fmt.Printf("      %s 已经包含作弊入口，跳过修改\n", name)
+			case htmlResult.Changed:
+				if htmlResult.BackupCreated {
+					fmt.Printf("      已备份原文件 → %s\n", htmlResult.BackupPath)
+				}
+
+				fmt.Printf("      已为 FOSSIL 兼容修改 %s\n", name)
+			}
+		}
+	}
+
 	fmt.Println("\n安装完成，启动游戏后即可打开作弊菜单。")
 
 	return 0, !*noPause
+}
+
+type htmlEntry struct {
+	path   string
+	anchor string
+}
+
+// htmlEntries lists the MZ HTML entry points that need the cheat loader.
+// FOSSIL regenerates FOSSILindex.html from index.html on boot, so index.html is
+// always patched; an existing FOSSILindex.html is patched too for games that
+// launch it directly.
+func htmlEntries(detected game.Game) []htmlEntry {
+	entries := make([]htmlEntry, 0, 2)
+
+	if detected.Entry != "" {
+		entries = append(entries, htmlEntry{path: detected.Entry, anchor: "js/main.js"})
+	}
+
+	fossil := filepath.Join(detected.WebRoot, "FOSSILindex.html")
+	if filepath.Clean(fossil) == filepath.Clean(detected.Entry) {
+		return entries
+	}
+
+	if info, err := os.Stat(fossil); err == nil && !info.IsDir() {
+		entries = append(entries, htmlEntry{path: fossil, anchor: "FOSSIL.js"})
+	}
+
+	return entries
 }
 
 func parseEngine(value string) (game.Engine, error) {

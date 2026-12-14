@@ -9,7 +9,8 @@ Vue 2 + Vuetify 2 迁移至 Vue 3，UI 框架升级至 Vuetify 4，源码进一�
 - 源码迁移到 TypeScript + Vue 单文件组件（`.vue`，Options API）：模板在构建期编译为 render 函数，
   使用 runtime-only Vue，并由 `tsc` + `vue-tsc` 做严格类型检查。
 - 新增 Go 一键安装器：单文件程序放到游戏根目录双击即可自动识别 MV / MZ；
-  改为向原 `main.js` 注入加载入口，首次备份为 `main.js.cheat-backup`，重复运行可安全升级。
+  改为向原 `main.js` 注入加载入口，首次备份为 `main.js.cheat-backup`，重复运行可安全升级；
+  MZ 同时给 `index.html` / `FOSSILindex.html` 注入入口，兼容 FOSSIL 游戏。
 - 新增独立「角色」面板：遍历数据库全部角色（含未入队），可编辑身份、职业、等级、经验、参数、
   装备、技能与状态，并直接加入 / 移出队伍。
 - 地图事件大升级：真实 tileset 地图、缩放 / 跟随 / 全图、可拖动浮动小地图、真实行走图与保存点图层；
@@ -248,11 +249,16 @@ macOS 首次运行未签名程序时，可能需要在「系统设置 > 隐私�
   部分带 `www/` 的部署会自动跟随入口所在目录）；
 - **修改而不是覆盖** `js/main.js`：在文件末尾注入一段加载 `cheat/init/import.js` 的代码；
   MZ 还会在 `main.run()` 之前注入错误隔离，作弊模块加载失败不会阻止游戏启动；
-- 第一次修改前把原文件备份为 `js/main.js.cheat-backup`（已存在则不覆盖，保留最早的原始文件）；
-- 如果 `main.js` 已经包含作弊入口（包括旧版压缩包整份替换的文件），跳过修改，只更新 `cheat/` 文件。
-  因此直接重复运行即可升级插件，`main.js` 不会被重复注入。
+- MZ 会同时给 `index.html` 以及已存在的 `FOSSILindex.html` 插入
+  `<script src="cheat/init/import.js"></script>`，兼容通过 FOSSIL 启动、不执行
+  `js/main.js` 的游戏；`index.html` 的标签会被 FOSSIL 重建入口时继承（失败时自动回退到
+  `</body>` 前或文件末尾）；
+- 第一次修改前把原文件备份为 `<文件>.cheat-backup`（`js/main.js`、`index.html`、
+  `FOSSILindex.html` 各自备份，已存在则不覆盖，保留最早的原始文件）；
+- 如果入口文件已经包含作弊入口（包括旧版压缩包整份替换的文件），跳过修改，只更新 `cheat/` 文件。
+  因此直接重复运行即可升级插件，入口文件不会被重复注入。
 
-需要还原原版 `main.js` 时，手动把 `js/main.js.cheat-backup` 复制回 `js/main.js` 即可。
+需要还原原版入口时，手动把对应的 `.cheat-backup` 复制回原文件名即可。
 安装器默认使用程序所在目录，也支持 `-path <目录>`、`-engine mv|mz`、`-no-pause` 等参数；
 Linux 下可执行 `./cheat-installer -path /path/to/game`。
 
