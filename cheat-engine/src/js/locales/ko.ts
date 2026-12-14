@@ -1474,6 +1474,8 @@ export default {
     openSaveScene: "저장 화면 열기",
     openLoadScene: "불러오기 화면 열기",
     gotoTitle: "타이틀로",
+    takeSnapshot: "스냅샷 만들기",
+    takeSnapshotDesc: "현재 게임 값을 저장해 나중에 비교할 수 있게 합니다",
     forceVictory: "강제 승리",
     forceDefeat: "강제 패배",
     forceEscape: "강제 도주",
@@ -1845,10 +1847,19 @@ export default {
 
   snapshot: {
     take: "스냅샷 만들기",
+    taken:
+      '스냅샷 "{name}"을(를) 만들었습니다. 비교에서 변화를 확인할 수 있습니다.',
     unavailable: "게임이 준비되지 않아 스냅샷을 사용할 수 없습니다.",
     empty: "아직 스냅샷이 없습니다. 하나 만들면 나중에 비교할 수 있습니다.",
     defaultName: "스냅샷",
     namePrompt: "스냅샷 이름",
+    rename: "이름과 설명 수정",
+    nameLabel: "스냅샷 이름",
+    descriptionLabel: "설명",
+    descriptionPlaceholder: "예: 상점 주인과 대화하기 전",
+    saveSummary: "저장",
+    swap: "바꾸기",
+    compareWithCurrent: "현재 게임과 비교",
     delete: "스냅샷 삭제",
     deleteConfirm: '스냅샷 "{name}"을(를) 삭제할까요? 되돌릴 수 없습니다.',
     compareBefore: "비교 기준",

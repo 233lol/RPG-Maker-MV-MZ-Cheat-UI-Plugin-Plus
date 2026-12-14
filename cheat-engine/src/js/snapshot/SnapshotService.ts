@@ -120,6 +120,7 @@ export type Snapshot = {
   version: number;
   id: string;
   name: string;
+  description: string;
   createdAt: number;
   mapId: number;
   mapName: string;
@@ -1083,6 +1084,7 @@ export function buildSnapshot(name = ""): Snapshot {
     version: VERSION,
     id: createId(),
     name: String(name || "").trim() || t("snapshot.defaultName"),
+    description: "",
     createdAt: Date.now(),
     mapId,
     mapName,
@@ -1141,6 +1143,7 @@ function normalizeSnapshot(raw: unknown): Snapshot | null {
     version,
     id: value.id,
     name: String(value.name || t("snapshot.defaultName")),
+    description: String(value.description || ""),
     createdAt: Number(value.createdAt) || 0,
     mapId: Number(value.mapId) || 0,
     mapName: String(value.mapName || ""),
@@ -1222,6 +1225,38 @@ export function saveSnapshot(snapshot: Snapshot): Snapshot[] {
   const list = readSnapshots().filter((item) => item.id !== snapshot.id);
 
   list.unshift(snapshot);
+
+  return writeSnapshots(list);
+}
+
+export function updateSnapshotSummary(
+  id: string,
+  patch: { name?: string; description?: string },
+): Snapshot[] {
+  const list = readSnapshots();
+  const index = list.findIndex((item) => item.id === id);
+
+  if (index < 0) {
+    return list;
+  }
+
+  const current = list[index];
+
+  if (!current) {
+    return list;
+  }
+
+  list[index] = {
+    ...current,
+    name:
+      patch.name !== undefined
+        ? String(patch.name).trim() || t("snapshot.defaultName")
+        : current.name,
+    description:
+      patch.description !== undefined
+        ? String(patch.description).trim()
+        : current.description,
+  };
 
   return writeSnapshots(list);
 }

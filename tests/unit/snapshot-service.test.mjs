@@ -8,6 +8,7 @@ import {
   isSnapshotAvailable,
   readSnapshots,
   saveSnapshot,
+  updateSnapshotSummary,
   writeSnapshots,
 } from "../../cheat-engine/www/cheat/js/snapshot/SnapshotService.js";
 
@@ -221,6 +222,7 @@ test("buildSnapshot：记录变量 / 开关 / 角色 / 队伍 / 事件 / 画面 
   const snapshot = buildSnapshot("Start");
 
   assert.equal(snapshot.name, "Start");
+  assert.equal(snapshot.description, "");
   assert.equal(snapshot.version, 2);
   assert.equal(snapshot.mapId, 2);
   assert.equal(snapshot.mapName, "Cave");
@@ -487,6 +489,25 @@ test("旧版 v1 快照仍可读取，新增分组缺失时跳过对比", () => {
   assert.equal(snapshot.selfSwitches, undefined);
   assert.equal(snapshot.location, undefined);
   assert.equal(compareSnapshots(snapshot, snapshot).total, 0);
+});
+
+test("快照名称与说明可修改，内容与时间保持不变", () => {
+  const snapshot = buildSnapshot("One");
+
+  saveSnapshot(snapshot);
+
+  const updated = updateSnapshotSummary(snapshot.id, {
+    name: "Before boss",
+    description: "Standing at the gate",
+  });
+
+  assert.equal(updated.length, 1);
+  assert.equal(updated[0].name, "Before boss");
+  assert.equal(updated[0].description, "Standing at the gate");
+  assert.equal(updated[0].createdAt, snapshot.createdAt);
+  assert.deepEqual(updated[0].enemies, snapshot.enemies);
+
+  assert.equal(updateSnapshotSummary("missing", { name: "Nope" }).length, 1);
 });
 
 test("快照存储：保存 / 读取 / 删除，最多保留 30 份", () => {

@@ -9,6 +9,12 @@ import {
 } from "./CheatHelper.js";
 import * as MouseTeleport from "./MouseTeleport.js";
 import { toggleMinimap } from "./map/MinimapSettings.js";
+import { Alert } from "./AlertHelper.js";
+import {
+  buildSnapshot,
+  isSnapshotAvailable,
+  saveSnapshot,
+} from "./snapshot/SnapshotService.js";
 
 export const defaultShortcutSettings = {
   toggleCheatModal: {
@@ -59,6 +65,10 @@ export const defaultShortcutSettings = {
 
   gotoTitle: {
     shortcut: "ctrl t",
+  },
+
+  takeSnapshot: {
+    shortcut: "",
   },
 
   forceVictory: {
@@ -311,6 +321,24 @@ export const shortcutConfig = {
     desc: "",
     enterAction(_param) {
       SceneCheat.gotoTitle();
+    },
+  },
+
+  takeSnapshot: {
+    nameKey: "shortcutAction.takeSnapshot",
+    descKey: "shortcutAction.takeSnapshotDesc",
+    enterAction(_param) {
+      if (!isSnapshotAvailable()) {
+        Alert.warn(t("snapshot.unavailable"));
+        return;
+      }
+
+      const snapshot = buildSnapshot(
+        `${t("snapshot.defaultName")} ${new Date().toLocaleString()}`,
+      );
+
+      saveSnapshot(snapshot);
+      Alert.success(t("snapshot.taken", { name: snapshot.name }));
     },
   },
 

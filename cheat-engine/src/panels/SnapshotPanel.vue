@@ -58,6 +58,15 @@
         >
           {{ t("snapshot.compare") }}
         </v-btn>
+        <v-btn
+          size="small"
+          variant="tonal"
+          prepend-icon="mdi-swap-horizontal"
+          :disabled="!canSwap"
+          @click="swapCompare"
+        >
+          {{ t("snapshot.swap") }}
+        </v-btn>
       </div>
 
       <v-alert
@@ -96,7 +105,34 @@
                 {{ snapshot.mapName || `#${snapshot.mapId}` }} ·
                 {{ playtimeText(snapshot.playtime) }}
               </v-list-item-subtitle>
+              <v-list-item-subtitle
+                v-if="snapshot.description"
+                class="text-caption text-truncate"
+              >
+                {{ snapshot.description }}
+              </v-list-item-subtitle>
               <template #append>
+                <v-btn
+                  icon
+                  size="x-small"
+                  variant="text"
+                  :title="t('snapshot.rename')"
+                  :aria-label="t('snapshot.rename')"
+                  @click.stop="renameSnapshot(snapshot)"
+                >
+                  <v-icon size="small">mdi-pencil-outline</v-icon>
+                </v-btn>
+                <v-btn
+                  v-if="available"
+                  icon
+                  size="x-small"
+                  variant="text"
+                  :title="t('snapshot.compareWithCurrent')"
+                  :aria-label="t('snapshot.compareWithCurrent')"
+                  @click.stop="compareWithCurrent(snapshot)"
+                >
+                  <v-icon size="small">mdi-compare</v-icon>
+                </v-btn>
                 <v-btn
                   icon
                   size="x-small"
@@ -169,6 +205,44 @@
         </v-col>
       </v-row>
     </template>
+
+    <v-dialog v-model="renameOpen" max-width="460">
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          <span class="text-title-medium">{{ t("snapshot.rename") }}</span>
+          <v-spacer></v-spacer>
+          <v-btn icon size="small" variant="text" @click="renameOpen = false">
+            <v-icon size="small">mdi-close</v-icon>
+          </v-btn>
+        </v-card-title>
+        <v-card-text>
+          <v-text-field
+            v-model="editName"
+            :label="t('snapshot.nameLabel')"
+            hide-details
+            class="mb-2"
+          >
+          </v-text-field>
+          <v-textarea
+            v-model="editDescription"
+            :label="t('snapshot.descriptionLabel')"
+            :placeholder="t('snapshot.descriptionPlaceholder')"
+            rows="2"
+            hide-details
+          >
+          </v-textarea>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="renameOpen = false">
+            {{ t("common.cancel") }}
+          </v-btn>
+          <v-btn color="primary" variant="tonal" @click="saveSnapshotSummary">
+            {{ t("snapshot.saveSummary") }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-card>
 </template>
 
@@ -186,6 +260,7 @@ import {
   isSnapshotAvailable,
   readSnapshots,
   saveSnapshot,
+  updateSnapshotSummary,
 } from "../js/snapshot/SnapshotService.js";
 import type {
   DiffKind,
@@ -236,6 +311,10 @@ export default defineComponent({
       currentSnapshot: null as Snapshot | null,
       diff: null as SnapshotDiff | null,
       tab: "variables" as TabKey,
+      renameOpen: false,
+      editingId: "",
+      editName: "",
+      editDescription: "",
     };
   },
 
@@ -284,6 +363,13 @@ export default defineComponent({
 
     diffNotes() {
       return this.diff ? this.diff.notes : [];
+    },
+
+    canSwap() {
+      return (
+        this.targetId !== "current" &&
+        this.snapshots.some((snapshot) => snapshot.id === this.targetId)
+      );
     },
 
     rows(): DiffRow[] {
@@ -340,6 +426,44 @@ export default defineComponent({
         this.targetId = "current";
       }
 
+      this.compare();
+    },
+
+    renameSnapshot(snapshot: Snapshot) {
+      this.editingId = snapshot.id;
+      this.editName = snapshot.name;
+      this.editDescription = snapshot.description || "";
+      this.renameOpen = true;
+    },
+
+    saveSnapshotSummary() {
+      if (!this.editingId) {
+        this.renameOpen = false;
+        return;
+      }
+
+      this.snapshots = updateSnapshotSummary(this.editingId, {
+        name: this.editName,
+        description: this.editDescription,
+      });
+      this.renameOpen = false;
+    },
+
+    compareWithCurrent(snapshot: Snapshot) {
+      this.baseId = snapshot.id;
+      this.targetId = "current";
+      this.compare();
+    },
+
+    swapCompare() {
+      if (!this.canSwap) {
+        return;
+      }
+
+      const previousBase = this.baseId;
+
+      this.baseId = this.targetId;
+      this.targetId = previousBase;
       this.compare();
     },
 
