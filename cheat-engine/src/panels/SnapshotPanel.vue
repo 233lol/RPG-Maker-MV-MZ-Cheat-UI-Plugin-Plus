@@ -381,12 +381,20 @@ export default defineComponent({
   },
 
   created() {
-    this.refresh();
+    this.refresh(true);
   },
 
   activated() {
     // keep-alive 切回时游戏可能已经加载 / 换档，需要重新判断可用状态并读取快照。
-    this.refresh();
+    this.refresh(true);
+  },
+
+  deactivated() {
+    this.cancelScheduledCompare();
+  },
+
+  beforeUnmount() {
+    this.cancelScheduledCompare();
   },
 
   computed: {
@@ -492,7 +500,7 @@ export default defineComponent({
   methods: {
     t,
 
-    refresh() {
+    refresh(deferCompare = false) {
       this.available = isSnapshotAvailable();
       this.snapshots = readSnapshots();
       this.readFailed = didSnapshotReadFail();
@@ -507,7 +515,7 @@ export default defineComponent({
         if (this.targetId === "current") {
           this.targetId = other?.id || "";
         }
-      } else if (this.targetId && this.targetId !== "current") {
+      } else if (this.targetId !== "current") {
         const exists = this.snapshots.some((item) => item.id === this.targetId);
 
         if (!exists) {
@@ -515,8 +523,67 @@ export default defineComponent({
         }
       }
 
-      this.refreshCurrent();
-      this.compare();
+      // 先清空上一轮抓取的当前快照；只有真的需要和「当前游戏」对比时
+      // compare() 才重新 buildSnapshot()。没有历史快照时完全跳过构建，
+      // 打开面板也不会因为几千个变量 / 开关同步抓取而卡住。
+      this.currentSnapshot = null;
+
+      if (deferCompare) {
+        this.scheduleCompare();
+      } else {
+        this.compare();
+      }
+    },
+
+    scheduleCompare() {
+      this.cancelScheduledCompare();
+
+      const run = () => {
+        (this as any).__snapshotCompareTimer = 0;
+
+        if (!(this as any).__snapshotCompareCancelled) {
+          this.compare();
+        }
+      };
+      const self = this as any;
+      const hasRaf =
+        typeof window !== "undefined" &&
+        typeof window.requestAnimationFrame === "function";
+
+      self.__snapshotCompareCancelled = false;
+
+      if (hasRaf) {
+        // 等面板先渲染出一帧，再把整局快照的抓取和 diff 放到下一轮任务，
+        // 保证点击面板后的首帧不被同步的 buildSnapshot() 阻塞。
+        self.__snapshotCompareFrame = window.requestAnimationFrame(() => {
+          self.__snapshotCompareFrame = 0;
+          self.__snapshotCompareTimer = window.setTimeout(run, 0);
+        });
+      } else {
+        self.__snapshotCompareTimer = setTimeout(run, 0);
+      }
+    },
+
+    cancelScheduledCompare() {
+      const self = this as any;
+
+      self.__snapshotCompareCancelled = true;
+
+      if (
+        self.__snapshotCompareFrame &&
+        typeof window !== "undefined" &&
+        typeof window.cancelAnimationFrame === "function"
+      ) {
+        window.cancelAnimationFrame(self.__snapshotCompareFrame);
+      }
+
+      self.__snapshotCompareFrame = 0;
+
+      if (self.__snapshotCompareTimer) {
+        clearTimeout(self.__snapshotCompareTimer);
+      }
+
+      self.__snapshotCompareTimer = 0;
     },
 
     refreshCurrent() {
@@ -645,6 +712,8 @@ export default defineComponent({
     },
 
     compare() {
+      this.cancelScheduledCompare();
+
       const base = this.snapshots.find((item) => item.id === this.baseId);
 
       if (!base) {

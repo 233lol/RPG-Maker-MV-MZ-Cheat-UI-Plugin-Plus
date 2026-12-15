@@ -146,7 +146,7 @@ test("SnapshotPanel：模板内容不被裸 <template> 包裹", () => {
   );
 });
 
-test("SnapshotPanel：created / activated 刷新快照列表与当前游戏", () => {
+test("SnapshotPanel：created / activated 刷新快照列表与当前游戏", async () => {
   const panel = makePanel();
 
   SnapshotPanel.created.call(panel);
@@ -155,7 +155,11 @@ test("SnapshotPanel：created / activated 刷新快照列表与当前游戏", ()
   assert.deepEqual(panel.snapshots, []);
   assert.equal(panel.baseId, "");
   assert.equal(panel.targetId, "current");
-  assert.ok(panel.currentSnapshot);
+  assert.equal(
+    panel.currentSnapshot,
+    null,
+    "没有历史快照时不应同步抓取当前游戏",
+  );
   assert.equal(panel.diff, null);
   assert.equal(panel.readFailed, false);
 
@@ -171,11 +175,105 @@ test("SnapshotPanel：created / activated 刷新快照列表与当前游戏", ()
   writeSnapshots([extra]);
   SnapshotPanel.activated.call(panel);
   assert.equal(panel.available, true);
+  assert.equal(panel.currentSnapshot, null, "对比当前游戏应推迟到首帧之后");
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
   assert.ok(panel.currentSnapshot);
+  assert.ok(panel.diff);
   assert.deepEqual(
     panel.snapshots.map((item) => item.id),
     [extra.id],
   );
+});
+
+test("SnapshotPanel：首帧后延迟对比，切走时取消待执行任务", async () => {
+  const extra = snapshot("extra");
+
+  writeSnapshots([extra]);
+
+  let built = 0;
+  const panel = makePanel({
+    refreshCurrent() {
+      built += 1;
+      this.currentSnapshot = snapshot("current");
+    },
+  });
+
+  SnapshotPanel.created.call(panel);
+  assert.equal(built, 0, "首帧前不抓取当前游戏");
+  assert.equal(panel.currentSnapshot, null);
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+
+  assert.equal(built, 1);
+  assert.ok(panel.diff);
+
+  let cancelledBuilds = 0;
+  const deferred = makePanel({
+    refreshCurrent() {
+      cancelledBuilds += 1;
+      this.currentSnapshot = snapshot("current");
+    },
+  });
+
+  SnapshotPanel.created.call(deferred);
+  SnapshotPanel.deactivated.call(deferred);
+
+  await new Promise((resolve) => setTimeout(resolve, 20));
+  assert.equal(cancelledBuilds, 0, "切走后不应继续构建快照");
+});
+
+test("SnapshotPanel：浏览器 rAF 路径延后对比并支持取消帧回调", async () => {
+  const extra = snapshot("extra");
+
+  writeSnapshots([extra]);
+
+  let rafCallback = null;
+  let cancelledFrame = 0;
+  const originalWindow = globalThis.window;
+
+  globalThis.window = {
+    requestAnimationFrame(callback) {
+      rafCallback = callback;
+      return 11;
+    },
+    cancelAnimationFrame(id) {
+      cancelledFrame = id;
+    },
+    setTimeout(callback) {
+      return globalThis.setTimeout(callback, 0);
+    },
+  };
+
+  let built = 0;
+  const panel = makePanel({
+    refreshCurrent() {
+      built += 1;
+      this.currentSnapshot = snapshot("current");
+    },
+  });
+
+  try {
+    SnapshotPanel.created.call(panel);
+    assert.equal(built, 0);
+    assert.equal(typeof rafCallback, "function");
+
+    SnapshotPanel.deactivated.call(panel);
+    assert.equal(cancelledFrame, 11);
+    assert.equal(panel.__snapshotCompareFrame, 0);
+
+    SnapshotPanel.created.call(panel);
+    rafCallback();
+    assert.equal(built, 0, "rAF 回调只安排下一轮任务");
+
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    assert.equal(built, 1);
+    assert.ok(panel.currentSnapshot);
+    assert.ok(panel.diff);
+  } finally {
+    globalThis.window = originalWindow;
+  }
 });
 
 test("SnapshotPanel：refresh 选择最新快照、修复失效目标并报告读取失败", () => {

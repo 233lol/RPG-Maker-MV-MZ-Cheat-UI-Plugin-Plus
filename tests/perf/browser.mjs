@@ -211,7 +211,7 @@ const PANELS = [
     key: "snapshot-panel",
     component: "SnapshotPanel",
     title: "快照面板",
-    budgetMs: 120,
+    budgetMs: 60,
     maxDomNodes: 3500,
   },
   {
