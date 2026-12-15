@@ -94,6 +94,154 @@
           </div>
         </template>
 
+        <template v-else-if="entryMode === 'search'">
+          <v-text-field
+            v-model="globalQuery"
+            :label="t('eventAnalyzer.globalQuery')"
+            :placeholder="t('eventAnalyzer.globalQueryPlaceholder')"
+            hide-details
+            clearable
+            :disabled="globalSearch.running"
+            @keydown.stop
+            @keydown.enter.prevent="runGlobalSearch"
+          >
+            <template #prepend-inner>
+              <v-icon size="small">mdi-magnify</v-icon>
+            </template>
+          </v-text-field>
+          <v-select
+            v-model="globalScope"
+            :items="globalScopes"
+            item-title="title"
+            item-value="value"
+            :label="t('eventAnalyzer.globalScope')"
+            hide-details
+            class="mt-2"
+            :disabled="globalSearch.running"
+          >
+          </v-select>
+          <div class="d-flex align-center flex-wrap ga-2 mt-2">
+            <v-btn
+              size="small"
+              color="primary"
+              variant="tonal"
+              :disabled="globalSearch.running || !globalQuery.trim()"
+              @click="runGlobalSearch"
+            >
+              <v-icon start size="small">mdi-database-search-outline</v-icon>
+              {{ t("eventAnalyzer.globalSearchRun") }}
+            </v-btn>
+            <v-btn
+              v-if="globalSearch.running"
+              size="small"
+              variant="text"
+              color="warning"
+              @click="stopGlobalSearch"
+            >
+              {{ t("eventAnalyzer.globalSearchStop") }}
+            </v-btn>
+          </div>
+          <div
+            v-if="globalSearch.running || globalSearch.scanned"
+            class="event-analyzer__search-status text-caption text-medium-emphasis mt-2"
+          >
+            <template v-if="globalSearch.running">
+              {{
+                t("eventAnalyzer.globalSearchProgress", {
+                  done: globalSearch.done,
+                  total: globalSearch.total,
+                })
+              }}
+            </template>
+            <template v-else>
+              {{
+                t("eventAnalyzer.globalSearchDone", {
+                  count: globalResults.length,
+                  maps: globalSearch.done,
+                })
+              }}
+            </template>
+          </div>
+          <p
+            v-if="searchStale"
+            class="event-analyzer__search-hint text-caption text-medium-emphasis mt-1"
+          >
+            {{ t("eventAnalyzer.globalSearchStale") }}
+          </p>
+          <p
+            v-if="globalSearch.truncated"
+            class="event-analyzer__search-hint text-caption text-medium-emphasis mt-1"
+          >
+            {{
+              t("eventAnalyzer.globalSearchTruncated", {
+                limit: globalSearchLimit,
+              })
+            }}
+          </p>
+          <div
+            v-if="globalResults.length > 0"
+            class="event-analyzer__list event-analyzer__search-results"
+          >
+            <button
+              v-for="row in pagedGlobalResults"
+              :key="row.id"
+              type="button"
+              class="event-analyzer__choice event-analyzer__search-choice"
+              :class="{ 'is-selected': selectedSearchRowId === row.id }"
+              @click="openGlobalResult(row)"
+            >
+              <span class="event-analyzer__search-title">
+                <span>{{ row.eventName }}</span>
+                <span class="event-analyzer__search-kind">{{
+                  globalKindLabel(row.kind)
+                }}</span>
+              </span>
+              <small>{{ globalResultLocation(row) }}</small>
+              <code class="event-analyzer__search-snippet">{{
+                row.evidence
+              }}</code>
+            </button>
+          </div>
+          <p
+            v-else-if="
+              globalSearch.scanned && !searchStale && !globalSearch.running
+            "
+            class="text-body-small text-medium-emphasis pa-2"
+          >
+            {{ t("eventAnalyzer.globalSearchEmpty") }}
+          </p>
+          <div v-if="globalSearchPageCount > 1" class="event-analyzer__pager">
+            <v-btn
+              icon
+              size="x-small"
+              variant="text"
+              :disabled="searchPage <= 1"
+              :aria-label="t('eventAnalyzer.globalSearchPrev')"
+              @click="searchPage -= 1"
+            >
+              <v-icon size="small">mdi-chevron-left</v-icon>
+            </v-btn>
+            <span class="text-caption text-medium-emphasis">
+              {{
+                t("eventAnalyzer.globalSearchPage", {
+                  page: searchPage,
+                  pages: globalSearchPageCount,
+                })
+              }}
+            </span>
+            <v-btn
+              icon
+              size="x-small"
+              variant="text"
+              :disabled="searchPage >= globalSearchPageCount"
+              :aria-label="t('eventAnalyzer.globalSearchNext')"
+              @click="searchPage += 1"
+            >
+              <v-icon size="small">mdi-chevron-right</v-icon>
+            </v-btn>
+          </div>
+        </template>
+
         <template v-else>
           <v-select
             v-model="rootType"
@@ -429,10 +577,20 @@ import EnemyProfileDialog from "../components/EnemyProfileDialog.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { isGameReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
-import { filterByKeyword } from "../js/SearchFilter.js";
+import { filterByKeyword, normalizeKeyword } from "../js/SearchFilter.js";
 import { paginate } from "../js/PaginationHelper.js";
 import { t } from "../js/strings.js";
 import { EventDatabase } from "../js/event-analyzer/EventDatabase.js";
+import {
+  searchBattleTroop,
+  searchCommonEvent,
+  searchMapEvents,
+} from "../js/event-analyzer/GlobalEventSearch.js";
+import type {
+  GlobalEventSearchKind,
+  GlobalEventSearchRow,
+  GlobalEventSearchScope,
+} from "../js/event-analyzer/GlobalEventSearch.js";
 import { SequenceTracer } from "../js/event-analyzer/SequenceTracer.js";
 import { runEventCommands } from "../js/event-analyzer/EventRunner.js";
 import { readEnemyProfile } from "../js/profile/EnemyProfile.js";
@@ -461,6 +619,36 @@ const TRIGGER_KEYS = ["none", "autorun", "parallel"] as const;
 // 页大小保持和表格面板一致的可选范围。
 const COMMAND_PAGE_SIZES = [50, 100, 200, 500];
 const DEFAULT_COMMAND_PAGE_SIZE = 100;
+
+// 全图检索一次最多保留 500 条命中，避免脚本关键词（如 "if"）扫出上万行把
+// 左栏 DOM 和响应式数组撑爆；达到上限后提前停止并提示缩小关键词。
+const GLOBAL_SEARCH_LIMIT = 500;
+const GLOBAL_SEARCH_PAGE_SIZE = 50;
+const GLOBAL_SEARCH_YIELD_EVERY = 8;
+
+interface GlobalSearchState {
+  running: boolean;
+  stop: boolean;
+  done: number;
+  total: number;
+  truncated: boolean;
+  scanned: boolean;
+  scannedQuery: string;
+  scannedScope: string;
+}
+
+function createGlobalSearchState(): GlobalSearchState {
+  return {
+    running: false,
+    stop: false,
+    done: 0,
+    total: 0,
+    truncated: false,
+    scanned: false,
+    scannedQuery: "",
+    scannedScope: "all",
+  };
+}
 
 interface NearbyEventRow {
   id: number;
@@ -543,6 +731,13 @@ type EventAnalyzerData = {
     done: number;
     total: number;
   };
+  globalQuery: string;
+  globalScope: string;
+  globalResults: GlobalEventSearchRow[];
+  searchPage: number;
+  selectedSearchRowId: string;
+  globalSearch: GlobalSearchState;
+  globalSearchRunId: number;
   triggerLabel: string;
   error: string;
   db: EventDatabase | null;
@@ -615,6 +810,13 @@ export default defineComponent({
         done: 0,
         total: 0,
       },
+      globalQuery: "",
+      globalScope: "all",
+      globalResults: [] as GlobalEventSearchRow[],
+      searchPage: 1,
+      selectedSearchRowId: "",
+      globalSearch: createGlobalSearchState(),
+      globalSearchRunId: 0,
       triggerLabel: "",
       error: "",
       db: null as any,
@@ -629,7 +831,49 @@ export default defineComponent({
         { title: t("eventAnalyzer.facing"), value: "facing" },
         { title: t("eventAnalyzer.nearby"), value: "nearby" },
         { title: t("eventAnalyzer.browse"), value: "browse" },
+        { title: t("eventAnalyzer.globalSearch"), value: "search" },
       ];
+    },
+
+    globalScopes() {
+      return [
+        { title: t("eventAnalyzer.globalScopeAll"), value: "all" },
+        { title: t("eventAnalyzer.globalScopeMessage"), value: "message" },
+        { title: t("eventAnalyzer.globalScopeScript"), value: "script" },
+        { title: t("eventAnalyzer.globalScopePlugin"), value: "plugin" },
+        { title: t("eventAnalyzer.globalScopeEvent"), value: "event" },
+      ];
+    },
+
+    globalSearchLimit() {
+      return GLOBAL_SEARCH_LIMIT;
+    },
+
+    globalSearchPageCount(): number {
+      return Math.max(
+        1,
+        Math.ceil(this.globalResults.length / GLOBAL_SEARCH_PAGE_SIZE),
+      );
+    },
+
+    pagedGlobalResults(): GlobalEventSearchRow[] {
+      const page = Math.min(
+        this.globalSearchPageCount,
+        Math.max(1, Math.floor(Number(this.searchPage) || 1)),
+      );
+      const start = (page - 1) * GLOBAL_SEARCH_PAGE_SIZE;
+
+      return this.globalResults.slice(start, start + GLOBAL_SEARCH_PAGE_SIZE);
+    },
+
+    // 检索完成后又改了关键词 / 范围时提示结果已过期，而不是假装结果对应当前输入。
+    searchStale(): boolean {
+      return (
+        this.globalSearch.scanned &&
+        (normalizeKeyword(this.globalQuery) !==
+          this.globalSearch.scannedQuery ||
+          this.globalScope !== this.globalSearch.scannedScope)
+      );
     },
 
     rootTypes() {
@@ -833,6 +1077,14 @@ export default defineComponent({
         this.selectedMapId = currentMapId;
       }
 
+      if (this.entryMode === "search") {
+        // 旧检索结果是上一局 / 上一张地图文件的命中，换数据后必须清空重扫。
+        this.resetGlobalSearch();
+        this.hasSelection = false;
+        this.selectedEventId = 0;
+        return;
+      }
+
       this.refreshContext();
       this.refreshBrowse();
 
@@ -976,7 +1228,216 @@ export default defineComponent({
       this.selectedMapId = Number(mapId) || 0;
       this.selectedEventId = Number(eventId) || 0;
       this.selectedPageIndex = 0;
+      this.selectedKind = "map";
+      this.selectedSearchRowId = "";
       this.buildInspector();
+    },
+
+    resetGlobalSearch() {
+      this.globalSearchRunId += 1;
+      this.globalSearch = createGlobalSearchState();
+      this.globalResults = [];
+      this.searchPage = 1;
+      this.selectedSearchRowId = "";
+    },
+
+    stopGlobalSearch() {
+      this.globalSearch.stop = true;
+    },
+
+    async runGlobalSearch() {
+      if (this.globalSearch.running) {
+        return;
+      }
+
+      const query = normalizeKeyword(this.globalQuery);
+
+      if (!query) {
+        Alert.warn(t("eventAnalyzer.globalQueryRequired"));
+        return;
+      }
+
+      if (!this.db) {
+        this.reload();
+      }
+
+      const db = this.db;
+
+      if (!db) {
+        return;
+      }
+
+      const scope: GlobalEventSearchScope = (
+        ["all", "message", "script", "plugin", "event"] as const
+      ).includes(this.globalScope as GlobalEventSearchScope)
+        ? (this.globalScope as GlobalEventSearchScope)
+        : "all";
+      const maps =
+        typeof db.getAllMapInfos === "function" ? db.getAllMapInfos() : [];
+      const runId = ++this.globalSearchRunId;
+      const state = createGlobalSearchState();
+      state.running = true;
+      state.total = maps.length;
+      state.scannedQuery = query;
+      state.scannedScope = scope;
+      this.globalSearch = state;
+      this.globalResults = [];
+      this.searchPage = 1;
+      this.selectedSearchRowId = "";
+
+      const criteria = { query, scope };
+      const collected: GlobalEventSearchRow[] = [];
+      let truncated = false;
+      const isActive = () => this.globalSearchRunId === runId && !state.stop;
+      const append = (rows: GlobalEventSearchRow[]) => {
+        for (const row of rows) {
+          if (collected.length >= GLOBAL_SEARCH_LIMIT) {
+            truncated = true;
+            return;
+          }
+
+          collected.push(row);
+        }
+      };
+      const full = () => {
+        if (collected.length >= GLOBAL_SEARCH_LIMIT) {
+          truncated = true;
+          return true;
+        }
+
+        return false;
+      };
+
+      try {
+        // 公共事件与敌群事件常驻内存，先扫它们，地图文件随后异步读取。
+        if (
+          typeof db.getAllCommonEvents === "function" &&
+          typeof db.getCommonEvent === "function"
+        ) {
+          for (const info of db.getAllCommonEvents()) {
+            if (!isActive() || full()) {
+              break;
+            }
+
+            append(searchCommonEvent(db.getCommonEvent(info.id), criteria));
+          }
+        }
+
+        if (
+          isActive() &&
+          !truncated &&
+          typeof db.getAllBattleTroops === "function" &&
+          typeof db.getBattleTroop === "function"
+        ) {
+          for (const info of db.getAllBattleTroops()) {
+            if (!isActive() || full()) {
+              break;
+            }
+
+            append(searchBattleTroop(db.getBattleTroop(info.id), criteria));
+          }
+        }
+
+        if (isActive() && !truncated) {
+          for (const map of maps) {
+            if (!isActive() || full()) {
+              break;
+            }
+
+            const mapId = Number(map.id) || 0;
+            let events: any[] = [];
+
+            if (
+              typeof db.isMapLoaded === "function" &&
+              db.isMapLoaded(mapId) &&
+              typeof db.getMapEvents === "function"
+            ) {
+              // 已加载的地图（当前地图 / 浏览过的地图）直接用内存事件，
+              // 浏览器预览也能检索当前地图。
+              events = db.getMapEvents(mapId);
+            } else if (typeof db.loadMapData === "function") {
+              // 其余地图只读原始 JSON，不把全图事件塞进 EventDatabase 的索引。
+              const data = await db.loadMapData(mapId);
+
+              if (this.globalSearchRunId !== runId) {
+                return;
+              }
+
+              events = data && Array.isArray(data.events) ? data.events : [];
+            }
+
+            append(searchMapEvents(events, mapId, map.name, criteria));
+            state.done += 1;
+
+            if (full() || state.done % GLOBAL_SEARCH_YIELD_EVERY === 0) {
+              // 分批让出主线程，避免扫描几百张地图时界面卡住。
+              await new Promise((resolve) => setTimeout(resolve, 0));
+
+              if (this.globalSearchRunId !== runId) {
+                return;
+              }
+            }
+          }
+        }
+      } catch (error: any) {
+        if (this.globalSearchRunId === runId) {
+          this.error = String(error && error.message ? error.message : error);
+        }
+      } finally {
+        if (this.globalSearchRunId === runId) {
+          state.running = false;
+          state.stop = false;
+          state.scanned = true;
+          state.truncated = truncated;
+          this.globalResults = collected;
+          this.searchPage = 1;
+        }
+      }
+    },
+
+    async openGlobalResult(row: GlobalEventSearchRow) {
+      if (!row || !this.db) {
+        return;
+      }
+
+      this.selectedSearchRowId = row.id;
+      this.selectedKind = row.source;
+      this.selectedMapId =
+        row.source === "map" ? Number(row.mapId) || 0 : this.selectedMapId;
+      this.selectedEventId = Number(row.eventId) || 0;
+      this.selectedPageIndex = Math.max(0, (Number(row.page) || 1) - 1);
+      await this.buildInspector();
+    },
+
+    globalKindLabel(kind: GlobalEventSearchKind): string {
+      switch (kind) {
+        case "message":
+          return t("eventAnalyzer.globalKindMessage");
+        case "script":
+          return t("eventAnalyzer.globalKindScript");
+        case "comment":
+          return t("eventAnalyzer.globalKindComment");
+        case "plugin":
+          return t("eventAnalyzer.globalKindPlugin");
+        default:
+          return t("eventAnalyzer.globalKindEvent");
+      }
+    },
+
+    globalResultLocation(row: GlobalEventSearchRow): string {
+      const base =
+        row.source === "common"
+          ? t("eventAnalyzer.commonEventSubtitle", { id: row.eventId })
+          : row.source === "battle"
+            ? t("eventAnalyzer.battleEventSubtitle", { id: row.eventId })
+            : t("eventAnalyzer.globalResultMapLocation", {
+                map: row.mapName || row.mapId,
+                event: row.eventId,
+              });
+
+      return row.page > 0
+        ? `${base} · ${t("eventAnalyzer.pageNumber", { page: row.page })}`
+        : base;
     },
 
     async buildInspector() {
@@ -988,12 +1449,16 @@ export default defineComponent({
       this.error = "";
 
       try {
-        if (this.rootType === "common" && this.entryMode === "browse") {
+        // 浏览模式由 rootType 决定；全图检索模式由命中的行来源决定。
+        const kind =
+          this.entryMode === "browse" ? this.rootType : this.selectedKind;
+
+        if (kind === "common") {
           this.buildCommonInspector();
           return;
         }
 
-        if (this.rootType === "battle" && this.entryMode === "browse") {
+        if (kind === "battle") {
           this.buildBattleInspector();
           return;
         }

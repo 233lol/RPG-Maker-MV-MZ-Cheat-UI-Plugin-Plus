@@ -183,7 +183,8 @@ test("EventAnalyzerPanel：模式 / 类型 / 页签 / 搜索过滤", () => {
     ],
   });
 
-  assert.equal(panel.entryModes.length, 3);
+  assert.equal(panel.entryModes.length, 4);
+  assert.equal(panel.entryModes.at(-1).value, "search");
   assert.equal(panel.rootTypes.length, 3);
   assert.equal(panel.tabs.length, 3);
 
