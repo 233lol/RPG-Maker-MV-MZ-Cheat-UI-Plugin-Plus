@@ -1043,6 +1043,18 @@ async function openPreviewPage(chrome, previewUrl) {
   }
 }
 
+async function forceDefaultLocale(chrome) {
+  // 默认语言取决于浏览器 navigator.language；测试里的导航文案 / 搜索关键词
+  // 以 zh-CN 为基准，启动后统一固定语言，避免英文环境的 CI 失败。
+  await chrome.evaluate(async () => {
+    const bridge = window.__CHEAT_PREVIEW_BRIDGE__;
+
+    if (bridge && bridge.getLocale() !== "zh-CN") {
+      await bridge.setLocale("zh-CN");
+    }
+  });
+}
+
 async function scaleMockData(chrome) {
   return chrome.evaluate(async (dataset) => {
     const game = window;
@@ -1443,8 +1455,11 @@ function measureCases(chrome, cases, samples) {
         const items = Array.from(
           document.querySelectorAll(".cheat-nav .v-list-item"),
         );
+        // 分组 activator 也是 .v-list-item，且某些语言里分组名和子项同名
+        // （例如英文的 Items 分组与 Items 面板），必须排除分组本身。
         const item = items.find(
           (candidate) =>
+            !candidate.classList.contains("cheat-nav-group") &&
             candidate
               .querySelector(".v-list-item-title")
               ?.textContent.trim() === entry.name,
@@ -3500,6 +3515,7 @@ async function main() {
 
     chrome = await startChrome(chromeExecutable);
     await openPreviewPage(chrome, `http://127.0.0.1:${port}/preview/?debug=1`);
+    await forceDefaultLocale(chrome);
     await scaleMockData(chrome);
     await expandNavigation(chrome);
 
