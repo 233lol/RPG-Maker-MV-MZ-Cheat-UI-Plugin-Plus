@@ -1,17 +1,20 @@
-// 真实浏览器里的面板点击性能测试。
+// 真实浏览器里的界面性能测试。
 //
-// 之前的 tests/perf/run.mjs 只测纯 JS 逻辑，看不到 Vue / Vuetify 渲染、
-// DOM 节点创建和样式布局的开销。这里用无头 Chromium 打开 preview 页面，
-// 放大演示数据后真实点击左侧导航切换面板，测量从点击到面板挂载、布局
-// 完成以及下一帧绘制的耗时。
+// 用无头 Chromium 打开 preview 页面，放大演示数据后真实点击导航 / 搜索框 /
+// 分页 / 标签页 / 事件浏览器，测量从触发操作到面板挂载、布局完成以及下一帧
+// 绘制的耗时。相比只测单次 JS 调用，这里覆盖 Vue / Vuetify 渲染、DOM 创建、
+// 样式布局和真实事件分发，更接近玩家感知到的卡顿。
 
 import { spawn } from "node:child_process";
 import { mkdtempSync, readdirSync, rmSync, statSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import { formatMs, padDisplay, truncateDisplay } from "./format.mjs";
 
 const DEFAULT_SAMPLES = 5;
+const DEFAULT_BUDGET_SCALE = 1;
+const DEFAULT_COLD_BUDGET_MS = 300;
 
 const PANELS = [
   {
@@ -264,6 +267,128 @@ const PANELS = [
   },
 ];
 
+// 面板内的真实交互场景：不直接调用面板方法，而是操作 DOM 输入框 / 按钮，
+// 走完整的 v-model → computed → Vue patch → 布局 → 绘制链路。
+const INTERACTIONS = [
+  {
+    id: "switch-search-5000",
+    key: "switch-setting-panel",
+    component: "SwitchSettingPanel",
+    title: "开关面板：搜索过滤 5000 行",
+    action: "search",
+    query: "Switch 4999",
+    expectText: "Switch 4999",
+    budgetMs: 80,
+    maxDomNodes: 1800,
+  },
+  {
+    id: "switch-pagination-5000",
+    key: "switch-setting-panel",
+    component: "SwitchSettingPanel",
+    title: "开关面板：5000 行翻到下一页",
+    action: "pagination",
+    budgetMs: 80,
+    maxDomNodes: 1800,
+  },
+  {
+    id: "item-search-3000",
+    key: "item-setting-panel",
+    component: "ItemSettingPanel",
+    title: "物品面板：搜索过滤 3000 行",
+    action: "search",
+    query: "Item 2999",
+    expectText: "Item 2999",
+    budgetMs: 80,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "global-variable-enter-5000",
+    key: "global-variable-panel",
+    component: "GlobalVariablePanel",
+    title: "全局变量：展开 5000 个变量",
+    action: "global-variable-enter",
+    readyText: "$gameVariables",
+    budgetMs: 200,
+    maxDomNodes: 2600,
+  },
+  {
+    id: "save-recall-search-1500",
+    key: "save-recall-panel",
+    component: "SaveRecallPanel",
+    title: "存档点面板：搜索筛选 1500 个地点",
+    action: "search",
+    query: "Location 1499",
+    expectText: "Location 1499",
+    budgetMs: 80,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "teleport-search-1000",
+    key: "teleport-panel",
+    component: "TeleportPanel",
+    title: "传送面板：搜索筛选 1000 张地图",
+    action: "search",
+    query: "Map 999",
+    expectText: "Map 999",
+    budgetMs: 80,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "troop-search-1500",
+    key: "troop-panel",
+    component: "TroopPanel",
+    title: "敌群面板：搜索筛选 1500 个敌群",
+    action: "search",
+    query: "Troop 1499",
+    expectText: "Troop 1499",
+    budgetMs: 80,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "message-log-search-1500",
+    key: "message-log-panel",
+    component: "MessageLogPanel",
+    title: "消息记录：搜索过滤 1500 条历史",
+    action: "search",
+    query: "Line 1499",
+    expectText: "Line 1499",
+    budgetMs: 80,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "database-enemy-search-3000",
+    key: "enemy-database-panel",
+    component: "DatabaseEditorPanel",
+    title: "敌人数据库：搜索过滤 3000 条记录",
+    action: "search",
+    query: "Enemy 2999",
+    expectText: "Enemy 2999",
+    budgetMs: 80,
+    maxDomNodes: 1800,
+  },
+  {
+    id: "database-enemy-tab-actions",
+    key: "enemy-database-panel",
+    component: "DatabaseEditorPanel",
+    title: "敌人数据库：切到行动标签页",
+    action: "database-tab",
+    tabIndex: 1,
+    expectTabValue: "actions",
+    budgetMs: 80,
+    maxDomNodes: 2500,
+  },
+  {
+    id: "map-event-browser-500",
+    key: "map-event-panel",
+    component: "MapEventPanel",
+    title: "地图事件：打开 500 事件浏览器",
+    action: "map-event-browser",
+    budgetMs: 700,
+    maxDomNodes: 11000,
+    domSelector: ".cheat-window *, .v-overlay--active *",
+  },
+];
+
 const DATASET = {
   items: 3000,
   weapons: 1000,
@@ -282,11 +407,21 @@ const DATASET = {
   messages: 1500,
 };
 
+function positiveNumber(value, fallback) {
+  const number = Number(value);
+
+  return Number.isFinite(number) && number > 0 ? number : fallback;
+}
+
 function parseArgs(argv) {
   const args = {
     filter: "",
     json: false,
-    samples: Number(process.env.PERF_SAMPLES) || DEFAULT_SAMPLES,
+    samples: positiveNumber(process.env.PERF_SAMPLES, DEFAULT_SAMPLES),
+    budgetScale: positiveNumber(
+      process.env.PERF_BUDGET_SCALE,
+      DEFAULT_BUDGET_SCALE,
+    ),
     root: "",
   };
 
@@ -301,13 +436,14 @@ function parseArgs(argv) {
       console.log(`用法: node tests/perf/browser.mjs [选项]
 
 选项:
-  --filter=<文本>   只运行包含匹配文本的面板用例
+  --filter=<文本>   只运行包含匹配文本的面板 / 交互用例
   --root=<目录>     指定要预览的仓库目录（默认当前脚本所在仓库）
   --json            输出 JSON
 
 环境变量:
-  CHROME_PATH       指定 Chromium / Chrome 可执行文件
-  PERF_SAMPLES      每个面板采样轮数，默认 ${DEFAULT_SAMPLES}`);
+  CHROME_PATH        指定 Chromium / Chrome 可执行文件
+  PERF_SAMPLES       每个用例采样轮数，默认 ${DEFAULT_SAMPLES}
+  PERF_BUDGET_SCALE  预算倍率，默认 ${DEFAULT_BUDGET_SCALE}`);
       process.exit(0);
     } else {
       throw new Error(`未知参数: ${arg}`);
@@ -894,13 +1030,36 @@ async function expandNavigation(chrome) {
   });
 }
 
-function measurePanels(chrome, panels, samples) {
+function measureCases(chrome, cases, samples) {
   return chrome.evaluate(
-    async ({ panels, samples }) => {
+    async ({ cases, samples }) => {
       const bridge = window.__CHEAT_PREVIEW_BRIDGE__;
       const appElement = document.getElementById("app");
+      const SCROLL_ROOT = ".cheat-panel-scroll";
+      const DEFAULT_DOM_SELECTOR = `${SCROLL_ROOT} *`;
+      const generalKey = "general-panel";
+      const generalComponent = "GeneralPanel";
 
-      function findComponent(name) {
+      function activeRoot() {
+        return document.querySelector(SCROLL_ROOT) || document.body;
+      }
+
+      function isVisible(element) {
+        if (!element || !element.isConnected) return false;
+
+        if (
+          typeof element.getClientRects === "function" &&
+          element.getClientRects().length === 0
+        ) {
+          return false;
+        }
+
+        const style = window.getComputedStyle(element);
+
+        return style.display !== "none" && style.visibility !== "hidden";
+      }
+
+      function walkComponents(name, visitor) {
         const root = appElement ? appElement._vnode : null;
         const seen = new Set();
 
@@ -908,10 +1067,10 @@ function measurePanels(chrome, panels, samples) {
           if (
             !node ||
             typeof node !== "object" ||
-            depth > 100 ||
+            depth > 120 ||
             seen.has(node)
           ) {
-            return null;
+            return false;
           }
 
           seen.add(node);
@@ -919,38 +1078,52 @@ function measurePanels(chrome, panels, samples) {
           if (node.component) {
             const instance = node.component;
 
-            if (instance.type && instance.type.name === name) {
-              const proxy = instance.proxy;
-              const el = proxy && proxy.$el;
-
-              if (!(el && el.nodeType === 1 && el.isConnected === false)) {
-                return instance;
-              }
+            if (
+              instance.type &&
+              instance.type.name === name &&
+              visitor(instance)
+            ) {
+              return true;
             }
 
-            const found = walk(instance.subTree, depth + 1);
-
-            if (found) return found;
+            if (walk(instance.subTree, depth + 1)) return true;
           }
 
           if (Array.isArray(node.children)) {
             for (const child of node.children) {
-              const found = walk(child, depth + 1);
-
-              if (found) return found;
+              if (walk(child, depth + 1)) return true;
             }
           }
 
-          if (node.suspense?.activeBranch) {
-            const found = walk(node.suspense.activeBranch, depth + 1);
-
-            if (found) return found;
+          if (node.suspense && node.suspense.activeBranch) {
+            if (walk(node.suspense.activeBranch, depth + 1)) return true;
           }
 
-          return null;
+          return false;
         }
 
-        return walk(root, 0);
+        walk(root, 0);
+      }
+
+      function findComponents(name) {
+        const found = [];
+
+        walkComponents(name, (instance) => {
+          const proxy = instance.proxy;
+          const el = proxy && proxy.$el;
+
+          if (el && el.nodeType === 1 && el.isConnected) {
+            found.push(instance);
+          }
+
+          return false;
+        });
+
+        return found;
+      }
+
+      function findComponent(name) {
+        return findComponents(name)[0] || null;
       }
 
       function findNavItem(key) {
@@ -982,92 +1155,604 @@ function measurePanels(chrome, panels, samples) {
       async function waitForPanel(key, component) {
         const deadline = performance.now() + 10000;
 
-        while (performance.now() < deadline) {
+        for (;;) {
           if (bridge.currentPanel() === key) {
             const panel = findComponent(component);
 
-            if (panel?.proxy?.$el?.isConnected) {
+            if (
+              panel &&
+              panel.proxy &&
+              panel.proxy.$el &&
+              panel.proxy.$el.isConnected
+            ) {
               return panel;
             }
           }
 
+          if (performance.now() >= deadline) {
+            throw new Error(`等待面板挂载超时: ${key}`);
+          }
+
           await new Promise((resolve) => setTimeout(resolve, 1));
         }
-
-        throw new Error(`等待面板挂载超时: ${key}`);
       }
 
-      async function nextFrame() {
-        await new Promise((resolve) => requestAnimationFrame(resolve));
+      function nextFrame() {
+        return new Promise((resolve) => requestAnimationFrame(resolve));
       }
 
-      const general = findNavItem("general-panel");
-      const results = [];
+      async function flushMicrotasks() {
+        await Promise.resolve();
+        await Promise.resolve();
+      }
 
-      for (const panel of panels) {
-        const item = findNavItem(panel.key);
-        const renderTimes = [];
-        const frameTimes = [];
-        let domNodes = 0;
+      async function waitUntil(predicate, message, timeout = 5000) {
+        const deadline = performance.now() + timeout;
 
-        // 预热：触发异步组件加载，并让 keep-alive 建立缓存。
-        for (let warmup = 0; warmup < 2; warmup++) {
-          general.click();
-          await waitForPanel("general-panel", "GeneralPanel");
-          await nextFrame();
+        for (;;) {
+          if (predicate()) return;
 
-          item.click();
-          await waitForPanel(panel.key, panel.component);
-          await nextFrame();
+          if (performance.now() >= deadline) {
+            throw new Error(message);
+          }
+
+          await new Promise((resolve) => setTimeout(resolve, 10));
+        }
+      }
+
+      function setInputValue(input, value) {
+        const proto =
+          input instanceof HTMLTextAreaElement
+            ? HTMLTextAreaElement.prototype
+            : HTMLInputElement.prototype;
+        const setter = Object.getOwnPropertyDescriptor(proto, "value")?.set;
+
+        if (setter) {
+          setter.call(input, value);
+        } else {
+          input.value = value;
         }
 
-        for (let sample = 0; sample < samples; sample++) {
-          general.click();
-          await waitForPanel("general-panel", "GeneralPanel");
-          await nextFrame();
+        input.dispatchEvent(new Event("input", { bubbles: true }));
+      }
 
-          const startedAt = performance.now();
+      function findSearchInput() {
+        const inputs = [];
 
-          item.click();
-          await Promise.resolve();
-          await Promise.resolve();
+        walkComponents("SearchField", (instance) => {
+          const el = instance.proxy && instance.proxy.$el;
 
-          const mounted = await waitForPanel(panel.key, panel.component);
+          if (!el || el.nodeType !== 1 || !el.isConnected || !isVisible(el)) {
+            return false;
+          }
 
-          void mounted.proxy.$el.offsetHeight;
-          const renderedAt = performance.now();
+          const input = el.querySelector("input, textarea");
 
-          await nextFrame();
-          const framedAt = performance.now();
+          if (
+            input &&
+            !input.disabled &&
+            input.type !== "checkbox" &&
+            input.type !== "hidden"
+          ) {
+            inputs.push(input);
+          }
 
-          renderTimes.push(renderedAt - startedAt);
-          frameTimes.push(framedAt - startedAt);
-          domNodes = document.querySelectorAll(".cheat-panel-scroll *").length;
+          return false;
+        });
+
+        const overlay = document.querySelector(".v-overlay--active");
+
+        if (overlay) {
+          const overlayInput = inputs.find((input) => overlay.contains(input));
+
+          if (overlayInput) return overlayInput;
         }
 
+        const root = activeRoot();
+
+        return (
+          inputs.find((input) => root.contains(input)) || inputs[0] || null
+        );
+      }
+
+      function findPaginationFooter() {
+        return findComponents("PaginationFooter")[0] || null;
+      }
+
+      function footerElement(footer) {
+        return (
+          (footer && (footer.$el || (footer.proxy && footer.proxy.$el))) || null
+        );
+      }
+
+      function paginationButton(footer, pattern, iconClass) {
+        const element = footerElement(footer);
+
+        if (!element) return null;
+
+        const buttons = Array.from(element.querySelectorAll("button"));
+
+        return (
+          buttons.find((button) =>
+            pattern.test(button.getAttribute("aria-label") || ""),
+          ) ||
+          (iconClass
+            ? buttons.find((button) => button.querySelector(`.${iconClass}`))
+            : null) ||
+          null
+        );
+      }
+
+      function activePage(footer) {
+        const element = footerElement(footer);
+
+        if (element) {
+          const current = Array.from(element.querySelectorAll("button")).find(
+            (button) =>
+              /current page/i.test(button.getAttribute("aria-label") || ""),
+          );
+
+          if (current) {
+            const match = /page\s+(\d+)/i.exec(
+              current.getAttribute("aria-label") || "",
+            );
+
+            if (match) return Number(match[1]);
+          }
+        }
+
+        const proxy = footer.proxy;
+        const value =
+          proxy && proxy.page !== undefined
+            ? proxy.page
+            : footer.props && footer.props.page;
+
+        return Number(value) || 0;
+      }
+
+      const interactionHandlers = {
+        search: {
+          async reset() {
+            const input = findSearchInput();
+
+            if (!input) throw new Error("找不到搜索输入框");
+
+            if (input.value !== "") {
+              setInputValue(input, "");
+              await flushMicrotasks();
+            }
+          },
+          async perform(caseDef) {
+            const input = findSearchInput();
+
+            if (!input) throw new Error("找不到搜索输入框");
+
+            setInputValue(input, caseDef.query);
+          },
+          verify(caseDef) {
+            const text = activeRoot().textContent || "";
+
+            if (!text.includes(caseDef.expectText)) {
+              throw new Error(`搜索后没有找到预期文本: ${caseDef.expectText}`);
+            }
+
+            return `包含 ${caseDef.expectText}`;
+          },
+        },
+        pagination: {
+          async reset() {
+            const footer = findPaginationFooter();
+
+            if (!footer) throw new Error("找不到分页栏");
+
+            if (activePage(footer) === 1) return;
+
+            const element = footerElement(footer);
+
+            if (!element) throw new Error("找不到分页栏 DOM");
+
+            const first =
+              Array.from(element.querySelectorAll("button")).find(
+                (button) => button.textContent.trim() === "1",
+              ) || paginationButton(footer, /previous/i, "mdi-chevron-left");
+
+            if (!first) throw new Error("找不到第一页按钮");
+
+            first.click();
+            await flushMicrotasks();
+          },
+          async perform() {
+            const footer = findPaginationFooter();
+
+            if (!footer) throw new Error("找不到分页栏");
+
+            const next = paginationButton(footer, /next/i, "mdi-chevron-right");
+
+            if (!next) throw new Error("找不到下一页按钮");
+
+            if (activePage(footer) !== 1) {
+              throw new Error(`翻页前页码不是 1: ${activePage(footer)}`);
+            }
+
+            next.click();
+          },
+          verify() {
+            const footer = findPaginationFooter();
+
+            if (!footer) throw new Error("找不到分页栏");
+
+            const page = activePage(footer);
+
+            if (page !== 2) {
+              throw new Error(`翻页后页码应为 2，实际 ${page}`);
+            }
+
+            return `第 ${page} 页`;
+          },
+        },
+        "global-variable-enter": {
+          async reset() {
+            for (let depth = 0; depth < 4; depth++) {
+              const panel = findComponent("GlobalVariablePanel");
+              const path = panel && panel.proxy && panel.proxy.path;
+
+              if (!Array.isArray(path) || path.length === 0) return;
+
+              const up = activeRoot()
+                .querySelector(".mdi-arrow-up-bold")
+                ?.closest("button");
+
+              if (!up || up.disabled) return;
+
+              const previousDepth = path.length;
+
+              up.click();
+              await flushMicrotasks();
+              await waitUntil(() => {
+                const current = findComponent("GlobalVariablePanel");
+                const currentPath = current?.proxy?.path;
+
+                return (
+                  Array.isArray(currentPath) &&
+                  currentPath.length < previousDepth
+                );
+              }, "返回全局变量根目录超时");
+            }
+          },
+          async perform() {
+            const findLink = (label) =>
+              Array.from(
+                activeRoot().querySelectorAll(".global-var-name-link"),
+              ).find((element) => (element.textContent || "").trim() === label);
+
+            let target = findLink("$gameVariables");
+
+            if (!target) throw new Error("找不到 $gameVariables 入口");
+
+            target.click();
+            await flushMicrotasks();
+            await waitUntil(
+              () => Boolean(findLink("_data")),
+              "等待 _data 入口超时",
+            );
+            target = findLink("_data");
+
+            if (!target) throw new Error("找不到 $gameVariables._data 入口");
+
+            target.click();
+          },
+          verify() {
+            const panel = findComponent("GlobalVariablePanel");
+            const proxy = panel && panel.proxy;
+
+            if (!proxy) throw new Error("找不到全局变量面板");
+
+            const path = Array.isArray(proxy.path) ? proxy.path : [];
+
+            if (!path.includes("$gameVariables") || !path.includes("_data")) {
+              throw new Error(`未进入 $gameVariables._data: ${path.join(".")}`);
+            }
+
+            const entries = Array.isArray(proxy.entries)
+              ? proxy.entries.length
+              : 0;
+
+            if (entries < 5000) {
+              throw new Error(`展开变量数量不足: ${entries}`);
+            }
+
+            return `${entries} 项`;
+          },
+        },
+        "database-tab": {
+          async reset() {
+            const panel = findComponent("DatabaseEditorPanel");
+
+            if (!panel || !panel.proxy) return;
+
+            if (panel.proxy.detailTab === "overview") return;
+
+            const tab = activeRoot().querySelector(".v-tab");
+
+            if (tab) {
+              tab.click();
+              await flushMicrotasks();
+            }
+          },
+          async perform(caseDef) {
+            const tabs = Array.from(activeRoot().querySelectorAll(".v-tab"));
+            const tab = tabs[caseDef.tabIndex];
+
+            if (!tab) {
+              throw new Error(`找不到第 ${caseDef.tabIndex} 个标签页`);
+            }
+
+            tab.click();
+          },
+          verify(caseDef) {
+            const panel = findComponent("DatabaseEditorPanel");
+
+            if (!panel || !panel.proxy) {
+              throw new Error("找不到数据库面板");
+            }
+
+            if (panel.proxy.detailTab !== caseDef.expectTabValue) {
+              throw new Error(
+                `标签页应为 ${caseDef.expectTabValue}，实际 ${panel.proxy.detailTab}`,
+              );
+            }
+
+            return panel.proxy.detailTab;
+          },
+        },
+        "map-event-browser": {
+          async reset() {
+            const panel = findComponent("MapEventPanel");
+            const overlay = document.querySelector(
+              ".v-overlay--active .map-event__browser",
+            );
+
+            if (
+              !overlay &&
+              (!panel ||
+                !panel.proxy ||
+                !panel.proxy.eventTools ||
+                !panel.proxy.eventTools.show)
+            ) {
+              return;
+            }
+
+            const closeButton =
+              document
+                .querySelector(".v-overlay--active .v-card-title .mdi-close")
+                ?.closest("button") ||
+              document.querySelector(".v-overlay--active .v-card-title button");
+
+            if (closeButton) {
+              closeButton.click();
+            } else if (panel && panel.proxy && panel.proxy.eventTools) {
+              panel.proxy.eventTools.show = false;
+            }
+
+            await waitUntil(() => {
+              const current = findComponent("MapEventPanel");
+
+              return (
+                !current ||
+                !current.proxy ||
+                !current.proxy.eventTools ||
+                current.proxy.eventTools.show === false
+              );
+            }, "关闭事件浏览器超时");
+            await new Promise((resolve) => setTimeout(resolve, 50));
+          },
+          async perform() {
+            const button = activeRoot()
+              .querySelector(".mdi-wrench")
+              ?.closest("button");
+
+            if (!button) throw new Error("找不到事件浏览器按钮");
+
+            button.click();
+          },
+          verify() {
+            const panel = findComponent("MapEventPanel");
+            const browser = document.querySelector(
+              ".v-overlay--active .map-event__browser",
+            );
+
+            if (!browser) throw new Error("事件浏览器对话框未打开");
+
+            const rows = Array.isArray(panel?.proxy?.eventTools?.rows)
+              ? panel.proxy.eventTools.rows.length
+              : 0;
+            const items = browser.querySelectorAll(
+              ".map-event__event-list .v-list-item",
+            ).length;
+
+            if (rows === 0 && items === 0) {
+              throw new Error("事件浏览器列表为空");
+            }
+
+            return `${rows || items} 个事件`;
+          },
+        },
+      };
+
+      async function openPanelForCase(caseDef, item) {
+        const general = findNavItem(generalKey);
+
+        general.click();
+        await waitForPanel(generalKey, generalComponent);
+        await nextFrame();
+
+        const startedAt = performance.now();
+
+        item.click();
+        await flushMicrotasks();
+
+        const mounted = await waitForPanel(caseDef.key, caseDef.component);
+
+        void mounted.proxy.$el.offsetHeight;
+        const renderedAt = performance.now();
+        const domNodes = document.querySelectorAll(
+          caseDef.domSelector || DEFAULT_DOM_SELECTOR,
+        ).length;
+
+        await nextFrame();
+        const framedAt = performance.now();
+
+        return {
+          renderMs: renderedAt - startedAt,
+          frameMs: framedAt - startedAt,
+          domNodes,
+        };
+      }
+
+      function summarizeSamples(renderTimes, frameTimes) {
         const sortedRender = renderTimes.slice().sort((a, b) => a - b);
         const sortedFrame = frameTimes.slice().sort((a, b) => a - b);
         const middle = Math.floor(sortedRender.length / 2);
+        const p95Index = Math.min(
+          sortedRender.length - 1,
+          Math.ceil(sortedRender.length * 0.95) - 1,
+        );
+        const frameP95Index = Math.min(
+          sortedFrame.length - 1,
+          Math.ceil(sortedFrame.length * 0.95) - 1,
+        );
 
-        results.push({
-          ...panel,
+        return {
           renderMs: Number(sortedRender[middle].toFixed(2)),
-          renderP95Ms: Number(
-            sortedRender[
-              Math.min(
-                sortedRender.length - 1,
-                Math.ceil(sortedRender.length * 0.95) - 1,
-              )
-            ].toFixed(2),
-          ),
+          renderP95Ms: Number(sortedRender[p95Index].toFixed(2)),
           frameMs: Number(sortedFrame[middle].toFixed(2)),
-          domNodes,
-        });
+          frameP95Ms: Number(sortedFrame[frameP95Index].toFixed(2)),
+        };
+      }
+
+      const general = findNavItem(generalKey);
+      const results = [];
+
+      for (const caseDef of cases) {
+        try {
+          const item = findNavItem(caseDef.key);
+
+          if (caseDef.kind === "interaction") {
+            const handler = interactionHandlers[caseDef.action];
+
+            if (!handler) {
+              throw new Error(`未知交互类型: ${caseDef.action}`);
+            }
+
+            general.click();
+            await waitForPanel(generalKey, generalComponent);
+            await nextFrame();
+            item.click();
+            await flushMicrotasks();
+            await waitForPanel(caseDef.key, caseDef.component);
+            await nextFrame();
+
+            if (caseDef.readyText) {
+              await waitUntil(
+                () =>
+                  (activeRoot().textContent || "").includes(caseDef.readyText),
+                `等待面板内容超时: ${caseDef.readyText}`,
+              );
+            }
+
+            for (let warmup = 0; warmup < 2; warmup++) {
+              await handler.reset(caseDef);
+              await handler.perform(caseDef);
+              await flushMicrotasks();
+              await nextFrame();
+            }
+
+            const renderTimes = [];
+            const frameTimes = [];
+            let domNodes = 0;
+            let detail = "";
+
+            for (let sample = 0; sample < samples; sample++) {
+              await handler.reset(caseDef);
+              const startedAt = performance.now();
+
+              await handler.perform(caseDef);
+              await flushMicrotasks();
+              void activeRoot().offsetHeight;
+
+              const renderedAt = performance.now();
+
+              detail = handler.verify(caseDef) || "";
+              domNodes = document.querySelectorAll(
+                caseDef.domSelector || DEFAULT_DOM_SELECTOR,
+              ).length;
+
+              await nextFrame();
+              const framedAt = performance.now();
+
+              renderTimes.push(renderedAt - startedAt);
+              frameTimes.push(framedAt - startedAt);
+            }
+
+            // 复位交互状态，避免影响后续用例（例如搜索词残留导致分页只有一页）。
+            await handler.reset(caseDef);
+
+            results.push({
+              ...caseDef,
+              ...summarizeSamples(renderTimes, frameTimes),
+              domNodes,
+              detail,
+            });
+            continue;
+          }
+
+          let cold = null;
+
+          if (caseDef.key !== generalKey) {
+            cold = await openPanelForCase(caseDef, item);
+          }
+
+          for (let warmup = 0; warmup < 2; warmup++) {
+            await openPanelForCase(caseDef, item);
+          }
+
+          const renderTimes = [];
+          const frameTimes = [];
+          let domNodes = 0;
+
+          for (let sample = 0; sample < samples; sample++) {
+            const measured = await openPanelForCase(caseDef, item);
+
+            renderTimes.push(measured.renderMs);
+            frameTimes.push(measured.frameMs);
+            domNodes = measured.domNodes;
+          }
+
+          const summary = summarizeSamples(renderTimes, frameTimes);
+          const result = {
+            ...caseDef,
+            ...summary,
+            domNodes,
+          };
+
+          if (cold) {
+            result.coldRenderMs = Number(cold.renderMs.toFixed(2));
+            result.coldFrameMs = Number(cold.frameMs.toFixed(2));
+            result.coldDomNodes = cold.domNodes;
+          }
+
+          results.push(result);
+        } catch (error) {
+          results.push({
+            ...caseDef,
+            error: error && error.stack ? error.stack : String(error),
+          });
+        }
       }
 
       return results;
     },
-    { panels, samples },
+    { cases, samples },
   );
 }
 
@@ -1078,16 +1763,26 @@ async function main() {
     "../..",
   );
   const root = path.resolve(args.root || scriptRoot);
-  const panels = PANELS.filter(
-    (panel) =>
+  const cases = [
+    ...PANELS.map((panel) => ({
+      kind: "panel",
+      coldBudgetMs: DEFAULT_COLD_BUDGET_MS,
+      ...panel,
+    })),
+    ...INTERACTIONS.map((interaction) => ({
+      kind: "interaction",
+      ...interaction,
+    })),
+  ].filter(
+    (caseDef) =>
       !args.filter ||
-      `${panel.id} ${panel.title} ${panel.key}`
+      `${caseDef.id} ${caseDef.title} ${caseDef.key || ""}`
         .toLowerCase()
         .includes(args.filter),
   );
 
-  if (panels.length === 0) {
-    console.error(`没有匹配的面板用例: ${args.filter}`);
+  if (cases.length === 0) {
+    console.error(`没有匹配的性能用例: ${args.filter}`);
     process.exit(1);
   }
 
@@ -1103,10 +1798,12 @@ async function main() {
     const port = server.address().port;
 
     if (!args.json) {
-      console.log("真实浏览器面板点击性能测试");
+      console.log("真实浏览器界面性能测试");
       console.log(`Chromium: ${chromeExecutable}`);
       console.log(`数据规模: ${JSON.stringify(DATASET)}`);
-      console.log(`采样轮数: ${args.samples}`);
+      console.log(
+        `用例: ${cases.length} 个，采样轮数: ${args.samples}，预算倍率: ${args.budgetScale}`,
+      );
       console.log("");
     }
 
@@ -1115,28 +1812,96 @@ async function main() {
     await scaleMockData(chrome);
     await expandNavigation(chrome);
 
-    const measured = await measurePanels(chrome, panels, args.samples);
-    const results = measured.map((result) => {
-      const failures = [];
+    if (!args.filter) {
+      const navEntries = await chrome.evaluate(() =>
+        window.__CHEAT_PREVIEW_BRIDGE__.listPanels(),
+      );
+      const covered = new Set(PANELS.map((panel) => panel.key));
+      const missing = navEntries.filter(
+        (entry) => !covered.has(entry.component),
+      );
 
-      if (result.frameMs > result.budgetMs) {
-        failures.push(
-          `点击到下一帧 ${result.frameMs} ms 超过预算 ${result.budgetMs} ms`,
+      if (missing.length > 0) {
+        throw new Error(
+          `性能测试未覆盖导航面板: ${missing
+            .map((entry) => entry.component)
+            .join(", ")}`,
         );
       }
 
-      if (result.domNodes > result.maxDomNodes) {
-        failures.push(
-          `DOM 节点 ${result.domNodes} 超过预算 ${result.maxDomNodes}`,
+      const unknown = [...PANELS, ...INTERACTIONS].filter(
+        (caseDef) =>
+          !navEntries.some((entry) => entry.component === caseDef.key),
+      );
+
+      if (unknown.length > 0) {
+        throw new Error(
+          `性能测试引用了不存在的面板: ${unknown
+            .map((caseDef) => caseDef.key)
+            .join(", ")}`,
         );
+      }
+    }
+
+    const measured = await measureCases(chrome, cases, args.samples);
+    const results = measured.map((result) => {
+      const failures = [];
+      const budget =
+        typeof result.budgetMs === "number"
+          ? result.budgetMs * args.budgetScale
+          : null;
+
+      if (result.error) {
+        failures.push(result.error.split("\n")[0]);
+      } else {
+        if (typeof result.frameMs !== "number") {
+          failures.push("没有拿到下一帧耗时");
+        } else if (budget !== null && result.frameMs > budget) {
+          failures.push(
+            `点击到下一帧 ${result.frameMs} ms 超过预算 ${Number(
+              budget.toFixed(2),
+            )} ms`,
+          );
+        }
+
+        if (result.domNodes > result.maxDomNodes) {
+          failures.push(
+            `DOM 节点 ${result.domNodes} 超过预算 ${result.maxDomNodes}`,
+          );
+        }
+
+        if (
+          typeof result.coldFrameMs === "number" &&
+          typeof result.coldBudgetMs === "number"
+        ) {
+          const coldBudget = result.coldBudgetMs * args.budgetScale;
+
+          if (result.coldFrameMs > coldBudget) {
+            failures.push(
+              `首次打开 ${result.coldFrameMs} ms 超过预算 ${Number(
+                coldBudget.toFixed(2),
+              )} ms`,
+            );
+          }
+        }
       }
 
       return {
         ...result,
+        ...(budget !== null ? { budgetMs: Number(budget.toFixed(2)) } : {}),
+        ...(typeof result.coldBudgetMs === "number"
+          ? {
+              coldBudgetMs: Number(
+                (result.coldBudgetMs * args.budgetScale).toFixed(2),
+              ),
+            }
+          : {}),
         status: failures.length === 0 ? "passed" : "failed",
-        error: failures.length === 0 ? null : failures.join("；"),
+        error:
+          failures.length === 0 ? null : result.error || failures.join("；"),
       };
     });
+    const hasPageErrors = chrome.errors.length > 0;
 
     if (args.json) {
       console.log(
@@ -1145,6 +1910,7 @@ async function main() {
             node: process.version,
             chrome: chromeExecutable,
             samples: args.samples,
+            budgetScale: args.budgetScale,
             dataset: DATASET,
             pageErrors: chrome.errors,
             results,
@@ -1154,45 +1920,80 @@ async function main() {
         ),
       );
     } else {
-      if (chrome.errors.length > 0) {
+      if (hasPageErrors) {
         console.log(`页面错误: ${chrome.errors.join(" | ")}`);
       }
 
-      const titleWidth = 40;
+      const titleWidth = 38;
 
       console.log(
-        `${"面板".padEnd(titleWidth)} ${"点击→渲染".padStart(11)} ${"下一帧".padStart(11)} ${"DOM".padStart(8)} ${"预算".padStart(10)}  结果`,
+        [
+          padDisplay("用例", titleWidth),
+          padDisplay("首次打开", 11, "right"),
+          padDisplay("渲染", 11, "right"),
+          padDisplay("下一帧", 11, "right"),
+          padDisplay("DOM", 8, "right"),
+          padDisplay("预算", 11, "right"),
+          "  结果",
+        ].join(" "),
       );
-      console.log("-".repeat(96));
+      console.log("-".repeat(108));
 
       for (const result of results) {
-        const title =
-          result.title.length > 30
-            ? `${result.title.slice(0, 29)}…`
-            : result.title;
+        const title = padDisplay(
+          truncateDisplay(result.title, titleWidth - 2),
+          titleWidth,
+        );
+        const cold =
+          typeof result.coldFrameMs === "number"
+            ? formatMs(result.coldFrameMs)
+            : "-";
+        const render =
+          typeof result.renderMs === "number" ? formatMs(result.renderMs) : "-";
+        const frame =
+          typeof result.frameMs === "number" ? formatMs(result.frameMs) : "-";
+        const budget =
+          typeof result.budgetMs === "number" ? formatMs(result.budgetMs) : "-";
 
         console.log(
-          `${title.padEnd(titleWidth)} ${`${result.renderMs.toFixed(1)} ms`.padStart(11)} ${`${result.frameMs.toFixed(1)} ms`.padStart(11)} ${String(result.domNodes).padStart(8)} ${`${result.budgetMs} ms`.padStart(10)}  ${result.status === "passed" ? "PASS" : "FAIL"}`,
+          [
+            title,
+            padDisplay(cold, 11, "right"),
+            padDisplay(render, 11, "right"),
+            padDisplay(frame, 11, "right"),
+            padDisplay(
+              typeof result.domNodes === "number"
+                ? String(result.domNodes)
+                : "-",
+              8,
+              "right",
+            ),
+            padDisplay(budget, 11, "right"),
+            `  ${result.status === "passed" ? "PASS" : "FAIL"}`,
+          ].join(" "),
         );
 
         if (result.error) {
-          console.log(`  ${result.error}`);
+          console.log(`  ${result.error.split("\n")[0]}`);
         }
       }
 
       const failed = results.filter((result) => result.status !== "passed");
 
       console.log("");
-      console.log("预算按「点击到下一帧」判断（包含 Vue 渲染、布局和绘制）。");
+      console.log(
+        "预算按「点击到下一帧」判断（包含 Vue 渲染、布局和绘制）；首次打开为面板首次挂载耗时。",
+      );
       console.log(
         `结果：${results.length - failed.length}/${results.length} 通过` +
           (failed.length > 0
             ? `，失败：${failed.map((result) => result.id).join(", ")}`
-            : ""),
+            : "") +
+          (hasPageErrors ? "；页面出现运行时错误" : ""),
       );
     }
 
-    if (results.some((result) => result.status !== "passed")) {
+    if (results.some((result) => result.status !== "passed") || hasPageErrors) {
       process.exitCode = 1;
     }
   } finally {

@@ -98,7 +98,8 @@ jobs:
             cheat-installer-*
           compression-level: 0
 
-  # 纯 JS 逻辑性能预算：拦截 O(n²)、全量重算等复杂度回退。
+  # 真实浏览器界面性能预算：覆盖全部面板打开与搜索 / 分页 / 标签页 /
+  # 事件浏览器交互，测量 Vue 渲染、布局和下一帧绘制。
   # CI 机器性能波动较大，用 1.5 倍预算放宽绝对值，但仍能发现数量级退化。
   performance:
     runs-on: ubuntu-latest
@@ -111,11 +112,11 @@ jobs:
           node-version: 26
           cache: "pnpm"
       - run: pnpm install --frozen-lockfile
-      - name: performance budgets
+      - name: browser performance budgets
         run: pnpm run test:perf
         env:
           PERF_BUDGET_SCALE: "1.5"
-          PERF_SAMPLES: "5"
+          PERF_SAMPLES: "3"
 
   # package.json 声明 node >= 22，主任务用 26 打包；这里在最低支持版本上
   # 运行单测 / 类型检查 / 生产构建，避免误用只有新版本才提供的 API。

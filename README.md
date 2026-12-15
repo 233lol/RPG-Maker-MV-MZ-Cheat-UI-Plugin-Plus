@@ -329,6 +329,23 @@ pnpm test:mz        # 只测 MZ
 
 要求 Node.js >= 22（测试脚本使用内置 `WebSocket` 连接 nw.js 的 CDP；仓库根目录提供了 `.nvmrc`）。
 
+## 性能测试
+
+性能回归以真实浏览器界面测试为主（`tests/perf/browser.mjs`）：无头 Chromium 打开 `preview/`
+页面，放大演示数据后真实点击导航、搜索框、分页、标签页和地图事件浏览器，测量从操作到
+Vue 渲染 / 布局完成 / 下一帧绘制的耗时与 DOM 节点数，覆盖全部导航面板的首次打开和热切换。
+
+```shell
+pnpm run test:perf              # 浏览器界面性能测试（需要 Chromium / Chrome）
+pnpm run test:perf:compare      # 与优化前提交对比（默认 4e71ddd^）
+pnpm run test:perf:js           # 纯 JS 逻辑性能基准（可选，不启动浏览器）
+pnpm run test:perf:compare:js   # 纯 JS 逻辑基准的优化前后对比
+```
+
+`CHROME_PATH` 可指定浏览器可执行文件；`PERF_SAMPLES` 调整采样轮数（默认 5），
+`PERF_BUDGET_SCALE` 放宽预算倍率（例如 CI 使用 1.5）。浏览器用例默认按「点击到下一帧」
+判断预算，首次打开单独记录耗时并检查预算；搜索 / 分页等交互会校验结果后再计入统计。
+
 ## 项目结构
 
 | 路径 | 说明 |

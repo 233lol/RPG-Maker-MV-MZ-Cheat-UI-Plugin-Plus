@@ -49,8 +49,12 @@ pnpm test:unit      # node --test pure-logic unit tests (no game / nwjs required
 pnpm test:coverage  # coverage report (Node.js >= 22.8)
 pnpm test:coverage:check # coverage thresholds used by CI
 pnpm test:packaging # archive structure test (run `make` first for vendor files)
+pnpm test:perf      # real-browser UI performance budgets (Chromium / Chrome required)
+pnpm test:perf:js   # pure JS logic perf benchmarks (no browser required)
 pnpm run typecheck  # tsc + vue-tsc (strictNullChecks and most strict flags enabled)
 ```
+
+Browser performance tests drive the real `preview/` UI in headless Chromium: every navigation panel, panel cold/warm open, and DOM interactions such as search, pagination, tabs, and the map-event browser. Set `CHROME_PATH` if Chrome is not auto-discovered; `PERF_SAMPLES` and `PERF_BUDGET_SCALE` tune sampling and budgets. `pnpm test:perf:compare` compares the current worktree against a baseline git ref; `pnpm test:perf:js` and `pnpm test:perf:compare:js` keep the legacy pure-JS logic benchmarks.
 
 The e2e suite expects test games at `mv/` (with `www/index.html`) and `mz/` (with `index.html`) in the repo root, and `nwjs-sdk` installed (`NWJS_PATH` overrides discovery). It runs nw.js with `show: false` and SwiftShader WebGL by default, drives the game through CDP, and restores the settings directory (`www/cheat-settings/` for MV, `cheat-settings/` for MZ) plus `save/global.*` afterwards. Node.js >= 22 is required for the built-in `WebSocket`. `pnpm test` builds the per-file `test` bundle for the e2e suite because its specs import internal modules directly, then rebuilds the production bundle before the packaging tests.
 
@@ -115,4 +119,4 @@ New features that need on-disk state should use `cheat/js/SettingsPath.js` inste
 
 ## CI
 
-GitHub Actions on push to `main` or `vue-3` and on `pull_request` (paths: `cheat-engine/**`, `tools/**`, `tests/**`, `installer/**`, `types/**`, `preview/**`, `Makefile`, `.github/workflows/**`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, `.editorconfig`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.vue.json`), plus manual `workflow_dispatch`. Runs `lint`, `format:check`, `test:unit`, `typecheck`, `make`, then `test:packaging`, and uploads both `.zip` archives as a zip artifact. It also runs the pure JS `test:perf` budget suite with a 1.5× CI allowance; the browser-based `test:perf:browser` runs nightly in `.github/workflows/perf-browser.yml`.
+GitHub Actions on push to `main` or `vue-3` and on `pull_request` (paths: `cheat-engine/**`, `tools/**`, `tests/**`, `installer/**`, `types/**`, `preview/**`, `Makefile`, `.github/workflows/**`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, `.editorconfig`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.vue.json`), plus manual `workflow_dispatch`. Runs `lint`, `format:check`, `test:unit`, `typecheck`, `make`, then `test:packaging`, and uploads both `.zip` archives as a zip artifact. It also runs the browser-based `test:perf` budget suite with a 1.5× CI allowance; the same suite runs nightly with more samples in `.github/workflows/perf-browser.yml`.

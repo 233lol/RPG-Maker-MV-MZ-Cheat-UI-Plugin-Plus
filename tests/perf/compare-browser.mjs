@@ -11,7 +11,7 @@ import {
   gitOutput,
   prepareBaselineWorktree,
 } from "./baseline-worktree.mjs";
-import { padDisplay, truncateDisplay } from "./format.mjs";
+import { formatMs, padDisplay, truncateDisplay } from "./format.mjs";
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -43,7 +43,8 @@ function parseArgs(argv) {
 
 环境变量:
   CHROME_PATH           指定 Chromium / Chrome 可执行文件
-  PERF_SAMPLES          每个面板采样轮数，默认 5`);
+  PERF_SAMPLES          每个用例采样轮数，默认 5
+  PERF_BUDGET_SCALE     预算倍率，默认 1`);
       process.exit(0);
     } else {
       throw new Error(`未知参数: ${arg}`);
@@ -81,7 +82,15 @@ function runBrowser(cwd, filter) {
     );
   }
 
-  return JSON.parse(output.slice(start, end + 1)).results;
+  const parsed = JSON.parse(output.slice(start, end + 1));
+
+  if (Array.isArray(parsed.pageErrors) && parsed.pageErrors.length > 0) {
+    throw new Error(
+      `运行 ${cwd} 的浏览器性能用例时页面报错:\n${parsed.pageErrors.join("\n")}`,
+    );
+  }
+
+  return parsed.results;
 }
 
 function printTable(baselineResults, currentResults, baselineRef, silent) {
@@ -99,13 +108,13 @@ function printTable(baselineResults, currentResults, baselineRef, silent) {
   log(`当前提交:   ${git(["rev-parse", "--short", "HEAD"])}`);
   log("");
   log(
-    `${padDisplay("面板", 38)} ${padDisplay("点击→下一帧(前)", 17, "right")} ${padDisplay("点击→下一帧(后)", 17, "right")} ${padDisplay("加速", 8, "right")}  ${padDisplay("DOM(前 → 后)", 17)}`,
+    `${padDisplay("用例", 34)} ${padDisplay("首次打开(前 → 后)", 21, "right")} ${padDisplay("下一帧(前 → 后)", 21, "right")} ${padDisplay("加速", 8, "right")}  ${padDisplay("DOM(前 → 后)", 15)}`,
   );
   log("-".repeat(104));
 
   for (const current of currentResults) {
     const baseline = baselineById.get(current.id);
-    const title = padDisplay(truncateDisplay(current.title, 34), 38);
+    const title = padDisplay(truncateDisplay(current.title, 32), 34);
 
     if (
       !baseline ||
@@ -118,6 +127,8 @@ function printTable(baselineResults, currentResults, baselineRef, silent) {
         title: current.title,
         baselineFrameMs: null,
         currentFrameMs: current.frameMs ?? null,
+        baselineColdFrameMs: null,
+        currentColdFrameMs: current.coldFrameMs ?? null,
         baselineRenderMs: null,
         currentRenderMs: current.renderMs ?? null,
         baselineDomNodes: null,
@@ -127,35 +138,47 @@ function printTable(baselineResults, currentResults, baselineRef, silent) {
         status: "failed",
         error: baseline ? baseline.error : "优化前版本缺少该用例",
       });
-      log(`${title} ${padDisplay("FAILED", 17, "right")}`);
+      log(`${title} ${padDisplay("FAILED", 21, "right")}`);
       continue;
     }
 
-    const speedup = baseline.frameMs / current.frameMs;
+    const speedup =
+      current.frameMs > 0 ? baseline.frameMs / current.frameMs : null;
     const currentFailed = current.status !== "passed";
+    const coldText =
+      typeof baseline.coldFrameMs === "number" &&
+      typeof current.coldFrameMs === "number"
+        ? `${formatMs(baseline.coldFrameMs)} → ${formatMs(current.coldFrameMs)}`
+        : "-";
 
     rows.push({
       id: current.id,
       title: current.title,
       baselineFrameMs: baseline.frameMs,
       currentFrameMs: current.frameMs,
+      baselineColdFrameMs: baseline.coldFrameMs ?? null,
+      currentColdFrameMs: current.coldFrameMs ?? null,
       baselineRenderMs: baseline.renderMs,
       currentRenderMs: current.renderMs,
       baselineDomNodes: baseline.domNodes,
       currentDomNodes: current.domNodes,
-      speedup: Number(speedup.toFixed(2)),
+      speedup: speedup === null ? null : Number(speedup.toFixed(2)),
       currentStatus: current.status,
       status: currentFailed ? "failed" : "passed",
       error: current.error || null,
     });
     log(
-      `${title} ${padDisplay(`${baseline.frameMs.toFixed(1)} ms`, 17, "right")} ${padDisplay(
-        `${current.frameMs.toFixed(1)} ms`,
-        17,
+      `${title} ${padDisplay(coldText, 21, "right")} ${padDisplay(
+        `${formatMs(baseline.frameMs)} → ${formatMs(current.frameMs)}`,
+        21,
         "right",
-      )} ${padDisplay(`x${speedup.toFixed(1)}`, 8, "right")}  ${padDisplay(
+      )} ${padDisplay(
+        speedup === null ? "∞" : `x${speedup.toFixed(1)}`,
+        8,
+        "right",
+      )}  ${padDisplay(
         `${baseline.domNodes} → ${current.domNodes}`,
-        17,
+        15,
       )}${currentFailed ? " FAIL" : ""}`,
     );
   }
@@ -178,7 +201,7 @@ async function main() {
 
     baselineDir = prepareBaselineWorktree(repoRoot, args.baseline, {
       buildMode: "prod",
-      copyFiles: ["tests/perf/browser.mjs"],
+      copyFiles: ["tests/perf/browser.mjs", "tests/perf/format.mjs"],
     });
 
     const currentResults = runBrowser(repoRoot, args.filter);
