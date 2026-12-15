@@ -297,8 +297,55 @@ export default defineComponent({
       }
     },
 
+    mapBattleEventsSignature(game: any): string {
+      let mapId = 0;
+
+      try {
+        mapId = Number(game.$gameMap.mapId()) || 0;
+      } catch (error: any) {
+        mapId = 0;
+      }
+
+      let events: any[] | null = null;
+
+      try {
+        if (game.$gameMap && typeof game.$gameMap.events === "function") {
+          events = game.$gameMap.events();
+        }
+      } catch (error: any) {
+        events = null;
+      }
+
+      const parts = [String(mapId)];
+
+      if (Array.isArray(events)) {
+        parts.push(`live:${events.length}`);
+
+        for (const event of events) {
+          if (!event) {
+            parts.push("-");
+            continue;
+          }
+
+          const id =
+            event._eventId ??
+            (typeof event.eventId === "function" ? event.eventId() : "");
+          parts.push(
+            `${id}:${event._pageIndex}:${event._erased ? 1 : 0}:${
+              event._through ? 1 : 0
+            }`,
+          );
+        }
+      } else {
+        parts.push("static");
+      }
+
+      return parts.join("|");
+    },
+
     refresh() {
       const game = gameWindow();
+      const self = this as any;
 
       if (!game) {
         this.troops = [];
@@ -307,15 +354,57 @@ export default defineComponent({
         this.inBattle = false;
         this.blockReason = "no-game";
         this.canReinforceNow = false;
+        self.__troopDataSource = null;
+        self.__troopEnemySource = null;
+        self.__troopById = null;
+        self.__mapBattleDataMap = null;
+        self.__mapBattleSignature = null;
         return;
       }
 
-      this.troops = readTroops(game.$dataTroops, game.$dataEnemies);
-      this.enemyOptions = readEnemyOptions(game.$dataEnemies);
-      this.mapBattleEvents = findMapBattleEvents(game);
-      this.inBattle = isInBattle(game);
-      this.blockReason = battleBlockReason(game);
-      this.canReinforceNow = canReinforceNow(game);
+      // 静态数据库表只在换游戏 / 读档后重建；每秒刷新只更新运行状态。
+      if (
+        self.__troopDataSource !== game.$dataTroops ||
+        self.__troopEnemySource !== game.$dataEnemies
+      ) {
+        this.troops = readTroops(game.$dataTroops, game.$dataEnemies);
+        this.enemyOptions = readEnemyOptions(game.$dataEnemies);
+        self.__troopDataSource = game.$dataTroops;
+        self.__troopEnemySource = game.$dataEnemies;
+        self.__troopById = new Map<number, TroopRow>(
+          this.troops.map((row) => [Number(row.id), row]),
+        );
+      }
+
+      // 地图战斗事件只和地图数据、事件当前页 / 擦除状态有关；签名不变就
+      // 不每秒重新解析事件指令列表。
+      const dataMap = game.$dataMap || null;
+      const signature = this.mapBattleEventsSignature(game);
+
+      if (
+        self.__mapBattleDataMap !== dataMap ||
+        self.__mapBattleSignature !== signature
+      ) {
+        this.mapBattleEvents = findMapBattleEvents(game);
+        self.__mapBattleDataMap = dataMap;
+        self.__mapBattleSignature = signature;
+      }
+
+      const nextInBattle = isInBattle(game);
+      const nextBlockReason = battleBlockReason(game);
+      const nextCanReinforce = canReinforceNow(game);
+
+      if (this.inBattle !== nextInBattle) {
+        this.inBattle = nextInBattle;
+      }
+
+      if (this.blockReason !== nextBlockReason) {
+        this.blockReason = nextBlockReason;
+      }
+
+      if (this.canReinforceNow !== nextCanReinforce) {
+        this.canReinforceNow = nextCanReinforce;
+      }
 
       if (
         this.reinforceEnemyId != null &&
@@ -367,7 +456,12 @@ export default defineComponent({
     },
 
     troopLabel(troopId: number): string {
-      const troop = this.troops.find((row) => row.id === Number(troopId));
+      const id = Number(troopId);
+      const byId = (this as any).__troopById as
+        Map<number, TroopRow> | null | undefined;
+      const troop = byId
+        ? byId.get(id)
+        : this.troops.find((row) => row.id === id);
 
       return troop ? troop.name : `#${troopId}`;
     },
