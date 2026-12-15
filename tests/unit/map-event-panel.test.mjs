@@ -400,7 +400,7 @@ test("MapEventPanel.updateCanvasSize：真实视图铺满面板宽度与视口�
     assert.equal(panel.canvasHeight, 576); // 700 - 100 - 24
 
     panel.updateRealisticUnit();
-    assert.equal(panel.realisticUnit, 11.52); // max(880 / 100, 576 / 50)
+    assert.equal(panel.realisticUnit, 8.8); // min(880 / 100, 576 / 50)：整张地图完整显示
 
     // 窗口很矮时高度不低于 240px。
     globalThis.window.innerHeight = 200;
@@ -409,6 +409,96 @@ test("MapEventPanel.updateCanvasSize：真实视图铺满面板宽度与视口�
     assert.equal(panel.canvasHeight, 240);
   } finally {
     globalThis.window = originalWindow;
+  }
+});
+
+test("MapEventPanel.updateCanvasSize：自动高度受作弊窗口滚动容器底边限制", () => {
+  const originalWindow = globalThis.window;
+  globalThis.window = { innerHeight: 900 };
+
+  try {
+    const container = {
+      getBoundingClientRect: () => ({ bottom: 600 }),
+    };
+    const host = {
+      clientWidth: 800,
+      getBoundingClientRect: () => ({ width: 800, top: 200 }),
+      closest: (selector) => {
+        assert.match(selector, /cheat-panel-scroll/);
+        return container;
+      },
+    };
+    const panel = makePanel({
+      viewMode: "realistic",
+      mapData: { width: 100, height: 50 },
+      $refs: { mapCanvasHost: host },
+    });
+
+    panel.updateCanvasSize();
+    assert.equal(panel.canvasWidth, 800);
+    assert.equal(panel.canvasHeight, 376); // 600 - 200 - 24，不能延伸到窗口外
+    assert.equal(panel.getCanvasBoundsContainer(), container);
+
+    // 容器读取抛错时退回视口高度。
+    host.closest = () => {
+      throw new Error("no layout");
+    };
+    panel.updateCanvasSize();
+    assert.equal(panel.canvasHeight, 676); // 900 - 200 - 24
+    assert.equal(panel.getCanvasBoundsContainer(), null);
+
+    // 容器底边无效时同样退回视口高度。
+    host.closest = () => ({
+      getBoundingClientRect: () => ({ bottom: 0 }),
+    });
+    panel.updateCanvasSize();
+    assert.equal(panel.canvasHeight, 676);
+
+    // 没有 host / closest 时安全返回。
+    panel.$refs = {};
+    assert.equal(panel.getCanvasBoundsContainer(), null);
+    panel.$refs = { mapCanvasHost: {} };
+    assert.equal(panel.getCanvasBoundsContainer(), null);
+  } finally {
+    globalThis.window = originalWindow;
+  }
+});
+
+test("MapEventPanel.setupCanvasResizeObserver：同时观察画布宿主和滚动容器", () => {
+  const originalWindow = globalThis.window;
+  const originalResizeObserver = globalThis.ResizeObserver;
+  const observed = [];
+
+  globalThis.window = { innerHeight: 700 };
+  globalThis.ResizeObserver = class {
+    observe(target) {
+      observed.push(target);
+    }
+    disconnect() {}
+  };
+
+  try {
+    const container = {
+      getBoundingClientRect: () => ({ bottom: 500 }),
+    };
+    const host = {
+      clientWidth: 800,
+      getBoundingClientRect: () => ({ width: 800, top: 100 }),
+      closest: () => container,
+    };
+    const panel = makePanel({
+      viewMode: "realistic",
+      mapData: { width: 10, height: 10 },
+      $refs: { mapCanvasHost: host },
+    });
+
+    panel.setupCanvasResizeObserver();
+    assert.deepEqual(observed, [host, container]);
+    assert.equal(panel.canvasHeight, 376);
+    panel.teardownCanvasResizeObserver();
+  } finally {
+    globalThis.window = originalWindow;
+    globalThis.ResizeObserver = originalResizeObserver;
   }
 });
 

@@ -177,7 +177,26 @@ export const mapEventLifecycleMethods = {
     }
   },
 
-  // 自动尺寸下，画布可用的宽 / 高：宽度取面板实际宽度，高度取视口剩余空间。
+  // 画布的裁剪容器：作弊窗口 / 独立地图窗口的滚动区域。自动尺寸必须按
+  // 这个容器的可见底边计算，不能直接拿整个视口高度，否则浮动窗口比视口
+  // 小时画布会超出窗口底部，页面显示不完整。
+  getCanvasBoundsContainer() {
+    try {
+      const host = this.$refs && this.$refs.mapCanvasHost;
+
+      if (host && typeof host.closest === "function") {
+        return host.closest(
+          ".cheat-panel-scroll, .cheat-window-content, .cheat-window",
+        );
+      }
+    } catch (error: any) {
+      // 没有 DOM 布局信息时按视口计算
+    }
+
+    return null;
+  },
+
+  // 自动尺寸下，画布可用的宽 / 高：宽度取面板实际宽度，高度取容器 / 视口的可见剩余空间。
   measureCanvasArea() {
     let width = 0;
     let height = 0;
@@ -201,9 +220,27 @@ export const mapEventLifecycleMethods = {
         }
       }
 
+      let bottom = 0;
+
       if (typeof window !== "undefined" && window) {
-        // 面板可能已滚动到视口上方：此时仍按整个视口高度计算，避免画布无限拉高。
-        height = Number(window.innerHeight) - Math.max(0, top) - 24;
+        bottom = Number(window.innerHeight) || 0;
+      }
+
+      const container = this.getCanvasBoundsContainer();
+
+      if (container && typeof container.getBoundingClientRect === "function") {
+        const rect = container.getBoundingClientRect();
+        const containerBottom = Number(rect && rect.bottom) || 0;
+
+        if (containerBottom > 0) {
+          bottom =
+            bottom > 0 ? Math.min(bottom, containerBottom) : containerBottom;
+        }
+      }
+
+      if (bottom > 0) {
+        // 面板可能已滚动到视口上方：此时仍按可见下边界计算，避免画布无限拉高。
+        height = bottom - Math.max(0, top) - 24;
       }
     } catch (error: any) {
       // 沙箱 / 单测环境没有布局信息时使用默认尺寸。
@@ -297,6 +334,8 @@ export const mapEventLifecycleMethods = {
       return;
     }
 
+    const container = this.getCanvasBoundsContainer();
+
     const refresh = () => {
       const previousWidth = this.canvasWidth;
       const previousHeight = this.canvasHeight;
@@ -322,6 +361,15 @@ export const mapEventLifecycleMethods = {
       try {
         this.canvasResizeObserver = new ResizeObserver(refresh);
         this.canvasResizeObserver.observe(host);
+
+        // 窗口 / 滚动容器高度变化时，即使画布宽度不变也要重新计算高度。
+        if (
+          container &&
+          container !== host &&
+          typeof this.canvasResizeObserver.observe === "function"
+        ) {
+          this.canvasResizeObserver.observe(container);
+        }
       } catch (error: any) {
         this.canvasResizeObserver = null;
       }

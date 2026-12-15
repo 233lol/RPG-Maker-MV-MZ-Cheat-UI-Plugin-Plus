@@ -4,6 +4,10 @@
 // 所有函数都接受 game 对象而不是直接读全局，方便单测；面板传入游戏窗口。
 // 发起战斗前会检查当前场景 / 事件 / 消息 / 传送状态，避免把游戏卡在半路。
 import { runEventCommands } from "../event-analyzer/EventRunner.js";
+import {
+  prepareBattleAssets,
+  prepareTroopBattleAssets,
+} from "./BattleAssets.js";
 
 const BATTLE_COMMAND = 301;
 const CUSTOM_TROOP_ID = -1;
@@ -331,6 +335,9 @@ function startBattle(
       return { ok: false, reason: "no-battle-manager" };
     }
 
+    // 敌群 / 角色缺失图片文件时先注入占位位图，避免进入战斗时加载报错。
+    prepareTroopBattleAssets(game, Number(troopId));
+
     game.BattleManager.setup(
       Number(troopId),
       options.canEscape !== false,
@@ -448,6 +455,8 @@ export function reinforceEnemy(game: any, enemyId: number): BattleActionResult {
       return { ok: false, reason: "no-troop" };
     }
 
+    prepareBattleAssets(game, [id]);
+
     const count =
       typeof troop.members === "function" ? troop.members().length : 0;
     const x = 400 + ((count % 3) - 1) * 140;
@@ -554,6 +563,8 @@ export function runMapBattleEvent(
   if (!list || firstBattleTroopId(list) !== troop) {
     return { ok: false, reason: "no-event" };
   }
+
+  prepareTroopBattleAssets(game, troop);
 
   const result = runEventCommands(game, "map", list, {
     eventId: id,

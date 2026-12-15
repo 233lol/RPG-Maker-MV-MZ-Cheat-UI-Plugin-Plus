@@ -1,12 +1,6 @@
 import { getMapArtwork } from "../map/MapArtwork.js";
 import { characterSprite } from "../map/MapCharacters.js";
-import {
-  baseUnit,
-  clamp,
-  coverUnit,
-  fitUnit,
-  pointerToTile,
-} from "../map/MapGeometry.js";
+import { baseUnit, clamp, fitUnit, pointerToTile } from "../map/MapGeometry.js";
 import { writeMapLayers } from "../map/MapLayers.js";
 import { readBlockedCells } from "../map/MapBlocked.js";
 import {
@@ -228,11 +222,12 @@ export const mapEventCanvasMethods = {
     const height = Math.max(1, Number(this.canvasHeight) || 1);
     const customSize = Number(this.canvasSize) > 0;
 
-    // 自动尺寸：铺满画布（cover），配合拖动 / 跟随玩家查看画面外区域。
+    // 自动尺寸：整张地图完整放进画布（fit），避免地图被裁剪导致页面
+    // 显示不完整；需要查看细节时仍可滚轮缩放 / 拖动平移。
     // 手动像素尺寸：沿用旧的「整张地图完整显示」（fit）语义。
     this.realisticUnit = customSize
       ? baseUnit(this.mapData.width, this.mapData.height, width, height)
-      : coverUnit(this.mapData.width, this.mapData.height, width, height);
+      : fitUnit(this.mapData.width, this.mapData.height, width, height);
     this._realisticManualZoom = false;
   },
 
@@ -246,7 +241,7 @@ export const mapEventCanvasMethods = {
     const customSize = Number(this.canvasSize) > 0;
     const anchor = customSize
       ? baseUnit(this.mapData.width, this.mapData.height, width, height)
-      : coverUnit(this.mapData.width, this.mapData.height, width, height);
+      : fitUnit(this.mapData.width, this.mapData.height, width, height);
     const current = Number(this.realisticUnit);
 
     this.followPlayer = false;
