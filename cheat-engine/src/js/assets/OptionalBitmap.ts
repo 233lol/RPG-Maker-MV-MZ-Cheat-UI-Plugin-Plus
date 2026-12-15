@@ -32,7 +32,12 @@ const ASSET_FOLDERS: Record<string, string> = {
 };
 
 const cache = new Map<string, Promise<any>>();
-const existenceCache = new Map<string, boolean | null>();
+interface AssetFileProbe {
+  exists: boolean;
+  plainPng: boolean;
+}
+
+const existenceCache = new Map<string, AssetFileProbe | null>();
 const directoryCache = new Map<string, Promise<Set<string> | null>>();
 const diskDirectoryCache = new Map<string, string[] | null>();
 
@@ -162,7 +167,9 @@ async function resolveNormalAsset(
   // 可选素材（数据库里引用但磁盘上不存在的头像、插件代理文件等）绝不能走
   // 这条路：能读到文件系统时先确认文件，缺失直接回退占位；否则用下面的
   // 独立加载器，失败只返回 null。
-  if ((await hasAssetFile(game, asset)) === false) {
+  const fileInfo = await probeAssetFileInfo(game, asset);
+
+  if (fileInfo && !fileInfo.exists) {
     return null;
   }
 
@@ -173,6 +180,17 @@ async function resolveNormalAsset(
   // 独立加载器，避免 ImageManager 失败时触发引擎的 Loading Error。
   if (!url || !isAbsoluteUrl(url)) {
     return loadFromImageManager(game, asset);
+  }
+
+  // 游戏启用了图片加密且只存在加密文件（.png_ / .rpgmvp）时，不要请求
+  // 不存在的 .png，否则浏览器会记录一条 ERR_FILE_NOT_FOUND 控制台报错。
+  if (
+    fileInfo &&
+    fileInfo.exists &&
+    !fileInfo.plainPng &&
+    encryptedImageState(game, url)
+  ) {
+    return loadEncryptedFallback(game, asset);
   }
 
   const direct = await loadPlainBitmap(game, url, asset);
@@ -389,10 +407,10 @@ function assetImageUrl(game: any, asset: GameAssetDescriptor): string | null {
  * 原逻辑加载；只有确认「目录可读且没有同名文件」时才返回 `false`，避免因为
  * 路径解析错误把正常头像全部屏蔽。
  */
-async function hasAssetFile(
+async function probeAssetFileInfo(
   game: any,
   asset: GameAssetDescriptor,
-): Promise<boolean | null> {
+): Promise<AssetFileProbe | null> {
   try {
     const url = assetImageUrl(game, asset);
 
@@ -406,21 +424,27 @@ async function hasAssetFile(
       return cached;
     }
 
-    let exists: boolean | null = null;
+    let info: AssetFileProbe | null = null;
 
     if (/^file:/i.test(url)) {
-      exists = probeAssetFile(game, url);
+      info = probeAssetFile(game, url);
     } else if (/^chrome-extension:/i.test(url)) {
-      exists = await probeExtensionAsset(game, url);
+      // NW.js 游戏页也是 chrome-extension:// 协议，优先用 Node fs 同步探测，
+      // 避免 Chrome 扩展 API 不可用时退回 Image 加载缺失文件刷控制台报错。
+      info = probeNwExtensionAsset(game, url);
+
+      if (info === null) {
+        info = await probeExtensionAsset(game, url);
+      }
     }
 
     if (existenceCache.size >= MAX_EXISTENCE_CACHE) {
       existenceCache.clear();
     }
 
-    existenceCache.set(url, exists);
+    existenceCache.set(url, info);
 
-    return exists;
+    return info;
   } catch (error: any) {
     return null;
   }
@@ -435,7 +459,7 @@ async function hasAssetFile(
 async function probeExtensionAsset(
   game: any,
   url: string,
-): Promise<boolean | null> {
+): Promise<AssetFileProbe | null> {
   try {
     const chromeApi =
       (game && game.chrome) || (globalThis as any).chrome || null;
@@ -469,9 +493,141 @@ async function probeExtensionAsset(
     }
 
     // 同时接受 png / rpgmvp / png_ 等加密扩展名。
-    return ["png", "rpgmvp", "png_"].some((ext) =>
-      names.has(`${fileName}.${ext}`),
-    );
+    return {
+      exists: ["png", "rpgmvp", "png_"].some((ext) =>
+        names.has(`${fileName}.${ext}`),
+      ),
+      plainPng: names.has(`${fileName}.png`),
+    };
+  } catch (error: any) {
+    return null;
+  }
+}
+
+function resolveNwAppRoots(game: any, requireFn: any): string[] {
+  const roots: string[] = [];
+  const add = (value: unknown) => {
+    if (typeof value === "string" && value.trim() && !roots.includes(value)) {
+      roots.push(value);
+    }
+  };
+
+  try {
+    add(game && game.nw && game.nw.App && game.nw.App.startPath);
+  } catch (error: any) {
+    // ignore
+  }
+
+  try {
+    const nwGlobal = (globalThis as any).nw;
+    add(nwGlobal && nwGlobal.App && nwGlobal.App.startPath);
+  } catch (error: any) {
+    // ignore
+  }
+
+  if (requireFn) {
+    try {
+      const proc = requireFn("process");
+
+      if (proc && typeof proc.cwd === "function") {
+        add(proc.cwd());
+      }
+    } catch (error: any) {
+      // ignore
+    }
+  }
+
+  return roots;
+}
+
+/**
+ * NW.js 的 chrome-extension:// 页面直接用 Node fs 探测文件。
+ * 返回 null 表示无法判断（例如普通网页或没有 require）。
+ */
+function probeNwExtensionAsset(
+  game: any,
+  url: string,
+): AssetFileProbe | null {
+  try {
+    const requireFn =
+      (game && game.require) || (globalThis as any).require;
+
+    if (typeof requireFn !== "function") {
+      return null;
+    }
+
+    const fs = requireFn("fs");
+    const pathModule = requireFn("path");
+
+    if (
+      !fs ||
+      typeof fs.readdirSync !== "function" ||
+      !pathModule ||
+      typeof pathModule.join !== "function" ||
+      typeof pathModule.dirname !== "function" ||
+      typeof pathModule.basename !== "function"
+    ) {
+      return null;
+    }
+
+    const parsed = new URL(url);
+    const pathname = decodeURIComponent(parsed.pathname).replace(/^\/+/, "");
+    const segments = pathname
+      .split("/")
+      .filter((segment) => !!segment && segment !== "." && segment !== "..");
+
+    if (segments.length === 0) {
+      return null;
+    }
+
+    const roots = resolveNwAppRoots(game, requireFn);
+
+    if (roots.length === 0) {
+      return null;
+    }
+
+    const relativeCandidates = [segments];
+
+    // MV 的 package.json 在 www/ 内时地址是 /www/index.html，而
+    // nw.App.startPath 可能指向 www 目录本身，两种路径都尝试。
+    if (String(segments[0]).toLowerCase() === "www") {
+      relativeCandidates.push(segments.slice(1));
+    }
+
+    for (const root of roots) {
+      for (const relative of relativeCandidates) {
+        if (relative.length === 0) {
+          continue;
+        }
+
+        const filePath = pathModule.join(root, ...relative);
+        const base = pathModule
+          .basename(filePath)
+          .replace(/\.png$/i, "")
+          .toLowerCase();
+
+        if (!base) {
+          continue;
+        }
+
+        const entries = readDiskDirectory(
+          fs,
+          pathModule.dirname(filePath),
+        );
+
+        if (entries) {
+          // 同时兼容 png / rpgmvp / png_ 等扩展名。
+          const lower = entries.map((entry) => entry.toLowerCase());
+
+          return {
+            exists: lower.some((entry) => entry.startsWith(base + ".")),
+            plainPng: lower.includes(base + ".png"),
+          };
+        }
+      }
+    }
+
+    return null;
   } catch (error: any) {
     return null;
   }
@@ -593,7 +749,7 @@ function readExtensionDirectory(
   return pending;
 }
 
-function probeAssetFile(game: any, url: string): boolean | null {
+function probeAssetFile(game: any, url: string): AssetFileProbe | null {
   try {
     if (!/^file:/i.test(url)) {
       return null;
@@ -640,9 +796,12 @@ function probeAssetFile(game: any, url: string): boolean | null {
     }
 
     // 同时接受 png / rpgmvp / png_ 等加密扩展名，按文件名前缀匹配。
-    return entries.some((entry) =>
-      entry.toLowerCase().startsWith(base + "."),
-    );
+    const lower = entries.map((entry) => entry.toLowerCase());
+
+    return {
+      exists: lower.some((entry) => entry.startsWith(base + ".")),
+      plainPng: lower.includes(base + ".png"),
+    };
   } catch (error: any) {
     return null;
   }

@@ -833,8 +833,17 @@ async function startChrome(executable) {
     "--force-device-scale-factor=1",
   ];
 
-  if (typeof process.getuid === "function" && process.getuid() === 0) {
-    args.push("--no-sandbox");
+  // Linux / CI 容器里 Chromium 的 zygote / sandbox 经常初始化失败导致启动超时，
+  // 即使是非 root 的 GitHub Actions runner 也需要关闭 sandbox 并避开 /dev/shm 限制。
+  if (
+    process.platform === "linux" ||
+    (typeof process.getuid === "function" && process.getuid() === 0)
+  ) {
+    args.push(
+      "--no-sandbox",
+      "--disable-setuid-sandbox",
+      "--disable-dev-shm-usage",
+    );
   }
 
   args.push("about:blank");

@@ -1133,3 +1133,231 @@ test("loadOptionalAssetBitmap：文件探测的 require / URL 异常降级", asy
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("loadOptionalAssetBitmap：NW.js chrome-extension 页用 fs 探测缺失素材且不发请求", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-optional-nw-"));
+  const originalNw = globalThis.nw;
+
+  try {
+    fs.mkdirSync(path.join(dir, "www", "img", "enemies"), {
+      recursive: true,
+    });
+    fs.writeFileSync(path.join(dir, "www", "img", "enemies", "Exists.png"), "");
+    fs.writeFileSync(
+      path.join(dir, "www", "img", "enemies", "Encrypted.png_"),
+      "",
+    );
+
+    const requests = [];
+    class RecordingImage {
+      constructor() {
+        this.naturalWidth = 96;
+        this.naturalHeight = 48;
+      }
+      set src(value) {
+        requests.push(value);
+        queueMicrotask(() => this.onload && this.onload());
+      }
+      get src() {
+        return this._src;
+      }
+    }
+
+    const { canvas } = makeCanvas();
+    const makeExtGame = (overrides = {}) => ({
+      location: {
+        href: "chrome-extension://abcdef/www/index.html",
+      },
+      nw: { App: { startPath: dir } },
+      Image: RecordingImage,
+      document: { createElement: () => canvas },
+      require(name) {
+        if (name === "fs") return fs;
+        if (name === "path") return path;
+        if (name === "url") return { fileURLToPath };
+        if (name === "process") return { cwd: () => "" };
+        return null;
+      },
+      ...overrides,
+    });
+
+    const game = makeExtGame();
+
+    assert.equal(
+      await loadOptionalAssetBitmap(game, { type: "enemy", name: "Missing" }),
+      null,
+    );
+    assert.equal(requests.length, 0, "缺失文件不应发起图片请求");
+
+    // 加密扩展名也算存在（会走普通图片加载测试路径）。
+    const existing = await loadOptionalAssetBitmap(game, {
+      type: "enemy",
+      name: "Exists",
+    });
+    assert.equal(existing.width, 96);
+    assert.equal(requests.length, 1);
+    assert.match(
+      requests[0],
+      /^chrome-extension:\/\/abcdef\/www\/img\/enemies\/Exists\.png$/,
+    );
+    clearOptionalAssetCache();
+
+    // 只存在加密文件且游戏声明加密时，不请求不存在的 .png。
+    clearOptionalAssetCache();
+    const requestsBeforeEncrypted = requests.length;
+    const encryptedGame = makeExtGame({
+      Utils: { hasEncryptedImages: () => true },
+      XMLHttpRequest: class {
+        open(_method, url) {
+          this.url = url;
+          queueMicrotask(() => this.onerror && this.onerror());
+        }
+        abort() {}
+      },
+    });
+    fs.writeFileSync(
+      path.join(dir, "www", "img", "enemies", "OnlyEncrypted.png_"),
+      "",
+    );
+    assert.equal(
+      await loadOptionalAssetBitmap(encryptedGame, {
+        type: "enemy",
+        name: "OnlyEncrypted",
+      }),
+      null,
+    );
+    assert.equal(requests.length, requestsBeforeEncrypted);
+
+    // startPath 指向 www 目录本身时去掉 URL 里的 /www/ 前缀。
+    const wwwRootGame = makeExtGame({
+      nw: { App: { startPath: path.join(dir, "www") } },
+    });
+    const fromWwwRoot = await loadOptionalAssetBitmap(wwwRootGame, {
+      type: "enemy",
+      name: "Exists",
+    });
+    assert.equal(fromWwwRoot.width, 96);
+    clearOptionalAssetCache();
+
+    // 没有 startPath 时回退 require('process').cwd()。
+    const cwdGame = makeExtGame({
+      nw: undefined,
+      require(name) {
+        if (name === "fs") return fs;
+        if (name === "path") return path;
+        if (name === "url") return { fileURLToPath };
+        if (name === "process") return { cwd: () => path.join(dir, "www") };
+        return null;
+      },
+    });
+    assert.equal(
+      await loadOptionalAssetBitmap(cwdGame, {
+        type: "enemy",
+        name: "Missing2",
+      }),
+      null,
+    );
+    clearOptionalAssetCache();
+
+    // 全局 nw 的 startPath 也参与探测。
+    globalThis.nw = { App: { startPath: dir } };
+    const globalNwGame = makeExtGame({ nw: undefined });
+    assert.equal(
+      await loadOptionalAssetBitmap(globalNwGame, {
+        type: "enemy",
+        name: "Missing3",
+      }),
+      null,
+    );
+    delete globalThis.nw;
+    clearOptionalAssetCache();
+
+    // nw / require 异常、模块不完整、无效地址都安全退回原逻辑。
+    const brokenNwGame = makeExtGame({
+      Image: undefined,
+      document: null,
+      require(name) {
+        if (name === "fs") return {};
+        if (name === "path") return {};
+        if (name === "process") {
+          return {
+            cwd() {
+              throw new Error("cwd failed");
+            },
+          };
+        }
+        return null;
+      },
+    });
+    Object.defineProperty(brokenNwGame, "nw", {
+      get() {
+        throw new Error("no nw");
+      },
+    });
+    assert.equal(
+      await loadOptionalAssetBitmap(brokenNwGame, {
+        type: "enemy",
+        name: "Missing4",
+      }),
+      null,
+    );
+    clearOptionalAssetCache();
+
+    const throwingRequireGame = makeExtGame({
+      Image: undefined,
+      document: null,
+      require() {
+        throw new Error("require failed");
+      },
+    });
+    assert.equal(
+      await loadOptionalAssetBitmap(throwingRequireGame, {
+        type: "enemy",
+        name: "Missing5",
+      }),
+      null,
+    );
+    clearOptionalAssetCache();
+
+    const emptyRootsGame = makeExtGame({
+      Image: undefined,
+      document: null,
+      nw: { App: { startPath: "" } },
+      require(name) {
+        if (name === "fs") return fs;
+        if (name === "path") return path;
+        if (name === "process") return { cwd: () => "" };
+        return null;
+      },
+    });
+    assert.equal(
+      await loadOptionalAssetBitmap(emptyRootsGame, {
+        type: "enemy",
+        name: "Missing6",
+      }),
+      null,
+    );
+    clearOptionalAssetCache();
+
+    // URL 只含目录（没有文件名）时返回 null。
+    const rootUrlGame = makeExtGame({
+      location: { href: "chrome-extension://abcdef/" },
+      Image: undefined,
+      document: null,
+    });
+    assert.equal(
+      await loadOptionalAssetBitmap(rootUrlGame, {
+        type: "enemy",
+        name: "",
+      }),
+      null,
+    );
+  } finally {
+    if (originalNw === undefined) {
+      delete globalThis.nw;
+    } else {
+      globalThis.nw = originalNw;
+    }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
