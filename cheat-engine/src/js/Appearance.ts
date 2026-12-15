@@ -162,31 +162,82 @@ export function subscribeAppearance(
   };
 }
 
-function hexToRgbTriplet(hex: string): string | null {
-  const value = String(hex || "").replace("#", "");
+function parseHexRgb(hex: string): [number, number, number] | null {
+  const value = String(hex || "")
+    .trim()
+    .replace(/^#/, "");
 
   if (!/^[0-9a-fA-F]{6}$/.test(value)) {
     return null;
   }
 
-  return [0, 2, 4]
-    .map((offset) => Number.parseInt(value.slice(offset, offset + 2), 16))
-    .join(",");
+  return [
+    Number.parseInt(value.slice(0, 2), 16),
+    Number.parseInt(value.slice(2, 4), 16),
+    Number.parseInt(value.slice(4, 6), 16),
+  ];
 }
 
-function contrastTriplet(hex: string): string {
-  const value = String(hex || "").replace("#", "");
+function hexToRgbTriplet(hex: string): string | null {
+  const rgb = parseHexRgb(hex);
 
-  if (!/^[0-9a-fA-F]{6}$/.test(value)) {
+  return rgb ? rgb.join(",") : null;
+}
+
+// WCAG 2.x 相对亮度：先把 sRGB 分量线性化，再按人眼敏感度加权。
+function relativeLuminance(hex: string): number | null {
+  const rgb = parseHexRgb(hex);
+
+  if (!rgb) {
+    return null;
+  }
+
+  const [r, g, b] = rgb.map((value) => {
+    const channel = value / 255;
+
+    return channel <= 0.03928
+      ? channel / 12.92
+      : Math.pow((channel + 0.055) / 1.055, 2.4);
+  }) as [number, number, number];
+
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/**
+ * WCAG 对比度（1 ~ 21）。任一颜色不是 6 位 HEX 时返回最低对比度 1，
+ * 让调用方 / 测试不会把它误当成达标颜色。
+ */
+export function getContrastRatio(
+  foreground: string,
+  background: string,
+): number {
+  const first = relativeLuminance(foreground);
+  const second = relativeLuminance(background);
+
+  if (first === null || second === null) {
+    return 1;
+  }
+
+  const lighter = Math.max(first, second);
+  const darker = Math.min(first, second);
+
+  return (lighter + 0.05) / (darker + 0.05);
+}
+
+/**
+ * 在纯黑与纯白中选择和背景对比度更高的文字颜色，返回 CSS 变量需要的
+ * "r,g,b" 三元组。旧实现用未线性化的灰度阈值 0.6，会给绿色 / 红色 / 青色
+ * 强调色配白字，12px 小字对比度低于 WCAG AA 的 4.5:1。
+ */
+export function pickContrastTextTriplet(hex: string): "0,0,0" | "255,255,255" {
+  const black = getContrastRatio("#000000", hex);
+  const white = getContrastRatio("#ffffff", hex);
+
+  if (black <= 1 && white <= 1) {
     return "255,255,255";
   }
 
-  const [r = 0, g = 0, b = 0] = [0, 2, 4].map((offset) =>
-    Number.parseInt(value.slice(offset, offset + 2), 16),
-  );
-  const luminance = (0.299 * r + 0.587 * g + 0.114 * b) / 255;
-
-  return luminance > 0.6 ? "0,0,0" : "255,255,255";
+  return black >= white ? "0,0,0" : "255,255,255";
 }
 
 /**
@@ -207,7 +258,7 @@ function applyAccentToDom(accent: string): void {
     }
 
     const elements = document.querySelectorAll(".v-application");
-    const onPrimary = contrastTriplet(accent);
+    const onPrimary = pickContrastTextTriplet(accent);
 
     for (const element of elements) {
       if (!element) {

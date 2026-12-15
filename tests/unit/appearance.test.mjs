@@ -2,12 +2,15 @@ import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  ACCENT_COLORS,
   DEFAULT_APPEARANCE,
   MAX_OPACITY,
   MIN_OPACITY,
   applyAppearanceTheme,
   applyGameFontToDom,
   getAppearance,
+  getContrastRatio,
+  pickContrastTextTriplet,
   resetAppearance,
   setAppearance,
   subscribeAppearance,
@@ -105,6 +108,66 @@ test("applyAppearanceTheme：切换主题并更新 primary / secondary", () => {
   assert.doesNotThrow(() =>
     applyAppearanceTheme({ global: {}, themes: { light: {} } }),
   );
+});
+
+test("强调色文字使用 WCAG 对比度更高的黑 / 白，全部色板达到 4.5:1", () => {
+  for (const accent of ACCENT_COLORS) {
+    const triplet = pickContrastTextTriplet(accent);
+    const text = triplet === "0,0,0" ? "#000000" : "#ffffff";
+    const ratio = getContrastRatio(text, accent);
+
+    assert.ok(
+      ratio >= 4.5,
+      `${accent} 搭配 ${text} 的对比度只有 ${ratio.toFixed(2)}:1`,
+    );
+  }
+
+  // 旧实现用灰度阈值 0.6，会给这些亮色强调色配白字，对比度不足 4.5:1。
+  assert.equal(pickContrastTextTriplet("#4caf50"), "0,0,0");
+  assert.equal(pickContrastTextTriplet("#2196f3"), "0,0,0");
+  assert.equal(pickContrastTextTriplet("#f44336"), "0,0,0");
+  assert.equal(pickContrastTextTriplet("#009688"), "0,0,0");
+  assert.equal(pickContrastTextTriplet("#9c27b0"), "255,255,255");
+  assert.equal(pickContrastTextTriplet("#ff9800"), "0,0,0");
+
+  const whiteOnBlue = getContrastRatio("#ffffff", "#2196f3");
+  const blackOnBlue = getContrastRatio("#000000", "#2196f3");
+  assert.ok(blackOnBlue > whiteOnBlue);
+  assert.equal(Math.round(getContrastRatio("#000000", "#ffffff")), 21);
+  assert.equal(getContrastRatio("not-a-color", "#ffffff"), 1);
+  assert.equal(pickContrastTextTriplet("not-a-color"), "255,255,255");
+});
+
+test("applyAccentToDom：亮色强调色写入黑色 on-primary", () => {
+  const styled = [];
+  globalThis.document = {
+    documentElement: {
+      style: { setProperty() {}, removeProperty() {} },
+    },
+    querySelectorAll: () => [
+      { style: { setProperty: (...args) => styled.push(args) } },
+    ],
+    getElementById: () => null,
+    styleSheets: [],
+    baseURI: "file:///game/",
+  };
+
+  setAppearance({ accent: "#4caf50" });
+  applyAppearanceTheme({
+    global: { name: { value: "dark" } },
+    themes: { dark: { colors: {} } },
+  });
+
+  assert.deepEqual(
+    styled.find((entry) => entry[0] === "--v-theme-on-primary"),
+    ["--v-theme-on-primary", "0,0,0"],
+  );
+  assert.deepEqual(
+    styled.find((entry) => entry[0] === "--v-theme-on-secondary"),
+    ["--v-theme-on-secondary", "0,0,0"],
+  );
+
+  delete globalThis.document;
 });
 
 test("resetAppearance：恢复默认并忽略异常监听器", () => {
