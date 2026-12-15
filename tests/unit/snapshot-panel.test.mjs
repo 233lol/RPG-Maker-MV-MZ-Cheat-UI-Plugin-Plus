@@ -8,6 +8,7 @@ import {
   readSnapshots,
   writeSnapshots,
 } from "../../cheat-engine/www/cheat/js/snapshot/SnapshotService.js";
+import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 import { ConfirmDialog } from "../../cheat-engine/www/cheat/js/DialogHelper.js";
 import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
@@ -140,9 +141,23 @@ test("SnapshotPanel：created / activated 刷新快照列表与当前游戏", ()
   assert.equal(panel.diff, null);
   assert.equal(panel.readFailed, false);
 
+  delete globalThis.$gameParty;
+  panel.available = false;
   panel.currentSnapshot = null;
   SnapshotPanel.activated.call(panel);
+  assert.equal(panel.available, false);
+  assert.equal(panel.currentSnapshot, null);
+
+  installGame();
+  const extra = snapshot("extra");
+  writeSnapshots([extra]);
+  SnapshotPanel.activated.call(panel);
+  assert.equal(panel.available, true);
   assert.ok(panel.currentSnapshot);
+  assert.deepEqual(
+    panel.snapshots.map((item) => item.id),
+    [extra.id],
+  );
 });
 
 test("SnapshotPanel：refresh 选择最新快照、修复失效目标并报告读取失败", () => {
@@ -379,46 +394,92 @@ test("SnapshotPanel：编辑名称与说明并关闭对话框", () => {
   assert.equal(readSnapshots()[0].name, "renamed");
 
   panel.renameOpen = true;
-  panel.editingId = "";
-  panel.saveSnapshotSummary();
-  assert.equal(panel.renameOpen, false);
-
-  panel.renameOpen = true;
   panel.editingId = "missing";
   panel.saveSnapshotSummary();
   assert.equal(panel.renameOpen, false, "快照不存在时也关闭对话框");
 });
 
-test("SnapshotPanel：拍摄快照处理提示输入、取消与异常", () => {
-  const panel = makePanel({ available: false });
-  panel.takeSnapshot();
-  assert.deepEqual(panel.snapshots, []);
+test("SnapshotPanel：拍摄快照通过面板对话框创建并处理取消与异常", () => {
+  const originalHandler = Alert.handler;
+  const alerts = [];
+  Alert.handler = (level, msg) => alerts.push({ level, msg });
 
-  panel.available = true;
+  try {
+    const panel = makePanel({ available: false });
+    panel.takeSnapshot();
+    assert.equal(panel.renameOpen, false);
+    assert.deepEqual(panel.snapshots, []);
 
-  globalThis.window.prompt = () => null;
-  panel.takeSnapshot();
-  assert.deepEqual(panel.snapshots, [], "取消时不保存");
+    panel.available = true;
+    panel.takeSnapshot();
+    assert.equal(panel.renameOpen, true);
+    assert.equal(panel.editingId, "");
+    assert.ok(panel.editName.startsWith(t("snapshot.defaultName")));
+    assert.equal(panel.editDescription, "");
+    assert.equal(panel.dialogTitle, t("snapshot.take"));
+    assert.deepEqual(panel.snapshots, []);
 
-  globalThis.window.prompt = () => "  Custom Name  ";
-  panel.takeSnapshot();
-  assert.equal(panel.snapshots.length, 1);
-  assert.equal(panel.snapshots[0].name, "Custom Name");
-  assert.equal(panel.baseId, panel.snapshots[0].id);
-  assert.ok(panel.currentSnapshot);
-  assert.ok(panel.diff);
+    panel.editName = "  Custom Name  ";
+    panel.editDescription = "  before shop  ";
+    panel.readFailed = true;
+    panel.saveSnapshotSummary();
+    assert.equal(panel.renameOpen, false);
+    assert.equal(panel.readFailed, false);
+    assert.equal(panel.editingId, "");
+    assert.equal(panel.snapshots.length, 1);
+    assert.equal(panel.snapshots[0].name, "Custom Name");
+    assert.equal(panel.snapshots[0].description, "before shop");
+    assert.equal(panel.baseId, panel.snapshots[0].id);
+    assert.ok(panel.currentSnapshot);
+    assert.ok(panel.diff);
+    assert.equal(readSnapshots().length, 1);
+    assert.equal(alerts.at(-1)?.level, "success");
+    assert.match(alerts.at(-1)?.msg || "", /Custom Name/);
 
-  globalThis.window.prompt = () => "   ";
-  panel.takeSnapshot();
-  assert.equal(panel.snapshots.length, 2);
-  assert.ok(panel.snapshots[0].name.startsWith(t("snapshot.defaultName")));
+    panel.renameSnapshot(panel.snapshots[0]);
+    assert.equal(panel.dialogTitle, t("snapshot.rename"));
+    panel.renameOpen = false;
 
-  globalThis.window.prompt = () => {
-    throw new Error("prompt unavailable");
-  };
-  panel.takeSnapshot();
-  assert.equal(panel.snapshots.length, 3);
-  assert.ok(panel.snapshots[0].name.startsWith(t("snapshot.defaultName")));
+    panel.takeSnapshot();
+    panel.editName = "   ";
+    panel.saveSnapshotSummary();
+    assert.equal(panel.snapshots.length, 2);
+    assert.ok(panel.snapshots[0].name.startsWith(t("snapshot.defaultName")));
+    assert.equal(panel.snapshots[0].description, "");
+
+    const originalValue = globalThis.$gameVariables.value;
+    const originalVariables = globalThis.$dataSystem.variables;
+    globalThis.$dataSystem.variables = ["", "Bad"];
+    globalThis.$gameVariables.value = () => {
+      throw new Error("boom");
+    };
+
+    try {
+      panel.takeSnapshot();
+      panel.editName = "broken";
+      panel.saveSnapshotSummary();
+      assert.equal(panel.snapshots.length, 2);
+      assert.equal(panel.renameOpen, true);
+      assert.equal(alerts.at(-1)?.level, "error");
+      assert.equal(alerts.at(-1)?.msg, t("common.unexpectedError"));
+    } finally {
+      globalThis.$dataSystem.variables = originalVariables;
+      globalThis.$gameVariables.value = originalValue;
+    }
+
+    panel.available = false;
+    panel.renameOpen = true;
+    panel.saveSnapshotSummary();
+    assert.equal(panel.renameOpen, false);
+    assert.equal(panel.snapshots.length, 2);
+
+    panel.available = true;
+    panel.takeSnapshot();
+    panel.renameOpen = false;
+    assert.equal(panel.snapshots.length, 2, "取消时不保存");
+  } finally {
+    Alert.handler = originalHandler;
+  }
 });
 
 test("SnapshotPanel：删除快照走确认对话框并在基准被删时切换", () => {

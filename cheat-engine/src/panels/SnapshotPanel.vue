@@ -286,7 +286,7 @@
     <v-dialog v-model="renameOpen" max-width="460">
       <v-card>
         <v-card-title class="d-flex align-center">
-          <span class="text-title-medium">{{ t("snapshot.rename") }}</span>
+          <span class="text-title-medium">{{ dialogTitle }}</span>
           <v-spacer></v-spacer>
           <v-btn icon size="small" variant="text" @click="renameOpen = false">
             <v-icon size="small">mdi-close</v-icon>
@@ -315,7 +315,7 @@
             {{ t("common.cancel") }}
           </v-btn>
           <v-btn color="primary" variant="tonal" @click="saveSnapshotSummary">
-            {{ t("snapshot.saveSummary") }}
+            {{ editingId ? t("snapshot.saveSummary") : t("snapshot.take") }}
           </v-btn>
         </v-card-actions>
       </v-card>
@@ -328,6 +328,7 @@ import { defineComponent } from "../libs/vue.js";
 import PanelHeader from "../components/PanelHeader.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import EmptyHint from "../components/EmptyHint.vue";
+import { Alert } from "../js/AlertHelper.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
 import {
   buildSnapshot,
@@ -392,8 +393,8 @@ export default defineComponent({
   },
 
   activated() {
-    this.refreshCurrent();
-    this.compare();
+    // keep-alive 切回时游戏可能已经加载 / 换档，需要重新判断可用状态并读取快照。
+    this.refresh();
   },
 
   computed: {
@@ -490,6 +491,10 @@ export default defineComponent({
         { title: t("snapshot.after"), key: "after" },
       ];
     },
+
+    dialogTitle() {
+      return this.editingId ? t("snapshot.rename") : t("snapshot.take");
+    },
   },
 
   methods: {
@@ -545,7 +550,7 @@ export default defineComponent({
 
     saveSnapshotSummary() {
       if (!this.editingId) {
-        this.renameOpen = false;
+        this.createSnapshot();
         return;
       }
 
@@ -555,6 +560,32 @@ export default defineComponent({
       });
       this.readFailed = false;
       this.renameOpen = false;
+    },
+
+    createSnapshot() {
+      if (!this.available) {
+        this.renameOpen = false;
+        return;
+      }
+
+      const fallback = `${t("snapshot.defaultName")} ${new Date().toLocaleString()}`;
+      const name = String(this.editName || "").trim() || fallback;
+
+      try {
+        const snapshot = buildSnapshot(name);
+
+        snapshot.description = String(this.editDescription || "").trim();
+        this.snapshots = saveSnapshot(snapshot);
+        this.readFailed = false;
+        this.baseId = snapshot.id;
+        this.renameOpen = false;
+        this.refreshCurrent();
+        this.compare();
+        Alert.success(t("snapshot.taken", { name: snapshot.name }));
+      } catch (error: any) {
+        console.warn("[cheat plugin] 创建快照失败", error);
+        Alert.error(t("common.unexpectedError"), error);
+      }
     },
 
     compareWithCurrent(snapshot: Snapshot) {
@@ -581,33 +612,11 @@ export default defineComponent({
       }
 
       const now = new Date();
-      const suggested = `${t("snapshot.defaultName")} ${now.toLocaleString()}`;
-      let name = suggested;
 
-      try {
-        if (
-          typeof window !== "undefined" &&
-          typeof window.prompt === "function"
-        ) {
-          const input = window.prompt(t("snapshot.namePrompt"), suggested);
-
-          if (input === null) {
-            return;
-          }
-
-          name = String(input).trim() || suggested;
-        }
-      } catch (error: any) {
-        // 没有 prompt 时使用建议名称
-      }
-
-      const snapshot = buildSnapshot(name);
-
-      this.snapshots = saveSnapshot(snapshot);
-      this.readFailed = false;
-      this.baseId = snapshot.id;
-      this.refreshCurrent();
-      this.compare();
+      this.editingId = "";
+      this.editName = `${t("snapshot.defaultName")} ${now.toLocaleString()}`;
+      this.editDescription = "";
+      this.renameOpen = true;
     },
 
     removeSnapshot(snapshot: Snapshot) {
