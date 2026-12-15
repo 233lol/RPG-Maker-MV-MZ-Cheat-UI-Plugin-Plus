@@ -1872,6 +1872,45 @@ test("SaveRecallPanel.filteredTableItems：按名称和地图字段过滤", () =
   );
 });
 
+test("SaveRecallPanel：客户端分页与表头排序", () => {
+  const panel = makePanel(SaveRecallPanel, {
+    tableItems: [
+      { name: "Alpha", mapName: "Town", tags: [], coord: { x: 2, y: 1 } },
+      { name: "Beta", mapName: "Cave", tags: [], coord: { x: 1, y: 5 } },
+      { name: "Gamma", mapName: "Town", tags: [], coord: { x: 1, y: 0 } },
+    ],
+    search: "",
+    sortBy: [],
+    pagination: { page: 1, itemsPerPage: 2 },
+    resolvedItemsPerPage: 2,
+  });
+  for (const [name, fn] of Object.entries(SaveRecallPanel.computed)) {
+    if (Object.prototype.hasOwnProperty.call(panel, name)) continue;
+    Object.defineProperty(panel, name, {
+      configurable: true,
+      get: () => fn.call(panel),
+    });
+  }
+  assert.deepEqual(
+    panel.pagedTableItems.map((row) => row.name),
+    ["Alpha", "Beta"],
+  );
+  panel.sortBy = [{ key: "coord", order: "asc" }];
+  assert.deepEqual(
+    panel.sortedTableItems.map((row) => row.name),
+    ["Gamma", "Beta", "Alpha"],
+  );
+  const comparators = SaveRecallPanel.computed.sortComparators.call(panel);
+  assert.equal(comparators.coord({ x: 1, y: 2 }, { x: 1, y: 1 }) > 0, true);
+  assert.equal(comparators.coord(null, { x: 1 }), -1);
+  assert.equal(comparators.coord({ x: 1 }, null), 1);
+  assert.equal(comparators.name("Alpha", "Beta") < 0, true);
+  assert.equal(comparators.mapName("Cave", "Town") < 0, true);
+  panel.sortBy = [{ key: "name", order: "desc" }];
+  SaveRecallPanel.watch.sortBy.call(panel);
+  assert.equal(panel.pagination.page, 1);
+});
+
 test("SaveRecallPanel.initializeVariables：游戏就绪 / 未就绪分支", async () => {
   const stored = new Map();
   KEY_VALUE_STORAGE.getItem = (key) => stored.get(key) ?? null;

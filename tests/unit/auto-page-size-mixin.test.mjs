@@ -159,6 +159,36 @@ test("autoPageSizeMixin：updated 在表格布局依赖未变化时跳过 DOM �
   panel.pagination = { page: 2, itemsPerPage: 10 };
   autoPageSizeMixin.updated.call(panel);
   assert.equal(scheduled, 3);
+
+  let fallbackScheduled = 0;
+  autoPageSizeMixin.updated.call({
+    scheduleAutoPageSizeMeasure() {
+      fallbackScheduled += 1;
+    },
+  });
+  assert.equal(fallbackScheduled, 1);
+});
+
+test("autoPageSizeMixin.autoPageSizeLayoutSignature：兼容不同表格面板字段", () => {
+  const mapsPanel = makePanel({
+    filteredMaps: [1],
+    pagination: { page: 2, itemsPerPage: 20 },
+    tableHeaders: [{ key: "name" }],
+    selectedTab: 3,
+  });
+
+  assert.deepEqual(methods.autoPageSizeLayoutSignature.call(mapsPanel), [
+    [1],
+    null,
+    20,
+    2,
+    [{ key: "name" }],
+    3,
+  ]);
+
+  const empty = methods.autoPageSizeLayoutSignature.call({});
+  assert.equal(empty[0], null);
+  assert.deepEqual(empty.slice(1), [null, null, null, null, null]);
 });
 
 test("autoPageSizeMixin.startAutoPageSizeWatch：监听滚动容器并在回调里重排", () => {

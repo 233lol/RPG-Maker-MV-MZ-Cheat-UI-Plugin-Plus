@@ -310,6 +310,131 @@ test("TroopPanel.refresh：读取敌群 / 敌人选项 / 地图战斗事件", ()
   assert.equal(panel.reinforceEnemyId, null);
 });
 
+test("TroopPanel.refresh：静态表与未变化的地图事件复用旧引用", () => {
+  let pageIndex = 0;
+  const live = {
+    _eventId: 3,
+    get _pageIndex() {
+      return pageIndex;
+    },
+    page: () => ({ list: [{ code: 301, parameters: [1, true, false] }] }),
+  };
+  const game = makeGame({
+    $gameMap: {
+      mapId: () => 1,
+      events: () => [live],
+      isEventRunning: () => false,
+    },
+    $dataMap: {
+      events: {
+        3: { id: 3, name: "Boss", pages: [{ list: [] }] },
+      },
+    },
+  });
+  globalThis.window = game;
+  const panel = makePanel();
+
+  TroopPanel.methods.refresh.call(panel);
+  const troops = panel.troops;
+  const enemyOptions = panel.enemyOptions;
+  const mapEvents = panel.mapBattleEvents;
+
+  TroopPanel.methods.refresh.call(panel);
+  assert.equal(panel.troops, troops);
+  assert.equal(panel.enemyOptions, enemyOptions);
+  assert.equal(panel.mapBattleEvents, mapEvents);
+  assert.equal(TroopPanel.methods.troopLabel.call(panel, 1), "Slimes");
+
+  pageIndex = 1;
+  TroopPanel.methods.refresh.call(panel);
+  assert.notEqual(panel.mapBattleEvents, mapEvents);
+
+  game.$dataEnemies = [null, { id: 1, name: "New Slime" }];
+  TroopPanel.methods.refresh.call(panel);
+  assert.notEqual(panel.troops, troops);
+  assert.notEqual(panel.enemyOptions, enemyOptions);
+
+  globalThis.window = undefined;
+  TroopPanel.methods.refresh.call(panel);
+  assert.equal(panel.blockReason, "no-game");
+
+  globalThis.window = makeGame({
+    $gameMap: {
+      mapId() {
+        throw new Error("mapId failed");
+      },
+      events() {
+        throw new Error("events failed");
+      },
+      isEventRunning: () => false,
+    },
+  });
+  assert.doesNotThrow(() => TroopPanel.methods.refresh.call(panel));
+  assert.equal(
+    TroopPanel.methods.mapBattleEventsSignature
+      .call(panel, {
+        $gameMap: null,
+        $dataMap: null,
+      })
+      .includes("static"),
+    true,
+  );
+});
+
+test("TroopPanel：客户端分页、排序与表头比较器", () => {
+  const troops = [
+    { id: 1, name: "Zombies", members: [] },
+    { id: 2, name: "Alpines", members: [] },
+  ];
+  const panel = makePanel({
+    troops,
+    filteredTroops: troops,
+    pagination: { page: 1, itemsPerPage: 1 },
+    sortBy: [],
+  });
+  for (const [name, fn] of Object.entries(TroopPanel.computed)) {
+    if (Object.prototype.hasOwnProperty.call(panel, name)) continue;
+    Object.defineProperty(panel, name, {
+      configurable: true,
+      get: () => fn.call(panel),
+    });
+  }
+
+  assert.equal(TroopPanel.computed.pageCount.call(panel), 2);
+  assert.deepEqual(
+    TroopPanel.computed.pagedTroops.call(panel).map((row) => row.name),
+    ["Zombies"],
+  );
+
+  panel.sortBy = [{ key: "name", order: "asc" }];
+  assert.deepEqual(
+    TroopPanel.computed.sortedTroops.call(panel).map((row) => row.name),
+    ["Alpines", "Zombies"],
+  );
+  assert.equal(
+    TroopPanel.computed.sortComparators.call(panel).name("A", "B") < 0,
+    true,
+  );
+
+  panel.onSortChange("bad");
+  assert.deepEqual(panel.sortBy, []);
+  panel.onSortChange([{ key: "name", order: "desc" }]);
+  assert.deepEqual(panel.sortBy, [{ key: "name", order: "desc" }]);
+  panel.jumpToPage(2);
+  assert.equal(panel.pagination.page, 2);
+
+  panel.pagination.page = 5;
+  TroopPanel.watch.pageCount.call(panel, 2);
+  assert.equal(panel.pagination.page, 2);
+  TroopPanel.watch.search.call(panel);
+  assert.equal(panel.pagination.page, 1);
+  TroopPanel.watch.sortBy.call(panel);
+  assert.equal(panel.pagination.page, 1);
+
+  assert.equal(panel.filteredTroops.length, 2);
+  assert.equal(Array.isArray(panel.sortedTroops), true);
+});
+
 test("TroopPanel：确认弹窗 / 战斗被阻止", () => {
   const calls = [];
   Alert.handler = (type, text) => calls.push([type, text]);

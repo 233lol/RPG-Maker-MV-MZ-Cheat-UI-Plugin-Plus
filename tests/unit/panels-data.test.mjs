@@ -1566,8 +1566,10 @@ test("SkillSettingPanel.getPagedSkills：排序后再切出当前页", () => {
     pagination: { page: 1, itemsPerPage: 2 },
   };
 
+  const firstPage = panel.getPagedSkills(actor);
+  assert.equal(panel.getPagedSkills(actor), firstPage);
   assert.deepEqual(
-    panel.getPagedSkills(actor).map((skill) => skill.name),
+    firstPage.map((skill) => skill.name),
     ["Cure", "Fire"],
   );
 

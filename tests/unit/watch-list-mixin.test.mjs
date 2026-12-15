@@ -52,6 +52,7 @@ test("watchListMixin：没有监听器时 created 也能安全刷新", () => {
   const panel = makePanel();
 
   try {
+    assert.equal(panel.isWatched("switch", 1), false);
     watchListMixin.created.call(panel);
     assert.deepEqual(panel.watchKeys, []);
     watchListMixin.beforeUnmount.call(panel);

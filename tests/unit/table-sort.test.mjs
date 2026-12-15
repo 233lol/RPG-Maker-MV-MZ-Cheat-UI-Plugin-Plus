@@ -64,4 +64,12 @@ test("sortTableItems：保持原数组，支持升序 / 降序与多字段", () 
   );
 
   assert.deepEqual(sortTableItems(null, [{ key: "id" }]), []);
+  assert.deepEqual(sortTableItems([null, { id: 1 }], [{ key: "id" }]), [
+    null,
+    { id: 1 },
+  ]);
+  assert.equal(compareTableValues(undefined, null), 0);
+  assert.equal(compareTableValues(null, null), 0);
+  assert.equal(compareTableValues(undefined, undefined), 0);
+  assert.equal(sortTableItems(rows, [null, { key: "id", order: false }]), rows);
 });
