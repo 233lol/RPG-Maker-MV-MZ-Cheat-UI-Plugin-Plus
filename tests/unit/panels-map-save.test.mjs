@@ -770,6 +770,60 @@ test("TeleportPanel：地图名 / 父链 / 搜索与表头", async () => {
   );
 });
 
+test("TeleportPanel：表头排序 / 分页只处理当前页", () => {
+  const make = (overrides = {}) => ({
+    search: "",
+    maps: [
+      { id: 3, name: "Cave", fullPathJoin: "World / Cave" },
+      { id: 1, name: "Castle", fullPathJoin: "World / Castle" },
+      { id: 2, name: "Town", fullPathJoin: "World / Town" },
+    ],
+    sortBy: [],
+    pagination: { page: 1, itemsPerPage: 2 },
+    resolvedItemsPerPage: 2,
+    ...overrides,
+  });
+
+  const panel = make();
+  for (const [name, fn] of Object.entries(TeleportPanel.computed)) {
+    Object.defineProperty(panel, name, {
+      configurable: true,
+      get: () => fn.call(panel),
+    });
+  }
+
+  assert.deepEqual(
+    panel.pagedTableItems.map((row) => row.id),
+    [3, 1],
+  );
+
+  panel.sortBy = [{ key: "name", order: "asc" }];
+  assert.deepEqual(
+    panel.sortedMaps.map((row) => row.name),
+    ["Castle", "Cave", "Town"],
+  );
+  assert.deepEqual(
+    panel.pagedTableItems.map((row) => row.name),
+    ["Castle", "Cave"],
+  );
+  assert.equal(panel.sortComparators.name("b", "a") > 0, true);
+
+  panel.sortBy = [{ key: "id", order: "desc" }];
+  assert.deepEqual(
+    panel.sortedMaps.map((row) => row.id),
+    [3, 2, 1],
+  );
+  assert.equal(panel.sortComparators.id(3, 1), 2);
+  assert.equal(
+    panel.sortComparators.fullPath(["World", "Cave"], ["World", "Castle"]) > 0,
+    true,
+  );
+
+  panel.pagination.page = 2;
+  TeleportPanel.watch.sortBy.call(panel);
+  assert.equal(panel.pagination.page, 1);
+});
+
 test("TeleportPanel.initializeVariables：整理地图与完整路径", async () => {
   globalThis.$dataMapInfos = [
     null,

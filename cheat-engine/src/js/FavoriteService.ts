@@ -84,6 +84,11 @@ export class FavoriteService {
   declare static loaded: boolean;
   declare static storage: KeyValueStorage;
   declare static keys: string[];
+  declare static keySet: Set<string>;
+
+  static syncKeySet() {
+    this.keySet = new Set(this.keys);
+  }
 
   static ensureLoaded() {
     if (this.loaded) {
@@ -93,6 +98,7 @@ export class FavoriteService {
     this.loaded = true;
     this.storage = new KeyValueStorage(getCheatSettingsPath("favorites.json"));
     this.keys = normalizeFavoriteKeys(this.readStorage());
+    this.syncKeySet();
 
     return this;
   }
@@ -136,6 +142,7 @@ export class FavoriteService {
   static reload() {
     this.ensureLoaded();
     this.keys = normalizeFavoriteKeys(this.readStorageFresh());
+    this.syncKeySet();
     return this;
   }
 
@@ -150,13 +157,14 @@ export class FavoriteService {
 
     const key = favoriteKey(kind, id);
 
-    return !!key && this.keys.includes(key);
+    return !!key && this.keySet.has(key);
   }
 
   static toggle(kind: string, id: unknown): boolean {
     this.ensureLoaded();
 
     this.keys = toggleFavoriteKey(this.keys, kind, id);
+    this.syncKeySet();
     this.writeStorage();
 
     return this.has(kind, id);
@@ -166,6 +174,7 @@ export class FavoriteService {
     this.ensureLoaded();
 
     this.keys = normalizeFavoriteKeys(keys);
+    this.syncKeySet();
     this.writeStorage();
 
     return this.keys.slice();

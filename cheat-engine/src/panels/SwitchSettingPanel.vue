@@ -86,10 +86,9 @@
       density="compact"
       :no-data-text="t('common.noData')"
       :headers="tableHeaders"
-      :items="filteredTableItems"
-      v-model:page="pagination.page"
-      :items-per-page="resolvedItemsPerPage"
-      :items-per-page-options="itemsPerPageOptions"
+      :items="pagedTableItems"
+      :items-per-page="-1"
+      disable-sort
     >
       <template #item.name="{ item }">
         <span :class="{ 'cheat-watch-highlight': item.id === highlightId }">{{
@@ -179,10 +178,12 @@ import { lockTableMixin } from "../js/LockTableMixin.js";
 import { isSwitchesReady, requireSwitchesReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { matchesLockFilter } from "../js/LockFilter.js";
-import { matchesKeyword } from "../js/SearchFilter.js";
+import { createKeywordMatcher } from "../js/SearchFilter.js";
 import { t } from "../js/strings.js";
 import { watchListMixin } from "../js/WatchListMixin.js";
 import { defineComponent } from "../libs/vue.js";
+
+const NAME_COLLATOR = new Intl.Collator();
 
 export default defineComponent({
   name: "SwitchSettingPanel",
@@ -302,6 +303,7 @@ export default defineComponent({
     },
 
     filteredTableItems(): any[] {
+      const matcher = createKeywordMatcher(this.search);
       const items = this.tableItems.filter(
         (item) =>
           item.id !== 0 &&
@@ -309,14 +311,17 @@ export default defineComponent({
           matchesLockFilter(this.lockFilter, item.lockEnabled) &&
           matchesFavoriteFilter(this.favoriteFilter, item.favorite) &&
           (!this.watchFilter || this.isWatched("switch", item.id)) &&
-          matchesKeyword(this.search, item.name),
+          matcher(item.name),
       );
 
       if (this.sortMode === "name") {
         return items
           .slice()
           .sort((left, right) =>
-            String(left.name ?? "").localeCompare(String(right.name ?? "")),
+            NAME_COLLATOR.compare(
+              String(left.name ?? ""),
+              String(right.name ?? ""),
+            ),
           );
       }
 

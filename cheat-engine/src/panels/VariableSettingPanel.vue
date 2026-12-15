@@ -79,10 +79,9 @@
       density="compact"
       :no-data-text="t('common.noData')"
       :headers="tableHeaders"
-      :items="filteredTableItems"
-      v-model:page="pagination.page"
-      :items-per-page="resolvedItemsPerPage"
-      :items-per-page-options="itemsPerPageOptions"
+      :items="pagedTableItems"
+      :items-per-page="-1"
+      disable-sort
     >
       <template #item.name="{ item }">
         <span :class="{ 'cheat-watch-highlight': item.id === highlightId }">{{
@@ -304,11 +303,13 @@ import { matchesFavoriteFilter } from "../js/FavoriteFilter.js";
 import { isVariablesReady, requireVariablesReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { matchesLockFilter } from "../js/LockFilter.js";
-import { matchesKeyword } from "../js/SearchFilter.js";
+import { createKeywordMatcher } from "../js/SearchFilter.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
 import type { TranslationKey } from "../js/strings.js";
 import { watchListMixin } from "../js/WatchListMixin.js";
+
+const NAME_COLLATOR = new Intl.Collator();
 
 export default defineComponent({
   name: "VariableSettingPanel",
@@ -479,6 +480,8 @@ export default defineComponent({
     filteredTableItems(): any[] {
       const search = this.search;
       const hasSearch = String(search ?? "").trim().length > 0;
+      const matcher = hasSearch ? createKeywordMatcher(search) : null;
+      const valueFilter = this.valueFilter || "all";
 
       const items = this.tableItems.filter((item) => {
         if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
@@ -497,7 +500,9 @@ export default defineComponent({
           return false;
         }
 
-        if (!this.matchesValueFilter(item.value)) {
+        // valueFilter 为 all 时不要读取 item.value：锁定同步每秒会更新被锁
+        // 变量的值，读取它会让整张 5000 行表格跟着重新过滤 / 排序。
+        if (valueFilter !== "all" && !this.matchesValueFilter(item.value)) {
           return false;
         }
 
@@ -507,8 +512,7 @@ export default defineComponent({
 
         // 复杂变量要 JSON.stringify 才能搜索。没有搜索词时不要为每一行
         // 都序列化一遍，否则面板一刷新就白白遍历所有对象变量。
-        return matchesKeyword(
-          search,
+        return (matcher as (...values: unknown[]) => boolean)(
           item.name,
           this.formatValueForSearch(item.value),
         );
@@ -518,33 +522,43 @@ export default defineComponent({
         return items
           .slice()
           .sort((left, right) =>
-            String(left.name ?? "").localeCompare(String(right.name ?? "")),
+            NAME_COLLATOR.compare(
+              String(left.name ?? ""),
+              String(right.name ?? ""),
+            ),
           );
       }
 
       if (this.sortMode === "value") {
-        return items.slice().sort((left, right) => {
-          const leftValue = left.value;
-          const rightValue = right.value;
+        const keyed = items.map((item) => ({
+          item,
+          value: item.value,
+          text: this.formatValueForSearch(item.value),
+        }));
 
-          if (typeof leftValue === "number" && typeof rightValue === "number") {
-            return leftValue - rightValue;
-          }
+        return keyed
+          .sort((left, right) => {
+            if (
+              typeof left.value === "number" &&
+              typeof right.value === "number"
+            ) {
+              return left.value - right.value;
+            }
 
-          return this.formatValueForSearch(leftValue).localeCompare(
-            this.formatValueForSearch(rightValue),
-          );
-        });
+            return NAME_COLLATOR.compare(left.text, right.text);
+          })
+          .map((row) => row.item);
       }
 
       if (this.sortMode === "kind") {
-        return items
-          .slice()
-          .sort((left, right) =>
-            this.valueKind(left.value).localeCompare(
-              this.valueKind(right.value),
-            ),
-          );
+        const keyed = items.map((item) => ({
+          item,
+          kind: this.valueKind(item.value),
+        }));
+
+        return keyed
+          .sort((left, right) => NAME_COLLATOR.compare(left.kind, right.kind))
+          .map((row) => row.item);
       }
 
       return items;

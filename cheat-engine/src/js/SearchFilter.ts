@@ -18,23 +18,52 @@ function splitKeywords(keyword: unknown): string[] {
 }
 
 /**
+ * 预先拆分关键词，返回可直接逐行调用的匹配函数。
+ *
+ * 列表过滤时不要把 keyword 传进每一行重新 trim / split / toLowerCase；
+ * 在 filter 外面调用一次本函数即可。
+ */
+export function createKeywordMatcher(
+  keyword: unknown,
+): (...values: unknown[]) => boolean {
+  const words = splitKeywords(keyword);
+
+  if (words.length === 0) {
+    return () => true;
+  }
+
+  return (...values: unknown[]) => {
+    for (const word of words) {
+      let found = false;
+
+      for (const value of values) {
+        if (
+          String(value ?? "")
+            .toLowerCase()
+            .includes(word)
+        ) {
+          found = true;
+          break;
+        }
+      }
+
+      if (!found) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+}
+
+/**
  * 关键词为空时视为全部命中；多关键词时每个词都要命中任意一个字段。
  */
 export function matchesKeyword(
   keyword: unknown,
   ...values: unknown[]
 ): boolean {
-  const words = splitKeywords(keyword);
-
-  if (words.length === 0) {
-    return true;
-  }
-
-  const haystack = values
-    .map((value) => String(value ?? "").toLowerCase())
-    .join(" ");
-
-  return words.every((word) => haystack.includes(word));
+  return createKeywordMatcher(keyword)(...values);
 }
 
 /**
@@ -49,17 +78,11 @@ export function filterByKeyword<T>(
   pick: (item: T) => unknown[],
 ): T[] {
   const list = (Array.isArray(items) ? items : []) as T[];
-  const words = splitKeywords(keyword);
+  const matcher = createKeywordMatcher(keyword);
 
-  if (words.length === 0) {
+  if (normalizeKeyword(keyword) === "") {
     return list;
   }
 
-  return list.filter((item) => {
-    const haystack = pick(item)
-      .map((value) => String(value ?? "").toLowerCase())
-      .join(" ");
-
-    return words.every((word) => haystack.includes(word));
-  });
+  return list.filter((item) => matcher(...pick(item)));
 }

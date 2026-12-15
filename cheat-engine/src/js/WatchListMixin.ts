@@ -38,10 +38,20 @@ export const watchListMixin = {
       this.watchKeys = entries
         .map((entry) => watchKey(entry.type, entry.id, entry))
         .filter(Boolean);
+      // 保留 watchKeys 数组供界面 / 测试读取，同时用 Set 做 O(1) 查询，
+      // 避免每一行渲染都 Array.includes 扫完整张监视列表。
+      (this as any).__watchKeySet = new Set(this.watchKeys);
     },
 
     isWatched(type: string, id?: unknown, extra: WatchExtra = {}) {
-      return this.watchKeys.includes(watchKey(type, id, extra));
+      const key = watchKey(type, id, extra);
+      const set = (this as any).__watchKeySet;
+
+      if (set instanceof Set) {
+        return set.has(key);
+      }
+
+      return this.watchKeys.includes(key);
     },
 
     toggleWatch(type: string, id?: unknown, extra: WatchExtra = {}) {

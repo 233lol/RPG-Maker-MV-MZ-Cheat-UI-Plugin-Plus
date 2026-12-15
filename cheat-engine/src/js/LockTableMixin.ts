@@ -118,15 +118,21 @@ export const lockTableMixin = {
     },
 
     allFilteredLocked() {
-      const lockableItems = this.filteredTableItems.filter(
-        (item) => item.id > 0,
-      );
+      let found = false;
 
-      if (lockableItems.length === 0) {
-        return false;
+      for (const item of this.filteredTableItems || []) {
+        if (item.id <= 0) {
+          continue;
+        }
+
+        found = true;
+
+        if (!item.lockEnabled) {
+          return false;
+        }
       }
 
-      return lockableItems.every((item) => !!item.lockEnabled);
+      return found;
     },
   },
 
@@ -159,28 +165,69 @@ export const lockTableMixin = {
       return this.isVariableLock() ? value : !!value;
     },
 
-    async initializeVariables() {
+    initializeVariables() {
       if (!this.isDataReady() || typeof $dataSystem === "undefined") {
         this.tableItems = [];
+        this.invalidateLockedSyncCache();
         return;
       }
 
       const previousLocks = this.getLockMapById();
-      this.names = await this.getNames();
+      const names: any = this.getNames();
+      const build = (resolvedNames: any[]) => {
+        this.names = resolvedNames;
 
-      this.tableItems = this.names.map((name, id) => {
-        const savedLock = previousLocks.get(id);
-        const current = this.normalizeValue(this.readValue(id));
+        this.tableItems = this.names.map((name, id) => {
+          const savedLock = previousLocks.get(id);
+          const current = this.normalizeValue(this.readValue(id));
 
-        return {
-          id,
-          name,
-          value: current,
-          favorite: FavoriteService.has(this.lockKind, id),
-          lockEnabled: savedLock ? savedLock.lockEnabled : false,
-          lockValue: savedLock ? savedLock.lockValue : current,
-        };
-      });
+          return {
+            id,
+            name,
+            value: current,
+            favorite: FavoriteService.has(this.lockKind, id),
+            lockEnabled: savedLock ? savedLock.lockEnabled : false,
+            lockValue: savedLock ? savedLock.lockValue : current,
+          };
+        });
+        this.invalidateLockedSyncCache();
+      };
+
+      // 真实面板的 getNames 是同步数组，直接同步构建避免多一次微任务和
+      // 空表渲染；保留对 async getNames 的兼容。
+      if (names && typeof names.then === "function") {
+        return names.then(build);
+      }
+
+      build(names);
+    },
+
+    invalidateLockedSyncCache() {
+      const self = this as any;
+      self.__lockedSyncTable = null;
+      self.__lockedSyncItems = null;
+    },
+
+    getLockedSyncItems() {
+      const self = this as any;
+
+      if (
+        self.__lockedSyncTable !== this.tableItems ||
+        !Array.isArray(self.__lockedSyncItems)
+      ) {
+        const locked: any[] = [];
+
+        for (const item of this.tableItems || []) {
+          if (item && item.lockEnabled) {
+            locked.push(item);
+          }
+        }
+
+        self.__lockedSyncTable = this.tableItems;
+        self.__lockedSyncItems = locked;
+      }
+
+      return self.__lockedSyncItems as any[];
     },
 
     readPersistedLocks() {
@@ -209,10 +256,15 @@ export const lockTableMixin = {
           item.lockValue = this.normalizeValue(lock.lockValue);
         }
       }
+
+      this.invalidateLockedSyncCache();
     },
 
     writePersistedLocks() {
-      const payload = buildLockPayload(this.tableItems, this.isVariableLock());
+      const payload = buildLockPayload(
+        this.getLockedSyncItems(),
+        this.isVariableLock(),
+      );
 
       this.persistedLockMap = payload;
 
@@ -289,6 +341,7 @@ export const lockTableMixin = {
         this.applyLock(item);
       }
 
+      this.invalidateLockedSyncCache();
       this.writePersistedLocks();
     },
 
@@ -332,6 +385,7 @@ export const lockTableMixin = {
         }
       });
 
+      this.invalidateLockedSyncCache();
       this.writePersistedLocks();
     },
 
@@ -346,11 +400,7 @@ export const lockTableMixin = {
         return;
       }
 
-      for (const item of this.tableItems) {
-        if (!item || !item.lockEnabled) {
-          continue;
-        }
-
+      for (const item of this.getLockedSyncItems()) {
         const value = this.normalizeValue(this.readValue(item.id));
 
         if (!Object.is(item.value, value)) {
@@ -365,6 +415,7 @@ export const lockTableMixin = {
 
       if (item.lockEnabled) {
         item.lockValue = this.lockValueOf(item.id);
+        this.invalidateLockedSyncCache();
         this.writePersistedLocks();
       }
     },

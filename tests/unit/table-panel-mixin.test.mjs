@@ -164,6 +164,23 @@ test("tablePanelMixin：totalCount / pageCount 的默认实现", () => {
   assert.equal(pageCount(12, -1), 1);
 });
 
+test("tablePanelMixin：pagedTableItems 只切出当前页", () => {
+  const panel = makePanel({
+    filteredTableItems: [1, 2, 3, 4, 5, 6, 7],
+    pagination: { page: 2, itemsPerPage: 3 },
+    resolvedItemsPerPage: 3,
+  });
+
+  assert.deepEqual(tableComputed.pagedTableItems.call(panel), [4, 5, 6]);
+
+  panel.pagination = { page: 1, itemsPerPage: -1 };
+  panel.resolvedItemsPerPage = -1;
+  assert.deepEqual(
+    tableComputed.pagedTableItems.call(panel),
+    [1, 2, 3, 4, 5, 6, 7],
+  );
+});
+
 test("tablePanelMixin：resolvedItemsPerPage 只在「自动」时使用测量值", () => {
   const resolve = tableComputed.resolvedItemsPerPage;
 

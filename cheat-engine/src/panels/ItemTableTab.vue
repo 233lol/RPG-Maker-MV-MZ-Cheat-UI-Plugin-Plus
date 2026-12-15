@@ -125,10 +125,9 @@
       density="compact"
       :no-data-text="t('common.noData')"
       :headers="tableHeaders"
-      :items="filteredTableItems"
-      v-model:page="pagination.page"
-      :items-per-page="resolvedItemsPerPage"
-      :items-per-page-options="itemsPerPageOptions"
+      :items="pagedTableItems"
+      :items-per-page="-1"
+      disable-sort
     >
       <template #item.name="{ item }">
         <tcg-card-tooltip
@@ -244,8 +243,10 @@ import {
 import { FavoriteService } from "../js/FavoriteService.js";
 import { LockService } from "../js/LockService.js";
 import { subscribeSettingsChanged } from "../js/CrossWindowState.js";
-import { filterByKeyword } from "../js/SearchFilter.js";
+import { createKeywordMatcher } from "../js/SearchFilter.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
+
+const NAME_COLLATOR = new Intl.Collator();
 
 function readDataSystem() {
   try {
@@ -488,6 +489,8 @@ export default defineComponent({
     },
 
     filteredTableItems(): any[] {
+      const haystack = String(this.search ?? "").trim();
+      const matcher = createKeywordMatcher(this.search);
       const items = this.tableItems.filter((item) => {
         if (this.excludeNameless && !item.name) {
           return false;
@@ -509,16 +512,24 @@ export default defineComponent({
           return false;
         }
 
+        if (haystack) {
+          // 行初始化时已经生成小写搜索文本；手工构造的行退回按字段拼接。
+          const text =
+            typeof item._searchText === "string"
+              ? item._searchText
+              : this.searchableAttrs
+                  .map((attr: string) => String(item[attr] ?? ""))
+                  .join(" ");
+
+          if (!matcher(text)) {
+            return false;
+          }
+        }
+
         return true;
       });
 
-      // 改版游戏数据里 description 等字段可能为 undefined / null，
-      // filterByKeyword 内部统一转成字符串再比较
-      const filtered = filterByKeyword(items, this.search, (item: any) =>
-        this.searchableAttrs.map((attr) => item[attr]),
-      );
-
-      return this.sortTableItems(filtered);
+      return this.sortTableItems(items);
     },
   },
 
@@ -539,7 +550,8 @@ export default defineComponent({
         }
 
         if (mode === "name") {
-          return textValue(left, "name").localeCompare(
+          return NAME_COLLATOR.compare(
+            textValue(left, "name"),
             textValue(right, "name"),
           );
         }
@@ -663,10 +675,15 @@ export default defineComponent({
             ? normalizeItemAmount(saved.lockValue, current)
             : current;
           tableItem.favorite = FavoriteService.has(kind, id);
+          tableItem._searchText = this.searchableAttrs
+            .map((attr: string) => String(tableItem[attr] ?? ""))
+            .join(" ")
+            .toLowerCase();
 
           return tableItem;
         });
 
+      this.invalidateLockedSyncCache();
       this.ensureTypeFilter();
     },
 
@@ -700,13 +717,48 @@ export default defineComponent({
     },
 
     areAllFilteredLocked() {
-      const lockable = this.filteredTableItems.filter((item) =>
-        itemLockKey(this.itemKind, item.id),
-      );
+      let found = false;
 
-      return (
-        lockable.length > 0 && lockable.every((item) => !!item.lockEnabled)
-      );
+      for (const item of this.filteredTableItems || []) {
+        if (!itemLockKey(this.itemKind, item.id)) {
+          continue;
+        }
+
+        found = true;
+
+        if (!item.lockEnabled) {
+          return false;
+        }
+      }
+
+      return found;
+    },
+
+    invalidateLockedSyncCache() {
+      (this as any).__lockedSyncTable = null;
+      (this as any).__lockedSyncItems = null;
+    },
+
+    getLockedSyncItems() {
+      const self = this as any;
+
+      if (
+        self.__lockedSyncTable !== this.tableItems ||
+        !Array.isArray(self.__lockedSyncItems)
+      ) {
+        const locked: any[] = [];
+
+        for (const item of this.tableItems || []) {
+          if (item && item.lockEnabled) {
+            locked.push(item);
+          }
+        }
+
+        self.__lockedSyncTable = this.tableItems;
+        self.__lockedSyncItems = locked;
+      }
+
+      return self.__lockedSyncItems as any[];
     },
 
     readItemAmountOf(rawItem: any) {
@@ -722,7 +774,9 @@ export default defineComponent({
     },
 
     writePersistedItemLocks() {
-      LockService.setItemLocks(buildItemLocksPayload(this.tableItems));
+      LockService.setItemLocks(
+        buildItemLocksPayload(this.getLockedSyncItems()),
+      );
     },
 
     toggleFavorite(item: any) {
@@ -761,6 +815,7 @@ export default defineComponent({
         item.lockValue = this.readItemAmount(item);
       }
 
+      this.invalidateLockedSyncCache();
       this.writePersistedItemLocks();
       item.amount = this.readItemAmount(item);
     },
@@ -789,6 +844,7 @@ export default defineComponent({
         }
       });
 
+      this.invalidateLockedSyncCache();
       this.writePersistedItemLocks();
     },
 
@@ -803,11 +859,7 @@ export default defineComponent({
         return;
       }
 
-      for (const item of this.tableItems) {
-        if (!item || !item.lockEnabled) {
-          continue;
-        }
-
+      for (const item of this.getLockedSyncItems()) {
         const amount = this.readItemAmount(item);
 
         if (item.amount !== amount) {
@@ -833,6 +885,7 @@ export default defineComponent({
 
       if (item.lockEnabled) {
         item.lockValue = item.amount;
+        this.invalidateLockedSyncCache();
         this.writePersistedItemLocks();
       }
     },

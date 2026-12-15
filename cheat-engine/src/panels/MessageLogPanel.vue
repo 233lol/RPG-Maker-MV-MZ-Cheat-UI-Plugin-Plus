@@ -141,52 +141,65 @@
       error
     }}</v-alert>
 
-    <div class="message-log__history" ref="history" @scroll="onHistoryScroll">
-      <div v-for="row in displayRows" :key="row.id" class="message-log__row">
-        <message-portrait
-          v-if="row.faceName || row.speaker || row.pictureName"
-          :face-name="row.faceName"
-          :face-index="row.faceIndex"
-          :speaker="row.speaker"
-          :picture-name="row.pictureName"
-        >
-        </message-portrait>
-        <div class="message-log__body">
-          <div class="text-caption text-medium-emphasis">
-            {{ row.lineText }}
-          </div>
-          <div
-            v-if="row.type === 'choice'"
-            class="text-caption text-medium-emphasis"
-          >
-            {{ t("messageLog.choice") }}
-          </div>
-          <div class="message-log__copy" :style="row.style">
-            <div
-              v-if="row.speaker"
-              class="font-weight-bold message-log__speaker"
-              :title="row.speaker"
-            >
-              <message-text-content
-                :text="row.speakerDisplay || row.speaker"
-              ></message-text-content>
-            </div>
-            <div v-else class="text-caption text-medium-emphasis">
-              {{
-                row.type === "message" ? t("messageLog.narration") : row.type
-              }}
-            </div>
-            <message-text-content :text="row.text"></message-text-content>
-          </div>
-        </div>
-      </div>
-      <empty-hint
-        v-if="rows.length === 0"
-        :text="t('messageLog.empty')"
-        icon="mdi-message-off-outline"
-      >
+    <div
+      v-if="rows.length === 0"
+      class="message-log__history"
+      ref="history"
+      @scroll="onHistoryScroll"
+    >
+      <empty-hint :text="t('messageLog.empty')" icon="mdi-message-off-outline">
       </empty-hint>
     </div>
+    <v-virtual-scroll
+      v-else
+      ref="history"
+      class="message-log__history"
+      :items="displayRows"
+      item-key="id"
+      item-height="72"
+      @scroll="onHistoryScroll"
+    >
+      <template #default="{ item: row }">
+        <div class="message-log__row">
+          <message-portrait
+            v-if="row.faceName || row.speaker || row.pictureName"
+            :face-name="row.faceName"
+            :face-index="row.faceIndex"
+            :speaker="row.speaker"
+            :picture-name="row.pictureName"
+          >
+          </message-portrait>
+          <div class="message-log__body">
+            <div class="text-caption text-medium-emphasis">
+              {{ row.lineText }}
+            </div>
+            <div
+              v-if="row.type === 'choice'"
+              class="text-caption text-medium-emphasis"
+            >
+              {{ t("messageLog.choice") }}
+            </div>
+            <div class="message-log__copy" :style="row.style">
+              <div
+                v-if="row.speaker"
+                class="font-weight-bold message-log__speaker"
+                :title="row.speaker"
+              >
+                <message-text-content
+                  :text="row.speakerDisplay || row.speaker"
+                ></message-text-content>
+              </div>
+              <div v-else class="text-caption text-medium-emphasis">
+                {{
+                  row.type === "message" ? t("messageLog.narration") : row.type
+                }}
+              </div>
+              <message-text-content :text="row.text"></message-text-content>
+            </div>
+          </div>
+        </div>
+      </template>
+    </v-virtual-scroll>
 
     <v-dialog v-model="confirmClear" max-width="380">
       <v-card>
@@ -465,7 +478,11 @@ export default defineComponent({
     },
 
     historyEl() {
-      return (this.$refs as any).history || null;
+      const ref = (this.$refs as any).history;
+
+      // v-virtual-scroll 的 ref 是组件实例，取它的根滚动容器；空列表 /
+      // 单测里则是普通 DOM 元素。
+      return ref && ref.$el ? ref.$el : ref || null;
     },
 
     applyScroll() {

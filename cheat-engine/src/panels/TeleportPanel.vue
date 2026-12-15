@@ -106,10 +106,10 @@
       density="compact"
       :no-data-text="t('common.noData')"
       :headers="filteredTableHeaders"
-      :items="filteredMaps"
-      v-model:page="pagination.page"
-      :items-per-page="resolvedItemsPerPage"
-      :items-per-page-options="itemsPerPageOptions"
+      :items="pagedTableItems"
+      :items-per-page="-1"
+      :custom-key-sort="sortComparators"
+      v-model:sort-by="sortBy"
     >
       <template #item.fullPath="{ item }">
         {{ item.fullPathJoin }}
@@ -163,7 +163,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent } from "../libs/vue.js";
+import { defineComponent, markRaw } from "../libs/vue.js";
 import PaginationFooter from "../components/PaginationFooter.vue";
 import MapPreview from "../components/MapPreview.vue";
 import RefreshButton from "../components/RefreshButton.vue";
@@ -172,8 +172,42 @@ import PanelHeader from "../components/PanelHeader.vue";
 import SectionCard from "../components/SectionCard.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
-import { filterByKeyword } from "../js/SearchFilter.js";
+import { paginate } from "../js/PaginationHelper.js";
+import { createKeywordMatcher } from "../js/SearchFilter.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
+
+const SORT_COLLATOR = new Intl.Collator(undefined, {
+  sensitivity: "accent",
+  usage: "sort",
+});
+
+function compareText(left: unknown, right: unknown): number {
+  const a =
+    left === null || left === undefined ? "" : String(left).toLowerCase();
+  const b =
+    right === null || right === undefined ? "" : String(right).toLowerCase();
+
+  if (a === b) {
+    return 0;
+  }
+
+  if (a === "") {
+    return -1;
+  }
+
+  if (b === "") {
+    return 1;
+  }
+
+  const numA = Number(a);
+  const numB = Number(b);
+
+  if (!Number.isNaN(numA) && !Number.isNaN(numB)) {
+    return numA - numB;
+  }
+
+  return SORT_COLLATOR.compare(a, b);
+}
 import { t } from "../js/strings.js";
 import {
   isInsideMapBounds,
@@ -214,6 +248,10 @@ export default defineComponent({
       excludeFullPath: false,
 
       maps: [] as any[],
+      sortBy: [] as Array<{
+        key: string;
+        order?: "asc" | "desc" | boolean;
+      }>,
 
       // 地图数量可能接近 9999，去掉「全部」避免一次渲染全部行。
       allItemsPerPageOption: false,
@@ -238,6 +276,12 @@ export default defineComponent({
 
   beforeUnmount() {
     this.stopUpdateTimer();
+  },
+
+  watch: {
+    sortBy() {
+      this.pagination.page = 1;
+    },
   },
 
   computed: {
@@ -277,11 +321,61 @@ export default defineComponent({
     },
 
     filteredMaps(): any[] {
-      return filterByKeyword(this.maps, this.search, (item) => [
-        item.name,
-        item.fullPathJoin,
-        item.id,
-      ]);
+      const matcher = createKeywordMatcher(this.search);
+      const maps = Array.isArray(this.maps) ? this.maps : [];
+
+      return maps.filter((item) =>
+        matcher(item.name, item.fullPathJoin, item.id),
+      );
+    },
+
+    sortedMaps(): any[] {
+      const maps = this.filteredMaps;
+      const sort = Array.isArray(this.sortBy) ? this.sortBy[0] : null;
+
+      if (!sort || !sort.key || sort.order === false) {
+        return maps;
+      }
+
+      const key = sort.key;
+      const desc = sort.order === "desc";
+
+      return maps.slice().sort((left, right) => {
+        let result;
+
+        if (key === "id") {
+          result = (Number(left.id) || 0) - (Number(right.id) || 0);
+        } else if (key === "fullPath") {
+          result = compareText(left.fullPathJoin, right.fullPathJoin);
+        } else if (key === "name") {
+          result = compareText(left.name, right.name);
+        } else {
+          result = compareText(left[key], right[key]);
+        }
+
+        return desc ? -result : result;
+      });
+    },
+
+    sortComparators() {
+      return {
+        id: (left: any, right: any) =>
+          (Number(left) || 0) - (Number(right) || 0),
+        name: (left: any, right: any) => compareText(left, right),
+        fullPath: (left: any, right: any) =>
+          compareText(
+            Array.isArray(left) ? left.join(" / ") : left,
+            Array.isArray(right) ? right.join(" / ") : right,
+          ),
+      };
+    },
+
+    pagedTableItems(): any[] {
+      return paginate(
+        this.sortedMaps,
+        this.pagination.page,
+        this.resolvedItemsPerPage ?? this.pagination.itemsPerPage,
+      );
     },
 
     totalCount() {
@@ -309,7 +403,7 @@ export default defineComponent({
       }
     },
 
-    async initializeVariables() {
+    initializeVariables() {
       if (
         typeof $dataMapInfos === "undefined" ||
         !Array.isArray($dataMapInfos)
@@ -318,18 +412,42 @@ export default defineComponent({
         return;
       }
 
-      const mapNames = await this.getMapNames($dataMapInfos);
+      const dataMapInfos = $dataMapInfos;
+      const mapNames = this.getMapNames(dataMapInfos) as string[];
+      const pathCache = new Map<any, any[]>();
+      const buildPath = (id: any, stack: Set<any>): any[] => {
+        const cached = pathCache.get(id);
 
-      this.maps = $dataMapInfos
+        if (cached) {
+          return cached;
+        }
+
+        const mapInfo = dataMapInfos[id];
+
+        if (!id || !mapInfo || stack.has(id)) {
+          return [];
+        }
+
+        stack.add(id);
+        const parentPath = mapInfo.parentId
+          ? buildPath(mapInfo.parentId, stack)
+          : [];
+        stack.delete(id);
+
+        const path = parentPath.concat(id);
+        pathCache.set(id, path);
+        return path;
+      };
+
+      this.maps = dataMapInfos
         .filter((mapInfo) => !!mapInfo)
         .map((mapInfo) => {
-          let fullPath: any[] = [];
-
-          this.getMapAncestors(mapInfo.id, fullPath);
-          fullPath = fullPath.map((id) => mapNames[id]);
+          const fullPath = buildPath(mapInfo.id, new Set()).map(
+            (id) => mapNames[id],
+          );
 
           return {
-            _mapInfo: mapInfo,
+            _mapInfo: markRaw(mapInfo),
             id: mapInfo.id,
             fullPath: fullPath,
             fullPathJoin: fullPath.join(" / "),
@@ -338,7 +456,7 @@ export default defineComponent({
         });
     },
 
-    async getMapNames(dataMapInfos: any[]) {
+    getMapNames(dataMapInfos: any[]) {
       return dataMapInfos.map((m) => String(m?.name ?? ""));
     },
 

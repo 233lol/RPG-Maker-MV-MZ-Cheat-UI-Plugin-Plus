@@ -11,6 +11,7 @@ import {
   getItemsPerPageOptions,
   getPageCount,
   normalizeItemsPerPage,
+  paginate,
   paginationWatcherMixin,
 } from "./PaginationHelper.js";
 import { panelStateMixin } from "./PanelState.js";
@@ -92,6 +93,16 @@ export const tablePanelMixin = {
       const perPage = this.resolvedItemsPerPage ?? this.pagination.itemsPerPage;
 
       return getPageCount(this.totalCount, perPage);
+    },
+
+    // 大表格只把当前页交给 v-data-table：Vuetify 会为传入的每个 item ×
+    // 每一列执行 transformItems，5000 行全量传入即使只显示 20 行也很贵。
+    pagedTableItems(this: TablePanelContext): any[] {
+      return paginate(
+        this.filteredTableItems || [],
+        this.pagination.page,
+        this.resolvedItemsPerPage ?? this.pagination.itemsPerPage,
+      );
     },
   },
 
