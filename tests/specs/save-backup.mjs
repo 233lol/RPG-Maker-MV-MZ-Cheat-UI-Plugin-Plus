@@ -161,6 +161,9 @@ export function registerSaveBackup({ test, page, type }) {
           15000,
           100,
         );
+        // 快速读档会异步重建 Scene_Map 并重新加载 $dataMap；不等待完成会
+        // 让后续测试在场景过渡的 $dataMap = null 窗口里操作。
+        const mapSettled = await api.settleMapScene(15000);
 
         // 自动快照钩子：MZ 的 saveGame 返回 Promise，必须等真正写盘后再快照
         Backups.writeSettings({
@@ -286,6 +289,7 @@ export function registerSaveBackup({ test, page, type }) {
           copiedExists,
           quickLoadOk,
           quickLoadGold,
+          mapSettled,
           quickLoadMs: Date.now() - quickLoadStarted,
           autoSaveOk,
           autoSnapshotAdded: autoAfter > autoBefore,
@@ -346,6 +350,7 @@ export function registerSaveBackup({ test, page, type }) {
     assert.equal(result.payloadPresent, true, "快照数据文件丢失");
     assert.equal(result.quickLoadOk, true, "快速读档失败");
     assert.equal(result.quickLoadGold, 111, "快速读档后没有加载快照内容");
+    assert.equal(result.mapSettled, true, "快速读档后地图场景没有完成重建");
     assert.equal(result.autoSaveOk, true, "自动快照测试的存档失败");
     assert.equal(
       result.autoSnapshotAdded,

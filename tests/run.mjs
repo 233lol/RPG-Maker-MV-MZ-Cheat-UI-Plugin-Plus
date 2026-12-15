@@ -26,6 +26,11 @@ import { registerDatabaseEditor } from "./specs/database-editor.mjs";
 import { registerMessageLog } from "./specs/message-log.mjs";
 import { registerEventAnalyzer } from "./specs/event-analyzer.mjs";
 import { registerNewFeatures } from "./specs/new-features.mjs";
+import { registerSnapshot } from "./specs/snapshot.mjs";
+import { registerSaveSlots } from "./specs/save-slots.mjs";
+import { registerSaveRecall } from "./specs/save-recall.mjs";
+import { registerWatcherPanel } from "./specs/watcher.mjs";
+import { registerTroopPanel } from "./specs/troop-panel.mjs";
 import { registerCrossWindow } from "./specs/cross-window.mjs";
 import { registerPackaging } from "./specs/packaging.mjs";
 
@@ -147,7 +152,20 @@ async function main() {
       registerMessageLog({ test: runner.test, page: game, type, state });
       registerEventAnalyzer({ test: runner.test, page: game, type, state });
       registerNewFeatures({ test: runner.test, page: game, type, state });
+      registerSnapshot({ test: runner.test, page: game, type, state });
+      registerSaveSlots({ test: runner.test, page: game, type, state });
+      registerSaveRecall({ test: runner.test, page: game, type, state });
+      registerWatcherPanel({ test: runner.test, page: game, type, state });
+      registerTroopPanel({ test: runner.test, page: game, type, state });
       registerCrossWindow({ test: runner.test, page: game, type, state });
+
+      runner.test("整个 e2e 过程没有作弊脚本异常", async () => {
+        const errors = game.getCheatErrors();
+
+        if (errors.length > 0) {
+          throw new Error(`作弊脚本产生异常:\n${errors.join("\n")}`);
+        }
+      });
 
       const result = await runner.run();
       totalPassed += result.passed;

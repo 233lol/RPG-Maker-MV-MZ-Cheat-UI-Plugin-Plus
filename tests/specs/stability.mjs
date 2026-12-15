@@ -242,11 +242,13 @@ export function registerStability({ test, page }) {
         const detected = panel.isComplexValue(complex.value);
 
         panel.openJsonEditor(complex);
+        panel.jsonDialog.mode = "json";
         panel.jsonDialog.text = '{"b":2}';
         panel.saveJsonEditor();
         const saved = $gameVariables.value(item.id);
 
         panel.openJsonEditor(complex);
+        panel.jsonDialog.mode = "json";
         panel.jsonDialog.text = "{bad json";
         panel.saveJsonEditor();
         const afterInvalid = $gameVariables.value(item.id);
@@ -325,6 +327,9 @@ export function registerStability({ test, page }) {
         const sameMapMoved =
           $gamePlayer.x === targetX && $gamePlayer.y === playerY;
 
+        // teleportLocation 会 reserveTransfer；不清理的话隐藏窗口下一次
+        // 推进场景时可能真的触发传送，把 $dataMap 临时置空影响后续测试。
+        $gamePlayer.clearTransferInfo();
         $gamePlayer.setPosition(playerX, playerY);
 
         return {
@@ -341,6 +346,7 @@ export function registerStability({ test, page }) {
       } finally {
         panel.maps = originalMaps;
         panel.search = "";
+        $gamePlayer.clearTransferInfo();
       }
     });
 

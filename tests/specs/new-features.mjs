@@ -639,7 +639,7 @@ export function registerNewFeatures({ test, page }) {
     }
   });
 
-  test("地图角色联动：队伍角色进入属性编辑器，非队伍角色打开档案", async () => {
+  test("地图角色联动：队伍角色与非队伍角色都进入角色面板", async () => {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;
       const panel = await api.openPanel("map-event-panel", "MapEventPanel");
@@ -692,22 +692,31 @@ export function registerNewFeatures({ test, page }) {
       const outsider = ($dataActors || []).find(
         (actor) => actor && actor.id > 0 && !partyIds.has(actor.id),
       );
-      let profile = false;
-      let profileId = 0;
+      let outsiderSelected = false;
+      let outsiderScope = "";
+      let outsiderSelectedId = 0;
 
       if (outsider) {
         panel.openActorById(outsider.id);
-        profile = await api.waitFor(
-          () =>
-            panel.actorProfileOpen === true &&
-            panel.actorProfile?.id === outsider.id,
+        const outsiderEditor = await api.waitFor(
+          () => {
+            const candidate = api.panel("StatsSettingPanel");
+            return candidate && candidate.scope === "all" ? candidate : null;
+          },
           5000,
           50,
         );
-        profileId = panel.actorProfile?.id || 0;
-      }
+        outsiderScope = outsiderEditor?.scope || "";
 
-      panel.actorProfileOpen = false;
+        if (outsiderEditor) {
+          outsiderSelected = !!(await api.waitFor(
+            () => outsiderEditor.selectedTab === outsider.id,
+            5000,
+            50,
+          ));
+          outsiderSelectedId = outsiderEditor.selectedTab || 0;
+        }
+      }
 
       return {
         hasMarker: !!actorMarker,
@@ -716,15 +725,25 @@ export function registerNewFeatures({ test, page }) {
         leaderId,
         editorSelected,
         outsiderId: outsider ? outsider.id : 0,
-        profile: !!profile,
-        profileId,
+        outsiderSelected,
+        outsiderScope,
+        outsiderSelectedId,
       };
     });
 
     assert.equal(result.editorSelected, true, "没有在属性编辑器中选中该角色");
     if (result.outsiderId) {
-      assert.equal(result.profile, true, "非队伍角色没有打开只读档案");
-      assert.equal(result.profileId, result.outsiderId, "打开的角色档案不匹配");
+      assert.equal(result.outsiderScope, "all", "非队伍角色没有打开全角色面板");
+      assert.equal(
+        result.outsiderSelected,
+        true,
+        "非队伍角色没有在角色面板中选中",
+      );
+      assert.equal(
+        result.outsiderSelectedId,
+        result.outsiderId,
+        "打开的角色不匹配",
+      );
     }
   });
 
@@ -982,6 +1001,10 @@ export function registerNewFeatures({ test, page }) {
               50,
             );
           }
+
+          // 等回到地图后的新 Scene_Map 完成地图加载与窗口初始化，
+          // 避免后续读档 / 传送用例在未初始化的场景上调用 stop()。
+          await api.settleMapScene(15000);
         }
       }
     });

@@ -615,17 +615,9 @@ export function registerFeatureTools({ test, page }) {
           }
         }
 
-        // 读档完成后等待地图真正就绪，避免后续用例在 mapId 仍为 0
-        // 的过渡期捕获消息；这里不再重新开新游戏，以免触发额外的加载流程。
-        await api.waitFor(
-          () =>
-            SceneManager._scene?.constructor?.name === "Scene_Map" &&
-            typeof $gameMap !== "undefined" &&
-            $gameMap &&
-            $gameMap.mapId() > 0,
-          15000,
-          100,
-        );
+        // 读档完成后等待地图场景与 $dataMap 真正就绪，避免后续用例在
+        // 场景过渡 / 地图重载的中间状态里操作。
+        await api.settleMapScene(15000);
       }
     });
 

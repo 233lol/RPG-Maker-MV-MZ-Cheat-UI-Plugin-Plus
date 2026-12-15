@@ -423,7 +423,7 @@ test("文件存储：写入时的目录、清理、删除与原子写失败都�
     installFileStorage(root, {
       ...realFs,
       readdirSync(target) {
-        if (target === dir) {
+        if (path.resolve(String(target)) === path.resolve(dir)) {
           throw new Error("readdir failed");
         }
         return realFs.readdirSync(target);

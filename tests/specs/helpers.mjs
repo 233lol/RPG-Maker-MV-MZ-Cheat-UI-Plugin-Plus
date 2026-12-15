@@ -180,6 +180,64 @@ export function installTestApi() {
         100,
       );
     },
+
+    // 快速读档后 SceneManager.goto(Scene_Map) 会异步创建新场景并重新加载
+    // $dataMap；隐藏窗口的 rAF 可能被节流，这里主动推进场景切换，直到地图
+    // 场景创建完成（_mapNameWindow 已建立）且 $dataMap 加载完毕。
+    async settleMapScene(timeout = 15000) {
+      const deadline = Date.now() + timeout;
+
+      while (Date.now() < deadline) {
+        try {
+          if (SceneManager._nextScene) {
+            SceneManager.changeScene();
+          }
+
+          const scene = SceneManager._scene;
+
+          if (scene && typeof scene.isReady === "function") {
+            const ready = scene.isReady();
+
+            if (
+              ready &&
+              !SceneManager._sceneStarted &&
+              typeof scene.start === "function"
+            ) {
+              scene.start();
+              SceneManager._sceneStarted = true;
+            }
+          }
+
+          if (SceneManager._nextScene) {
+            SceneManager.updateMain();
+          }
+        } catch (error) {
+          // 场景过渡中的单帧异常忽略，下一轮继续
+        }
+
+        const scene = SceneManager._scene;
+        const ready =
+          scene &&
+          scene.constructor &&
+          scene.constructor.name === "Scene_Map" &&
+          !SceneManager._nextScene &&
+          scene._mapNameWindow &&
+          typeof $dataMap !== "undefined" &&
+          !!$dataMap &&
+          typeof DataManager !== "undefined" &&
+          typeof DataManager.isMapLoaded === "function" &&
+          DataManager.isMapLoaded() &&
+          typeof $gameMap !== "undefined" &&
+          !!$gameMap &&
+          $gameMap.mapId() > 0;
+
+        if (ready) return true;
+
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+
+      return false;
+    },
   };
 
   window.__cheatTest = api;

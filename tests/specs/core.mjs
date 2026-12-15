@@ -19,9 +19,12 @@ const PANELS = [
   { nav: "save-backup-panel", component: "SaveBackupPanel" },
   { nav: "teleport-panel", component: "TeleportPanel" },
   { nav: "map-event-panel", component: "MapEventPanel" },
+  { nav: "snapshot-panel", component: "SnapshotPanel" },
   { nav: "event-analyzer-panel", component: "EventAnalyzerPanel" },
+  { nav: "watcher-panel", component: "WatcherPanel" },
   { nav: "message-log-panel", component: "MessageLogPanel" },
   { nav: "enemy-database-panel", component: "DatabaseEditorPanel" },
+  { nav: "troop-panel", component: "TroopPanel" },
   { nav: "skill-database-panel", component: "DatabaseEditorPanel" },
   { nav: "class-database-panel", component: "DatabaseEditorPanel" },
   { nav: "utility-panel", component: "UtilityPanel" },
@@ -288,6 +291,14 @@ export function registerCore({ test, page, type, state }) {
           loaded: proxy.initialLoaded,
           mapId: proxy.currentMapId,
           rows: Array.isArray(proxy.rows) ? proxy.rows.length : undefined,
+          troops: Array.isArray(proxy.troops) ? proxy.troops.length : undefined,
+          enemyOptions: Array.isArray(proxy.enemyOptions)
+            ? proxy.enemyOptions.length
+            : undefined,
+          snapshots: Array.isArray(proxy.snapshots)
+            ? proxy.snapshots.length
+            : undefined,
+          available: proxy.available,
           treeRows: Array.isArray(proxy.treeRows)
             ? proxy.treeRows.length
             : undefined,
@@ -323,6 +334,27 @@ export function registerCore({ test, page, type, state }) {
             10000,
             100,
           );
+          metrics.rows = proxy.rows.length;
+        }
+
+        if (component === "TroopPanel") {
+          await api.waitFor(
+            () => proxy.troops.length > 0 && proxy.enemyOptions.length > 0,
+            10000,
+            100,
+          );
+          metrics.troops = proxy.troops.length;
+          metrics.enemyOptions = proxy.enemyOptions.length;
+        }
+
+        if (component === "SnapshotPanel") {
+          await api.waitFor(() => proxy.available === true, 5000, 50);
+          metrics.available = proxy.available;
+          metrics.snapshots = proxy.snapshots?.length;
+        }
+
+        if (component === "WatcherPanel") {
+          await api.waitFor(() => Array.isArray(proxy.rows), 5000, 50);
           metrics.rows = proxy.rows.length;
         }
 
@@ -392,6 +424,13 @@ export function registerCore({ test, page, type, state }) {
     assert.ok(metrics("enemy-database-panel").rows > 0, "敌人数据库为空");
     assert.ok(metrics("skill-database-panel").rows > 0, "技能数据库为空");
     assert.ok(metrics("class-database-panel").rows > 0, "职业数据库为空");
+    assert.ok(metrics("troop-panel").troops > 0, "敌群面板没有敌群");
+    assert.ok(metrics("troop-panel").enemyOptions > 0, "敌群面板没有敌人选项");
+    assert.equal(metrics("snapshot-panel").available, true, "快照面板不可用");
+    assert.ok(
+      Number.isInteger(metrics("watcher-panel").rows),
+      "监视面板没有渲染列表",
+    );
     assert.equal(
       metrics("enemy-database-panel").databaseKind,
       "enemy",
