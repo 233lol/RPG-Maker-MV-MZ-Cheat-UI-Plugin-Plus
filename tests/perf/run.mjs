@@ -1,4 +1,5 @@
-// 运行性能基准用例。
+// 运行纯 JS 逻辑性能基准用例（不含 Vue / Vuetify 渲染与 DOM 布局）。
+// 真实浏览器点击面板的耗时见 tests/perf/browser.mjs。
 //
 // 用法：
 //   node tests/perf/run.mjs

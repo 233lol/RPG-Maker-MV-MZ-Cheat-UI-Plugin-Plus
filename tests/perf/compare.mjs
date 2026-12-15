@@ -8,10 +8,14 @@
 //   node tests/perf/compare.mjs --json
 
 import { execFileSync } from "node:child_process";
-import { cpSync, existsSync, mkdirSync, rmSync, symlinkSync } from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import {
+  cleanupWorktree,
+  gitOutput,
+  prepareBaselineWorktree,
+} from "./baseline-worktree.mjs";
+import { formatMs, padDisplay, truncateDisplay } from "./format.mjs";
 
 const repoRoot = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -53,11 +57,7 @@ function parseArgs(argv) {
 }
 
 function git(args, cwd = repoRoot) {
-  return execFileSync("git", args, {
-    cwd,
-    encoding: "utf8",
-    stdio: ["ignore", "pipe", "pipe"],
-  }).trim();
+  return gitOutput(cwd, args);
 }
 
 function runCompareCases(cwd, filter) {
@@ -92,170 +92,6 @@ function runCompareCases(cwd, filter) {
   }
 
   return JSON.parse(output.slice(start, end + 1)).results;
-}
-
-function copyIfMissing(source, target) {
-  if (existsSync(target) || !existsSync(source)) {
-    return;
-  }
-
-  mkdirSync(path.dirname(target), { recursive: true });
-  cpSync(source, target);
-}
-
-function prepareBaselineWorktree(ref) {
-  const target = path.join(
-    os.tmpdir(),
-    `cheat-perf-baseline-${process.pid}-${Date.now()}`,
-  );
-
-  git(["worktree", "add", "--detach", target, ref]);
-
-  try {
-    const modulesSource = path.join(repoRoot, "node_modules");
-    const modulesTarget = path.join(target, "node_modules");
-
-    if (existsSync(modulesSource)) {
-      symlinkSync(
-        modulesSource,
-        modulesTarget,
-        process.platform === "win32" ? "junction" : "dir",
-      );
-    }
-
-    const cheatRoot = path.join(repoRoot, "cheat-engine", "www", "cheat");
-    const baselineCheatRoot = path.join(target, "cheat-engine", "www", "cheat");
-
-    // 构建产物 / vendor 文件在 git 里被忽略，复制当前仓库已经生成的版本。
-    const libsSource = path.join(cheatRoot, "libs");
-    const libsTarget = path.join(baselineCheatRoot, "libs");
-
-    if (existsSync(libsSource)) {
-      cpSync(libsSource, libsTarget, { recursive: true, force: true });
-    }
-
-    for (const [relativeSource, relativeTarget] of [
-      ["cheat-engine/src/version.ts", "cheat-engine/src/version.ts"],
-      [
-        "cheat-engine/www/cheat/css/vuetify.css",
-        "cheat-engine/www/cheat/css/vuetify.css",
-      ],
-      [
-        "cheat-engine/www/cheat/css/materialdesignicons.css",
-        "cheat-engine/www/cheat/css/materialdesignicons.css",
-      ],
-      [
-        "cheat-engine/www/cheat/fonts/materialdesignicons-webfont.woff2",
-        "cheat-engine/www/cheat/fonts/materialdesignicons-webfont.woff2",
-      ],
-    ]) {
-      copyIfMissing(
-        path.join(repoRoot, relativeSource),
-        path.join(target, relativeTarget),
-      );
-    }
-
-    try {
-      execFileSync(process.execPath, ["tools/build-cheat.mjs", "test"], {
-        cwd: target,
-        encoding: "utf8",
-        stdio: ["ignore", "pipe", "pipe"],
-      });
-    } catch (error) {
-      const detail = [error.stdout, error.stderr].filter(Boolean).join("\n");
-      throw new Error(`构建优化前版本失败:\n${detail || error.message}`, {
-        cause: error,
-      });
-    }
-
-    const perfTarget = path.join(target, "tests", "perf");
-
-    mkdirSync(perfTarget, { recursive: true });
-    cpSync(
-      path.join(repoRoot, "tests", "perf", "compare-cases.mjs"),
-      path.join(perfTarget, "compare-cases.mjs"),
-    );
-  } catch (error) {
-    cleanupWorktree(target);
-    throw error;
-  }
-
-  return target;
-}
-
-function cleanupWorktree(target) {
-  try {
-    git(["worktree", "remove", "--force", target]);
-  } catch (error) {
-    try {
-      rmSync(target, { recursive: true, force: true });
-      git(["worktree", "prune"]);
-    } catch (cleanupError) {
-      // 清理失败不覆盖原始错误
-    }
-  }
-}
-
-function formatMs(value) {
-  if (value >= 10) return `${value.toFixed(2)} ms`;
-  if (value >= 1) return `${value.toFixed(3)} ms`;
-  if (value >= 0.001) return `${value.toFixed(4)} ms`;
-  return `${(value * 1000).toFixed(2)} µs`;
-}
-
-function charDisplayWidth(char) {
-  const code = char.codePointAt(0);
-
-  if (
-    (code >= 0x1100 && code <= 0x115f) ||
-    (code >= 0x2e80 && code <= 0xa4cf) ||
-    (code >= 0xac00 && code <= 0xd7a3) ||
-    (code >= 0xf900 && code <= 0xfaff) ||
-    (code >= 0xfe10 && code <= 0xfe19) ||
-    (code >= 0xfe30 && code <= 0xfe6f) ||
-    (code >= 0xff00 && code <= 0xff60) ||
-    (code >= 0xffe0 && code <= 0xffe6)
-  ) {
-    return 2;
-  }
-
-  return 1;
-}
-
-function displayWidth(text) {
-  let width = 0;
-
-  for (const char of text) {
-    width += charDisplayWidth(char);
-  }
-
-  return width;
-}
-
-function padDisplay(text, width, align = "left") {
-  const padding = " ".repeat(Math.max(0, width - displayWidth(text)));
-
-  return align === "right" ? `${padding}${text}` : `${text}${padding}`;
-}
-
-function truncateDisplay(text, maxWidth) {
-  if (displayWidth(text) <= maxWidth) {
-    return text;
-  }
-
-  let result = "";
-  let width = 0;
-
-  for (const char of text) {
-    const next = charDisplayWidth(char);
-
-    if (width + next > maxWidth - 1) break;
-
-    result += char;
-    width += next;
-  }
-
-  return `${result}…`;
 }
 
 function printTable(baselineResults, currentResults, baselineRef, silent) {
@@ -362,7 +198,10 @@ async function main() {
   let baselineDir = null;
 
   try {
-    baselineDir = prepareBaselineWorktree(args.baseline);
+    baselineDir = prepareBaselineWorktree(repoRoot, args.baseline, {
+      buildMode: "test",
+      copyFiles: ["tests/perf/compare-cases.mjs"],
+    });
 
     if (!args.json) {
       console.log("正在运行优化后与优化前的对比基准...\n");
@@ -396,7 +235,7 @@ async function main() {
     }
   } finally {
     if (baselineDir) {
-      cleanupWorktree(baselineDir);
+      cleanupWorktree(repoRoot, baselineDir);
     }
   }
 }
