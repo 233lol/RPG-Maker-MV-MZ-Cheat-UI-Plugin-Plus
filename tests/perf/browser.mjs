@@ -439,6 +439,172 @@ const INTERACTIONS = [
     budgetMs: 600,
     maxDomNodes: 2600,
   },
+  {
+    id: "database-enemy-switch-record",
+    key: "enemy-database-panel",
+    component: "DatabaseEditorPanel",
+    title: "敌人数据库：切换选中的记录",
+    action: "database-switch-record",
+    budgetMs: 120,
+    maxDomNodes: 1800,
+  },
+  {
+    id: "database-enemy-edit-name",
+    key: "enemy-database-panel",
+    component: "DatabaseEditorPanel",
+    title: "敌人数据库：编辑名称草稿",
+    action: "database-edit-name",
+    budgetMs: 120,
+    maxDomNodes: 1800,
+  },
+  {
+    id: "database-enemy-apply-draft",
+    key: "enemy-database-panel",
+    component: "DatabaseEditorPanel",
+    title: "敌人数据库：应用草稿改动",
+    action: "database-apply-draft",
+    budgetMs: 120,
+    maxDomNodes: 1800,
+  },
+  {
+    id: "database-enemy-discard-draft",
+    key: "enemy-database-panel",
+    component: "DatabaseEditorPanel",
+    title: "敌人数据库：放弃草稿改动",
+    action: "database-discard-draft",
+    budgetMs: 120,
+    maxDomNodes: 1800,
+  },
+  {
+    id: "database-enemy-profile-dialog",
+    key: "enemy-database-panel",
+    component: "DatabaseEditorPanel",
+    title: "敌人数据库：打开敌人档案弹层",
+    action: "database-enemy-profile",
+    budgetMs: 180,
+    maxDomNodes: 2600,
+    domSelector: ".cheat-window *, .v-overlay--active *",
+  },
+  {
+    id: "item-only-owned-3000",
+    key: "item-setting-panel",
+    component: "ItemSettingPanel",
+    title: "物品面板：只看持有的物品",
+    action: "item-only-owned",
+    budgetMs: 100,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "item-sort-3000",
+    key: "item-setting-panel",
+    component: "ItemSettingPanel",
+    title: "物品面板：切换排序方式",
+    action: "item-sort",
+    budgetMs: 120,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "item-pagination-3000",
+    key: "item-setting-panel",
+    component: "ItemSettingPanel",
+    title: "物品面板：3000 行翻到下一页",
+    action: "pagination",
+    budgetMs: 100,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "weapon-pagination-1000",
+    key: "weapon-setting-panel",
+    component: "WeaponSettingPanel",
+    title: "武器面板：1000 行翻到下一页",
+    action: "pagination",
+    budgetMs: 100,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "armor-pagination-1000",
+    key: "armor-setting-panel",
+    component: "ArmorSettingPanel",
+    title: "防具面板：1000 行翻到下一页",
+    action: "pagination",
+    budgetMs: 100,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "message-log-scroll-bottom-1500",
+    key: "message-log-panel",
+    component: "MessageLogPanel",
+    title: "消息记录：虚拟列表滚动到底部",
+    action: "message-log-scroll",
+    budgetMs: 180,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "message-log-refresh-noop-1500",
+    key: "message-log-panel",
+    component: "MessageLogPanel",
+    title: "消息记录：版本未变刷新跳过重建",
+    action: "message-log-refresh-noop",
+    budgetMs: 80,
+    maxDomNodes: 2200,
+  },
+  {
+    id: "snapshot-create-5000",
+    key: "snapshot-panel",
+    component: "SnapshotPanel",
+    title: "快照对比：创建当前游戏快照",
+    action: "snapshot-create",
+    budgetMs: 400,
+    maxDomNodes: 2500,
+  },
+  {
+    id: "snapshot-compare-diff-5000",
+    key: "snapshot-panel",
+    component: "SnapshotPanel",
+    title: "快照对比：对比并渲染大量差异",
+    action: "snapshot-compare-diff",
+    budgetMs: 500,
+    maxDomNodes: 3500,
+  },
+  {
+    id: "feature-finder-open",
+    key: "general-panel",
+    component: "GeneralPanel",
+    title: "查找功能：打开搜索弹层",
+    action: "feature-finder-open",
+    budgetMs: 150,
+    maxDomNodes: 2500,
+    domSelector: ".cheat-window *, .v-overlay--active *",
+  },
+  {
+    id: "feature-finder-search",
+    key: "general-panel",
+    component: "GeneralPanel",
+    title: "查找功能：搜索并过滤 60 项入口",
+    action: "feature-finder-search",
+    query: "敌人",
+    budgetMs: 120,
+    maxDomNodes: 2500,
+    domSelector: ".cheat-window *, .v-overlay--active *",
+  },
+];
+
+const STRESS_CASES = [
+  {
+    id: "navigation-cycle-stress",
+    kind: "stress",
+    key: "general-panel",
+    component: "GeneralPanel",
+    title: "导航压力：两轮遍历全部面板",
+    budgetMs: 120,
+    maxDomNodes: 8000,
+    maxDomGrowthNodes: 500,
+    maxHeapGrowthBytes: 8 * 1024 * 1024,
+    panelDefs: PANELS.map((panel) => ({
+      key: panel.key,
+      component: panel.component,
+    })),
+  },
 ];
 
 const DATASET = {
@@ -773,6 +939,7 @@ async function startChrome(executable) {
 
   await send("Runtime.enable");
   await send("Page.enable");
+  await send("Performance.enable");
   await send("Emulation.setDeviceMetricsOverride", {
     width: 1280,
     height: 900,
@@ -814,7 +981,26 @@ async function startChrome(executable) {
     rmSync(profileDir, { recursive: true, force: true });
   };
 
-  return { send, evaluate, close, errors };
+  const getMetrics = async () => {
+    const response = await send("Performance.getMetrics");
+    const values = {};
+
+    for (const metric of response.metrics || []) {
+      values[metric.name] = metric.value;
+    }
+
+    return values;
+  };
+
+  const collectGarbage = async () => {
+    try {
+      await send("HeapProfiler.collectGarbage");
+    } catch (error) {
+      // ignore
+    }
+  };
+
+  return { send, evaluate, close, errors, getMetrics, collectGarbage };
 }
 
 async function openPreviewPage(chrome, previewUrl) {
@@ -907,6 +1093,16 @@ async function scaleMockData(chrome) {
       { length: dataset.variables + 1 },
       (_, index) => index * 10,
     );
+    game.$gameSwitches.value = (id) =>
+      Boolean(game.$gameSwitches._data[Number(id)]);
+    game.$gameSwitches.setValue = (id, value) => {
+      game.$gameSwitches._data[Number(id)] = Boolean(value);
+    };
+    game.$gameVariables.value = (id) =>
+      game.$gameVariables._data[Number(id)] ?? 0;
+    game.$gameVariables.setValue = (id, value) => {
+      game.$gameVariables._data[Number(id)] = value;
+    };
 
     const mapInfos = [null];
 
@@ -1026,9 +1222,14 @@ async function scaleMockData(chrome) {
       }),
     );
 
+    window.__CHEAT_PERF_MESSAGE_CALLS__ = { version: 0, list: 0 };
     window.__CHEAT_MESSAGE_HISTORY__ = {
-      version: () => 1,
+      version() {
+        window.__CHEAT_PERF_MESSAGE_CALLS__.version += 1;
+        return 1;
+      },
       list(query = "") {
+        window.__CHEAT_PERF_MESSAGE_CALLS__.list += 1;
         const words = String(query || "")
           .trim()
           .toLowerCase()
@@ -1091,6 +1292,49 @@ function measureCases(chrome, cases, samples) {
       const DEFAULT_DOM_SELECTOR = `${SCROLL_ROOT} *`;
       const generalKey = "general-panel";
       const generalComponent = "GeneralPanel";
+      const longTasks = [];
+      let longTaskObserver = null;
+
+      try {
+        if (typeof PerformanceObserver === "function") {
+          longTaskObserver = new PerformanceObserver((list) => {
+            for (const entry of list.getEntries()) {
+              if (entry.entryType === "longtask") {
+                longTasks.push({
+                  startTime: entry.startTime,
+                  duration: entry.duration,
+                });
+              }
+            }
+          });
+
+          try {
+            longTaskObserver.observe({ type: "longtask", buffered: false });
+          } catch (error) {
+            longTaskObserver.observe({ entryTypes: ["longtask"] });
+          }
+        }
+      } catch (error) {
+        longTaskObserver = null;
+      }
+
+      function collectLongTasks(offset, startedAt, endedAt) {
+        const entries = longTasks
+          .slice(offset)
+          .filter(
+            (entry) =>
+              entry.startTime >= startedAt - 1 &&
+              entry.startTime <= endedAt + 50,
+          );
+
+        return {
+          count: entries.length,
+          maxMs: entries.reduce(
+            (max, entry) => Math.max(max, entry.duration),
+            0,
+          ),
+        };
+      }
 
       function activeRoot() {
         return document.querySelector(SCROLL_ROOT) || document.body;
@@ -1388,6 +1632,14 @@ function measureCases(chrome, cases, samples) {
       async function chooseSelectOption(selectRoot, optionIndex) {
         if (!selectRoot) throw new Error("找不到下拉选择框");
 
+        await waitUntil(
+          () =>
+            document.querySelectorAll(".v-overlay--active .v-list-item")
+              .length === 0,
+          "等待上一个下拉菜单关闭超时",
+          2000,
+        );
+
         const field =
           selectRoot.querySelector(".v-field__input") ||
           selectRoot.querySelector(".v-field");
@@ -1576,6 +1828,270 @@ function measureCases(chrome, cases, samples) {
         return false;
       }
 
+      let databaseExpectedId = 0;
+      let databaseBaseOriginalName = "";
+      let databasePrevLiveName = "";
+      let messageLogRowsRef = null;
+      let messageLogListCalls = 0;
+      let snapshotVariableBackup = null;
+
+      function databaseProxy() {
+        const panel = findComponent("DatabaseEditorPanel");
+
+        if (!panel || !panel.proxy) {
+          throw new Error("找不到数据库面板");
+        }
+
+        return panel.proxy;
+      }
+
+      async function ensureDatabaseOverview() {
+        const proxy = databaseProxy();
+
+        if (proxy.detailTab !== "overview") {
+          const tab = activeRoot().querySelector(".v-tab");
+
+          if (!tab) throw new Error("找不到数据库基础标签页");
+
+          tab.click();
+          await flushMicrotasks();
+          await waitUntil(
+            () => databaseProxy().detailTab === "overview",
+            "切回数据库基础标签页超时",
+          );
+        }
+
+        if (proxy.hasDraftChanges) {
+          proxy.discard();
+          await flushMicrotasks();
+          await waitUntil(
+            () => !databaseProxy().hasDraftChanges,
+            "放弃数据库草稿超时",
+          );
+        }
+
+        return databaseProxy();
+      }
+
+      function databaseNameInput() {
+        const input = activeRoot().querySelector(
+          '.database-editor__inspector input.v-field__input[type="text"]',
+        );
+
+        if (!input) throw new Error("找不到数据库名称输入框");
+
+        return input;
+      }
+
+      function databaseChoiceButtons() {
+        return Array.from(
+          activeRoot().querySelectorAll(".database-editor__choice"),
+        );
+      }
+
+      function parseChoiceId(button) {
+        const match = /#(\d+)/.exec(button.textContent || "");
+
+        return match ? Number(match[1]) : 0;
+      }
+
+      function itemTableProxy() {
+        const panel = findComponent("ItemTableTab");
+
+        if (!panel || !panel.proxy) {
+          throw new Error("找不到物品表格面板");
+        }
+
+        return panel.proxy;
+      }
+
+      function itemFilterCheckbox(index) {
+        const inputs = activeRoot().querySelectorAll(
+          ".cheat-filter-row input[type=checkbox]",
+        );
+        const input = inputs[index];
+
+        if (!input) throw new Error(`找不到物品筛选复选框 ${index}`);
+
+        return input;
+      }
+
+      function messageLogProxy() {
+        const panel = findComponent("MessageLogPanel");
+
+        if (!panel || !panel.proxy) {
+          throw new Error("找不到消息记录面板");
+        }
+
+        return panel.proxy;
+      }
+
+      function messageHistoryElement() {
+        const element = activeRoot().querySelector(".message-log__history");
+
+        if (!element) throw new Error("找不到消息记录滚动容器");
+
+        return element;
+      }
+
+      function snapshotPanelProxy() {
+        const panel = findComponent("SnapshotPanel");
+
+        if (!panel || !panel.proxy) {
+          throw new Error("找不到快照面板");
+        }
+
+        return panel.proxy;
+      }
+
+      function clearSnapshotStorage() {
+        for (const key of Object.keys(localStorage)) {
+          if (/snapshot/i.test(key)) {
+            localStorage.removeItem(key);
+          }
+        }
+      }
+
+      async function refreshSnapshotPanel() {
+        const proxy = snapshotPanelProxy();
+
+        if (typeof proxy.refresh === "function") {
+          proxy.refresh(false);
+          await flushMicrotasks();
+        }
+      }
+
+      async function createSnapshotThroughDialog() {
+        const create = activeRoot()
+          .querySelector(".mdi-camera-plus-outline")
+          ?.closest("button");
+
+        if (!create || create.disabled) {
+          throw new Error("找不到创建快照按钮");
+        }
+
+        create.click();
+        await flushMicrotasks();
+        await waitUntil(
+          () =>
+            Boolean(
+              document.querySelector(".v-overlay--active .v-card-actions"),
+            ),
+          "等待创建快照对话框超时",
+        );
+
+        const buttons = Array.from(
+          document.querySelectorAll(
+            ".v-overlay--active .v-card-actions button",
+          ),
+        ).filter((button) => !button.disabled);
+
+        if (buttons.length === 0) {
+          throw new Error("创建快照对话框没有确认按钮");
+        }
+
+        buttons[buttons.length - 1].click();
+        await flushMicrotasks();
+        await waitUntil(
+          () => snapshotPanelProxy().snapshots.length >= 1,
+          "创建快照超时",
+        );
+      }
+
+      function captureSnapshotVariables() {
+        if (snapshotVariableBackup) return;
+
+        const gameVariables = window.$gameVariables;
+        snapshotVariableBackup = [];
+
+        if (gameVariables && typeof gameVariables.value === "function") {
+          for (let id = 1; id <= 100; id++) {
+            snapshotVariableBackup.push([id, gameVariables.value(id)]);
+          }
+        }
+      }
+
+      function restoreSnapshotVariables() {
+        if (!snapshotVariableBackup) return;
+
+        const gameVariables = window.$gameVariables;
+
+        if (gameVariables && typeof gameVariables.setValue === "function") {
+          for (const [id, value] of snapshotVariableBackup) {
+            gameVariables.setValue(id, value);
+          }
+        }
+      }
+
+      function mutateSnapshotVariables(delta) {
+        const gameVariables = window.$gameVariables;
+
+        if (
+          !gameVariables ||
+          typeof gameVariables.value !== "function" ||
+          typeof gameVariables.setValue !== "function"
+        ) {
+          return;
+        }
+
+        for (let id = 1; id <= 100; id++) {
+          gameVariables.setValue(
+            id,
+            Number(gameVariables.value(id) || 0) + delta,
+          );
+        }
+      }
+
+      async function closeFeatureFinder() {
+        const finder = document.querySelector(".feature-finder");
+
+        if (!finder) return;
+
+        const close = finder.querySelector(".feature-finder__head button");
+
+        if (close) {
+          close.click();
+        } else {
+          document.dispatchEvent(
+            new KeyboardEvent("keydown", {
+              key: "Escape",
+              bubbles: true,
+            }),
+          );
+        }
+
+        await waitUntil(
+          () => !document.querySelector(".feature-finder"),
+          "关闭查找功能超时",
+        );
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+
+      async function ensureFeatureFinderOpen() {
+        if (document.querySelector(".feature-finder")) return;
+
+        const button = document
+          .querySelector(".cheat-window-drag .mdi-magnify")
+          ?.closest("button");
+
+        if (!button) throw new Error("找不到查找功能按钮");
+
+        button.click();
+        await flushMicrotasks();
+        await waitUntil(
+          () => Boolean(document.querySelector(".feature-finder")),
+          "打开查找功能超时",
+        );
+      }
+
+      function featureFinderInput() {
+        const input = document.querySelector(".feature-finder input");
+
+        if (!input) throw new Error("找不到查找功能输入框");
+
+        return input;
+      }
+
       const interactionHandlers = {
         search: {
           async reset() {
@@ -1594,6 +2110,11 @@ function measureCases(chrome, cases, samples) {
             if (!input) throw new Error("找不到搜索输入框");
 
             setInputValue(input, caseDef.query);
+          },
+          waitFor(caseDef) {
+            return (activeRoot().textContent || "").includes(
+              caseDef.expectText,
+            );
           },
           verify(caseDef) {
             const text = activeRoot().textContent || "";
@@ -2060,6 +2581,563 @@ function measureCases(chrome, cases, samples) {
             } 条指令）`;
           },
         },
+        "database-switch-record": {
+          async reset() {
+            const proxy = await ensureDatabaseOverview();
+            const buttons = databaseChoiceButtons();
+
+            if (buttons.length === 0) {
+              throw new Error("数据库列表没有可见记录");
+            }
+
+            const firstId = parseChoiceId(buttons[0]);
+
+            if (firstId && Number(proxy.state?.selectedId) !== firstId) {
+              buttons[0].click();
+              await flushMicrotasks();
+              await waitUntil(
+                () => Number(databaseProxy().state?.selectedId) === firstId,
+                "重置数据库选中记录超时",
+              );
+            }
+          },
+          async perform() {
+            const buttons = databaseChoiceButtons();
+            const current = Number(databaseProxy().state?.selectedId);
+            const target =
+              buttons.find((button) => parseChoiceId(button) !== current) ||
+              buttons[0];
+
+            databaseExpectedId = parseChoiceId(target);
+            target.click();
+          },
+          verify() {
+            const proxy = databaseProxy();
+
+            if (Number(proxy.state?.selectedId) !== databaseExpectedId) {
+              throw new Error(
+                `记录选中失败: ${proxy.state?.selectedId} != ${databaseExpectedId}`,
+              );
+            }
+
+            if (Number(proxy.draft?.id) !== databaseExpectedId) {
+              throw new Error("草稿没有切换到新选中的记录");
+            }
+
+            return `#${databaseExpectedId}`;
+          },
+          async cleanup() {
+            await ensureDatabaseOverview();
+          },
+        },
+        "database-edit-name": {
+          async reset() {
+            const proxy = await ensureDatabaseOverview();
+
+            databaseBaseOriginalName = String(
+              proxy.draft?.name || databaseNameInput().value,
+            );
+            await flushMicrotasks();
+          },
+          async perform() {
+            const input = databaseNameInput();
+
+            setInputValue(input, `${String(input.value).replace(/ ★$/, "")} ★`);
+          },
+          verify() {
+            const proxy = databaseProxy();
+
+            if (!proxy.hasDraftChanges) {
+              throw new Error("编辑名称后没有检测到草稿改动");
+            }
+
+            if (!String(proxy.draft?.name || "").endsWith("★")) {
+              throw new Error("编辑名称没有写入草稿");
+            }
+
+            return String(proxy.draft.name);
+          },
+          async cleanup() {
+            await ensureDatabaseOverview();
+          },
+        },
+        "database-apply-draft": {
+          async reset() {
+            const proxy = await ensureDatabaseOverview();
+            const input = databaseNameInput();
+
+            databaseExpectedId = Number(proxy.state?.selectedId) || 0;
+            databaseBaseOriginalName = String(
+              proxy.state?.original?.name ?? proxy.draft?.name ?? input.value,
+            );
+            databasePrevLiveName = String(
+              window.$dataEnemies?.[databaseExpectedId]?.name ?? "",
+            );
+            setInputValue(input, `${databaseBaseOriginalName} ★`);
+            await flushMicrotasks();
+            await waitUntil(
+              () => databaseProxy().hasDraftChanges,
+              "准备数据库草稿改动超时",
+            );
+          },
+          async perform() {
+            const buttons = Array.from(
+              activeRoot().querySelectorAll(".database-editor__apply button"),
+            );
+            const apply = buttons[0];
+
+            if (!apply || apply.disabled) {
+              throw new Error("应用草稿按钮不可用");
+            }
+
+            apply.click();
+          },
+          verify() {
+            const proxy = databaseProxy();
+            const live = window.$dataEnemies?.[databaseExpectedId];
+
+            if (proxy.hasDraftChanges) {
+              throw new Error("应用草稿后仍有未保存改动");
+            }
+
+            if (!live || !String(live.name).endsWith("★")) {
+              throw new Error("应用草稿后实时数据没有更新");
+            }
+
+            return String(live.name);
+          },
+          async cleanup() {
+            const live = window.$dataEnemies?.[databaseExpectedId];
+
+            if (live && databasePrevLiveName) {
+              live.name = databasePrevLiveName;
+            }
+
+            const panel = findComponent("DatabaseEditorPanel");
+
+            if (panel && panel.proxy && panel.proxy.initializeVariables) {
+              panel.proxy.initializeVariables(true);
+              await flushMicrotasks();
+            }
+          },
+        },
+        "database-discard-draft": {
+          async reset() {
+            const proxy = await ensureDatabaseOverview();
+
+            databaseBaseOriginalName = String(
+              proxy.state?.original?.name ||
+                proxy.draft?.name ||
+                databaseNameInput().value,
+            );
+            setInputValue(databaseNameInput(), `${databaseBaseOriginalName} ★`);
+            await flushMicrotasks();
+            await waitUntil(
+              () => databaseProxy().hasDraftChanges,
+              "准备数据库草稿改动超时",
+            );
+          },
+          async perform() {
+            const buttons = Array.from(
+              activeRoot().querySelectorAll(".database-editor__apply button"),
+            );
+            const discard = buttons[1];
+
+            if (!discard || discard.disabled) {
+              throw new Error("放弃草稿按钮不可用");
+            }
+
+            discard.click();
+          },
+          verify() {
+            const proxy = databaseProxy();
+
+            if (proxy.hasDraftChanges) {
+              throw new Error("放弃草稿后仍有未保存改动");
+            }
+
+            if (databaseNameInput().value !== databaseBaseOriginalName) {
+              throw new Error("放弃草稿后名称没有恢复");
+            }
+
+            return databaseBaseOriginalName;
+          },
+          async cleanup() {
+            await ensureDatabaseOverview();
+          },
+        },
+        "database-enemy-profile": {
+          async reset() {
+            await ensureDatabaseOverview();
+
+            const close = document.querySelector(
+              ".v-overlay--active .profile-sheet__close",
+            );
+
+            if (close) {
+              close.click();
+              await flushMicrotasks();
+              await waitUntil(
+                () =>
+                  !document.querySelector(
+                    ".v-overlay--active .profile-sheet--enemy",
+                  ),
+                "关闭敌人档案超时",
+              );
+            }
+          },
+          async perform() {
+            const button = activeRoot()
+              .querySelector(".mdi-file-document-outline")
+              ?.closest("button");
+
+            if (!button || button.disabled) {
+              throw new Error("找不到敌人档案按钮");
+            }
+
+            button.click();
+          },
+          verify() {
+            const sheet = document.querySelector(
+              ".v-overlay--active .profile-sheet--enemy",
+            );
+
+            if (!sheet) throw new Error("敌人档案弹层未打开");
+
+            const proxy = databaseProxy();
+
+            if (!proxy.profileOpen) {
+              throw new Error("敌人档案状态没有打开");
+            }
+
+            return String(proxy.profile?.name || "敌人档案");
+          },
+          async cleanup() {
+            const close = document.querySelector(
+              ".v-overlay--active .profile-sheet__close",
+            );
+
+            if (close) {
+              close.click();
+              await flushMicrotasks();
+              await waitUntil(
+                () =>
+                  !document.querySelector(
+                    ".v-overlay--active .profile-sheet--enemy",
+                  ),
+                "关闭敌人档案超时",
+              );
+            } else {
+              const proxy = databaseProxy();
+
+              if (proxy.profileOpen) {
+                proxy.profileOpen = false;
+                await flushMicrotasks();
+              }
+            }
+          },
+        },
+        "item-only-owned": {
+          async reset() {
+            const input = itemFilterCheckbox(2);
+
+            if (input.checked) {
+              input.click();
+              await flushMicrotasks();
+              await waitUntil(
+                () => !itemFilterCheckbox(2).checked,
+                "取消只看持有筛选超时",
+              );
+            }
+          },
+          async perform() {
+            const input = itemFilterCheckbox(2);
+
+            if (input.checked) throw new Error("只看持有筛选未复位");
+
+            input.click();
+          },
+          verify() {
+            const input = itemFilterCheckbox(2);
+
+            if (!input.checked) {
+              throw new Error("只看持有筛选没有勾选");
+            }
+
+            const proxy = itemTableProxy();
+            const rows = proxy.filteredTableItems;
+
+            if (
+              !Array.isArray(rows) ||
+              rows.length === 0 ||
+              rows.length >= 3000
+            ) {
+              throw new Error(`只看持有筛选行数异常: ${rows?.length}`);
+            }
+
+            return `${rows.length} 行`;
+          },
+          async cleanup() {
+            const input = itemFilterCheckbox(2);
+
+            if (input.checked) {
+              input.click();
+              await flushMicrotasks();
+            }
+          },
+        },
+        "item-sort": {
+          async reset() {
+            const proxy = itemTableProxy();
+
+            if (proxy.sortMode !== "id") {
+              const select = activeRoot().querySelector(".items-sort-select");
+
+              await chooseSelectOption(select, 0);
+              await waitUntil(
+                () => itemTableProxy().sortMode === "id",
+                "重置物品排序超时",
+              );
+            }
+          },
+          async perform() {
+            const select = activeRoot().querySelector(".items-sort-select");
+
+            await chooseSelectOption(select, 1);
+          },
+          verify() {
+            const proxy = itemTableProxy();
+
+            if (proxy.sortMode !== "name") {
+              throw new Error(`物品排序应为 name，实际 ${proxy.sortMode}`);
+            }
+
+            return proxy.sortMode;
+          },
+          async cleanup() {
+            const proxy = itemTableProxy();
+
+            if (proxy.sortMode !== "id") {
+              const select = activeRoot().querySelector(".items-sort-select");
+
+              await chooseSelectOption(select, 0);
+              await waitUntil(
+                () => itemTableProxy().sortMode === "id",
+                "重置物品排序超时",
+              );
+            }
+          },
+        },
+        "message-log-scroll": {
+          async reset() {
+            const element = messageHistoryElement();
+
+            element.scrollTop = 0;
+            element.dispatchEvent(new Event("scroll"));
+            await flushMicrotasks();
+            await nextFrame();
+            await nextFrame();
+          },
+          async perform() {
+            const element = messageHistoryElement();
+
+            element.scrollTop = element.scrollHeight;
+            element.dispatchEvent(new Event("scroll"));
+          },
+          waitFor() {
+            const element = messageHistoryElement();
+
+            return (
+              element.scrollHeight > element.clientHeight &&
+              (element.textContent || "").includes("Line 1500")
+            );
+          },
+          verify() {
+            const element = messageHistoryElement();
+
+            if (!(element.textContent || "").includes("Line 1500")) {
+              throw new Error("滚动到底部后没有渲染最新消息");
+            }
+
+            return `scrollTop ${Math.round(element.scrollTop)}`;
+          },
+          async cleanup() {
+            const element = messageHistoryElement();
+
+            element.scrollTop = 0;
+            element.dispatchEvent(new Event("scroll"));
+            await flushMicrotasks();
+          },
+        },
+        "message-log-refresh-noop": {
+          async reset() {
+            const proxy = messageLogProxy();
+
+            messageLogRowsRef = proxy.rows;
+            messageLogListCalls = window.__CHEAT_PERF_MESSAGE_CALLS__.list;
+            await flushMicrotasks();
+          },
+          async perform() {
+            const button = activeRoot()
+              .querySelector(".mdi-refresh")
+              ?.closest("button");
+
+            if (!button) throw new Error("找不到消息记录刷新按钮");
+
+            button.click();
+          },
+          verify() {
+            const proxy = messageLogProxy();
+
+            if (proxy.rows !== messageLogRowsRef) {
+              throw new Error("版本未变时刷新重建了消息数组");
+            }
+
+            if (
+              window.__CHEAT_PERF_MESSAGE_CALLS__.list !== messageLogListCalls
+            ) {
+              throw new Error("版本未变时刷新重复读取了消息列表");
+            }
+
+            return "复用 1500 行";
+          },
+        },
+        "snapshot-create": {
+          async reset() {
+            captureSnapshotVariables();
+            restoreSnapshotVariables();
+            clearSnapshotStorage();
+            await refreshSnapshotPanel();
+            await waitUntil(
+              () => snapshotPanelProxy().snapshots.length === 0,
+              "清空快照超时",
+            );
+          },
+          async perform() {
+            await createSnapshotThroughDialog();
+          },
+          verify() {
+            const proxy = snapshotPanelProxy();
+
+            if (!Array.isArray(proxy.snapshots) || proxy.snapshots.length < 1) {
+              throw new Error("创建快照后列表为空");
+            }
+
+            return `${proxy.snapshots.length} 份快照`;
+          },
+          async cleanup() {
+            restoreSnapshotVariables();
+            clearSnapshotStorage();
+            await refreshSnapshotPanel();
+          },
+        },
+        "snapshot-compare-diff": {
+          async reset() {
+            captureSnapshotVariables();
+            restoreSnapshotVariables();
+            clearSnapshotStorage();
+            await refreshSnapshotPanel();
+            await createSnapshotThroughDialog();
+            mutateSnapshotVariables(1000);
+            await flushMicrotasks();
+          },
+          async perform() {
+            const button = activeRoot()
+              .querySelector(".mdi-refresh")
+              ?.closest("button");
+
+            if (!button) throw new Error("找不到快照刷新按钮");
+
+            button.click();
+          },
+          verify() {
+            const proxy = snapshotPanelProxy();
+            const diff = proxy.diff;
+
+            if (!diff || !(diff.total > 0)) {
+              throw new Error("刷新对比后没有生成差异结果");
+            }
+
+            if (!Array.isArray(diff.variables) || diff.variables.length < 100) {
+              throw new Error(`变量差异数量不足: ${diff.variables?.length}`);
+            }
+
+            return `${diff.total} 处差异`;
+          },
+          async cleanup() {
+            restoreSnapshotVariables();
+            clearSnapshotStorage();
+            await refreshSnapshotPanel();
+          },
+        },
+        "feature-finder-open": {
+          async reset() {
+            await closeFeatureFinder();
+          },
+          async perform() {
+            const button = document
+              .querySelector(".cheat-window-drag .mdi-magnify")
+              ?.closest("button");
+
+            if (!button) throw new Error("找不到查找功能按钮");
+
+            button.click();
+          },
+          verify() {
+            const finder = document.querySelector(".feature-finder");
+            const items = document.querySelectorAll(
+              ".feature-finder__item",
+            ).length;
+
+            if (!finder) throw new Error("查找功能弹层未打开");
+
+            if (items === 0) throw new Error("查找功能结果为空");
+
+            return `${items} 项`;
+          },
+          async cleanup() {
+            await closeFeatureFinder();
+          },
+        },
+        "feature-finder-search": {
+          async reset() {
+            await ensureFeatureFinderOpen();
+
+            const input = featureFinderInput();
+
+            if (input.value !== "") {
+              setInputValue(input, "");
+              await flushMicrotasks();
+            }
+
+            await waitUntil(
+              () =>
+                document.querySelectorAll(".feature-finder__item").length >= 50,
+              "重置查找功能搜索超时",
+            );
+          },
+          async perform(caseDef) {
+            setInputValue(featureFinderInput(), caseDef.query);
+          },
+          verify(caseDef) {
+            const items = Array.from(
+              document.querySelectorAll(".feature-finder__item"),
+            );
+
+            if (items.length === 0) {
+              throw new Error(`查找功能搜索无结果: ${caseDef.query}`);
+            }
+
+            if (items.length >= 50) {
+              throw new Error("查找功能搜索没有过滤结果");
+            }
+
+            return `${items.length} 项`;
+          },
+          async cleanup() {
+            await closeFeatureFinder();
+          },
+        },
       };
 
       async function openPanelForCase(caseDef, item) {
@@ -2089,6 +3167,8 @@ function measureCases(chrome, cases, samples) {
           renderMs: renderedAt - startedAt,
           frameMs: framedAt - startedAt,
           domNodes,
+          startedAt,
+          framedAt,
         };
       }
 
@@ -2118,6 +3198,66 @@ function measureCases(chrome, cases, samples) {
 
       for (const caseDef of cases) {
         try {
+          if (caseDef.kind === "stress" || caseDef.kind === "stress-warmup") {
+            const panelDefs = Array.isArray(caseDef.panelDefs)
+              ? caseDef.panelDefs
+              : [];
+
+            async function runCycle(measure) {
+              const renders = [];
+              const frames = [];
+
+              for (const def of panelDefs) {
+                const item = findNavItem(def.key);
+                const startedAt = performance.now();
+
+                item.click();
+                await flushMicrotasks();
+                const mounted = await waitForPanel(def.key, def.component);
+
+                void mounted.proxy.$el.offsetHeight;
+                const renderedAt = performance.now();
+
+                await nextFrame();
+                const framedAt = performance.now();
+
+                if (measure) {
+                  renders.push(renderedAt - startedAt);
+                  frames.push(framedAt - startedAt);
+                }
+              }
+
+              return {
+                renders,
+                frames,
+                domNodes: document.querySelectorAll("*").length,
+              };
+            }
+
+            if (caseDef.kind === "stress-warmup") {
+              await runCycle(false);
+              results.push({ ...caseDef });
+              continue;
+            }
+
+            const firstCycle = await runCycle(true);
+            const secondCycle = await runCycle(true);
+            const summary = summarizeSamples(
+              firstCycle.renders.concat(secondCycle.renders),
+              firstCycle.frames.concat(secondCycle.frames),
+            );
+
+            results.push({
+              ...caseDef,
+              ...summary,
+              domNodes: secondCycle.domNodes,
+              domGrowthNodes: secondCycle.domNodes - firstCycle.domNodes,
+              cycleDomNodes: [firstCycle.domNodes, secondCycle.domNodes],
+              detail: `${panelDefs.length} 面板 × 2 轮，DOM ${firstCycle.domNodes} → ${secondCycle.domNodes}`,
+            });
+            continue;
+          }
+
           const item = findNavItem(caseDef.key);
 
           if (caseDef.kind === "interaction") {
@@ -2163,9 +3303,12 @@ function measureCases(chrome, cases, samples) {
             const frameTimes = [];
             let domNodes = 0;
             let detail = "";
+            let maxLongTaskMs = 0;
+            let longTaskCount = 0;
 
             for (let sample = 0; sample < samples; sample++) {
               await handler.reset(caseDef);
+              const longTaskOffset = longTasks.length;
               const startedAt = performance.now();
 
               await handler.perform(caseDef, { index: sample });
@@ -2191,6 +3334,15 @@ function measureCases(chrome, cases, samples) {
               await nextFrame();
               const framedAt = performance.now();
 
+              await new Promise((resolve) => setTimeout(resolve, 0));
+              const tasks = collectLongTasks(
+                longTaskOffset,
+                startedAt,
+                framedAt,
+              );
+
+              maxLongTaskMs = Math.max(maxLongTaskMs, tasks.maxMs);
+              longTaskCount += tasks.count;
               renderTimes.push(renderedAt - startedAt);
               frameTimes.push(framedAt - startedAt);
             }
@@ -2206,6 +3358,8 @@ function measureCases(chrome, cases, samples) {
               ...caseDef,
               ...summarizeSamples(renderTimes, frameTimes),
               domNodes,
+              maxLongTaskMs: Number(maxLongTaskMs.toFixed(2)),
+              longTaskCount,
               detail,
             });
             continue;
@@ -2224,10 +3378,22 @@ function measureCases(chrome, cases, samples) {
           const renderTimes = [];
           const frameTimes = [];
           let domNodes = 0;
+          let maxLongTaskMs = 0;
+          let longTaskCount = 0;
 
           for (let sample = 0; sample < samples; sample++) {
+            const longTaskOffset = longTasks.length;
             const measured = await openPanelForCase(caseDef, item);
 
+            await new Promise((resolve) => setTimeout(resolve, 0));
+            const tasks = collectLongTasks(
+              longTaskOffset,
+              measured.startedAt,
+              measured.framedAt,
+            );
+
+            maxLongTaskMs = Math.max(maxLongTaskMs, tasks.maxMs);
+            longTaskCount += tasks.count;
             renderTimes.push(measured.renderMs);
             frameTimes.push(measured.frameMs);
             domNodes = measured.domNodes;
@@ -2238,6 +3404,8 @@ function measureCases(chrome, cases, samples) {
             ...caseDef,
             ...summary,
             domNodes,
+            maxLongTaskMs: Number(maxLongTaskMs.toFixed(2)),
+            longTaskCount,
           };
 
           if (cold) {
@@ -2252,6 +3420,14 @@ function measureCases(chrome, cases, samples) {
             ...caseDef,
             error: error && error.stack ? error.stack : String(error),
           });
+        }
+      }
+
+      if (longTaskObserver) {
+        try {
+          longTaskObserver.disconnect();
+        } catch (error) {
+          // ignore
         }
       }
 
@@ -2278,6 +3454,7 @@ async function main() {
       kind: "interaction",
       ...interaction,
     })),
+    ...STRESS_CASES,
   ].filter(
     (caseDef) =>
       !args.filter ||
@@ -2348,7 +3525,43 @@ async function main() {
       }
     }
 
-    const measured = await measureCases(chrome, cases, args.samples);
+    const measured = [];
+
+    for (const caseDef of cases) {
+      if (caseDef.kind === "stress") {
+        await measureCases(chrome, [{ ...caseDef, kind: "stress-warmup" }], 1);
+        await chrome.collectGarbage();
+      }
+
+      const metricsBefore = await chrome.getMetrics();
+      const [rawResult] = await measureCases(chrome, [caseDef], args.samples);
+
+      if (caseDef.kind === "stress") {
+        await chrome.collectGarbage();
+      }
+
+      const metricsAfter = await chrome.getMetrics();
+      const delta = (name) =>
+        Number(metricsAfter[name] || 0) - Number(metricsBefore[name] || 0);
+      const result = rawResult || {
+        ...caseDef,
+        error: "没有返回性能结果",
+      };
+
+      measured.push({
+        ...result,
+        layoutCount: Math.max(0, Math.round(delta("LayoutCount"))),
+        recalcStyleCount: Math.max(0, Math.round(delta("RecalcStyleCount"))),
+        layoutMs: Number((delta("LayoutDuration") * 1000).toFixed(2)),
+        recalcStyleMs: Number((delta("RecalcStyleDuration") * 1000).toFixed(2)),
+        scriptMs: Number((delta("ScriptDuration") * 1000).toFixed(2)),
+        taskMs: Number((delta("TaskDuration") * 1000).toFixed(2)),
+        heapUsedBytes: Math.round(Number(metricsAfter.JSHeapUsedSize) || 0),
+        heapGrowthBytes: Math.round(delta("JSHeapUsedSize")),
+        documentNodes: Math.round(Number(metricsAfter.Nodes) || 0),
+      });
+    }
+
     const results = measured.map((result) => {
       const failures = [];
       const budget =
@@ -2388,6 +3601,36 @@ async function main() {
               )} ms`,
             );
           }
+        }
+
+        if (
+          typeof result.maxLongTaskMs === "number" &&
+          budget !== null &&
+          result.maxLongTaskMs > budget
+        ) {
+          failures.push(
+            `最长长任务 ${result.maxLongTaskMs} ms 超过预算 ${Number(
+              budget.toFixed(2),
+            )} ms`,
+          );
+        }
+
+        if (
+          typeof result.maxDomGrowthNodes === "number" &&
+          result.domGrowthNodes > result.maxDomGrowthNodes
+        ) {
+          failures.push(
+            `DOM 增长 ${result.domGrowthNodes} 超过预算 ${result.maxDomGrowthNodes}`,
+          );
+        }
+
+        if (
+          typeof result.maxHeapGrowthBytes === "number" &&
+          result.heapGrowthBytes > result.maxHeapGrowthBytes
+        ) {
+          failures.push(
+            `JS Heap 增长 ${result.heapGrowthBytes} 字节超过预算 ${result.maxHeapGrowthBytes} 字节`,
+          );
         }
       }
 
@@ -2437,12 +3680,14 @@ async function main() {
           padDisplay("首次打开", 11, "right"),
           padDisplay("渲染", 11, "right"),
           padDisplay("下一帧", 11, "right"),
+          padDisplay("长任务", 9, "right"),
+          padDisplay("布局", 7, "right"),
           padDisplay("DOM", 8, "right"),
           padDisplay("预算", 11, "right"),
           "  结果",
         ].join(" "),
       );
-      console.log("-".repeat(108));
+      console.log("-".repeat(126));
 
       for (const result of results) {
         const title = padDisplay(
@@ -2459,6 +3704,14 @@ async function main() {
           typeof result.frameMs === "number" ? formatMs(result.frameMs) : "-";
         const budget =
           typeof result.budgetMs === "number" ? formatMs(result.budgetMs) : "-";
+        const longTask =
+          typeof result.maxLongTaskMs === "number" && result.maxLongTaskMs > 0
+            ? formatMs(result.maxLongTaskMs)
+            : "-";
+        const layout =
+          typeof result.layoutCount === "number"
+            ? String(result.layoutCount)
+            : "-";
 
         console.log(
           [
@@ -2466,6 +3719,8 @@ async function main() {
             padDisplay(cold, 11, "right"),
             padDisplay(render, 11, "right"),
             padDisplay(frame, 11, "right"),
+            padDisplay(longTask, 9, "right"),
+            padDisplay(layout, 7, "right"),
             padDisplay(
               typeof result.domNodes === "number"
                 ? String(result.domNodes)
@@ -2487,7 +3742,7 @@ async function main() {
 
       console.log("");
       console.log(
-        "预算按「点击到下一帧」判断（包含 Vue 渲染、布局和绘制）；首次打开为面板首次挂载耗时。",
+        "预算按「点击到下一帧」判断（包含 Vue 渲染、布局和绘制）；首次打开为面板首次挂载耗时；长任务与布局次数来自浏览器 PerformanceObserver / CDP 指标。",
       );
       console.log(
         `结果：${results.length - failed.length}/${results.length} 通过` +
