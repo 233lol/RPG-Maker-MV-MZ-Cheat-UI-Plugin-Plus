@@ -86,10 +86,10 @@
         density="compact"
         :no-data-text="t('common.noData')"
         :headers="tableHeaders"
-        :items="filteredTableItems"
-        v-model:page="pagination.page"
-        :items-per-page="resolvedItemsPerPage"
-        :items-per-page-options="itemsPerPageOptions"
+        :items="pagedTableItems"
+        :items-per-page="-1"
+        :custom-key-sort="sortComparators"
+        v-model:sort-by="sortBy"
       >
         <template #item.coord="{ item }">
           {{ item.coord.x }}, {{ item.coord.y }}
@@ -197,7 +197,9 @@ import SearchField from "../components/SearchField.vue";
 import { KEY_VALUE_STORAGE } from "../js/KeyValueStorage.js";
 import { isGameReady, requireGameReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
+import { paginate } from "../js/PaginationHelper.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
+import { compareTableValues, sortTableItems } from "../js/TableSort.js";
 import { tablePanelMixin } from "../js/TablePanelMixin.js";
 import { t } from "../js/strings.js";
 import { Alert } from "../js/AlertHelper.js";
@@ -232,12 +234,22 @@ export default defineComponent({
       // 保存点/地图可能很多，去掉「全部」避免一次渲染全部行。
       allItemsPerPageOption: false,
       currentMapName: "",
+      sortBy: [] as Array<{
+        key: string;
+        order?: "asc" | "desc" | boolean;
+      }>,
     };
   },
 
   mounted() {
     this.initializeVariables();
     (this.$refs as any).locationAliasField.focus();
+  },
+
+  watch: {
+    sortBy() {
+      this.pagination.page = 1;
+    },
   },
 
   computed: {
@@ -303,6 +315,40 @@ export default defineComponent({
         item.mapName,
         ...(item.tags || []),
       ]);
+    },
+
+    sortedTableItems(): any[] {
+      return sortTableItems(
+        this.filteredTableItems,
+        this.sortBy,
+        (item, key) => {
+          if (key === "coord") {
+            return `${item.coord.x},${item.coord.y}`;
+          }
+
+          return item[key];
+        },
+      );
+    },
+
+    pagedTableItems(): any[] {
+      return paginate(
+        this.sortedTableItems,
+        this.pagination.page,
+        this.resolvedItemsPerPage ?? this.pagination.itemsPerPage,
+      );
+    },
+
+    sortComparators() {
+      return {
+        name: (left: any, right: any) => compareTableValues(left, right),
+        mapName: (left: any, right: any) => compareTableValues(left, right),
+        coord: (left: any, right: any) => {
+          const a = left || {};
+          const b = right || {};
+          return compareTableValues(a.x, b.x) || compareTableValues(a.y, b.y);
+        },
+      };
     },
 
     tagOptions() {
