@@ -2,68 +2,133 @@
    基础设计变量
    ========================================================================== */
 :root {
+  /* 字体 */
+  --cheat-font-ui: Roboto, sans-serif;
+  --cheat-font-size-xs: 10px;
+  --cheat-font-size-sm: 11px;
+  --cheat-font-size-md: 12px;
+  --cheat-font-size-lg: 13px;
+  --cheat-line-height: 1.45;
+
+  /* 间距 */
+  --cheat-space-1: 4px;
+  --cheat-space-2: 6px;
+  --cheat-space-3: 8px;
+  --cheat-space-4: 12px;
+
+  /* 圆角 */
   --cheat-radius-xl: 12px;
   --cheat-radius-lg: 10px;
   --cheat-radius: 8px;
   --cheat-radius-sm: 6px;
-  --cheat-divider: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.09);
-  --cheat-divider-strong: rgba(
+  --cheat-radius-pill: 999px;
+
+  /* 动效 */
+  --cheat-speed-fast: 120ms;
+  --cheat-speed: 150ms;
+  --cheat-speed-slow: 300ms;
+  --cheat-ease: cubic-bezier(0.24, 0.72, 0.24, 1);
+
+  /* 边框 / 分隔线 */
+  --cheat-border: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.09);
+  --cheat-border-strong: rgba(
     var(--v-theme-on-surface, 230, 237, 245),
     0.16
   );
-  --cheat-surface-soft: rgba(
-    var(--v-theme-surface-bright, 25, 34, 45),
-    0.52
-  );
-  --cheat-accent-soft: rgba(var(--v-theme-primary, 33, 150, 243), 0.15);
-  --cheat-hover: rgba(var(--v-theme-primary, 33, 150, 243), 0.08);
+  --cheat-divider: var(--cheat-border);
+  --cheat-divider-strong: var(--cheat-border-strong);
+
+  /* 表面 / 文字 */
+  --cheat-text: rgb(var(--v-theme-on-surface, 230, 237, 245));
   --cheat-text-secondary: rgba(
     var(--v-theme-on-surface, 230, 237, 245),
     0.66
   );
+  --cheat-text-muted: var(--cheat-text-secondary);
   --cheat-text-tertiary: rgba(
     var(--v-theme-on-surface, 230, 237, 245),
     0.5
   );
+  --cheat-text-faint: var(--cheat-text-tertiary);
+  --cheat-surface-1: rgb(var(--v-theme-surface, 19, 26, 35));
+  --cheat-surface-soft: rgba(
+    var(--v-theme-surface-bright, 25, 34, 45),
+    0.52
+  );
+  --cheat-surface-2: rgba(var(--v-theme-surface-bright, 25, 34, 45), 0.92);
+  --cheat-surface-3: rgba(var(--v-theme-surface-bright, 25, 34, 45), 0.7);
+  --cheat-bg: rgb(var(--v-theme-background, 12, 18, 26));
+  --cheat-neutral-hover: rgba(148, 163, 184, 0.14);
+  --cheat-neutral-active: rgba(148, 163, 184, 0.2);
+
+  /* 强调色 / 状态色 */
+  --cheat-primary: rgb(var(--v-theme-primary, 33, 150, 243));
+  --cheat-accent: var(--cheat-primary);
+  --cheat-focus: var(--cheat-primary);
+  --cheat-accent-soft: rgba(var(--v-theme-primary, 33, 150, 243), 0.15);
+  --cheat-hover: rgba(var(--v-theme-primary, 33, 150, 243), 0.08);
+  --cheat-success: rgb(var(--v-theme-success, 63, 191, 80));
+  --cheat-danger: rgb(var(--v-theme-error, 240, 97, 109));
+  --cheat-warning: rgb(var(--v-theme-warning, 214, 161, 47));
+  --cheat-info: rgb(var(--v-theme-info, 88, 166, 255));
+
+  /* 滚动条 */
+  --cheat-scrollbar-size: 6px;
+  --cheat-scrollbar-size-compact: 4px;
+  --cheat-scrollbar-thumb: rgba(
+    var(--v-theme-on-surface, 230, 237, 245),
+    0.16
+  );
+  --cheat-scrollbar-thumb-hover: rgba(
+    var(--v-theme-on-surface, 230, 237, 245),
+    0.3
+  );
+  --cheat-scrollbar-thumb-active: rgba(
+    var(--v-theme-on-surface, 230, 237, 245),
+    0.2
+  );
+
+  /* 阴影 */
   --cheat-shadow: 0 18px 48px rgba(0, 0, 0, 0.42);
+  --cheat-shadow-popover: 0 12px 28px rgba(0, 0, 0, 0.35);
+  --cheat-shadow-overlay: 0 6px 20px rgba(0, 0, 0, 0.4);
 }
 
 .v-theme--light {
   --cheat-shadow: 0 18px 48px rgba(15, 23, 42, 0.16);
 }
 
-/* hide body scrollbar */
-body::-webkit-scrollbar {
-  display: none;
-}
-
-/* 细滚动条：默认几乎不可见，悬停时才浮现，兼顾紧凑与可发现性。 */
-* {
+/* 细滚动条：默认几乎不可见，悬停时才浮现，兼顾紧凑与可发现性。
+   只作用于作弊界面根节点内部，不能改动游戏页面的 body / 全局元素。 */
+#app {
   scrollbar-width: thin;
   scrollbar-color: transparent transparent;
 }
 
-*:hover {
-  scrollbar-color: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.22)
-    transparent;
+#app:hover {
+  scrollbar-color: var(--cheat-scrollbar-thumb-active) transparent;
 }
 
-*::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+#app::-webkit-scrollbar,
+#app *::-webkit-scrollbar {
+  width: var(--cheat-scrollbar-size);
+  height: var(--cheat-scrollbar-size);
 }
 
-*::-webkit-scrollbar-track {
+#app::-webkit-scrollbar-track,
+#app *::-webkit-scrollbar-track {
   background: transparent;
 }
 
-*::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.16);
+#app::-webkit-scrollbar-thumb,
+#app *::-webkit-scrollbar-thumb {
+  border-radius: var(--cheat-radius-pill);
+  background: var(--cheat-scrollbar-thumb);
 }
 
-*::-webkit-scrollbar-thumb:hover {
-  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.3);
+#app::-webkit-scrollbar-thumb:hover,
+#app *::-webkit-scrollbar-thumb:hover {
+  background: var(--cheat-scrollbar-thumb-hover);
 }
 
 .hide-scrollbar {
@@ -74,13 +139,12 @@ body::-webkit-scrollbar {
 }
 
 .hide-scrollbar:hover {
-  scrollbar-color: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.2)
-    transparent;
+  scrollbar-color: var(--cheat-scrollbar-thumb-active) transparent;
 }
 
 .hide-scrollbar::-webkit-scrollbar {
-  width: 4px !important;
-  height: 4px !important;
+  width: var(--cheat-scrollbar-size-compact) !important;
+  height: var(--cheat-scrollbar-size-compact) !important;
   display: block;
 }
 
@@ -89,8 +153,8 @@ body::-webkit-scrollbar {
 }
 
 .hide-scrollbar:hover::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.2);
+  border-radius: var(--cheat-radius-pill);
+  background: var(--cheat-scrollbar-thumb-active);
 }
 
 /* ============================================================================
@@ -108,10 +172,10 @@ body::-webkit-scrollbar {
   max-height: calc(100vh - 8px);
   border: 1px solid var(--cheat-divider-strong);
   border-radius: var(--cheat-radius-xl);
-  background: rgb(var(--v-theme-surface, 19, 26, 35)) !important;
+  background: var(--cheat-surface-1) !important;
   box-shadow: var(--cheat-shadow);
   /* 只在打开时淡入；关闭直接移除元素，不再等 0.3s 淡出 */
-  animation: cheat-window-fade-in 0.12s ease-out;
+  animation: cheat-window-fade-in var(--cheat-speed-fast) ease-out;
 }
 
 @keyframes cheat-window-fade-in {
@@ -123,9 +187,9 @@ body::-webkit-scrollbar {
 .cheat-window-content {
   min-height: 0;
   overflow: hidden;
-  background: rgb(var(--v-theme-surface, 19, 26, 35));
-  font-size: 12px;
-  line-height: 1.45;
+  background: var(--cheat-surface-1);
+  font-size: var(--cheat-font-size-md);
+  line-height: var(--cheat-line-height);
 }
 
 .cheat-window-drag {
@@ -134,7 +198,7 @@ body::-webkit-scrollbar {
   flex: 0 0 auto;
   height: 32px;
   padding: 0 6px 0 10px;
-  gap: 6px;
+  gap: var(--cheat-space-2);
   cursor: move;
   user-select: none;
   touch-action: none;
@@ -151,7 +215,7 @@ body::-webkit-scrollbar {
 }
 
 .cheat-window-title {
-  font-size: 11px;
+  font-size: var(--cheat-font-size-sm);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.08em;
@@ -160,13 +224,13 @@ body::-webkit-scrollbar {
 }
 
 .opaque-on-mouseover {
-  transition: opacity 0.3s;
+  transition: opacity var(--cheat-speed-slow);
   /* 默认 90%；外观面板可调，悬停时始终完全不透明方便阅读 */
   opacity: var(--cheat-window-opacity, 0.9);
 }
 
 .opaque-on-mouseover:hover {
-  transition: opacity 0.3s;
+  transition: opacity var(--cheat-speed-slow);
   opacity: 1;
 }
 
@@ -197,7 +261,7 @@ body::-webkit-scrollbar {
 #app > .v-application {
   background: transparent !important;
   /* 外观 > 使用游戏字体：变量由 Appearance.applyGameFontToDom() 写入。 */
-  font-family: var(--cheat-game-font, "Roboto", sans-serif);
+  font-family: var(--cheat-game-font, var(--cheat-font-ui));
 }
 
 /* ============================================================================
@@ -205,7 +269,7 @@ body::-webkit-scrollbar {
    ========================================================================== */
 .cheat-nav-shell {
   /* 和内容区使用同一个 surface，避免列表下方留出一块颜色不同的黑框。 */
-  background: rgb(var(--v-theme-surface, 19, 26, 35));
+  background: var(--cheat-surface-1);
   border-right: 1px solid var(--cheat-divider);
 }
 
@@ -315,7 +379,7 @@ body::-webkit-scrollbar {
 .panel-header {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--cheat-space-3);
   min-height: 24px;
   margin-bottom: 6px;
   padding-bottom: 4px;
@@ -346,7 +410,7 @@ body::-webkit-scrollbar {
 .panel-header__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--cheat-space-1);
   margin-left: auto;
 }
 
@@ -363,7 +427,7 @@ body::-webkit-scrollbar {
 .panel-section__head {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--cheat-space-2);
   min-height: 28px;
   padding: 5px 10px;
   border-bottom: 1px solid var(--cheat-divider);
@@ -385,7 +449,7 @@ body::-webkit-scrollbar {
 .panel-section__actions {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--cheat-space-1);
   margin-left: auto;
 }
 
@@ -435,7 +499,7 @@ body::-webkit-scrollbar {
 
 /* 全局变量筛选按钮：拆成有间距的独立圆角块，不再挤成一整条。 */
 .global-var-filter {
-  gap: 4px;
+  gap: var(--cheat-space-1);
   height: 28px !important;
   min-height: 28px !important;
   padding: 0 !important;
@@ -499,7 +563,7 @@ body::-webkit-scrollbar {
 .cheat-action-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--cheat-space-2);
 }
 
 .cheat-action-grid .v-btn {
@@ -511,7 +575,7 @@ body::-webkit-scrollbar {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: var(--cheat-space-1);
   padding: 18px 10px;
   font-size: 11px;
   line-height: 1.5;
@@ -812,7 +876,7 @@ body::-webkit-scrollbar {
   min-height: 40px;
   padding: 8px 12px;
   border-bottom: 1px solid var(--cheat-divider);
-  font-size: 13px;
+  font-size: var(--cheat-font-size-lg);
 }
 
 .v-dialog .v-card-text {
@@ -832,7 +896,7 @@ body::-webkit-scrollbar {
   border: 1px solid var(--cheat-divider);
   border-radius: var(--cheat-radius) !important;
   background: rgb(var(--v-theme-surface-bright, 25, 34, 45)) !important;
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35) !important;
+  box-shadow: var(--cheat-shadow-popover) !important;
 }
 
 .v-menu .v-list-item {
@@ -843,7 +907,7 @@ body::-webkit-scrollbar {
 .v-tooltip > .v-overlay__content {
   border: 1px solid var(--cheat-divider);
   border-radius: var(--cheat-radius-sm) !important;
-  font-size: 11px;
+  font-size: var(--cheat-font-size-sm);
 }
 
 .v-snackbar .v-snackbar__content {
@@ -863,7 +927,7 @@ body::-webkit-scrollbar {
 }
 
 .cheat-locale-menu-item .v-list-item-title {
-  font-size: 12px !important;
+  font-size: var(--cheat-font-size-md) !important;
   line-height: 1.2 !important;
 }
 
@@ -1027,9 +1091,7 @@ body::-webkit-scrollbar {
 
 /* force all Vuetify overlays above cheat cards */
 .v-overlay-container,
-body > .v-overlay-container,
-.v-overlay__content,
-body > .v-overlay__content {
+.v-overlay__content {
   z-index: 2000 !important;
 }
 
@@ -1047,7 +1109,7 @@ body > .v-overlay__content {
 
 .message-log__row {
   display: flex;
-  gap: 8px;
+  gap: var(--cheat-space-3);
   padding: 6px 4px;
   border-bottom: 1px solid var(--cheat-divider);
 }
@@ -1105,7 +1167,7 @@ body > .v-overlay__content {
 .map-event__detail-row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--cheat-space-4);
   padding: 2px 0;
   font-size: 0.8125rem;
 }
@@ -1137,7 +1199,7 @@ body > .v-overlay__content {
   max-width: 520px;
   margin: 0 auto;
   border: 1px solid var(--cheat-divider);
-  border-radius: var(--cheat-radius-md, 6px);
+  border-radius: var(--cheat-radius-sm);
   overflow: hidden;
   background: #101923;
 }
@@ -1258,7 +1320,7 @@ body > .v-overlay__content {
   border: 1px solid var(--cheat-divider-strong);
   border-radius: var(--cheat-radius-sm);
   background: rgba(15, 23, 42, 0.7);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--cheat-shadow-overlay);
 }
 
 .cheat-minimap canvas {
@@ -1317,7 +1379,7 @@ body > .v-overlay__content {
 .cheat-minimap__bar {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--cheat-space-1);
   height: 22px;
   padding: 0 6px;
   font-size: 11px;
@@ -1341,7 +1403,7 @@ body > .v-overlay__content {
 .feature-finder__head {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--cheat-space-3);
   padding: 10px 12px;
   border-bottom: 1px solid var(--cheat-divider);
 }
@@ -1423,7 +1485,7 @@ body > .v-overlay__content {
   border-radius: var(--cheat-radius-sm);
   background: rgba(15, 23, 42, 0.82) !important;
   color: #f8fafc;
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.4);
+  box-shadow: var(--cheat-shadow-overlay);
 }
 
 .cheat-watcher-overlay--interactive {
@@ -1438,7 +1500,7 @@ body > .v-overlay__content {
 .cheat-watcher-overlay__bar {
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: var(--cheat-space-1);
   margin-bottom: 3px;
   padding: 1px 2px;
   pointer-events: auto;
@@ -1464,7 +1526,7 @@ body > .v-overlay__content {
 
 .cheat-watcher-overlay__row {
   display: flex;
-  gap: 8px;
+  gap: var(--cheat-space-3);
   align-items: center;
   width: 100%;
   padding: 1px 2px;
@@ -1531,7 +1593,7 @@ body > .v-overlay__content {
 .watch-opacity-control {
   display: flex;
   flex: 0 1 190px;
-  gap: 6px;
+  gap: var(--cheat-space-2);
   align-items: center;
   width: 190px;
 }
@@ -1578,7 +1640,7 @@ body > .v-overlay__content {
    ========================================================================== */
 .event-analyzer__layout {
   display: flex;
-  gap: 12px;
+  gap: var(--cheat-space-4);
   align-items: flex-start;
 }
 
@@ -1644,7 +1706,7 @@ body > .v-overlay__content {
 .event-analyzer__reference {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--cheat-space-3);
   padding: 4px 8px;
   border-bottom: 1px solid var(--cheat-divider);
 }
@@ -1697,26 +1759,6 @@ body > .v-overlay__content {
 /* ============================================================================
    TCG 信息卡与角色 / 敌人档案
    ========================================================================== */
-:root {
-  --cheat-border: var(--cheat-divider);
-  --cheat-border-strong: var(--cheat-divider-strong);
-  --cheat-text: rgb(var(--v-theme-on-surface, 230, 237, 245));
-  --cheat-text-muted: var(--cheat-text-secondary);
-  --cheat-text-faint: var(--cheat-text-tertiary);
-  --cheat-surface-1: rgb(var(--v-theme-surface, 19, 26, 35));
-  --cheat-surface-2: rgba(var(--v-theme-surface-bright, 25, 34, 45), 0.92);
-  --cheat-surface-3: rgba(var(--v-theme-surface-bright, 25, 34, 45), 0.7);
-  --cheat-bg: rgb(var(--v-theme-background, 12, 18, 26));
-  --cheat-font-ui: Roboto, sans-serif;
-  --cheat-speed: 150ms;
-  --cheat-ease: cubic-bezier(0.24, 0.72, 0.24, 1);
-  --cheat-focus: rgb(var(--v-theme-primary, 33, 150, 243));
-  --cheat-success: rgb(var(--v-theme-success, 76, 175, 80));
-  --cheat-danger: rgb(var(--v-theme-error, 244, 67, 54));
-  --cheat-warning: rgb(var(--v-theme-warning, 255, 193, 7));
-  --cheat-primary: rgb(var(--v-theme-primary, 33, 150, 243));
-}
-
 .cheat-icon-button {
   display: inline-flex;
   align-items: center;
@@ -1725,7 +1767,7 @@ body > .v-overlay__content {
   height: 30px;
   padding: 0;
   border: 0;
-  border-radius: 8px;
+  border-radius: var(--cheat-radius);
   background: transparent;
   color: var(--cheat-text-muted);
   cursor: pointer;
@@ -1734,11 +1776,11 @@ body > .v-overlay__content {
     color var(--cheat-speed) var(--cheat-ease);
 }
 .cheat-icon-button:hover {
-  background: rgba(148, 163, 184, 0.14);
+  background: var(--cheat-neutral-hover);
   color: var(--cheat-text);
 }
 .cheat-icon-button:active {
-  background: rgba(148, 163, 184, 0.2);
+  background: var(--cheat-neutral-active);
 }
 .cheat-icon-button:focus {
   outline: 2px solid var(--cheat-focus);
@@ -1839,7 +1881,7 @@ body > .v-overlay__content {
 .profile-sheet__eyebrow {
   margin: 0 0 3px;
   color: var(--cheat-text-faint);
-  font-size: 10px;
+  font-size: var(--cheat-font-size-xs);
   font-weight: 700;
   letter-spacing: 0.12em;
   text-transform: uppercase;
@@ -1923,7 +1965,7 @@ body > .v-overlay__content {
   align-items: center;
   margin: 0 0 7px;
   color: var(--cheat-text-faint);
-  font-size: 10px;
+  font-size: var(--cheat-font-size-xs);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -1945,7 +1987,7 @@ body > .v-overlay__content {
   flex: 0 0 44px;
   align-items: center;
   color: var(--cheat-text);
-  font-size: 10px;
+  font-size: var(--cheat-font-size-xs);
   font-weight: 700;
   letter-spacing: 0.06em;
 }
@@ -1954,7 +1996,7 @@ body > .v-overlay__content {
   color: var(--cheat-text-faint);
 }
 .profile-sheet__vital-code {
-  font-size: 10px;
+  font-size: var(--cheat-font-size-xs);
 }
 .profile-sheet__vital-value {
   flex: 0 0 auto;
@@ -2047,7 +2089,7 @@ body > .v-overlay__content {
   overflow: hidden;
   margin: 0;
   color: var(--cheat-text-muted);
-  font-size: 10px;
+  font-size: var(--cheat-font-size-xs);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -2134,7 +2176,7 @@ body > .v-overlay__content {
   margin-left: auto;
   padding-left: 8px;
   color: var(--cheat-text-faint);
-  font-size: 10px;
+  font-size: var(--cheat-font-size-xs);
   line-height: 1.35;
   text-align: right;
 }
@@ -2429,7 +2471,7 @@ body > .v-overlay__content {
 }
 .tcg-card__eyebrow {
   color: var(--cheat-text-faint);
-  font-size: 10px;
+  font-size: var(--cheat-font-size-xs);
   font-weight: 700;
   letter-spacing: 0.13em;
   line-height: 1.4;
@@ -2552,7 +2594,7 @@ body > .v-overlay__content {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(92px, 1fr));
   grid-gap: 6px;
-  gap: 6px;
+  gap: var(--cheat-space-2);
   margin-bottom: 3px;
 }
 .tcg-card__stat {
@@ -2749,7 +2791,7 @@ body > .v-overlay__content {
   min-width: 0;
   padding: 2px 0;
   border-bottom: 1px dotted var(--cheat-border);
-  font-size: 10px;
+  font-size: var(--cheat-font-size-xs);
   line-height: 1.45;
 }
 .tcg-card__fact span {
@@ -3076,7 +3118,7 @@ body > .v-overlay__content {
    ========================================================================== */
 .database-editor__layout {
   display: flex;
-  gap: 12px;
+  gap: var(--cheat-space-4);
   min-height: 0;
   height: calc(100% - 8px);
 }
@@ -3130,7 +3172,7 @@ body > .v-overlay__content {
 .database-editor__choice-main {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: var(--cheat-space-2);
   min-width: 0;
 }
 
@@ -3145,7 +3187,7 @@ body > .v-overlay__content {
 .database-editor__choice small {
   margin-top: 1px;
   color: var(--cheat-text-tertiary);
-  font-size: 10px;
+  font-size: var(--cheat-font-size-xs);
 }
 
 .database-editor__edited {
@@ -3178,7 +3220,7 @@ body > .v-overlay__content {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--cheat-space-2);
   margin-bottom: 4px;
 }
 
@@ -3190,7 +3232,7 @@ body > .v-overlay__content {
 .database-rows {
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: var(--cheat-space-2);
 }
 
 .database-row {
@@ -3208,7 +3250,7 @@ body > .v-overlay__content {
 
 .database-row__index {
   color: var(--cheat-text-tertiary);
-  font-size: 10px;
+  font-size: var(--cheat-font-size-xs);
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
@@ -3237,7 +3279,7 @@ body > .v-overlay__content {
 .database-editor__layout.is-stacked .database-editor__choice {
   flex-direction: row;
   align-items: baseline;
-  gap: 6px;
+  gap: var(--cheat-space-2);
   margin: 0;
   padding: 4px 8px;
 }
@@ -3283,7 +3325,7 @@ body > .v-overlay__content {
 .database-tooltip__row {
   display: flex;
   justify-content: space-between;
-  gap: 12px;
+  gap: var(--cheat-space-4);
   border-top: 1px solid var(--cheat-divider);
   padding-top: 2px;
   margin-top: 2px;
@@ -3314,7 +3356,7 @@ body > .v-overlay__content {
 .variable-field-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--cheat-space-3);
   padding: 2px 0;
   border-bottom: 1px solid var(--cheat-divider);
 }
