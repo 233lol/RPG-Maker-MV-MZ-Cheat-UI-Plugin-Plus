@@ -1,0 +1,31 @@
+name: Browser Performance
+
+# 真实浏览器面板点击性能依赖 Chromium，耗时也比纯 JS 基准长；
+# 放到每天定时任务和手动触发，不阻塞普通 PR。
+on:
+  schedule:
+    # 每天 UTC 04:17（避开整点的高峰）。
+    - cron: "17 4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  browser-performance:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        name: Install pnpm
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - name: browser panel performance
+        run: pnpm run test:perf:browser
+        env:
+          # 定时任务允许更多采样，减少共享 Runner 的抖动。
+          PERF_SAMPLES: "5"

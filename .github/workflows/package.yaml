@@ -98,6 +98,25 @@ jobs:
             cheat-installer-*
           compression-level: 0
 
+  # 纯 JS 逻辑性能预算：拦截 O(n²)、全量重算等复杂度回退。
+  # CI 机器性能波动较大，用 1.5 倍预算放宽绝对值，但仍能发现数量级退化。
+  performance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        name: Install pnpm
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: 26
+          cache: "pnpm"
+      - run: pnpm install --frozen-lockfile
+      - name: performance budgets
+        run: pnpm run test:perf
+        env:
+          PERF_BUDGET_SCALE: "1.5"
+          PERF_SAMPLES: "5"
+
   # package.json 声明 node >= 22，主任务用 26 打包；这里在最低支持版本上
   # 运行单测 / 类型检查 / 生产构建，避免误用只有新版本才提供的 API。
   minimum-node:
