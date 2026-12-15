@@ -21,9 +21,12 @@
         v-if="filteredTroops.length > 0"
         density="compact"
         :headers="headers"
-        :items="filteredTroops"
+        :items="pagedTroops"
         item-value="id"
-        :items-per-page="10"
+        :items-per-page="-1"
+        :sort-by="sortBy"
+        :custom-key-sort="sortComparators"
+        @update:sort-by="onSortChange"
       >
         <template #item.members="{ item }">
           <span class="text-body-small">{{ memberSummary(item) }}</span>
@@ -38,6 +41,17 @@
           >
             {{ t("troop.startTroop") }}
           </v-btn>
+        </template>
+        <template #bottom>
+          <pagination-footer
+            v-model:page="pagination.page"
+            :items-per-page="pagination.itemsPerPage"
+            :total="filteredTroops.length"
+            :page-count="pageCount"
+            :items-per-page-options="itemsPerPageOptions"
+            @jump="jumpToPage"
+          >
+          </pagination-footer>
         </template>
       </v-data-table>
       <empty-hint
@@ -139,6 +153,7 @@
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
 import PanelHeader from "../components/PanelHeader.vue";
+import PaginationFooter from "../components/PaginationFooter.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import SectionCard from "../components/SectionCard.vue";
 import SearchField from "../components/SearchField.vue";
@@ -146,6 +161,12 @@ import EmptyHint from "../components/EmptyHint.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { GeneralCheat } from "../js/CheatHelper.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
+import {
+  getItemsPerPageOptions,
+  getPageCount,
+  paginate,
+} from "../js/PaginationHelper.js";
+import { compareTableValues, sortTableItems } from "../js/TableSort.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
 import { t } from "../js/strings.js";
 import {
@@ -190,6 +211,7 @@ export default defineComponent({
 
   components: {
     EmptyHint,
+    PaginationFooter,
     PanelHeader,
     RefreshButton,
     SearchField,
@@ -208,6 +230,11 @@ export default defineComponent({
       blockReason: "" as BattleBlockReason,
       canReinforceNow: false,
       timer: null as ReturnType<typeof setInterval> | null,
+      pagination: { page: 1, itemsPerPage: 10 },
+      sortBy: [] as Array<{
+        key: string;
+        order?: "asc" | "desc" | boolean;
+      }>,
     };
   },
 
@@ -232,7 +259,50 @@ export default defineComponent({
     this.stopTimer();
   },
 
+  watch: {
+    search() {
+      this.pagination.page = 1;
+    },
+    sortBy() {
+      this.pagination.page = 1;
+    },
+    pageCount(value: number) {
+      if (this.pagination.page > value) {
+        this.pagination.page = value;
+      }
+    },
+  },
+
   computed: {
+    itemsPerPageOptions() {
+      return getItemsPerPageOptions(false, false);
+    },
+
+    pageCount(): number {
+      return getPageCount(
+        this.filteredTroops.length,
+        this.pagination.itemsPerPage,
+      );
+    },
+
+    sortedTroops(): TroopRow[] {
+      return sortTableItems(this.filteredTroops, this.sortBy);
+    },
+
+    pagedTroops(): TroopRow[] {
+      return paginate(
+        this.sortedTroops,
+        this.pagination.page,
+        this.pagination.itemsPerPage,
+      );
+    },
+
+    sortComparators() {
+      return {
+        name: (left: any, right: any) => compareTableValues(left, right),
+      };
+    },
+
     headers() {
       return [
         { title: t("troop.name"), key: "name" },
@@ -281,6 +351,14 @@ export default defineComponent({
 
   methods: {
     t,
+
+    onSortChange(sortBy: any) {
+      this.sortBy = Array.isArray(sortBy) ? sortBy : [];
+    },
+
+    jumpToPage(page: any) {
+      this.pagination.page = page;
+    },
 
     startTimer() {
       if (this.timer) {
