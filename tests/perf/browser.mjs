@@ -387,6 +387,58 @@ const INTERACTIONS = [
     maxDomNodes: 11000,
     domSelector: ".cheat-window *, .v-overlay--active *",
   },
+  {
+    id: "map-event-browser-search-500",
+    key: "map-event-panel",
+    component: "MapEventPanel",
+    title: "地图事件浏览器：搜索过滤 500 事件",
+    action: "map-event-browser-search",
+    query: "Event 499",
+    expectText: "Event 499",
+    budgetMs: 150,
+    maxDomNodes: 11000,
+    domSelector: ".cheat-window *, .v-overlay--active *",
+  },
+  {
+    id: "map-event-browser-select-500",
+    key: "map-event-panel",
+    component: "MapEventPanel",
+    title: "地图事件浏览器：选择事件查看详情",
+    action: "map-event-browser-select",
+    budgetMs: 600,
+    maxDomNodes: 11000,
+    domSelector: ".cheat-window *, .v-overlay--active *",
+  },
+  {
+    id: "event-analyzer-search-500",
+    key: "event-analyzer-panel",
+    component: "EventAnalyzerPanel",
+    title: "事件分析器：浏览模式搜索 500 公共事件",
+    action: "event-analyzer-search",
+    query: "Common 499",
+    expectText: "Common 499",
+    budgetMs: 150,
+    maxDomNodes: 5000,
+  },
+  {
+    id: "event-analyzer-select-500",
+    key: "event-analyzer-panel",
+    component: "EventAnalyzerPanel",
+    title: "事件分析器：选择公共事件构建详情",
+    action: "event-analyzer-select",
+    budgetMs: 200,
+    maxDomNodes: 5000,
+  },
+  {
+    id: "global-variable-deep-search-5000",
+    key: "global-variable-panel",
+    component: "GlobalVariablePanel",
+    title: "全局变量：深度搜索 5000 项",
+    action: "global-variable-deep-search",
+    query: "Switch 4999",
+    budgetMs: 600,
+    maxDomNodes: 2600,
+  },
 ];
 
 const DATASET = {
@@ -1196,7 +1248,7 @@ function measureCases(chrome, cases, samples) {
             throw new Error(message);
           }
 
-          await new Promise((resolve) => setTimeout(resolve, 10));
+          await new Promise((resolve) => setTimeout(resolve, 5));
         }
       }
 
@@ -1308,6 +1360,220 @@ function measureCases(chrome, cases, samples) {
             : footer.props && footer.props.page;
 
         return Number(value) || 0;
+      }
+
+      function pressSelectField(field) {
+        field.dispatchEvent(
+          new PointerEvent("pointerdown", {
+            bubbles: true,
+            button: 0,
+            buttons: 1,
+            pointerId: 1,
+            isPrimary: true,
+          }),
+        );
+        field.dispatchEvent(
+          new MouseEvent("mousedown", {
+            bubbles: true,
+            button: 0,
+            buttons: 1,
+          }),
+        );
+        field.dispatchEvent(
+          new MouseEvent("mouseup", { bubbles: true, button: 0 }),
+        );
+        field.click();
+      }
+
+      async function chooseSelectOption(selectRoot, optionIndex) {
+        if (!selectRoot) throw new Error("找不到下拉选择框");
+
+        const field =
+          selectRoot.querySelector(".v-field__input") ||
+          selectRoot.querySelector(".v-field");
+
+        if (!field) throw new Error("找不到下拉选择框输入区域");
+
+        pressSelectField(field);
+        await flushMicrotasks();
+        await waitUntil(
+          () =>
+            document.querySelectorAll(".v-overlay--active .v-list-item")
+              .length > optionIndex,
+          "等待下拉选项超时",
+        );
+
+        const options = Array.from(
+          document.querySelectorAll(".v-overlay--active .v-list-item"),
+        );
+
+        options[optionIndex].click();
+        await flushMicrotasks();
+      }
+
+      function mapEventBrowserIsOpen() {
+        const panel = findComponent("MapEventPanel");
+        const browser = document.querySelector(
+          ".v-overlay--active .map-event__browser",
+        );
+
+        return Boolean(
+          panel &&
+          panel.proxy &&
+          panel.proxy.eventTools &&
+          panel.proxy.eventTools.show &&
+          browser,
+        );
+      }
+
+      async function ensureMapEventBrowserOpen() {
+        if (mapEventBrowserIsOpen()) return;
+
+        const button = activeRoot()
+          .querySelector(".mdi-wrench")
+          ?.closest("button");
+
+        if (!button) throw new Error("找不到事件浏览器按钮");
+
+        button.click();
+        await flushMicrotasks();
+        await waitUntil(mapEventBrowserIsOpen, "等待事件浏览器打开超时");
+      }
+
+      async function closeMapEventBrowser() {
+        const panel = findComponent("MapEventPanel");
+        const overlay = document.querySelector(
+          ".v-overlay--active .map-event__browser",
+        );
+
+        if (
+          !overlay &&
+          (!panel ||
+            !panel.proxy ||
+            !panel.proxy.eventTools ||
+            !panel.proxy.eventTools.show)
+        ) {
+          return;
+        }
+
+        const closeButton =
+          document
+            .querySelector(".v-overlay--active .v-card-title .mdi-close")
+            ?.closest("button") ||
+          document.querySelector(".v-overlay--active .v-card-title button");
+
+        if (closeButton) {
+          closeButton.click();
+        } else if (panel && panel.proxy && panel.proxy.eventTools) {
+          panel.proxy.eventTools.show = false;
+        }
+
+        await waitUntil(() => {
+          const current = findComponent("MapEventPanel");
+
+          return (
+            !current ||
+            !current.proxy ||
+            !current.proxy.eventTools ||
+            current.proxy.eventTools.show === false
+          );
+        }, "关闭事件浏览器超时");
+        await new Promise((resolve) => setTimeout(resolve, 50));
+      }
+
+      async function ensureGlobalVariableRoot() {
+        for (let depth = 0; depth < 4; depth++) {
+          const panel = findComponent("GlobalVariablePanel");
+          const path = panel && panel.proxy && panel.proxy.path;
+
+          if (!Array.isArray(path) || path.length === 0) return;
+
+          const up = activeRoot()
+            .querySelector(".mdi-arrow-up-bold")
+            ?.closest("button");
+
+          if (!up || up.disabled) return;
+
+          const previousDepth = path.length;
+
+          up.click();
+          await flushMicrotasks();
+          await waitUntil(() => {
+            const current = findComponent("GlobalVariablePanel");
+            const currentPath = current?.proxy?.path;
+
+            return (
+              Array.isArray(currentPath) && currentPath.length < previousDepth
+            );
+          }, "返回全局变量根目录超时");
+        }
+      }
+
+      async function ensureEventAnalyzerCommonBrowse() {
+        const panel = findComponent("EventAnalyzerPanel");
+
+        if (!panel || !panel.proxy) {
+          throw new Error("找不到事件分析器面板");
+        }
+
+        const proxy = panel.proxy;
+
+        if (proxy.entryMode !== "browse") {
+          const rail = activeRoot().querySelector(".event-analyzer__rail");
+          const modeRow = rail && rail.children[0];
+          const modeButtons = modeRow
+            ? Array.from(modeRow.querySelectorAll("button"))
+            : [];
+          const browseButton = modeButtons[2];
+
+          if (!browseButton) throw new Error("找不到浏览模式按钮");
+
+          browseButton.click();
+          await flushMicrotasks();
+          await waitUntil(() => {
+            const current = findComponent("EventAnalyzerPanel");
+
+            return current?.proxy?.entryMode === "browse";
+          }, "切换事件分析器浏览模式超时");
+        }
+
+        if (proxy.rootType !== "common") {
+          const rail = activeRoot().querySelector(".event-analyzer__rail");
+          const select = rail && rail.querySelector(".v-select");
+
+          await chooseSelectOption(select, 1);
+          await waitUntil(() => {
+            const current = findComponent("EventAnalyzerPanel");
+
+            return current?.proxy?.rootType === "common";
+          }, "切换事件分析器公共事件类型超时");
+        }
+
+        await waitUntil(() => {
+          const current = findComponent("EventAnalyzerPanel");
+          const currentProxy = current && current.proxy;
+
+          return (
+            currentProxy &&
+            currentProxy.rootType === "common" &&
+            !currentProxy.loadingMaps &&
+            Array.isArray(currentProxy.browseRows) &&
+            currentProxy.browseRows.length >= 500
+          );
+        }, "等待事件分析器公共事件列表超时");
+      }
+
+      function clearSearchInput() {
+        const input = findSearchInput();
+
+        if (!input) throw new Error("找不到搜索输入框");
+
+        if (input.value !== "") {
+          setInputValue(input, "");
+          return true;
+        }
+
+        return false;
       }
 
       const interactionHandlers = {
@@ -1505,46 +1771,93 @@ function measureCases(chrome, cases, samples) {
             return panel.proxy.detailTab;
           },
         },
-        "map-event-browser": {
+        "global-variable-deep-search": {
           async reset() {
-            const panel = findComponent("MapEventPanel");
-            const overlay = document.querySelector(
-              ".v-overlay--active .map-event__browser",
-            );
+            await ensureGlobalVariableRoot();
 
-            if (
-              !overlay &&
-              (!panel ||
-                !panel.proxy ||
-                !panel.proxy.eventTools ||
-                !panel.proxy.eventTools.show)
-            ) {
-              return;
+            const panel = findComponent("GlobalVariablePanel");
+            const proxy = panel && panel.proxy;
+
+            if (!proxy) throw new Error("找不到全局变量面板");
+
+            if (!proxy.deepSearch) {
+              const toggle = activeRoot()
+                .querySelector(".mdi-file-search-outline")
+                ?.closest("button");
+
+              if (!toggle) throw new Error("找不到深度搜索开关");
+
+              toggle.click();
+              await flushMicrotasks();
+              await waitUntil(() => {
+                const current = findComponent("GlobalVariablePanel");
+
+                return current?.proxy?.deepSearch === true;
+              }, "开启深度搜索超时");
             }
 
-            const closeButton =
-              document
-                .querySelector(".v-overlay--active .v-card-title .mdi-close")
-                ?.closest("button") ||
-              document.querySelector(".v-overlay--active .v-card-title button");
-
-            if (closeButton) {
-              closeButton.click();
-            } else if (panel && panel.proxy && panel.proxy.eventTools) {
-              panel.proxy.eventTools.show = false;
-            }
-
+            clearSearchInput();
+            await flushMicrotasks();
             await waitUntil(() => {
-              const current = findComponent("MapEventPanel");
+              const current = findComponent("GlobalVariablePanel");
+              const currentProxy = current && current.proxy;
 
               return (
-                !current ||
-                !current.proxy ||
-                !current.proxy.eventTools ||
-                current.proxy.eventTools.show === false
+                currentProxy &&
+                currentProxy.searchActive === false &&
+                currentProxy.deepSearching === false
               );
-            }, "关闭事件浏览器超时");
-            await new Promise((resolve) => setTimeout(resolve, 50));
+            }, "清空深度搜索超时");
+          },
+          async perform(caseDef) {
+            const input = findSearchInput();
+
+            if (!input) throw new Error("找不到搜索输入框");
+
+            setInputValue(input, caseDef.query);
+          },
+          waitFor() {
+            const panel = findComponent("GlobalVariablePanel");
+            const proxy = panel && panel.proxy;
+
+            return Boolean(
+              proxy &&
+              proxy.searchActive &&
+              !proxy.deepSearching &&
+              Array.isArray(proxy.deepSearchResults) &&
+              proxy.deepSearchResults.length > 0,
+            );
+          },
+          verify(caseDef) {
+            const panel = findComponent("GlobalVariablePanel");
+            const proxy = panel && panel.proxy;
+
+            if (!proxy) throw new Error("找不到全局变量面板");
+
+            const results = Array.isArray(proxy.deepSearchResults)
+              ? proxy.deepSearchResults
+              : [];
+            const matched = results.find(
+              (result) =>
+                Array.isArray(result.path) &&
+                result.path.includes("switches") &&
+                String(result.preview || "").includes(caseDef.query),
+            );
+
+            if (!matched) {
+              throw new Error(`深度搜索未命中 ${caseDef.query}`);
+            }
+
+            return `${results.length} 条结果`;
+          },
+          async cleanup() {
+            clearSearchInput();
+            await flushMicrotasks();
+          },
+        },
+        "map-event-browser": {
+          async reset() {
+            await closeMapEventBrowser();
           },
           async perform() {
             const button = activeRoot()
@@ -1575,6 +1888,176 @@ function measureCases(chrome, cases, samples) {
             }
 
             return `${rows || items} 个事件`;
+          },
+        },
+        "map-event-browser-search": {
+          async reset() {
+            await ensureMapEventBrowserOpen();
+            clearSearchInput();
+            await flushMicrotasks();
+            await waitUntil(() => {
+              const panel = findComponent("MapEventPanel");
+              const rows = panel?.proxy?.filteredEventRows;
+
+              return Array.isArray(rows) && rows.length >= 500;
+            }, "清空事件浏览器搜索超时");
+          },
+          async perform(caseDef) {
+            const input = findSearchInput();
+
+            if (!input) throw new Error("找不到事件浏览器搜索框");
+
+            setInputValue(input, caseDef.query);
+          },
+          verify(caseDef) {
+            const panel = findComponent("MapEventPanel");
+            const rows = Array.isArray(panel?.proxy?.filteredEventRows)
+              ? panel.proxy.filteredEventRows
+              : [];
+
+            if (
+              !rows.some((row) =>
+                String(row.name || "").includes(caseDef.expectText),
+              )
+            ) {
+              throw new Error(`事件浏览器搜索未找到 ${caseDef.expectText}`);
+            }
+
+            return `${rows.length} 个事件`;
+          },
+          async cleanup() {
+            clearSearchInput();
+            await flushMicrotasks();
+            await closeMapEventBrowser();
+          },
+        },
+        "map-event-browser-select": {
+          async reset() {
+            await ensureMapEventBrowserOpen();
+            clearSearchInput();
+            await flushMicrotasks();
+            await waitUntil(() => {
+              const panel = findComponent("MapEventPanel");
+              const rows = panel?.proxy?.filteredEventRows;
+
+              return Array.isArray(rows) && rows.length >= 500;
+            }, "清空事件浏览器搜索超时");
+          },
+          async perform(caseDef, context) {
+            const items = Array.from(
+              document.querySelectorAll(
+                ".v-overlay--active .map-event__event-list .v-list-item",
+              ),
+            );
+
+            if (items.length === 0) {
+              throw new Error("事件浏览器没有可点击的事件");
+            }
+
+            const index = (context?.index ?? 0) % items.length;
+
+            items[index].click();
+          },
+          verify() {
+            const panel = findComponent("MapEventPanel");
+            const proxy = panel && panel.proxy;
+
+            if (!proxy) throw new Error("找不到地图事件面板");
+
+            const id = Number(proxy.eventTools?.selectedEventId) || 0;
+
+            if (!id || !proxy.selectedEventRow) {
+              throw new Error("选择事件后没有构建详情");
+            }
+
+            return `#${id}`;
+          },
+          async cleanup() {
+            const panel = findComponent("MapEventPanel");
+
+            if (panel && panel.proxy && panel.proxy.eventTools) {
+              panel.proxy.eventTools.selectedEventId = 0;
+            }
+
+            await closeMapEventBrowser();
+          },
+        },
+        "event-analyzer-search": {
+          async reset() {
+            await ensureEventAnalyzerCommonBrowse();
+            clearSearchInput();
+            await flushMicrotasks();
+            await waitUntil(() => {
+              const current = findComponent("EventAnalyzerPanel");
+
+              return current?.proxy?.eventSearch === "";
+            }, "清空事件分析器搜索超时");
+          },
+          async perform(caseDef) {
+            const input = findSearchInput();
+
+            if (!input) throw new Error("找不到事件分析器搜索框");
+
+            setInputValue(input, caseDef.query);
+          },
+          verify(caseDef) {
+            const panel = findComponent("EventAnalyzerPanel");
+            const rows = Array.isArray(panel?.proxy?.filteredBrowseRows)
+              ? panel.proxy.filteredBrowseRows
+              : [];
+
+            if (
+              !rows.some((row) =>
+                String(row.name || "").includes(caseDef.expectText),
+              )
+            ) {
+              throw new Error(`事件分析器搜索未找到 ${caseDef.expectText}`);
+            }
+
+            return `${rows.length} 个事件`;
+          },
+        },
+        "event-analyzer-select": {
+          async reset() {
+            await ensureEventAnalyzerCommonBrowse();
+            clearSearchInput();
+            await flushMicrotasks();
+            await waitUntil(() => {
+              const current = findComponent("EventAnalyzerPanel");
+
+              return current?.proxy?.eventSearch === "";
+            }, "清空事件分析器搜索超时");
+          },
+          async perform(caseDef, context) {
+            const buttons = Array.from(
+              activeRoot().querySelectorAll(".event-analyzer__choice"),
+            );
+
+            if (buttons.length === 0) {
+              throw new Error("事件分析器没有可点击的公共事件");
+            }
+
+            const index = (context?.index ?? 0) % buttons.length;
+
+            buttons[index].click();
+          },
+          verify() {
+            const panel = findComponent("EventAnalyzerPanel");
+            const proxy = panel && panel.proxy;
+
+            if (!proxy) throw new Error("找不到事件分析器面板");
+
+            if (
+              !proxy.hasSelection ||
+              !Number(proxy.selectedEventId) ||
+              !Array.isArray(proxy.treeRows)
+            ) {
+              throw new Error("选择公共事件后没有构建详情");
+            }
+
+            return `${proxy.selectedTitle || proxy.selectedEventId}（${
+              proxy.commandCount || 0
+            } 条指令）`;
           },
         },
       };
@@ -1662,8 +2145,17 @@ function measureCases(chrome, cases, samples) {
 
             for (let warmup = 0; warmup < 2; warmup++) {
               await handler.reset(caseDef);
-              await handler.perform(caseDef);
+              await handler.perform(caseDef, { index: warmup });
               await flushMicrotasks();
+
+              if (typeof handler.waitFor === "function") {
+                await waitUntil(
+                  () => handler.waitFor(caseDef),
+                  `等待交互结果超时: ${caseDef.id}`,
+                  10000,
+                );
+              }
+
               await nextFrame();
             }
 
@@ -1676,8 +2168,17 @@ function measureCases(chrome, cases, samples) {
               await handler.reset(caseDef);
               const startedAt = performance.now();
 
-              await handler.perform(caseDef);
+              await handler.perform(caseDef, { index: sample });
               await flushMicrotasks();
+
+              if (typeof handler.waitFor === "function") {
+                await waitUntil(
+                  () => handler.waitFor(caseDef),
+                  `等待交互结果超时: ${caseDef.id}`,
+                  10000,
+                );
+              }
+
               void activeRoot().offsetHeight;
 
               const renderedAt = performance.now();
@@ -1695,7 +2196,11 @@ function measureCases(chrome, cases, samples) {
             }
 
             // 复位交互状态，避免影响后续用例（例如搜索词残留导致分页只有一页）。
-            await handler.reset(caseDef);
+            if (typeof handler.cleanup === "function") {
+              await handler.cleanup(caseDef);
+            } else {
+              await handler.reset(caseDef);
+            }
 
             results.push({
               ...caseDef,
