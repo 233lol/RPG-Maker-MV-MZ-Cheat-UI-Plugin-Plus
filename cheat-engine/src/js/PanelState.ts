@@ -12,15 +12,13 @@
  * 值在写入前按面板提供的默认值做一次类型收敛，避免旧版本 / 手工改坏的
  * 字段把 v-model 变成错误类型。写入做 300ms 防抖，拖动分页时不会每帧写盘。
  */
-import { KeyValueStorage } from "./KeyValueStorage.js";
-import { getCheatSettingsPath } from "./SettingsPath.js";
 import { cloneJsonSafe as cloneJson } from "./JsonClone.js";
+import { getSettingsStorage } from "./SettingsStorage.js";
 
 const STORAGE_KEY = "panels";
 const PANEL_KEY_PREFIX = "panel:";
 const WRITE_DELAY_MS = 300;
 
-let storage: KeyValueStorage | null = null;
 let cache: Record<string, any> | null = null;
 let writeTimer: ReturnType<typeof setTimeout> | null = null;
 let legacyDataLoaded = false;
@@ -28,21 +26,14 @@ let legacyPanelIds = new Set<string>();
 let processedLegacyIds = new Set<string>();
 const pendingPanelIds = new Set<string>();
 
-function getStorage(): KeyValueStorage {
-  if (!storage) {
-    storage = new KeyValueStorage(getCheatSettingsPath("panel-state.json"));
-  }
-
-  return storage;
-}
-
 function readAll(): Record<string, any> {
   if (cache) {
     return cache;
   }
 
   try {
-    const raw = getStorage().getItemFresh(STORAGE_KEY);
+    const raw =
+      getSettingsStorage("panel-state.json").getItemFresh(STORAGE_KEY);
     const parsed = raw ? JSON.parse(raw) : null;
 
     if (raw && parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
@@ -75,7 +66,9 @@ function readPanelStateFromStorage(panelId: string): {
   let raw: string | null;
 
   try {
-    raw = getStorage().getItemFresh(`${PANEL_KEY_PREFIX}${panelId}`);
+    raw = getSettingsStorage("panel-state.json").getItemFresh(
+      `${PANEL_KEY_PREFIX}${panelId}`,
+    );
   } catch (error: any) {
     // 存储本身不可读：readAll() 已经记录过读取失败，这里不再重复警告。
     return { found: false };
@@ -162,7 +155,7 @@ export function flushPanelState(): void {
       }
 
       // 一次读盘 + 一次原子写入所有待保存面板，避免多个面板各写一遍整文件。
-      getStorage().setItems(values);
+      getSettingsStorage("panel-state.json").setItems(values);
 
       for (const panelId of pendingPanelIds) {
         if (legacyPanelIds.has(panelId)) {
@@ -194,7 +187,7 @@ function removeLegacyStateIfMigrated(): void {
   }
 
   try {
-    getStorage().removeItem(STORAGE_KEY);
+    getSettingsStorage("panel-state.json").removeItem(STORAGE_KEY);
   } catch (error: any) {
     console.warn("[cheat plugin] 清理旧面板状态失败", error);
     return;

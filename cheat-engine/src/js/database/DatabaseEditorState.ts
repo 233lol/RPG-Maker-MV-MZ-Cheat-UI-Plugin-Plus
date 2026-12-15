@@ -4,6 +4,7 @@
 // Apply 时只提交真正改过的字段，由 DatabaseOverrides 负责校验和写入。
 
 import { t } from "../strings.js";
+import { valuesEqual as deepEqual } from "../DeepEqual.js";
 import { cloneJson as clone } from "../JsonClone.js";
 import {
   DatabaseOverrides,
@@ -310,45 +311,7 @@ export function createDatabaseEditorState(
 }
 
 function valuesEqual(a: any, b: any): boolean {
-  if (Object.is(a, b)) {
-    return true;
-  }
-
-  if (!a || !b || typeof a !== "object" || typeof b !== "object") {
-    return false;
-  }
-
-  if (Array.isArray(a) || Array.isArray(b)) {
-    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
-      return false;
-    }
-
-    for (let i = 0; i < a.length; i++) {
-      if (!valuesEqual(a[i], b[i])) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  const aKeys = Object.keys(a).filter((key) => a[key] !== undefined);
-  const bKeys = Object.keys(b).filter((key) => b[key] !== undefined);
-
-  if (aKeys.length !== bKeys.length) {
-    return false;
-  }
-
-  for (const key of aKeys) {
-    if (
-      !Object.prototype.hasOwnProperty.call(b, key) ||
-      !valuesEqual(a[key], b[key])
-    ) {
-      return false;
-    }
-  }
-
-  return true;
+  return deepEqual(a, b, { ignoreUndefinedKeys: true });
 }
 
 export function hasDatabaseDraftChanges(state: DatabaseEditorState): boolean {

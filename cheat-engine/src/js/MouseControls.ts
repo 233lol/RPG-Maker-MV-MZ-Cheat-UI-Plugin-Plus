@@ -2,8 +2,6 @@
 //
 // 只包裹 TouchInput 的查询方法和 Scene_Map 的地图点击流程，保留引擎原始的
 // 触摸逻辑；关闭时逐项还原。鼠标点击传送仍由 MouseTeleport 单独处理。
-import { KeyValueStorage } from "./KeyValueStorage.js";
-import { getCheatSettingsPath } from "./SettingsPath.js";
 import { callEngine, registerEngineHandler } from "./EngineBridge.js";
 import { isChildCheatWindow } from "./WindowRole.js";
 import { resolveGameWindow } from "./Runtime.js";
@@ -11,22 +9,14 @@ import {
   notifySettingsChanged,
   subscribeSettingsChanged,
 } from "./CrossWindowState.js";
+import { getSettingsStorage } from "./SettingsStorage.js";
 
 const STORAGE_KEY = "data";
 
 let enabled = false;
 let loaded = false;
-let storage: KeyValueStorage | null = null;
 let originals: any = null;
 let mapOriginals: any = null;
-
-function getStorage(): KeyValueStorage {
-  if (!storage) {
-    storage = new KeyValueStorage(getCheatSettingsPath("mouse-controls.json"));
-  }
-
-  return storage;
-}
 
 function readSetting(): boolean {
   if (loaded) {
@@ -36,7 +26,7 @@ function readSetting(): boolean {
   loaded = true;
 
   try {
-    const raw = getStorage().getItem(STORAGE_KEY);
+    const raw = getSettingsStorage("mouse-controls.json").getItem(STORAGE_KEY);
 
     if (!raw) {
       return enabled;
@@ -56,7 +46,10 @@ function readSetting(): boolean {
 
 function writeSetting(): void {
   try {
-    getStorage().setItem(STORAGE_KEY, JSON.stringify({ enabled }));
+    getSettingsStorage("mouse-controls.json").setItem(
+      STORAGE_KEY,
+      JSON.stringify({ enabled }),
+    );
   } catch (error: any) {
     console.warn("[cheat plugin] 保存鼠标控制设置失败", error);
   }
@@ -67,7 +60,9 @@ function reloadSetting(): boolean {
   loaded = true;
 
   try {
-    const raw = getStorage().getItemFresh(STORAGE_KEY);
+    const raw = getSettingsStorage("mouse-controls.json").getItemFresh(
+      STORAGE_KEY,
+    );
     const parsed = raw ? JSON.parse(raw) : null;
 
     if (parsed && typeof parsed.enabled === "boolean") {

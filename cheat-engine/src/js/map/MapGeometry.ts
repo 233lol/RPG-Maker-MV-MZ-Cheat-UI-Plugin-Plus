@@ -1,4 +1,5 @@
 // 地图画布的纯几何计算：缩放、相机、坐标换算都放在这里，方便单测。
+import { clampNumber } from "../Tools.js";
 
 export function clamp(value: number, min: number, max: number): number {
   const number = Number(value);
@@ -7,7 +8,7 @@ export function clamp(value: number, min: number, max: number): number {
     return min;
   }
 
-  return Math.min(max, Math.max(min, number));
+  return clampNumber(number, min, max);
 }
 
 export function fitUnit(

@@ -1,6 +1,7 @@
 // 从游戏运行时采集运行状态快照（只读）。
 import { t } from "../strings.js";
 import { VERSION } from "./types.js";
+import { cloneValueForJson } from "../JsonClone.js";
 import type {
   Snapshot,
   SnapshotPicture,
@@ -13,26 +14,6 @@ import type {
   SnapshotSystem,
   SnapshotBattle,
 } from "./types.js";
-
-export function cloneValue(value: unknown): unknown {
-  if (value === null || typeof value !== "object") {
-    return value;
-  }
-
-  try {
-    if (typeof structuredClone === "function") {
-      return structuredClone(value);
-    }
-  } catch (error: any) {
-    // 含函数 / DOM 时退回 JSON
-  }
-
-  try {
-    return JSON.parse(JSON.stringify(value));
-  } catch (error: any) {
-    return String(value);
-  }
-}
 
 export function createId(): string {
   return `snap-${Date.now().toString(36)}-${Math.random()
@@ -120,7 +101,7 @@ export function collectVariables(): Snapshot["variables"] {
 
     result[String(id)] = {
       name: String(names[id] || ""),
-      value: cloneValue(value),
+      value: cloneValueForJson(value),
     };
   }
 

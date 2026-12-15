@@ -44,3 +44,24 @@ export function cloneValueDeep<T>(value: T): T {
     return value;
   }
 }
+
+/** structuredClone 优先；JSON 也失败时把值转成字符串，保证结果仍可序列化。 */
+export function cloneValueForJson<T>(value: T): T | string {
+  if (value === null || typeof value !== "object") {
+    return value;
+  }
+
+  if (typeof structuredClone === "function") {
+    try {
+      return structuredClone(value);
+    } catch (error: any) {
+      // 含函数 / DOM / 原生对象时无法克隆，退回 JSON
+    }
+  }
+
+  try {
+    return cloneJson(value);
+  } catch (error: any) {
+    return String(value);
+  }
+}

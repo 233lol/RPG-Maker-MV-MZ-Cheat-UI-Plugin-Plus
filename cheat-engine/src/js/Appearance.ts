@@ -3,8 +3,7 @@
 // 与游戏数据无关，保存在 cheat-settings/appearance.json。主题应用由
 // init/setup.js 里的根组件调用 applyAppearanceTheme(useTheme()) 完成，
 // 这里只负责读写和广播变化。
-import { KeyValueStorage } from "./KeyValueStorage.js";
-import { getCheatSettingsPath } from "./SettingsPath.js";
+import { getSettingsStorage } from "./SettingsStorage.js";
 
 interface Appearance {
   opacity: number;
@@ -81,16 +80,7 @@ export const ACCENT_COLORS = [
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
 const listeners = new Set<(appearance: Appearance) => void>();
 
-let storage: KeyValueStorage | null = null;
 let cache: Appearance | null = null;
-
-function getStorage(): KeyValueStorage {
-  if (!storage) {
-    storage = new KeyValueStorage(getCheatSettingsPath("appearance.json"));
-  }
-
-  return storage;
-}
 
 function normalizeOpacity(value: any, fallback: number): number {
   const number = Number(value);
@@ -137,7 +127,7 @@ function normalizeAppearance(source: any): Appearance {
 
 function readStoredAppearance(): Appearance {
   try {
-    const raw = getStorage().getItem(STORAGE_KEY);
+    const raw = getSettingsStorage("appearance.json").getItem(STORAGE_KEY);
 
     if (!raw) {
       return { ...DEFAULT_APPEARANCE };
@@ -421,7 +411,10 @@ export function setAppearance(patch: Partial<Appearance> = {}): Appearance {
   cache = next;
 
   try {
-    getStorage().setItem(STORAGE_KEY, JSON.stringify(next));
+    getSettingsStorage("appearance.json").setItem(
+      STORAGE_KEY,
+      JSON.stringify(next),
+    );
   } catch (error: any) {
     console.warn("[cheat plugin] 保存外观设置失败", error);
   }

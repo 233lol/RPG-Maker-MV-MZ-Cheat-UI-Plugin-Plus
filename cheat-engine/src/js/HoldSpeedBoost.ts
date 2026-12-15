@@ -2,8 +2,6 @@
 //
 // 默认开启；按下约 200ms 后才进入加速，避免和 Ctrl 组合快捷键冲突。
 // 松开 Ctrl 或窗口失焦时恢复加速前的倍率与场景范围。
-import { KeyValueStorage } from "./KeyValueStorage.js";
-import { getCheatSettingsPath } from "./SettingsPath.js";
 import { GameSpeedCheat } from "./cheat/game-speed.js";
 import { callEngine, registerEngineHandler } from "./EngineBridge.js";
 import { isChildCheatWindow } from "./WindowRole.js";
@@ -12,6 +10,7 @@ import {
   notifySettingsChanged,
   subscribeSettingsChanged,
 } from "./CrossWindowState.js";
+import { getSettingsStorage } from "./SettingsStorage.js";
 
 const STORAGE_KEY = "data";
 const HOLD_DELAY_MS = 200;
@@ -19,20 +18,9 @@ const BOOST_RATE = 2;
 
 let enabled = true;
 let loaded = false;
-let storage: KeyValueStorage | null = null;
 let applied = false;
 let holdTimer: ReturnType<typeof setTimeout> | null = null;
 let listeningDocument: Document | null = null;
-
-function getStorage(): KeyValueStorage {
-  if (!storage) {
-    storage = new KeyValueStorage(
-      getCheatSettingsPath("hold-speed-boost.json"),
-    );
-  }
-
-  return storage;
-}
 
 function readSetting(): boolean {
   if (loaded) {
@@ -42,7 +30,9 @@ function readSetting(): boolean {
   loaded = true;
 
   try {
-    const raw = getStorage().getItem(STORAGE_KEY);
+    const raw = getSettingsStorage("hold-speed-boost.json").getItem(
+      STORAGE_KEY,
+    );
 
     if (!raw) {
       return enabled;
@@ -62,7 +52,10 @@ function readSetting(): boolean {
 
 function writeSetting(): void {
   try {
-    getStorage().setItem(STORAGE_KEY, JSON.stringify({ enabled }));
+    getSettingsStorage("hold-speed-boost.json").setItem(
+      STORAGE_KEY,
+      JSON.stringify({ enabled }),
+    );
   } catch (error: any) {
     console.warn("[cheat plugin] 保存 Ctrl 加速设置失败", error);
   }
@@ -73,7 +66,9 @@ function reloadSetting(): boolean {
   loaded = true;
 
   try {
-    const raw = getStorage().getItemFresh(STORAGE_KEY);
+    const raw = getSettingsStorage("hold-speed-boost.json").getItemFresh(
+      STORAGE_KEY,
+    );
     const parsed = raw ? JSON.parse(raw) : null;
 
     if (parsed && typeof parsed.enabled === "boolean") {

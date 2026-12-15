@@ -1,5 +1,6 @@
 import { KeyValueStorage } from "./KeyValueStorage.js";
 import { cloneValueDeep as cloneValue } from "./JsonClone.js";
+import { valuesEqual } from "./DeepEqual.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
 import {
   notifySettingsChanged,
@@ -143,91 +144,6 @@ function sanitizeGoldLock(raw: any): GoldLockEntry | null {
   }
 
   return { lockEnabled: true, lockValue: value };
-}
-
-function valuesEqual(a: any, b: any) {
-  if (Object.is(a, b)) {
-    return true;
-  }
-
-  if (
-    a === null ||
-    b === null ||
-    typeof a !== "object" ||
-    typeof b !== "object"
-  ) {
-    return false;
-  }
-
-  if (a instanceof Date || b instanceof Date) {
-    return (
-      a instanceof Date && b instanceof Date && a.getTime() === b.getTime()
-    );
-  }
-
-  if (a instanceof Map || b instanceof Map) {
-    if (!(a instanceof Map) || !(b instanceof Map) || a.size !== b.size) {
-      return false;
-    }
-
-    for (const [key, value] of a) {
-      if (!b.has(key) || !valuesEqual(value, b.get(key))) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  if (a instanceof Set || b instanceof Set) {
-    if (!(a instanceof Set) || !(b instanceof Set) || a.size !== b.size) {
-      return false;
-    }
-
-    for (const value of a) {
-      if (!b.has(value)) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  if (Array.isArray(a) !== Array.isArray(b)) {
-    return false;
-  }
-
-  if (Array.isArray(a)) {
-    if (a.length !== b.length) {
-      return false;
-    }
-
-    for (let i = 0; i < a.length; i++) {
-      if (!valuesEqual(a[i], b[i])) {
-        return false;
-      }
-    }
-
-    return true;
-  }
-
-  const aKeys = Object.keys(a);
-  const bKeys = Object.keys(b);
-
-  if (aKeys.length !== bKeys.length) {
-    return false;
-  }
-
-  for (const key of aKeys) {
-    if (
-      !Object.prototype.hasOwnProperty.call(b, key) ||
-      !valuesEqual(a[key], b[key])
-    ) {
-      return false;
-    }
-  }
-
-  return true;
 }
 
 function sanitizeLocks(raw: any): Record<number, LockEntry> {

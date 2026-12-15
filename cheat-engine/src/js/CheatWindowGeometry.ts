@@ -1,10 +1,8 @@
 // 主窗口尺寸 / 位置计算。纯函数，便于单测与复用。
+import { clampNumber } from "./Tools.js";
+
 export const MIN_WINDOW_WIDTH = 480;
 export const MIN_WINDOW_HEIGHT = 320;
-
-function clampNumber(value: number, min: number, max: number): number {
-  return Math.min(Math.max(value, min), max);
-}
 
 export function getViewportSize(): { width: number; height: number } {
   if (typeof window === "undefined") {
