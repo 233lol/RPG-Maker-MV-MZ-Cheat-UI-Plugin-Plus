@@ -306,6 +306,7 @@ import { matchesLockFilter } from "../js/LockFilter.js";
 import { createKeywordMatcher } from "../js/SearchFilter.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
+import { cloneJsonSafe } from "../js/JsonClone.js";
 import type { TranslationKey } from "../js/strings.js";
 import { watchListMixin } from "../js/WatchListMixin.js";
 
@@ -807,11 +808,7 @@ export default defineComponent({
     },
 
     cloneComplexValue(value: any) {
-      try {
-        return JSON.parse(JSON.stringify(value));
-      } catch (error: any) {
-        return value;
-      }
+      return cloneJsonSafe(value);
     },
 
     serializeDraft(value: any) {

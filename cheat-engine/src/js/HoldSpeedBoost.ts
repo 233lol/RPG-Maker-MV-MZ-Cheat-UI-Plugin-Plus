@@ -7,6 +7,7 @@ import { getCheatSettingsPath } from "./SettingsPath.js";
 import { GameSpeedCheat } from "./cheat/game-speed.js";
 import { callEngine, registerEngineHandler } from "./EngineBridge.js";
 import { isChildCheatWindow } from "./WindowRole.js";
+import { isEditableTarget } from "./EditableTarget.js";
 import {
   notifySettingsChanged,
   subscribeSettingsChanged,
@@ -102,20 +103,6 @@ export function boostRate(rate: number): number {
   }
 
   return Math.max(current, BOOST_RATE);
-}
-
-function isEditableTarget(target: any): boolean {
-  if (!target || typeof target.closest !== "function") {
-    return false;
-  }
-
-  try {
-    return !!target.closest(
-      "input, textarea, select, [contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only']",
-    );
-  } catch (error: any) {
-    return false;
-  }
 }
 
 function startBoost(): void {

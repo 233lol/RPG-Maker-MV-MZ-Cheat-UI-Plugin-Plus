@@ -4,6 +4,7 @@
 // Apply 时只提交真正改过的字段，由 DatabaseOverrides 负责校验和写入。
 
 import { t } from "../strings.js";
+import { cloneJson as clone } from "../JsonClone.js";
 import {
   DatabaseOverrides,
   type DatabaseKind,
@@ -68,14 +69,6 @@ const DEFAULT_SPARAMS = [
   "Floor Damage",
   "EXP Rate",
 ];
-
-function clone(value: any): any {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  return JSON.parse(JSON.stringify(value));
-}
 
 function normalizeRows(rows: any, defaults: Record<string, any>): any[] {
   return (Array.isArray(rows) ? rows : []).map((row) =>

@@ -14,6 +14,7 @@
  */
 import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
+import { cloneJsonSafe as cloneJson } from "./JsonClone.js";
 
 const STORAGE_KEY = "panels";
 const PANEL_KEY_PREFIX = "panel:";
@@ -142,14 +143,6 @@ function sanitizeValue(value: any, fallback: any): any {
   }
 
   return value === undefined ? fallback : value;
-}
-
-function cloneJson(value: any): any {
-  try {
-    return JSON.parse(JSON.stringify(value));
-  } catch (error: any) {
-    return value;
-  }
 }
 
 export function flushPanelState(): void {

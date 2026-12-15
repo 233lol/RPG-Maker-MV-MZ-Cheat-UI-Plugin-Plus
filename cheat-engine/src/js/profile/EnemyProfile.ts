@@ -7,6 +7,7 @@ import { readTraitRows } from "./TraitSummary.js";
 import type { ProfileTraitRow } from "./TraitSummary.js";
 import { t } from "../strings.js";
 import { getGameWindow } from "../message/MessageLogRuntime.js";
+import { finiteNumber } from "../Tools.js";
 
 const DEFAULT_PARAMS = ["MHP", "MMP", "ATK", "DEF", "MAT", "MDF", "AGI", "LUK"];
 
@@ -112,12 +113,6 @@ function listName(list: any[], id: number, fallback: string): string {
 
 function paramNames(): string[] {
   return termList("params", DEFAULT_PARAMS);
-}
-
-function finiteNumber(value: any, fallback: number): number {
-  const number = Number(value);
-
-  return Number.isFinite(number) ? number : fallback;
 }
 
 function nonNegativeNumber(value: any): number {

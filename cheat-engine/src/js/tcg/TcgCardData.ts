@@ -13,6 +13,7 @@ import {
 } from "../database/DatabaseDetails.js";
 import { t } from "../strings.js";
 import type { TranslationKey } from "../strings.js";
+import { finiteNumber as numberValue } from "../Tools.js";
 
 export type TcgKind = "item" | "weapon" | "armor" | "skill" | "class";
 export type TcgTone = "positive" | "negative" | "neutral" | "cost";
@@ -139,12 +140,6 @@ function bounded(value: unknown, maximum: number): string {
   const text = String(value).trim();
 
   return text.length > maximum ? text.slice(0, maximum) : text;
-}
-
-function numberValue(value: unknown, fallback = 0): number {
-  const parsed = Number(value);
-
-  return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 function systemValue(game: any, key: string, index: number): string {

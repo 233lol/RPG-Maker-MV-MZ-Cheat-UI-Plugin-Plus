@@ -31,6 +31,7 @@
 
 <script lang="ts">
 import { defineComponent } from "./libs/vue.js";
+import { isEditableTarget } from "./js/EditableTarget.js";
 import CheatModal from "./CheatModal.vue";
 import { GLOBAL_SHORTCUT } from "./js/GlobalShortcut.js";
 import { GeneralCheat } from "./js/CheatHelper.js";
@@ -74,16 +75,6 @@ function getInitialPanelName() {
   return typeof state.lastPanel === "string" && state.lastPanel
     ? state.lastPanel
     : "general-panel";
-}
-
-function isEditableTarget(target: any) {
-  if (!target || typeof target.closest !== "function") {
-    return false;
-  }
-
-  return !!target.closest(
-    "input, textarea, select, [contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only']",
-  );
 }
 
 interface MainComponentData {

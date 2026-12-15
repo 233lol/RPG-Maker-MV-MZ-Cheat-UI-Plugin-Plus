@@ -2,6 +2,7 @@
 //
 // 这里只读取已经加载的位图；素材缺失 / 未就绪时返回 null，由 MapScene
 // 回退到分类图钉。不会把游戏位图画进任何持久画布，也不会修改引擎状态。
+import { finiteNumber } from "../Tools.js";
 export interface CharacterSprite {
   image: any;
   sx: number;
@@ -23,12 +24,6 @@ function imageOf(bitmap: any): any {
   } catch (error: any) {
     return null;
   }
-}
-
-function finiteNumber(value: unknown, fallback: number): number {
-  const number = Number(value);
-
-  return Number.isFinite(number) ? number : fallback;
 }
 
 /**

@@ -1,4 +1,5 @@
 import { getAppRoot, isMZEngine } from "../SettingsPath.js";
+import { isNwjsRuntime } from "../Runtime.js";
 
 /**
  * 事件数据源：当前地图、公共事件、敌群，以及按需从 data/MapXXX.json 读取
@@ -242,11 +243,7 @@ export class EventDatabase {
     const game = this.game;
 
     try {
-      const isNwjs =
-        game &&
-        game.Utils &&
-        typeof game.Utils.isNwjs === "function" &&
-        game.Utils.isNwjs();
+      const isNwjs = game ? isNwjsRuntime(game) : false;
 
       if (isNwjs && game.require) {
         const fs = game.require("fs");

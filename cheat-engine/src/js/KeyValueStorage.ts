@@ -4,36 +4,9 @@
 // 写入始终原子写盘并同步更新缓存，崩溃时最多丢最后一次写。
 import { getCheatSettingsPath } from "./SettingsPath.js";
 import { writeJsonAtomic } from "./AtomicFile.js";
+import { isNwjsRuntime as isNwjs } from "./Runtime.js";
 
 const fileCache = new Map<string, any>();
-
-function isNwjs(): boolean {
-  try {
-    if (
-      typeof Utils !== "undefined" &&
-      typeof Utils.isNwjs === "function" &&
-      Utils.isNwjs()
-    ) {
-      return true;
-    }
-  } catch (error: any) {
-    // 继续用进程信息探测
-  }
-
-  // Utils 尚未初始化时也要识别出 NW.js：所有游戏共用一个用户目录，
-  // 一旦误用 localStorage，设置会跨游戏互相覆盖。
-  try {
-    return (
-      typeof require === "function" &&
-      typeof process === "object" &&
-      process !== null &&
-      !!process.versions &&
-      !!process.versions["node-webkit"]
-    );
-  } catch (error: any) {
-    return false;
-  }
-}
 
 export class KeyValueStorage {
   filePath: string;

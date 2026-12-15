@@ -187,24 +187,9 @@ import type {
   MapBattleEventRow,
   TroopRow,
 } from "../js/battle/EncounterTools.js";
+import { resolveGameWindow as gameWindow } from "../js/Runtime.js";
 
 const REFRESH_MS = 1000;
-
-function gameWindow() {
-  try {
-    if (
-      typeof window !== "undefined" &&
-      (window as any).__CHEAT_STANDALONE__ &&
-      window.opener
-    ) {
-      return window.opener;
-    }
-  } catch (error: any) {
-    // 跨窗口访问失败时退回当前窗口
-  }
-
-  return typeof window !== "undefined" ? window : null;
-}
 
 interface TroopPanelData {
   troops: TroopRow[];

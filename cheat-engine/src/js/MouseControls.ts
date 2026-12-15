@@ -6,6 +6,7 @@ import { KeyValueStorage } from "./KeyValueStorage.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
 import { callEngine, registerEngineHandler } from "./EngineBridge.js";
 import { isChildCheatWindow } from "./WindowRole.js";
+import { resolveGameWindow } from "./Runtime.js";
 import {
   notifySettingsChanged,
   subscribeSettingsChanged,
@@ -81,22 +82,6 @@ function reloadSetting(): boolean {
   }
 
   return enabled;
-}
-
-function targetWindow(): any {
-  try {
-    if (
-      typeof window !== "undefined" &&
-      window.__CHEAT_STANDALONE__ &&
-      window.opener
-    ) {
-      return window.opener;
-    }
-  } catch (error: any) {
-    // 跨窗口访问失败
-  }
-
-  return typeof window !== "undefined" ? window : null;
 }
 
 function storeTouchOriginals(touchInput: any): boolean {
@@ -232,7 +217,7 @@ function patchMap(sceneMap: any): void {
   const proto = sceneMap.prototype;
 
   proto.updateDestination = function () {
-    const player = targetWindow()?.$gamePlayer;
+    const player = resolveGameWindow()?.$gamePlayer;
     const canTouchMap =
       (!this.isActive || this.isActive()) &&
       (!player || typeof player.canMove !== "function" || player.canMove());
@@ -240,7 +225,7 @@ function patchMap(sceneMap: any): void {
     if (canTouchMap) {
       this.processMapTouch();
     } else {
-      const gameTemp = targetWindow()?.$gameTemp;
+      const gameTemp = resolveGameWindow()?.$gameTemp;
 
       if (gameTemp && typeof gameTemp.clearDestination === "function") {
         gameTemp.clearDestination();
@@ -249,7 +234,7 @@ function patchMap(sceneMap: any): void {
   };
 
   proto.processMapTouch = function () {
-    const touchInput = targetWindow()?.TouchInput;
+    const touchInput = resolveGameWindow()?.TouchInput;
 
     if (!touchInput) {
       return;
@@ -278,7 +263,7 @@ function patchMap(sceneMap: any): void {
   };
 
   proto.onMapTouch = function () {
-    const game = targetWindow();
+    const game = resolveGameWindow();
     const touchInput = game?.TouchInput;
     const gameMap = game?.$gameMap;
     const gameTemp = game?.$gameTemp;
@@ -307,7 +292,7 @@ function apply(enabledNow: boolean): void {
     return;
   }
 
-  const game = targetWindow();
+  const game = resolveGameWindow();
 
   if (!game) {
     return;

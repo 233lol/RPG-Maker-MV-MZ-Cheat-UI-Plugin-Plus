@@ -22,6 +22,12 @@ export function clampNumber(value: number, min: number, max: number): number {
   return Math.min(Math.max(value, min), max);
 }
 
+export function finiteNumber(value: unknown, fallback: number): number {
+  const number = Number(value);
+
+  return Number.isFinite(number) ? number : fallback;
+}
+
 export function cloneObject(obj: any): any {
   if (obj === null || typeof obj !== "object") {
     return obj;

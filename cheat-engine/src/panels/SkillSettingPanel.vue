@@ -228,28 +228,13 @@ import {
   scanSkillEvent,
   scanSkillTroop,
 } from "../js/skill/SkillReview.js";
+import { resolveGameWindow as gameWindow } from "../js/Runtime.js";
 
 // 模块级缓存：getFilteredSkills 每轮渲染被调用 5 次（表格 items + 4 个分页方法），
 // 缓存过滤结果避免重复全量 map+filter；搜索/过滤开关/已学技能/刷新数据任一变化即失效。
 // 按 actor.id 存储，entry 内校验 actor 引用，重建 actors 后自动重算，不会堆积泄漏。
 const filteredSkillsCache = new Map<any, any>();
 const pagedSkillsCache = new Map<any, any>();
-
-function gameWindow() {
-  try {
-    if (
-      typeof window !== "undefined" &&
-      window.__CHEAT_STANDALONE__ &&
-      window.opener
-    ) {
-      return window.opener;
-    }
-  } catch (error: any) {
-    // 跨窗口访问失败时退回当前窗口
-  }
-
-  return typeof window !== "undefined" ? window : null;
-}
 
 export default defineComponent({
   name: "SkillSettingPanel",

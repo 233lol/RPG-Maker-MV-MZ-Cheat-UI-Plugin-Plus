@@ -4,6 +4,11 @@
 // 会收起，但关闭地图窗口不会重新弹出整个作弊菜单。
 import { Alert } from "./AlertHelper.js";
 import { t } from "./strings.js";
+import {
+  buildCheatPageUrl,
+  isPopoutWindowSupported,
+  isWindowAlive,
+} from "./PopoutWindow.js";
 
 const OPEN_FEATURES = "width=780,height=820,min_width=360,min_height=320";
 const WINDOW_NAME = "cheat-map-window";
@@ -12,29 +17,11 @@ let mapWindow: any = null;
 const boundWindows = new WeakSet<object>();
 
 function buildUrl(): string {
-  const base = String(window.location.href || "").split(/[?#]/)[0];
-  return new URL("cheat/map.html", base).href;
-}
-
-function isWindowAlive(win: any): boolean {
-  try {
-    return !!win && !win.closed;
-  } catch (error: any) {
-    return false;
-  }
+  return buildCheatPageUrl("map.html");
 }
 
 export function isMapWindowSupported(): boolean {
-  try {
-    return (
-      typeof nw === "object" &&
-      !!nw &&
-      !!nw.Window &&
-      typeof nw.Window.open === "function"
-    );
-  } catch (error: any) {
-    return false;
-  }
+  return isPopoutWindowSupported();
 }
 
 export function isMapWindowOpen(): boolean {

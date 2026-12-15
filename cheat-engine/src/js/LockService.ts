@@ -1,4 +1,5 @@
 import { KeyValueStorage } from "./KeyValueStorage.js";
+import { cloneValueDeep as cloneValue } from "./JsonClone.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
 import {
   notifySettingsChanged,
@@ -142,28 +143,6 @@ function sanitizeGoldLock(raw: any): GoldLockEntry | null {
   }
 
   return { lockEnabled: true, lockValue: value };
-}
-
-function cloneValue(value: any) {
-  if (value === null || typeof value !== "object") {
-    return value;
-  }
-
-  // JSON 深拷贝会把 Date 变成字符串、Map/Set 变成 {}、undefined/NaN 丢失，
-  // 锁定值一旦被改写就会把游戏变量改坏。优先用 structuredClone 保留类型。
-  if (typeof structuredClone === "function") {
-    try {
-      return structuredClone(value);
-    } catch (error: any) {
-      // 含函数 / DOM / 原生对象时无法克隆，退回 JSON
-    }
-  }
-
-  try {
-    return JSON.parse(JSON.stringify(value));
-  } catch (error: any) {
-    return value;
-  }
 }
 
 function valuesEqual(a: any, b: any) {

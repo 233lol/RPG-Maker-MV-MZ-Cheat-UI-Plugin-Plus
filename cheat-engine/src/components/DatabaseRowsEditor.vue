@@ -288,6 +288,7 @@
 <script lang="ts">
 import { defineComponent, toRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
+import { cloneJson } from "../js/JsonClone.js";
 import type { DatabaseReferences } from "../js/database/DatabaseEditorState.js";
 import {
   actionConditionParamOptions,
@@ -299,10 +300,6 @@ import {
   traitCodeOptions,
   traitDataOptions,
 } from "../js/database/DatabaseEditorOptions.js";
-
-function clone(value: any): any {
-  return value === undefined ? [] : JSON.parse(JSON.stringify(value));
-}
 
 function firstId(rows: any[]): number {
   return rows && rows.length ? Number(rows[0].id) || 0 : 0;
@@ -384,7 +381,7 @@ export default defineComponent({
           return;
         }
 
-        this.rows = clone(value || []);
+        this.rows = cloneJson(value || []);
       },
     },
   },
@@ -393,7 +390,7 @@ export default defineComponent({
     t,
 
     sync() {
-      const next = clone(this.rows);
+      const next = cloneJson(this.rows);
       this.__lastEmitted = next;
       this.$emit("update:modelValue", next);
     },

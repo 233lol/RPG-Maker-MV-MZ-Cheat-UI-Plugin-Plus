@@ -451,22 +451,7 @@ import {
   getCommandIcon,
   getCommandLabel,
 } from "../js/event-analyzer/EventAnalyzerCommands.js";
-
-function gameWindow() {
-  try {
-    if (
-      typeof window !== "undefined" &&
-      window.__CHEAT_STANDALONE__ &&
-      window.opener
-    ) {
-      return window.opener;
-    }
-  } catch (error: any) {
-    // 跨窗口访问失败时退回当前窗口
-  }
-
-  return typeof window !== "undefined" ? window : null;
-}
+import { resolveGameWindow as gameWindow } from "../js/Runtime.js";
 
 const TRIGGER_KEYS = ["none", "autorun", "parallel"] as const;
 

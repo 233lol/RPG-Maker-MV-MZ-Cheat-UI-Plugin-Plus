@@ -1,21 +1,7 @@
 // customize mv functions
 import { MessageCheat } from "../js/CheatHelper.js";
 import { isCheatUiTarget, isGameInputBlocked } from "../js/ClickGuard.js";
-
-const EDITABLE_SELECTOR =
-  "input, textarea, select, [contenteditable='true'], [contenteditable=''], [contenteditable='plaintext-only']";
-
-function isEditableTarget(target: any): boolean {
-  if (!target || typeof target.closest !== "function") {
-    return false;
-  }
-
-  try {
-    return !!target.closest(EDITABLE_SELECTOR);
-  } catch (error: any) {
-    return false;
-  }
-}
+import { isEditableTarget } from "../js/EditableTarget.js";
 
 // 地图事件面板允许操作游戏，但如果焦点在输入框里（例如调轮询间隔），
 // 方向键仍然只应该编辑文本，不能顺带移动角色。

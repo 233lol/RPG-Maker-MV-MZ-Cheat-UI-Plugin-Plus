@@ -30,6 +30,9 @@ import {
   watchTypeLabel,
 } from "./watch/WatchSources.js";
 import type { WatchSource, WatchType } from "./watch/WatchSources.js";
+import { resolveGameWindow } from "./Runtime.js";
+
+export { resolveGameWindow };
 
 export type { WatchSource, WatchType } from "./watch/WatchSources.js";
 
@@ -345,22 +348,6 @@ export function readWatchRows(
       source: watchSourceFor(entry),
     };
   });
-}
-
-export function resolveGameWindow(): any {
-  try {
-    if (
-      typeof window !== "undefined" &&
-      (window as any).__CHEAT_STANDALONE__ &&
-      window.opener
-    ) {
-      return window.opener;
-    }
-  } catch (error: any) {
-    // 跨窗口访问失败时退回当前窗口
-  }
-
-  return typeof window !== "undefined" ? window : null;
 }
 
 export function normalizeWatchEntries(raw: unknown): WatchEntry[] {

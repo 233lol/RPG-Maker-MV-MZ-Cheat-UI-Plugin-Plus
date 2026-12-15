@@ -6,6 +6,11 @@
 import { Alert } from "./AlertHelper.js";
 import { GeneralCheat } from "./CheatHelper.js";
 import { t } from "./strings.js";
+import {
+  buildCheatPageUrl,
+  isPopoutWindowSupported,
+  isWindowAlive,
+} from "./PopoutWindow.js";
 
 const OPEN_FEATURES = "width=920,height=720,min_width=420,min_height=320";
 
@@ -19,8 +24,7 @@ function getOpener(): any {
 }
 
 function buildUrl(): string {
-  const base = String(window.location.href || "").split(/[?#]/)[0];
-  return new URL("cheat/standalone.html", base).href;
+  return buildCheatPageUrl("standalone.html");
 }
 
 function restoreEmbeddedCheat(): void {
@@ -40,25 +44,8 @@ function restoreEmbeddedCheat(): void {
   }
 }
 
-function isWindowAlive(win: any): boolean {
-  try {
-    return !!win && !win.closed;
-  } catch (error: any) {
-    return false;
-  }
-}
-
 export function isPopoutSupported(): boolean {
-  try {
-    return (
-      typeof nw === "object" &&
-      !!nw &&
-      !!nw.Window &&
-      typeof nw.Window.open === "function"
-    );
-  } catch (error: any) {
-    return false;
-  }
+  return isPopoutWindowSupported();
 }
 
 export function isPopoutOpen(): boolean {

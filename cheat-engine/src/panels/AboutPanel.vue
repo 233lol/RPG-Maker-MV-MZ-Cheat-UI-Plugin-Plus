@@ -57,21 +57,10 @@ import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { getLocale, t } from "../js/strings.js";
 import { defineComponent } from "../libs/vue.js";
 import * as BuildVersion from "../version.js";
+import { resolveGameWindow as gameWindow } from "../js/Runtime.js";
 
 function isStandaloneWindow() {
   return typeof window !== "undefined" && window.__CHEAT_STANDALONE__ === true;
-}
-
-function gameWindow() {
-  try {
-    if (isStandaloneWindow() && window.opener) {
-      return window.opener;
-    }
-  } catch (error: any) {
-    // 跨窗口访问失败时退回当前窗口
-  }
-
-  return typeof window !== "undefined" ? window : null;
 }
 
 export default defineComponent({

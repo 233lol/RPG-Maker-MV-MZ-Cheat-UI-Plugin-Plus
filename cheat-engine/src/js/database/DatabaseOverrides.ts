@@ -5,6 +5,7 @@
 // 内容，读档 / 新游戏时自动恢复或回滚，避免污染原始游戏文件。
 
 import { getGameWindow } from "../message/MessageLogRuntime.js";
+import { cloneJson as clone } from "../JsonClone.js";
 
 export type DatabaseKind = "enemy" | "skill" | "class";
 
@@ -97,14 +98,6 @@ const ROW_FIELDS = new Set([
 
 export function databaseEditableFields(kind: DatabaseKind): string[] {
   return EDITABLE[kind].slice();
-}
-
-function clone(value: any): any {
-  if (value === undefined) {
-    return undefined;
-  }
-
-  return JSON.parse(JSON.stringify(value));
 }
 
 function numberValue(

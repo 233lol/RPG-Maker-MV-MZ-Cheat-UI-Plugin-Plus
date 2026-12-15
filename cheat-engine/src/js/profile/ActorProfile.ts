@@ -8,6 +8,7 @@ import { readTraitRows } from "./TraitSummary.js";
 import type { ProfileTraitRow } from "./TraitSummary.js";
 import { GeneralCheat } from "../cheat/general.js";
 import { getGameWindow } from "../message/MessageLogRuntime.js";
+import { finiteNumber } from "../Tools.js";
 
 const DEFAULT_PARAMS = ["MHP", "MMP", "ATK", "DEF", "MAT", "MDF", "AGI", "LUK"];
 const PARAM_ICONS = [
@@ -146,12 +147,6 @@ function valueOf(record: any, key: string, fallback: any): any {
   }
 
   return fallback;
-}
-
-function finiteNumber(value: any, fallback: number): number {
-  const parsed = Number(value);
-
-  return Number.isFinite(parsed) ? parsed : fallback;
 }
 
 function termList(key: string, fallback: string[]): string[] {

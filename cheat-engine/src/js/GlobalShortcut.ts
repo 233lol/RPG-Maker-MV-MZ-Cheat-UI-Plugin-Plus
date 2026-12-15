@@ -3,6 +3,7 @@ import { Alert } from "./AlertHelper.js";
 import { cloneObject } from "./Tools.js";
 import { getCheatSettingsPath } from "./SettingsPath.js";
 import { writeJsonAtomic } from "./AtomicFile.js";
+import { isNwjsRuntime } from "./Runtime.js";
 import { ShortcutMap } from "./ShortcutHelper.js";
 import { t } from "./strings.js";
 import type { TranslationKey } from "./strings.js";
@@ -15,21 +16,6 @@ import {
 } from "./CrossWindowState.js";
 
 export { isInValueInRange } from "./shortcut-config.js";
-
-// Node 单测 / 浏览器预览不一定注入 RPG Maker 的 Utils。模块加载时会立刻
-// 构造 GLOBAL_SHORTCUT，不能在这里直接访问未定义的全局变量。
-function isNwjsRuntime(): boolean {
-  try {
-    return (
-      typeof Utils !== "undefined" &&
-      !!Utils &&
-      typeof (Utils as any).isNwjs === "function" &&
-      (Utils as any).isNwjs()
-    );
-  } catch (error: any) {
-    return false;
-  }
-}
 
 class ShortcutConfig {
   declare id: string;

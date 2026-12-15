@@ -11,24 +11,9 @@ import {
   readMessageLogPreferencesFresh,
 } from "./MessageLogPreferences.js";
 
-export function getGameWindow(viewWindow?: any): any {
-  const view =
-    viewWindow || (typeof window !== "undefined" ? (window as any) : null);
+import { resolveGameWindow as getGameWindow } from "../Runtime.js";
 
-  if (!view) {
-    return null;
-  }
-
-  try {
-    if (view.__CHEAT_STANDALONE__ && view.opener) {
-      return view.opener;
-    }
-  } catch (error: any) {
-    // 跨窗口访问失败时退回当前窗口
-  }
-
-  return view;
-}
+export { getGameWindow };
 
 export function getMessageHistory(viewWindow?: any): any {
   const game = getGameWindow(viewWindow);
