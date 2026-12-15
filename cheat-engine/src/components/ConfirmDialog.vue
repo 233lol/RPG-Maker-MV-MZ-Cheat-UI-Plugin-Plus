@@ -101,7 +101,7 @@ export default defineComponent({
       };
     },
 
-    show(options) {
+    show(options: any) {
       const opt = this.defaultSettings();
       this.copyObjectProps(options, opt);
       this.options = opt;

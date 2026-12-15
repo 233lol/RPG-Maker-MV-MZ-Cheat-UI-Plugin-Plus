@@ -130,7 +130,7 @@ export class UtilityCheat {
     }
 
     const tone = Array.isArray(screen._tone) ? screen._tone : [];
-    const toneActive = tone.some((value) => Number(value) !== 0);
+    const toneActive = tone.some((value: any) => Number(value) !== 0);
 
     return {
       fade: Number(screen._brightness) !== 255,

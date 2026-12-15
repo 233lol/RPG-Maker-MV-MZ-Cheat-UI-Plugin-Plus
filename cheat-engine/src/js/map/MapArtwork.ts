@@ -256,7 +256,7 @@ export function createMapArtwork(
     assets.flags = row ? row.flags : [];
     assets.names = names.slice();
     assets.allReady = assets.names.every(
-      (name, index) => !name || !!assets.canvases[index],
+      (name: any, index: any) => !name || !!assets.canvases[index],
     );
 
     return assets;
@@ -383,7 +383,7 @@ export function createMapArtwork(
           frame,
         };
       } else if (cache.frame !== frame) {
-        cache.animated.forEach((cell) =>
+        cache.animated.forEach((cell: any) =>
           cache.painter.cell(data, cell.x, cell.y, frame),
         );
         cache.frame = frame;

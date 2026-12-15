@@ -814,7 +814,8 @@ export default defineComponent({
 
     selectedActorRow(): StatsActorRow | null {
       return (
-        this.visibleActors.find((row) => row.id === this.selectedTab) || null
+        this.visibleActors.find((row: any) => row.id === this.selectedTab) ||
+        null
       );
     },
 
@@ -1023,7 +1024,7 @@ export default defineComponent({
 
       const visible = allActors ? this.filterActors(this.actors) : this.actors;
 
-      if (!visible.some((actor) => actor.id === this.selectedTab)) {
+      if (!visible.some((actor: any) => actor.id === this.selectedTab)) {
         this.selectedTab = visible[0]?.id ?? null;
       }
 
@@ -1039,11 +1040,11 @@ export default defineComponent({
         return;
       }
 
-      if (!this.actors.some((actor) => actor.id === id)) {
+      if (!this.actors.some((actor: any) => actor.id === id)) {
         this.initializeVariables();
       }
 
-      if (!this.actors.some((actor) => actor.id === id)) {
+      if (!this.actors.some((actor: any) => actor.id === id)) {
         return;
       }
 
@@ -1051,7 +1052,7 @@ export default defineComponent({
       // 先清空过滤，保证目标角色在标签栏里可见。
       if (this.scope === "all") {
         const filtered = this.filterActors(this.actors);
-        if (!filtered.some((actor) => actor.id === id)) {
+        if (!filtered.some((actor: any) => actor.id === id)) {
           this.actorSearch = "";
           this.actorGroup = "all";
         }
@@ -1091,7 +1092,7 @@ export default defineComponent({
       const visible =
         this.scope === "all" ? this.filterActors(this.actors) : this.actors;
 
-      if (!visible.some((row) => row.id === this.selectedTab)) {
+      if (!visible.some((row: any) => row.id === this.selectedTab)) {
         this.selectedTab = visible[0]?.id ?? null;
       }
     },
@@ -1185,7 +1186,7 @@ export default defineComponent({
 
     openActorProfile() {
       const actor =
-        this.actors.find((row) => row.id === this.selectedTab) ||
+        this.actors.find((row: any) => row.id === this.selectedTab) ||
         this.actors[0] ||
         null;
 
@@ -1205,7 +1206,7 @@ export default defineComponent({
 
     classLabel(actor: StatsActorRow) {
       const option = this.classOptions.find(
-        (item) => Number(item.value) === Number(actor.classId),
+        (item: any) => Number(item.value) === Number(actor.classId),
       );
 
       return option ? String(option.title) : `#${actor.classId}`;
@@ -1349,7 +1350,10 @@ export default defineComponent({
           : 0;
       const equipBonus = item._actor
         .equips()
-        .reduce((sum, eq) => sum + (eq ? eq.params[paramIndex] : 0), 0);
+        .reduce(
+          (sum: any, eq: any) => sum + (eq ? eq.params[paramIndex] : 0),
+          0,
+        );
       // 引擎显示的是 (base + paramPlus) * paramBuffRate；不除掉 Buff 倍率，
       // 有增益/减益时输入 100 会变成 125 / 75，和用户输入不一致。
       const buffRate =

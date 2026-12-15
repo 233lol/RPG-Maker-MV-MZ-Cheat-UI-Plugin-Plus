@@ -41,7 +41,7 @@ export const MapEventClassifier = {
       // 移动类型在页上（page.moveType），不在 Game_Event 上。
       const hasMovement =
         (currentPage && Number(currentPage.moveType) > 0) ||
-        pages.some((page) => page && Number(page.moveType) > 0);
+        pages.some((page: any) => page && Number(page.moveType) > 0);
 
       const characterName =
         (typeof event.characterName === "function"
@@ -68,7 +68,7 @@ export const MapEventClassifier = {
       // 301（战斗处理）只会在当前页触发；注释 108/408 可能写在任意页。
       const lists = [currentList];
 
-      pages.forEach((page) => {
+      pages.forEach((page: any) => {
         if (page && Array.isArray(page.list) && page.list !== currentList) {
           lists.push(page.list);
         }

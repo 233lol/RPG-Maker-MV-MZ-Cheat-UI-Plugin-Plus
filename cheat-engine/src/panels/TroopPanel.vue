@@ -206,6 +206,29 @@ function gameWindow() {
   return typeof window !== "undefined" ? window : null;
 }
 
+interface TroopPanelData {
+  troops: TroopRow[];
+  enemyOptions: EnemyOption[];
+  mapBattleEvents: MapBattleEventRow[];
+  search: string;
+  customEnemyIds: number[];
+  reinforceEnemyId: number | null;
+  inBattle: boolean;
+  blockReason: BattleBlockReason;
+  canReinforceNow: boolean;
+  timer: ReturnType<typeof setInterval> | null;
+  pagination: { page: number; itemsPerPage: number };
+  sortBy: Array<{
+    key: string;
+    order?: "asc" | "desc" | boolean;
+  }>;
+  __troopDataSource?: any;
+  __troopEnemySource?: any;
+  __troopById?: Map<number, TroopRow> | null;
+  __mapBattleDataMap?: any;
+  __mapBattleSignature?: string | null;
+}
+
 export default defineComponent({
   name: "TroopPanel",
 
@@ -218,7 +241,7 @@ export default defineComponent({
     SectionCard,
   },
 
-  data() {
+  data(): TroopPanelData {
     return {
       troops: [] as TroopRow[],
       enemyOptions: [] as EnemyOption[],
@@ -423,7 +446,7 @@ export default defineComponent({
 
     refresh() {
       const game = gameWindow();
-      const self = this as any;
+      const self = this;
 
       if (!game) {
         this.troops = [];
@@ -450,7 +473,7 @@ export default defineComponent({
         self.__troopDataSource = game.$dataTroops;
         self.__troopEnemySource = game.$dataEnemies;
         self.__troopById = new Map<number, TroopRow>(
-          this.troops.map((row) => [Number(row.id), row]),
+          this.troops.map((row: any) => [Number(row.id), row]),
         );
       }
 
@@ -486,7 +509,9 @@ export default defineComponent({
 
       if (
         this.reinforceEnemyId != null &&
-        !this.enemyOptions.some((option) => option.id === this.reinforceEnemyId)
+        !this.enemyOptions.some(
+          (option: any) => option.id === this.reinforceEnemyId,
+        )
       ) {
         this.reinforceEnemyId = null;
       }
@@ -535,11 +560,10 @@ export default defineComponent({
 
     troopLabel(troopId: number): string {
       const id = Number(troopId);
-      const byId = (this as any).__troopById as
-        Map<number, TroopRow> | null | undefined;
+      const byId = this.__troopById;
       const troop = byId
         ? byId.get(id)
-        : this.troops.find((row) => row.id === id);
+        : this.troops.find((row: any) => row.id === id);
 
       return troop ? troop.name : `#${troopId}`;
     },
@@ -603,8 +627,8 @@ export default defineComponent({
 
       const self = this;
       const names = this.customEnemyIds
-        .map((id) => {
-          const option = this.enemyOptions.find((row) => row.id === id);
+        .map((id: any) => {
+          const option = this.enemyOptions.find((row: any) => row.id === id);
           return option ? option.name : `#${id}`;
         })
         .join(", ");

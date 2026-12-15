@@ -175,7 +175,7 @@ export class SequenceTracer {
       case "choices":
         result = {
           ...node,
-          branches: node.branches.map((branch) => ({
+          branches: node.branches.map((branch: any) => ({
             ...branch,
             nodes: this._resolveNodes(branch.nodes, stack, eventKey),
           })),
@@ -187,7 +187,7 @@ export class SequenceTracer {
           kind: "battle",
           commandIndex: node.commandIndex,
           indent: node.indent,
-          sections: node.sections.map((section) => ({
+          sections: node.sections.map((section: any) => ({
             ...section,
             nodes: this._resolveNodes(section.nodes, stack, eventKey),
           })),

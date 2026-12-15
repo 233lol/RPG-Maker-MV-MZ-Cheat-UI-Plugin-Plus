@@ -483,7 +483,7 @@ export default defineComponent({
       const matcher = hasSearch ? createKeywordMatcher(search) : null;
       const valueFilter = this.valueFilter || "all";
 
-      const items = this.tableItems.filter((item) => {
+      const items = this.tableItems.filter((item: any) => {
         if (!matchesLockFilter(this.lockFilter, item.lockEnabled)) {
           return false;
         }
@@ -521,7 +521,7 @@ export default defineComponent({
       if (this.sortMode === "name") {
         return items
           .slice()
-          .sort((left, right) =>
+          .sort((left: any, right: any) =>
             NAME_COLLATOR.compare(
               String(left.name ?? ""),
               String(right.name ?? ""),
@@ -530,14 +530,14 @@ export default defineComponent({
       }
 
       if (this.sortMode === "value") {
-        const keyed = items.map((item) => ({
+        const keyed = items.map((item: any) => ({
           item,
           value: item.value,
           text: this.formatValueForSearch(item.value),
         }));
 
         return keyed
-          .sort((left, right) => {
+          .sort((left: any, right: any) => {
             if (
               typeof left.value === "number" &&
               typeof right.value === "number"
@@ -547,18 +547,20 @@ export default defineComponent({
 
             return NAME_COLLATOR.compare(left.text, right.text);
           })
-          .map((row) => row.item);
+          .map((row: any) => row.item);
       }
 
       if (this.sortMode === "kind") {
-        const keyed = items.map((item) => ({
+        const keyed = items.map((item: any) => ({
           item,
           kind: this.valueKind(item.value),
         }));
 
         return keyed
-          .sort((left, right) => NAME_COLLATOR.compare(left.kind, right.kind))
-          .map((row) => row.item);
+          .sort((left: any, right: any) =>
+            NAME_COLLATOR.compare(left.kind, right.kind),
+          )
+          .map((row: any) => row.item);
       }
 
       return items;
@@ -592,7 +594,7 @@ export default defineComponent({
       return isVariablesReady();
     },
 
-    requireDataReady(feature) {
+    requireDataReady(feature: any) {
       return requireVariablesReady(feature);
     },
 
@@ -971,7 +973,7 @@ export default defineComponent({
 
       this.writeValue(dialog.id, parsed);
 
-      const item = this.tableItems.find((entry) => entry.id === dialog.id);
+      const item = this.tableItems.find((entry: any) => entry.id === dialog.id);
       if (item) {
         this.afterValueChange(item);
       }

@@ -315,7 +315,7 @@ export default defineComponent({
     // 每行的时间 / 地图文本与样式只计算一次：列表刷新或语言 / 字号变化时
     // 重算，而不是每次渲染都对 1000 行重复 formatDateTime + JSON.parse。
     displayRows(): any[] {
-      return this.rows.map((row) => ({
+      return this.rows.map((row: any) => ({
         ...row,
         lineText: this.formatLine(row),
         style: this.textStyle(row.textStyle),

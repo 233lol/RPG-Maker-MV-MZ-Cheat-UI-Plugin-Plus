@@ -29,7 +29,7 @@ export const globalVariableFavoriteMethods = {
     this.showFavoritesOnly = !this.showFavoritesOnly;
   },
 
-  isEntryFavorite(item) {
+  isEntryFavorite(item: any) {
     if (!item || item.key === undefined) {
       return false;
     }
@@ -38,7 +38,7 @@ export const globalVariableFavoriteMethods = {
     return isFavoritePath(this.favoritePaths, path);
   },
 
-  toggleEntryFavorite(item) {
+  toggleEntryFavorite(item: any) {
     if (!item || item.key === undefined) {
       return;
     }
@@ -47,7 +47,7 @@ export const globalVariableFavoriteMethods = {
     this.favoritePaths = toggleFavoritePath(this.favoritePaths, path);
   },
 
-  jumpToFavorite(item) {
+  jumpToFavorite(item: any) {
     if (!item || !Array.isArray(item.fullPath) || item.fullPath.length === 0) {
       return;
     }
@@ -57,7 +57,7 @@ export const globalVariableFavoriteMethods = {
     });
   },
 
-  onEntryNameClick(item) {
+  onEntryNameClick(item: any) {
     if (item && item.fullPath) {
       this.jumpToFavorite(item);
       return;
@@ -72,7 +72,7 @@ export const globalVariableFavoriteMethods = {
     return typeof window !== "undefined" ? window : {};
   },
 
-  recordUndo(entry) {
+  recordUndo(entry: any) {
     if (!entry) {
       return;
     }
@@ -141,7 +141,7 @@ export const globalVariableEditMethods = {
     );
   },
 
-  onValueInput(entry, text) {
+  onValueInput(entry: any, text: any) {
     const parsed = parseValueByKind(text, entry.kind);
 
     if (!parsed.ok) {
@@ -153,11 +153,11 @@ export const globalVariableEditMethods = {
     this.applyValue(entry, parsed.value);
   },
 
-  onBoolInput(entry, value) {
+  onBoolInput(entry: any, value: any) {
     this.applyValue(entry, value === true);
   },
 
-  applyValue(entry, value) {
+  applyValue(entry: any, value: any) {
     if (!this.container) {
       return;
     }
@@ -198,7 +198,7 @@ export const globalVariableEditMethods = {
 
   // ---------- JSON 编辑 / 新增 ----------
 
-  openJsonEditor(entry) {
+  openJsonEditor(entry: any) {
     if (!entry || !entry.isContainer || !this.container) {
       return;
     }
@@ -231,7 +231,7 @@ export const globalVariableEditMethods = {
     };
   },
 
-  openJsonAdd(entry) {
+  openJsonAdd(entry: any) {
     if (!this.container) {
       return;
     }
@@ -375,7 +375,7 @@ export const globalVariableEditMethods = {
 
   // ---------- 删除属性 ----------
 
-  confirmDeleteEntry(entry) {
+  confirmDeleteEntry(entry: any) {
     if (!entry || entry.isRoot) {
       return;
     }
@@ -406,7 +406,7 @@ export const globalVariableEditMethods = {
     });
   },
 
-  deleteEntry(entry) {
+  deleteEntry(entry: any) {
     if (!this.container) {
       return;
     }

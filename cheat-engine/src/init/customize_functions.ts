@@ -56,7 +56,7 @@ function guardGameInputMethod(
     return original.call(this, event);
   };
 
-  wrapped[guardFlag] = true;
+  (wrapped as any)[guardFlag] = true;
   owner[name] = wrapped;
 }
 

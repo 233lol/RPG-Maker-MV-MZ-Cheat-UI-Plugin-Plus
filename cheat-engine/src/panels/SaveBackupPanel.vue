@@ -517,7 +517,9 @@ export default defineComponent({
 
     slotOptions() {
       const slots = new Set<number>(
-        this.backups.map((item) => Number(item.slot)).filter((s) => s >= 1),
+        this.backups
+          .map((item: any) => Number(item.slot))
+          .filter((s: any) => s >= 1),
       );
 
       return [
@@ -536,7 +538,7 @@ export default defineComponent({
         this.slotFilter === "all"
           ? this.backups
           : this.backups.filter(
-              (item) => Number(item.slot) === Number(this.slotFilter),
+              (item: any) => Number(item.slot) === Number(this.slotFilter),
             );
 
       // 备注已不是主标识，但历史快照 / 导入的快照里可能还有，一并参与搜索
@@ -580,8 +582,10 @@ export default defineComponent({
 
       // 删除 / 还原 / 清空后刷新时，把已经不存在的快照从选择里剔除，
       // 避免「导出选中」写出空文件。
-      const existingIds = new Set(this.backups.map((item) => String(item.id)));
-      this.selectedBackupIds = this.selectedBackupIds.filter((id) =>
+      const existingIds = new Set(
+        this.backups.map((item: any) => String(item.id)),
+      );
+      this.selectedBackupIds = this.selectedBackupIds.filter((id: any) =>
         existingIds.has(String(id)),
       );
 

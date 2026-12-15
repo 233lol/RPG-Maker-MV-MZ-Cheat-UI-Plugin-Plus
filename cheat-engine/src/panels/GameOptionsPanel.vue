@@ -572,7 +572,7 @@ export default defineComponent({
     },
 
     portablePreviewEmpty(): boolean {
-      return this.portableGroups.every((group) => group.rows.length === 0);
+      return this.portableGroups.every((group: any) => group.rows.length === 0);
     },
 
     canApplyPortable(): boolean {
@@ -581,7 +581,7 @@ export default defineComponent({
       }
 
       return this.portableGroups.some(
-        (group) => group.rows.length > 0 && this.portableApply[group.id],
+        (group: any) => group.rows.length > 0 && this.portableApply[group.id],
       );
     },
   },

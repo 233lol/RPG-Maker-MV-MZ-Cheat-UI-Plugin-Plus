@@ -314,7 +314,7 @@ export default defineComponent({
       const headers = this.tableHeaders as any;
 
       if (this.excludeFullPath) {
-        return headers.filter((header) => header.key !== "fullPath");
+        return headers.filter((header: any) => header.key !== "fullPath");
       }
 
       return headers;
@@ -324,7 +324,7 @@ export default defineComponent({
       const matcher = createKeywordMatcher(this.search);
       const maps = Array.isArray(this.maps) ? this.maps : [];
 
-      return maps.filter((item) =>
+      return maps.filter((item: any) =>
         matcher(item.name, item.fullPathJoin, item.id),
       );
     },
@@ -340,7 +340,7 @@ export default defineComponent({
       const key = sort.key;
       const desc = sort.order === "desc";
 
-      return maps.slice().sort((left, right) => {
+      return maps.slice().sort((left: any, right: any) => {
         let result;
 
         if (key === "id") {

@@ -99,7 +99,7 @@ export default defineComponent({
   methods: {
     iconOf,
 
-    select(value) {
+    select(value: any) {
       this.menu = false;
 
       if (value === this.modelValue) {

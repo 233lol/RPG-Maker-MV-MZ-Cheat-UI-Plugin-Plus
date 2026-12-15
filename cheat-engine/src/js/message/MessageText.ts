@@ -178,7 +178,7 @@ export function decodeMessage(
     text = text.slice((heading[0] ?? "").length);
 
     const matches: any[] = [];
-    (game.$dataActors || []).forEach((actor, id) => {
+    (game.$dataActors || []).forEach((actor: any, id: any) => {
       if (!actor) {
         return;
       }
@@ -286,7 +286,7 @@ export function messageMetadata(
       : (previous && previous.speakerIcon) || 0;
   const actorMatches: any[] = [];
 
-  (game.$dataActors || []).forEach((actor, id) => {
+  (game.$dataActors || []).forEach((actor: any, id: any) => {
     if (!actor) {
       return;
     }
@@ -308,7 +308,7 @@ export function messageMetadata(
 
   if (!speaker && face.faceName) {
     const matches: any[] = [];
-    (game.$dataActors || []).forEach((actor, id) => {
+    (game.$dataActors || []).forEach((actor: any, id: any) => {
       if (!actor) {
         return;
       }

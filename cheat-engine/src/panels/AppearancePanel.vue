@@ -358,7 +358,7 @@ export default defineComponent({
 
     localeTitle() {
       const option = this.localeOptions.find(
-        (item) => item.value === this.locale,
+        (item: any) => item.value === this.locale,
       );
 
       return option ? option.title : this.locale;

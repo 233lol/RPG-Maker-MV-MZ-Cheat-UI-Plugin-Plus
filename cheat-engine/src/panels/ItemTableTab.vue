@@ -283,6 +283,10 @@ type ItemTableData = {
   __gameDataActive?: boolean;
   __gameDataDirty?: boolean;
   __gameDataRefreshTimer?: ReturnType<typeof setTimeout> | null;
+  __clearGameDataRefreshTimer?: () => void;
+  __scheduleGameDataRefresh?: () => void;
+  __lockedSyncTable?: any[] | null;
+  __lockedSyncItems?: any[] | null;
 };
 
 export default defineComponent({
@@ -491,7 +495,7 @@ export default defineComponent({
     filteredTableItems(): any[] {
       const haystack = String(this.search ?? "").trim();
       const matcher = createKeywordMatcher(this.search);
-      const items = this.tableItems.filter((item) => {
+      const items = this.tableItems.filter((item: any) => {
         if (this.excludeNameless && !item.name) {
           return false;
         }
@@ -610,21 +614,21 @@ export default defineComponent({
     // 子组件不会收到 keep-alive 的 activated / deactivated，由
     // ItemDatabasePanel 转发：隐藏时暂停游戏数据订阅，切回时补一次刷新。
     pauseGameDataRefresh() {
-      (this as any).__gameDataActive = false;
+      this.__gameDataActive = false;
 
-      if ((this as any).__gameDataRefreshTimer) {
-        (this as any).__gameDataDirty = true;
+      if (this.__gameDataRefreshTimer) {
+        this.__gameDataDirty = true;
       }
 
-      (this as any).__clearGameDataRefreshTimer?.();
+      this.__clearGameDataRefreshTimer?.();
     },
 
     resumeGameDataRefresh() {
-      (this as any).__gameDataActive = true;
+      this.__gameDataActive = true;
 
-      if ((this as any).__gameDataDirty) {
-        (this as any).__gameDataDirty = false;
-        (this as any).__scheduleGameDataRefresh?.();
+      if (this.__gameDataDirty) {
+        this.__gameDataDirty = false;
+        this.__scheduleGameDataRefresh?.();
       }
     },
 
@@ -657,8 +661,8 @@ export default defineComponent({
       const locks = LockService.getItemLocks();
 
       this.tableItems = this.items
-        .filter((item) => !!item)
-        .map((item) => {
+        .filter((item: any) => !!item)
+        .map((item: any) => {
           const rawItem = toRaw(item);
           const tableItem = this.asTableData(rawItem);
           const id = Number(rawItem.id);
@@ -708,7 +712,7 @@ export default defineComponent({
       }
 
       const exists = this.buildTypeOptions().some(
-        (option) => option.value === this.typeFilter,
+        (option: any) => option.value === this.typeFilter,
       );
 
       if (!exists) {
@@ -735,16 +739,14 @@ export default defineComponent({
     },
 
     invalidateLockedSyncCache() {
-      (this as any).__lockedSyncTable = null;
-      (this as any).__lockedSyncItems = null;
+      this.__lockedSyncTable = null;
+      this.__lockedSyncItems = null;
     },
 
     getLockedSyncItems() {
-      const self = this as any;
-
       if (
-        self.__lockedSyncTable !== this.tableItems ||
-        !Array.isArray(self.__lockedSyncItems)
+        this.__lockedSyncTable !== this.tableItems ||
+        !Array.isArray(this.__lockedSyncItems)
       ) {
         const locked: any[] = [];
 
@@ -754,11 +756,11 @@ export default defineComponent({
           }
         }
 
-        self.__lockedSyncTable = this.tableItems;
-        self.__lockedSyncItems = locked;
+        this.__lockedSyncTable = this.tableItems;
+        this.__lockedSyncItems = locked;
       }
 
-      return self.__lockedSyncItems as any[];
+      return this.__lockedSyncItems as any[];
     },
 
     readItemAmountOf(rawItem: any) {
@@ -833,7 +835,7 @@ export default defineComponent({
 
       const targetLockEnabled = !this.areAllFilteredLocked();
 
-      this.filteredTableItems.forEach((item) => {
+      this.filteredTableItems.forEach((item: any) => {
         if (!itemLockKey(kind, item.id)) {
           return;
         }

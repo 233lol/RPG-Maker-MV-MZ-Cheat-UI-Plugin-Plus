@@ -305,7 +305,7 @@ export default defineComponent({
     filteredTableItems(): any[] {
       const matcher = createKeywordMatcher(this.search);
       const items = this.tableItems.filter(
-        (item) =>
+        (item: any) =>
           item.id !== 0 &&
           !(this.excludeNameless && !item.name) &&
           matchesLockFilter(this.lockFilter, item.lockEnabled) &&
@@ -317,7 +317,7 @@ export default defineComponent({
       if (this.sortMode === "name") {
         return items
           .slice()
-          .sort((left, right) =>
+          .sort((left: any, right: any) =>
             NAME_COLLATOR.compare(
               String(left.name ?? ""),
               String(right.name ?? ""),
@@ -328,7 +328,9 @@ export default defineComponent({
       if (this.sortMode === "value") {
         return items
           .slice()
-          .sort((left, right) => Number(left.value) - Number(right.value));
+          .sort(
+            (left: any, right: any) => Number(left.value) - Number(right.value),
+          );
       }
 
       return items;

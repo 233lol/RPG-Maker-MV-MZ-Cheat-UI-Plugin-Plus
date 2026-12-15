@@ -18,6 +18,10 @@ import { t } from "../strings.js";
  * 地图事件面板的「事件工具」：独立开关 / 公共事件 / 触发当前事件。
  * 以对象导出，SFC 在 methods 里展开，测试仍可通过 MapEventPanel.methods.xxx 访问。
  */
+type EventRowsCache = {
+  __eventRowsById?: Map<number, any> | null;
+};
+
 export const mapEventToolsMethods = {
   openEventTools() {
     this.eventTools.show = true;
@@ -52,13 +56,15 @@ export const mapEventToolsMethods = {
       changed: boolean;
     };
 
+    const cache = this as unknown as EventRowsCache;
+
     if (merged.changed) {
       this.eventTools.rows = merged.rows;
-      (this as any).__eventRowsById = new Map<number, any>(
+      cache.__eventRowsById = new Map<number, any>(
         merged.rows.map((row: any) => [Number(row.id), row]),
       );
-    } else if (!(this as any).__eventRowsById) {
-      (this as any).__eventRowsById = new Map<number, any>(
+    } else if (!cache.__eventRowsById) {
+      cache.__eventRowsById = new Map<number, any>(
         merged.rows.map((row: any) => [Number(row.id), row]),
       );
     }
@@ -73,8 +79,7 @@ export const mapEventToolsMethods = {
       return null;
     }
 
-    const byId = (this as any).__eventRowsById as
-      Map<number, any> | null | undefined;
+    const byId = (this as unknown as EventRowsCache).__eventRowsById;
 
     if (byId && byId.size === this.eventTools.rows.length) {
       const row = byId.get(id);
@@ -657,7 +662,7 @@ export const mapEventToolsMethods = {
       ? Number(this.eventTools.selectedEventId)
       : 0;
     const preferred = pinned || this.getDefaultEventId();
-    const selected = options.some((option) => option.id === preferred)
+    const selected = options.some((option: any) => option.id === preferred)
       ? preferred
       : options[0].id;
 
@@ -723,7 +728,7 @@ export const mapEventToolsMethods = {
     }
   },
 
-  onEventSelectionChange(value) {
+  onEventSelectionChange(value: any) {
     const id = Number(value);
 
     this.eventTools.selectedEventId = Number.isInteger(id) && id > 0 ? id : 0;
@@ -735,7 +740,7 @@ export const mapEventToolsMethods = {
     this.eventTools.selfSwitches = { A: false, B: false, C: false, D: false };
   },
 
-  loadSelfSwitches(eventId) {
+  loadSelfSwitches(eventId: any) {
     const id = Number(eventId);
     const mapId = Number(this.currentMapId);
 
@@ -758,7 +763,7 @@ export const mapEventToolsMethods = {
     );
   },
 
-  onSelfSwitchChange(key, value) {
+  onSelfSwitchChange(key: any, value: any) {
     const eventId = Number(this.eventTools.selectedEventId);
     const mapId = Number(this.currentMapId);
 
@@ -787,7 +792,7 @@ export const mapEventToolsMethods = {
     return true;
   },
 
-  getGameEvent(eventId) {
+  getGameEvent(eventId: any) {
     const id = Number(eventId);
 
     if (!Number.isInteger(id) || id <= 0) {

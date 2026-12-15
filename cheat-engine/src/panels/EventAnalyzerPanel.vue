@@ -689,7 +689,7 @@ export default defineComponent({
               record && record.name ? String(record.name) : `Enemy #${enemyId}`,
           };
         })
-        .filter((member) => member.enemyId > 0);
+        .filter((member: any) => member.enemyId > 0);
     },
 
     filteredNearbyEvents() {
@@ -960,7 +960,7 @@ export default defineComponent({
 
           this.browseRows = this.db
             .getMapEvents(this.selectedMapId)
-            .map((event) => ({
+            .map((event: any) => ({
               id: event.id,
               name: event.name || "Event " + event.id,
             }));
@@ -1026,10 +1026,12 @@ export default defineComponent({
           id: event.id,
           map: this.selectedMapId,
         });
-        this.pageOptions = (event.pages || []).map((_page, index) => ({
-          title: t("eventAnalyzer.pageNumber", { page: index + 1 }),
-          value: index,
-        }));
+        this.pageOptions = (event.pages || []).map(
+          (_page: any, index: any) => ({
+            title: t("eventAnalyzer.pageNumber", { page: index + 1 }),
+            value: index,
+          }),
+        );
 
         const page = event.pages && event.pages[this.selectedPageIndex];
         this.selectedCommandList =
@@ -1085,7 +1087,7 @@ export default defineComponent({
       this.selectedSubtitle = t("eventAnalyzer.battleEventSubtitle", {
         id: record.id,
       });
-      this.pageOptions = (record.pages || []).map((_page, index) => ({
+      this.pageOptions = (record.pages || []).map((_page: any, index: any) => ({
         title: t("eventAnalyzer.pageNumber", { page: index + 1 }),
         value: index,
       }));

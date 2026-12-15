@@ -344,6 +344,24 @@ import { t } from "../js/strings.js";
 
 type TabKey = "home" | DiffGroupKey;
 
+interface SnapshotPanelData {
+  available: boolean;
+  readFailed: boolean;
+  snapshots: Snapshot[];
+  baseId: string;
+  targetId: string;
+  currentSnapshot: Snapshot | null;
+  diff: SnapshotDiff | null;
+  tab: TabKey;
+  renameOpen: boolean;
+  editingId: string;
+  editName: string;
+  editDescription: string;
+  __snapshotCompareTimer?: number | null;
+  __snapshotCompareCancelled?: boolean;
+  __snapshotCompareFrame?: number;
+}
+
 const TABS: TabKey[] = [
   "home",
   "variables",
@@ -363,7 +381,7 @@ export default defineComponent({
 
   components: { PanelHeader, RefreshButton, EmptyHint },
 
-  data() {
+  data(): SnapshotPanelData {
     return {
       available: false,
       readFailed: false,
@@ -399,7 +417,7 @@ export default defineComponent({
 
   computed: {
     baseOptions() {
-      return this.snapshots.map((snapshot) => ({
+      return this.snapshots.map((snapshot: any) => ({
         value: snapshot.id,
         title: `${snapshot.name} · ${formatSnapshotTime(snapshot.createdAt)}`,
       }));
@@ -411,8 +429,8 @@ export default defineComponent({
           ? [{ value: "current", title: t("snapshot.currentGame") }]
           : []),
         ...this.snapshots
-          .filter((snapshot) => snapshot.id !== this.baseId)
-          .map((snapshot) => ({
+          .filter((snapshot: any) => snapshot.id !== this.baseId)
+          .map((snapshot: any) => ({
             value: snapshot.id,
             title: `${snapshot.name} · ${formatSnapshotTime(snapshot.createdAt)}`,
           })),
@@ -441,11 +459,11 @@ export default defineComponent({
     },
 
     summaryChips() {
-      return this.tabItems.filter((item) => item.key !== this.tab);
+      return this.tabItems.filter((item: any) => item.key !== this.tab);
     },
 
     homeGroups() {
-      return this.tabItems.filter((item) => item.key !== "home");
+      return this.tabItems.filter((item: any) => item.key !== "home");
     },
 
     diffNotes() {
@@ -471,7 +489,7 @@ export default defineComponent({
     canSwap() {
       return (
         this.targetId !== "current" &&
-        this.snapshots.some((snapshot) => snapshot.id === this.targetId)
+        this.snapshots.some((snapshot: any) => snapshot.id === this.targetId)
       );
     },
 
@@ -505,18 +523,22 @@ export default defineComponent({
       this.snapshots = readSnapshots();
       this.readFailed = didSnapshotReadFail();
 
-      if (!this.snapshots.some((item) => item.id === this.baseId)) {
+      if (!this.snapshots.some((item: any) => item.id === this.baseId)) {
         this.baseId = this.snapshots[0]?.id || "";
       }
 
       if (!this.available) {
-        const other = this.snapshots.find((item) => item.id !== this.baseId);
+        const other = this.snapshots.find(
+          (item: any) => item.id !== this.baseId,
+        );
 
         if (this.targetId === "current") {
           this.targetId = other?.id || "";
         }
       } else if (this.targetId !== "current") {
-        const exists = this.snapshots.some((item) => item.id === this.targetId);
+        const exists = this.snapshots.some(
+          (item: any) => item.id === this.targetId,
+        );
 
         if (!exists) {
           this.targetId = "current";
@@ -539,51 +561,48 @@ export default defineComponent({
       this.cancelScheduledCompare();
 
       const run = () => {
-        (this as any).__snapshotCompareTimer = 0;
+        this.__snapshotCompareTimer = 0;
 
-        if (!(this as any).__snapshotCompareCancelled) {
+        if (!this.__snapshotCompareCancelled) {
           this.compare();
         }
       };
-      const self = this as any;
       const hasRaf =
         typeof window !== "undefined" &&
         typeof window.requestAnimationFrame === "function";
 
-      self.__snapshotCompareCancelled = false;
+      this.__snapshotCompareCancelled = false;
 
       if (hasRaf) {
         // 等面板先渲染出一帧，再把整局快照的抓取和 diff 放到下一轮任务，
         // 保证点击面板后的首帧不被同步的 buildSnapshot() 阻塞。
-        self.__snapshotCompareFrame = window.requestAnimationFrame(() => {
-          self.__snapshotCompareFrame = 0;
-          self.__snapshotCompareTimer = window.setTimeout(run, 0);
+        this.__snapshotCompareFrame = window.requestAnimationFrame(() => {
+          this.__snapshotCompareFrame = 0;
+          this.__snapshotCompareTimer = window.setTimeout(run, 0);
         });
       } else {
-        self.__snapshotCompareTimer = setTimeout(run, 0);
+        this.__snapshotCompareTimer = setTimeout(run, 0);
       }
     },
 
     cancelScheduledCompare() {
-      const self = this as any;
-
-      self.__snapshotCompareCancelled = true;
+      this.__snapshotCompareCancelled = true;
 
       if (
-        self.__snapshotCompareFrame &&
+        this.__snapshotCompareFrame &&
         typeof window !== "undefined" &&
         typeof window.cancelAnimationFrame === "function"
       ) {
-        window.cancelAnimationFrame(self.__snapshotCompareFrame);
+        window.cancelAnimationFrame(this.__snapshotCompareFrame);
       }
 
-      self.__snapshotCompareFrame = 0;
+      this.__snapshotCompareFrame = 0;
 
-      if (self.__snapshotCompareTimer) {
-        clearTimeout(self.__snapshotCompareTimer);
+      if (this.__snapshotCompareTimer) {
+        clearTimeout(this.__snapshotCompareTimer);
       }
 
-      self.__snapshotCompareTimer = 0;
+      this.__snapshotCompareTimer = 0;
     },
 
     refreshCurrent() {
@@ -714,7 +733,7 @@ export default defineComponent({
     compare() {
       this.cancelScheduledCompare();
 
-      const base = this.snapshots.find((item) => item.id === this.baseId);
+      const base = this.snapshots.find((item: any) => item.id === this.baseId);
 
       if (!base) {
         this.diff = null;
@@ -731,7 +750,7 @@ export default defineComponent({
         target = this.currentSnapshot;
       } else {
         target =
-          this.snapshots.find((item) => item.id === this.targetId) || null;
+          this.snapshots.find((item: any) => item.id === this.targetId) || null;
       }
 
       this.diff = target ? compareSnapshots(base, target) : null;

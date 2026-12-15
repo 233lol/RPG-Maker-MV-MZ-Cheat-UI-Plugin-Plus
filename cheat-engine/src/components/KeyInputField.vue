@@ -95,7 +95,7 @@ export default defineComponent({
       this.$emit("change", eventKey);
     },
 
-    onShortcutInput(e) {
+    onShortcutInput(e: any) {
       const eventKey = Key.fromEvent(e);
 
       // PrintScreen / IME / ISO 额外键等无法写进 shortcuts.json 的键码，

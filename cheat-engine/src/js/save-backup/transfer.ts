@@ -65,7 +65,7 @@ export class SaveBackupTransfer {
     return this.exportBackups();
   }
 
-  static exportSelected(this: SaveBackupApi, ids) {
+  static exportSelected(this: SaveBackupApi, ids: any) {
     return this.exportBackups(ids);
   }
 
@@ -73,11 +73,11 @@ export class SaveBackupTransfer {
   //
   // 解析 / 校验 / 写 payload 都在索引锁外完成，最后只锁住「读索引 + 合并」
   // 这一小段。大文件导入时另一个窗口的自动快照不必等整个压缩过程。
-  static importFromJson(this: SaveBackupApi, text) {
+  static importFromJson(this: SaveBackupApi, text: any) {
     return this.importFromJsonUnlocked(text);
   }
 
-  static importFromJsonUnlocked(this: SaveBackupApi, text) {
+  static importFromJsonUnlocked(this: SaveBackupApi, text: any) {
     if (!this.isLocalMode()) {
       throw new Error(warnNoNwjs());
     }

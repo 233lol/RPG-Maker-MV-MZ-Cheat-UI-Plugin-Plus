@@ -270,7 +270,7 @@ export function writeCounters(
     return { ok: false, message: "game system is not available" };
   }
 
-  const next = {};
+  const next: Record<string, number> = {};
   const changed: any[] = [];
 
   for (const key of COUNTER_KEYS) {
@@ -278,7 +278,7 @@ export function writeCounters(
       continue;
     }
 
-    const value = parseStatInteger(patch[key]);
+    const value = parseStatInteger((patch as Record<string, unknown>)[key]);
 
     if (value === null) {
       return { ok: false, message: `invalid ${key}` };

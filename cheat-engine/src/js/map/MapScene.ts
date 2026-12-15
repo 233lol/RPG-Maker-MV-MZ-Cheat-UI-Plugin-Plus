@@ -85,7 +85,10 @@ export function drawMarker(
   }
 
   const size = Math.max(4, Math.min(14, view.unit * 0.5 * scale || 4));
-  const glyph = marker.glyph || MARKER_GLYPHS[marker.kind] || "?";
+  const glyph =
+    marker.glyph ||
+    (MARKER_GLYPHS as Record<string, string>)[marker.kind] ||
+    "?";
 
   ctx.save();
   ctx.translate(point.x, point.y);

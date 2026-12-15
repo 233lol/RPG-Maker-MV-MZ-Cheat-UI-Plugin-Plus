@@ -757,15 +757,15 @@ export default defineComponent({
     },
 
     title(): string {
-      return t(TITLES[this.databaseKind] as any);
+      return t((TITLES as Record<string, any>)[this.databaseKind]);
     },
 
     icon(): string {
-      return ICONS[this.databaseKind];
+      return ICONS[this.databaseKind as DatabaseKind];
     },
 
     kindLabel(): string {
-      return t(KIND_LABELS[this.databaseKind] as any);
+      return t((KIND_LABELS as Record<string, any>)[this.databaseKind]);
     },
 
     rows(): any[] {
@@ -783,7 +783,7 @@ export default defineComponent({
         return this.rows;
       }
 
-      return this.rows.filter((row) =>
+      return this.rows.filter((row: any) =>
         `${row.id} ${row.name}`.toLowerCase().includes(term),
       );
     },

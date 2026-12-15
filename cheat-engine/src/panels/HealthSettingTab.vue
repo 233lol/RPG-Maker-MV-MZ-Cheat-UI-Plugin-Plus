@@ -185,7 +185,7 @@ export default defineComponent({
     items: {
       immediate: true,
       handler() {
-        this.editingItems = this.items.map((member) => {
+        this.editingItems = this.items.map((member: any) => {
           const maxTp =
             typeof member.maxTp === "function"
               ? Number(member.maxTp())

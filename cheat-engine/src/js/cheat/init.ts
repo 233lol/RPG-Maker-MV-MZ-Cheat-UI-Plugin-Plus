@@ -2,7 +2,11 @@ import { BattleCheat } from "./battle.js";
 import { GameSpeedCheat } from "./game-speed.js";
 import { SpeedCheat } from "./speed.js";
 
-async function multiRetryAction(action, intervalTimeout, maxTryCount) {
+async function multiRetryAction(
+  action: any,
+  intervalTimeout: any,
+  maxTryCount: any,
+) {
   let tryCount = 0;
 
   const interval = setInterval(() => {

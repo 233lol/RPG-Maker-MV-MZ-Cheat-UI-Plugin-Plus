@@ -19,6 +19,12 @@ import { writeMinimapSettings } from "../map/MinimapSettings.js";
 import { drawMapScene } from "../map/MapScene.js";
 import { isInsideMapBounds } from "../map/TeleportTarget.js";
 
+interface MarkerCache {
+  __markerCacheKey?: string;
+  __markerCacheTime?: number;
+  __markerCacheRows?: any[];
+}
+
 /**
  * 画布渲染 / 点击传送 / 缩放跟随等地图交互方法。
  * 以对象形式导出，MapEventPanel 在 methods 里展开，测试仍可通过
@@ -181,7 +187,7 @@ export const mapEventCanvasMethods = {
 
     const key = `${mapId}|${this.mapSearch || ""}`;
     const now = Date.now();
-    const cache = this as any;
+    const cache = this as unknown as MarkerCache;
 
     // 渲染和下拉框构建会在同一帧里各调用一次；短时间内复用结果，
     // 避免重复扫描全部事件。标记本身仍会按面板刷新间隔更新。
@@ -230,7 +236,7 @@ export const mapEventCanvasMethods = {
     this._realisticManualZoom = false;
   },
 
-  zoomMap(factor) {
+  zoomMap(factor: any) {
     if (!this.mapData) {
       return;
     }
@@ -296,7 +302,7 @@ export const mapEventCanvasMethods = {
     this.$nextTick(() => this.renderMap());
   },
 
-  onMapWheel(event) {
+  onMapWheel(event: any) {
     if (this.viewMode !== "realistic" || !this.mapData) {
       return;
     }
@@ -309,7 +315,7 @@ export const mapEventCanvasMethods = {
   // 鼠标 / 触屏按住地图拖动：按屏幕位移换算成格子位移，反向移动相机。
   // 拖动结束后抑制紧随其后的 click，避免松手时误选 / 误传送。
 
-  onMapPointerDown(event) {
+  onMapPointerDown(event: any) {
     if (this.viewMode !== "realistic" || !this.mapData) {
       return;
     }
@@ -368,7 +374,7 @@ export const mapEventCanvasMethods = {
     }
   },
 
-  onMapPointerMove(event) {
+  onMapPointerMove(event: any) {
     const drag = this._mapDrag;
 
     if (!drag || !this.mapData) {
@@ -411,7 +417,7 @@ export const mapEventCanvasMethods = {
     }
   },
 
-  onMapPointerUp(event) {
+  onMapPointerUp(event: any) {
     const drag = this._mapDrag;
 
     if (
@@ -460,7 +466,7 @@ export const mapEventCanvasMethods = {
   },
 
   // 把画布点击坐标换算成标记 / 地块。真实视图点击、双击共用。
-  realisticMarkerAtEvent(event) {
+  realisticMarkerAtEvent(event: any) {
     const canvas = this.$refs.mapCanvas;
     const view = this._realisticView;
 
@@ -484,7 +490,8 @@ export const mapEventCanvasMethods = {
     }
 
     const marker = this.markerRows.find(
-      (row) => Math.floor(row.x) === tile.x && Math.floor(row.y) === tile.y,
+      (row: any) =>
+        Math.floor(row.x) === tile.x && Math.floor(row.y) === tile.y,
     );
 
     return (
@@ -498,7 +505,7 @@ export const mapEventCanvasMethods = {
     );
   },
 
-  onRealisticCanvasClick(event) {
+  onRealisticCanvasClick(event: any) {
     const marker = this.realisticMarkerAtEvent(event);
 
     if (!marker) {
@@ -524,7 +531,7 @@ export const mapEventCanvasMethods = {
    * 双击真实地图标记：事件 → 事件分析器 / 编辑器，角色 → 角色编辑器。
    * 单击只选中并显示信息卡片，避免误触打开窗口。
    */
-  onCanvasDoubleClick(event) {
+  onCanvasDoubleClick(event: any) {
     if (!this.renderedRealistic) {
       return;
     }
@@ -556,8 +563,8 @@ export const mapEventCanvasMethods = {
     }
   },
 
-  focusMarker(id) {
-    const marker = this.collectMarkerRows().find((row) => row.id === id);
+  focusMarker(id: any) {
+    const marker = this.collectMarkerRows().find((row: any) => row.id === id);
 
     if (!marker) {
       return;
@@ -589,13 +596,13 @@ export const mapEventCanvasMethods = {
     );
   },
 
-  onLayerToggle(key, value) {
+  onLayerToggle(key: any, value: any) {
     this.mapLayers = writeMapLayers({ [key]: !!value });
     this.needsRedraw = true;
     this.$nextTick(() => this.renderMap());
   },
 
-  onMarkerScaleChange(value) {
+  onMarkerScaleChange(value: any) {
     const scale = [0.75, 1, 1.25, 1.5].includes(Number(value))
       ? Number(value)
       : 1;
@@ -605,11 +612,11 @@ export const mapEventCanvasMethods = {
     this.$nextTick(() => this.renderMap());
   },
 
-  saveMinimap(patch) {
+  saveMinimap(patch: any) {
     this.minimap = writeMinimapSettings(patch);
   },
 
-  onMinimapChange(key, value) {
+  onMinimapChange(key: any, value: any) {
     this.saveMinimap({ [key]: value });
   },
 
@@ -617,13 +624,13 @@ export const mapEventCanvasMethods = {
     this.saveMinimap({ x: null, y: null });
   },
 
-  isTooLargeToDrawWalkableBoundaries(width, height) {
+  isTooLargeToDrawWalkableBoundaries(width: any, height: any) {
     // 每个格子最多 4 次 canPass，按「总格数」限制而不是要求宽高同时超限：
     // 100x20 这类单边很长的地图旧判断仍会跑边界计算。
     return width * height > 2500;
   },
 
-  drawMapGrid(ctx, startX, startY, endX, endY) {
+  drawMapGrid(ctx: any, startX: any, startY: any, endX: any, endY: any) {
     const width = Math.max(0, endX - startX);
     const height = Math.max(0, endY - startY);
 
@@ -703,7 +710,7 @@ export const mapEventCanvasMethods = {
     }
   },
 
-  isTilePassable(x, y) {
+  isTilePassable(x: any, y: any) {
     try {
       // Check if coordinates are within bounds first
       if (!this.isWithinMapBounds(x, y)) {
@@ -728,7 +735,13 @@ export const mapEventCanvasMethods = {
     }
   },
 
-  drawWalkableBoundaries(ctx, startX, startY, endX, endY) {
+  drawWalkableBoundaries(
+    ctx: any,
+    startX: any,
+    startY: any,
+    endX: any,
+    endY: any,
+  ) {
     // 没有 canPass 时整张图都不会画边界，先提前返回，避免逐格判断。
     if (!$gamePlayer || typeof $gamePlayer.canPass !== "function") {
       return;
@@ -784,7 +797,7 @@ export const mapEventCanvasMethods = {
     ctx.stroke();
   },
 
-  isWithinMapBounds(x, y) {
+  isWithinMapBounds(x: any, y: any) {
     try {
       // Method 1: Use RPG Maker's built-in validation
       if ($gameMap && typeof $gameMap.isValid === "function") {
@@ -812,9 +825,9 @@ export const mapEventCanvasMethods = {
     }
   },
 
-  drawMapEvents(ctx, startX, startY) {
+  drawMapEvents(ctx: any, startX: any, startY: any) {
     // Only draw regular events (excluding enemies and treasure boxes)
-    this.regularEvents.forEach((event) => {
+    this.regularEvents.forEach((event: any) => {
       if (
         event.x >= startX &&
         event.x < startX + this.displayMapWidth &&
@@ -842,8 +855,8 @@ export const mapEventCanvasMethods = {
     });
   },
 
-  drawEnemies(ctx, startX, startY) {
-    this.enemies.forEach((enemy) => {
+  drawEnemies(ctx: any, startX: any, startY: any) {
+    this.enemies.forEach((enemy: any) => {
       if (
         enemy.x >= startX &&
         enemy.x < startX + this.displayMapWidth &&
@@ -914,8 +927,8 @@ export const mapEventCanvasMethods = {
     });
   },
 
-  drawTreasureBoxes(ctx, startX, startY) {
-    this.treasureBoxes.forEach((treasure) => {
+  drawTreasureBoxes(ctx: any, startX: any, startY: any) {
+    this.treasureBoxes.forEach((treasure: any) => {
       if (
         treasure.x >= startX &&
         treasure.x < startX + this.displayMapWidth &&
@@ -952,7 +965,7 @@ export const mapEventCanvasMethods = {
     });
   },
 
-  drawPlayer(ctx, startX, startY) {
+  drawPlayer(ctx: any, startX: any, startY: any) {
     const playerCanvasX = (this.playerPosition.x - startX) * this.cellSize;
     const playerCanvasY = (this.playerPosition.y - startY) * this.cellSize;
 
@@ -977,7 +990,7 @@ export const mapEventCanvasMethods = {
     }
   },
 
-  onCanvasClick(event) {
+  onCanvasClick(event: any) {
     // 拖动平移后松手会补发 click，直接吞掉，避免误选 / 误传送。
     if (this.__suppressCanvasClick) {
       this.__suppressCanvasClick = false;
@@ -1073,7 +1086,7 @@ export const mapEventCanvasMethods = {
     }
   },
 
-  teleportPlayerTo(targetX, targetY) {
+  teleportPlayerTo(targetX: any, targetY: any) {
     const x = Number(targetX);
     const y = Number(targetY);
 

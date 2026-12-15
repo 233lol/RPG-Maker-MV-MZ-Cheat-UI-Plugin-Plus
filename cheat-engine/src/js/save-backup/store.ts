@@ -158,7 +158,7 @@ export class SaveBackupStore {
   }
 
   // 快照 ID 会直接拼进文件路径，必须挡住 ../、绝对路径、盘符等写法。
-  static isValidSnapshotId(this: SaveBackupApi, id) {
+  static isValidSnapshotId(this: SaveBackupApi, id: any) {
     return (
       typeof id === "string" &&
       id.length > 0 &&
@@ -168,7 +168,7 @@ export class SaveBackupStore {
     );
   }
 
-  static assertSnapshotId(this: SaveBackupApi, id) {
+  static assertSnapshotId(this: SaveBackupApi, id: any) {
     if (!this.isValidSnapshotId(id)) {
       throw new Error(t("saveBackup.snapshotIdInvalid"));
     }
@@ -178,7 +178,7 @@ export class SaveBackupStore {
 
   // saveExt 会被直接拼进文件路径，必须限制成 ".rmmzsave" / ".rpgsave"
   // 这种单段扩展名，挡住被篡改 meta 里的 "/../../"。
-  static isSafeSaveExt(this: SaveBackupApi, extension) {
+  static isSafeSaveExt(this: SaveBackupApi, extension: any) {
     return (
       typeof extension === "string" && /^\.[A-Za-z0-9]{1,16}$/.test(extension)
     );
@@ -186,7 +186,7 @@ export class SaveBackupStore {
 
   // 手工改过 index.json 时 payloadFile 可能指向快照目录以外。
   // 读取 / 删除 / 展示前都必须确认目标仍在 save-backups/ 内。
-  static isPathInsideBackupDir(this: SaveBackupApi, file) {
+  static isPathInsideBackupDir(this: SaveBackupApi, file: any) {
     try {
       if (typeof file !== "string" || file.length === 0) {
         return false;
@@ -291,7 +291,7 @@ export class SaveBackupStore {
     }
   }
 
-  static writeIndex(this: SaveBackupApi, entries) {
+  static writeIndex(this: SaveBackupApi, entries: any) {
     this.withIndexLock(() => {
       this.ensureBackupDir();
 
@@ -301,7 +301,7 @@ export class SaveBackupStore {
     });
   }
 
-  static getMetaPath(this: SaveBackupApi, id) {
+  static getMetaPath(this: SaveBackupApi, id: any) {
     return `${getBackupDir()}/${this.assertSnapshotId(id)}.json`;
   }
 
@@ -318,7 +318,7 @@ export class SaveBackupStore {
     return resolvedCodec === "pako" ? ".rmmzsave" : ".rpgsave";
   }
 
-  static getPayloadPath(this: SaveBackupApi, id, meta: any = null) {
+  static getPayloadPath(this: SaveBackupApi, id: any, meta: any = null) {
     const safeId = this.assertSnapshotId(id);
     const codec =
       (meta && meta.codec) ||
@@ -333,7 +333,7 @@ export class SaveBackupStore {
   }
 
   // 旧索引可能没有 payloadFile（或者扩展名与当前引擎不同），读取时按候选顺序探测。
-  static findPayloadPath(this: SaveBackupApi, meta) {
+  static findPayloadPath(this: SaveBackupApi, meta: any) {
     const fs = this.requireFs();
 
     if (!meta || !this.isValidSnapshotId(meta.id)) {
@@ -354,7 +354,7 @@ export class SaveBackupStore {
     }
 
     const candidates: any[] = [];
-    const add = (file) => {
+    const add = (file: any) => {
       if (file && !candidates.includes(file)) candidates.push(file);
     };
 
@@ -385,11 +385,11 @@ export class SaveBackupStore {
     return dir;
   }
 
-  static writeMeta(this: SaveBackupApi, meta) {
+  static writeMeta(this: SaveBackupApi, meta: any) {
     writeJsonAtomic(this.getMetaPath(meta.id), meta);
   }
 
-  static readMeta(this: SaveBackupApi, id) {
+  static readMeta(this: SaveBackupApi, id: any) {
     const fs = this.requireFs();
     let file;
     let meta: any = null;
@@ -416,7 +416,7 @@ export class SaveBackupStore {
     return meta;
   }
 
-  static writePayload(this: SaveBackupApi, meta, jsonText) {
+  static writePayload(this: SaveBackupApi, meta: any, jsonText: any) {
     if (!meta.codec) {
       meta.codec = this.getSnapshotCodec();
     }
@@ -439,7 +439,7 @@ export class SaveBackupStore {
   }
 
   // 返回快照载荷解压后的明文 JSON 文本，直接可以交给 writeSaveText
-  static readPayload(this: SaveBackupApi, meta) {
+  static readPayload(this: SaveBackupApi, meta: any) {
     const fs = this.requireFs();
     const payloadFile = this.findPayloadPath(meta);
 

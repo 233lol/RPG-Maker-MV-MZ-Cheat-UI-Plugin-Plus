@@ -177,7 +177,7 @@ export function readMapMarkers(game: any): any[] {
     typeof map.events === "function" ? map.events() : map._events || [];
   const dataMap = game.$dataMap;
 
-  return source.reduce((rows, event) => {
+  return source.reduce((rows: any, event: any) => {
     if (!event || event._erased || event._pageIndex === -1) {
       return rows;
     }
@@ -205,7 +205,7 @@ export function readMapMarkers(game: any): any[] {
         x: position.x,
         y: position.y,
         kind,
-        color: MAP_MARKER_COLORS[kind],
+        color: (MAP_MARKER_COLORS as Record<string, string>)[kind],
         ...characterSpriteInfo(event, data, page),
         transparent:
           typeof event.isTransparent === "function"
@@ -290,7 +290,7 @@ export function readPartyMarkers(game: any): any[] {
       ? followers.visibleFollowers()
       : (followers && followers._data) || [];
 
-  (list || []).forEach((follower) => {
+  (list || []).forEach((follower: any) => {
     add(follower, follower.actor && follower.actor());
   });
 
@@ -320,7 +320,7 @@ export function parseSavedPoints(raw: unknown, mapId: number): any[] {
       )
       .map((point, index) => {
         const flags = Array.isArray(point.flags)
-          ? point.flags.filter((tag) => typeof tag === "string")
+          ? point.flags.filter((tag: any) => typeof tag === "string")
           : [];
         const tag = savedPointTag(flags);
 
@@ -331,9 +331,11 @@ export function parseSavedPoints(raw: unknown, mapId: number): any[] {
           y: Number(point.y),
           flags,
           tag,
-          glyph: tag ? SAVED_TAG_GLYPHS[tag] : "",
+          glyph: tag ? (SAVED_TAG_GLYPHS as Record<string, string>)[tag] : "",
           kind: "saved",
-          color: tag ? SAVED_TAG_COLORS[tag] : MAP_MARKER_COLORS.saved,
+          color: tag
+            ? (SAVED_TAG_COLORS as Record<string, string>)[tag]
+            : MAP_MARKER_COLORS.saved,
         };
       });
   } catch (error: any) {
@@ -371,12 +373,14 @@ export function markerVisible(
   }
 
   const key: string =
-    {
-      npc: "npcs",
-      enemy: "enemies",
-      treasure: "treasures",
-      event: "events",
-    }[marker.kind] || "events";
+    (
+      {
+        npc: "npcs",
+        enemy: "enemies",
+        treasure: "treasures",
+        event: "events",
+      } as Record<string, string>
+    )[marker.kind] || "events";
 
   return !marker.transparent && marker.opacity !== 0 && layers[key] !== false;
 }
@@ -398,7 +402,7 @@ export function filterMarkers(markers: any[], query: string): any[] {
       marker.id,
       marker.eventId,
       marker.kind,
-      MAP_MARKER_LABELS[marker.kind],
+      (MAP_MARKER_LABELS as Record<string, string>)[marker.kind],
       localizedMarkerLabel(marker.kind),
     ]
       .join(" ")

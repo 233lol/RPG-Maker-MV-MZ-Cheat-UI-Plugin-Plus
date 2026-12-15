@@ -284,7 +284,7 @@ export default defineComponent({
     },
 
     tableItems() {
-      return this.locations.map((location, idx) => {
+      return this.locations.map((location: any, idx: any) => {
         return {
           // 保留原始下标：删除必须按原始数组位置，
           // 而 #item.actions 里的 index 是过滤后 / 当前页的下标
@@ -309,7 +309,7 @@ export default defineComponent({
     },
 
     filteredTableItems(): any[] {
-      const items = (this as any).tableItems as any[];
+      const items = this.tableItems as any[];
       return filterByKeyword(items, this.search, (item) => [
         item.name,
         item.mapName,

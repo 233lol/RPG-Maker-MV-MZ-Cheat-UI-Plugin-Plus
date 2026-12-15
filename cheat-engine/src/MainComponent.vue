@@ -86,6 +86,17 @@ function isEditableTarget(target: any) {
   );
 }
 
+interface MainComponentData {
+  currentKey: ReturnType<typeof Key.createEmpty>;
+  standalone: boolean;
+  preview: boolean;
+  show: boolean;
+  currentComponentName: string;
+  featureFinderOpen: boolean;
+  panelProps: Record<string, unknown>;
+  __inputGuard?: ((event: Event) => void) | null;
+}
+
 export default defineComponent({
   name: "MainComponent",
   components: {
@@ -98,7 +109,7 @@ export default defineComponent({
     WatcherOverlay,
   },
 
-  data() {
+  data(): MainComponentData {
     return {
       currentKey: Key.createEmpty(),
       standalone: isStandaloneCheat(),
@@ -224,7 +235,7 @@ export default defineComponent({
   },
 
   methods: {
-    onGlobalKeyDown(e) {
+    onGlobalKeyDown(e: any) {
       // Tab 在作弊窗口内循环，避免焦点跑回游戏画面。
       // 对话框 / 菜单是 teleport 到 #app 的独立弹层，Tab 交给它们自己管理。
       if (this.show && e.key === "Tab") {
@@ -288,7 +299,7 @@ export default defineComponent({
       }
     },
 
-    onGlobalKeyUp(e) {
+    onGlobalKeyUp(e: any) {
       GLOBAL_SHORTCUT.runKeyLeaveEvent(e, Key.fromKey(this.currentKey));
       this.currentKey.remove(e.keyCode);
       // 不要在 keyup 时再跑一次 enter：按住 Ctrl 再松开 C 会拿「剩下的
@@ -299,7 +310,7 @@ export default defineComponent({
       }
     },
 
-    onGlobalKeyPress(e) {
+    onGlobalKeyPress(e: any) {
       if (this.shouldBlockGameInput && !isCheatUiTarget(e.target)) {
         e.preventDefault();
         e.stopPropagation();
@@ -309,36 +320,36 @@ export default defineComponent({
     setupInputGuard() {
       const app = document.getElementById("app");
 
-      if (!app || (this as any).__inputGuard) {
+      if (!app || this.__inputGuard) {
         return;
       }
 
-      (this as any).__inputGuard = (event) => {
+      this.__inputGuard = (event: any) => {
         if (this.shouldBlockGameInput) {
           event.stopPropagation();
         }
       };
 
       for (const type of ["keydown", "keyup", "keypress"]) {
-        app.addEventListener(type, (this as any).__inputGuard);
+        app.addEventListener(type, this.__inputGuard);
       }
     },
 
     teardownInputGuard() {
       const app = document.getElementById("app");
 
-      if (!app || !(this as any).__inputGuard) {
+      if (!app || !this.__inputGuard) {
         return;
       }
 
       for (const type of ["keydown", "keyup", "keypress"]) {
-        app.removeEventListener(type, (this as any).__inputGuard);
+        app.removeEventListener(type, this.__inputGuard);
       }
 
-      (this as any).__inputGuard = null;
+      this.__inputGuard = null;
     },
 
-    onDocumentFocusIn(event) {
+    onDocumentFocusIn(event: any) {
       if (!this.shouldBlockGameInput || isCheatUiTarget(event.target)) {
         return;
       }
@@ -398,11 +409,11 @@ export default defineComponent({
       window.__CHEAT_PREVIEW_BRIDGE__ = {
         listPanels: () => this.previewNavItems(),
         currentPanel: () => this.currentComponentName,
-        openPanel: (component) => this.openCheatModal(component),
+        openPanel: (component: any) => this.openCheatModal(component),
         openFeatureFinder: () => this.openFeatureFinder(),
         locales: () => getAvailableLocales(),
         getLocale: () => getLocale(),
-        setLocale: (locale) => setLocale(locale),
+        setLocale: (locale: any) => setLocale(locale),
       };
 
       if (typeof document !== "undefined") {
@@ -413,7 +424,7 @@ export default defineComponent({
     previewNavItems() {
       const modal = this.$refs.cheatModal;
       const items: any[] = [];
-      const walk = (list) => {
+      const walk = (list: any) => {
         for (const item of Array.isArray(list) ? list : []) {
           if (Array.isArray(item.children)) {
             walk(item.children);
@@ -430,7 +441,7 @@ export default defineComponent({
       return items;
     },
 
-    openCheatModal(componentName, props = null) {
+    openCheatModal(componentName: any, props = null) {
       if (componentName) {
         this.currentComponentName = componentName;
       }
@@ -448,7 +459,7 @@ export default defineComponent({
       this.featureFinderOpen = true;
     },
 
-    onFeatureFinderSelect(entry) {
+    onFeatureFinderSelect(entry: any) {
       if (!entry || !entry.panel) {
         return;
       }
@@ -457,7 +468,7 @@ export default defineComponent({
       this.openCheatModal(entry.panel);
     },
 
-    toggleCheatModal(componentName) {
+    toggleCheatModal(componentName: any) {
       const prevComponentName = this.currentComponentName;
 
       if (componentName) {

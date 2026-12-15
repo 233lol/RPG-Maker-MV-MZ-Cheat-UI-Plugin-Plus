@@ -401,7 +401,7 @@ export const defaultShortcutSettings = {
   },
 };
 
-export function isInValueInRange(value, lowerBound, upperBound) {
+export function isInValueInRange(value: any, lowerBound: any, upperBound: any) {
   try {
     value = Number(value);
   } catch (err) {
@@ -587,10 +587,10 @@ export const shortcutConfig = {
         get desc() {
           return t(this.descKey);
         },
-        isInvalidValue(value) {
+        isInvalidValue(value: any) {
           return isInValueInRange(value, 1, DataManager.maxSavefiles());
         },
-        convertValue(value) {
+        convertValue(value: any) {
           return Number(value);
         },
       },
@@ -613,10 +613,10 @@ export const shortcutConfig = {
         get desc() {
           return t(this.descKey);
         },
-        isInvalidValue(value) {
+        isInvalidValue(value: any) {
           return isInValueInRange(value, 1, DataManager.maxSavefiles());
         },
-        convertValue(value) {
+        convertValue(value: any) {
           return Number(value);
         },
       },
@@ -729,10 +729,10 @@ export const shortcutConfig = {
         get desc() {
           return t(this.descKey);
         },
-        isInvalidValue(value) {
+        isInvalidValue(value: any) {
           return isInValueInRange(value, 1, 99);
         },
-        convertValue(value) {
+        convertValue(value: any) {
           return Number(value);
         },
       },
@@ -915,10 +915,10 @@ export const shortcutConfig = {
         get desc() {
           return t(this.descKey);
         },
-        isInvalidValue(value) {
+        isInvalidValue(value: any) {
           return isInValueInRange(value, 1, 10);
         },
-        convertValue(value) {
+        convertValue(value: any) {
           return Number(value);
         },
       },
@@ -943,10 +943,10 @@ export const shortcutConfig = {
         get desc() {
           return t(this.descKey);
         },
-        isInvalidValue(value) {
+        isInvalidValue(value: any) {
           return isInValueInRange(value, 1, 50);
         },
-        convertValue(value) {
+        convertValue(value: any) {
           return Number(value);
         },
       },

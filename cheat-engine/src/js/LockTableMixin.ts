@@ -47,6 +47,11 @@ export function buildLockPayload(
   return payload;
 }
 
+interface LockSyncCache {
+  __lockedSyncTable?: any[] | null;
+  __lockedSyncItems?: any[] | null;
+}
+
 export const lockTableMixin = {
   mixins: [tablePanelMixin],
 
@@ -161,7 +166,7 @@ export const lockTableMixin = {
     },
 
     // 开关永远是布尔值；变量保留原始类型（对象 / 数组 / 字符串 / 数字）
-    normalizeLockValue(value) {
+    normalizeLockValue(value: any) {
       return this.isVariableLock() ? value : !!value;
     },
 
@@ -177,7 +182,7 @@ export const lockTableMixin = {
       const build = (resolvedNames: any[]) => {
         this.names = resolvedNames;
 
-        this.tableItems = this.names.map((name, id) => {
+        this.tableItems = this.names.map((name: any, id: any) => {
           const savedLock = previousLocks.get(id);
           const current = this.normalizeValue(this.readValue(id));
 
@@ -203,17 +208,17 @@ export const lockTableMixin = {
     },
 
     invalidateLockedSyncCache() {
-      const self = this as any;
-      self.__lockedSyncTable = null;
-      self.__lockedSyncItems = null;
+      const cache = this as unknown as LockSyncCache;
+      cache.__lockedSyncTable = null;
+      cache.__lockedSyncItems = null;
     },
 
     getLockedSyncItems() {
-      const self = this as any;
+      const cache = this as unknown as LockSyncCache;
 
       if (
-        self.__lockedSyncTable !== this.tableItems ||
-        !Array.isArray(self.__lockedSyncItems)
+        cache.__lockedSyncTable !== this.tableItems ||
+        !Array.isArray(cache.__lockedSyncItems)
       ) {
         const locked: any[] = [];
 
@@ -223,11 +228,11 @@ export const lockTableMixin = {
           }
         }
 
-        self.__lockedSyncTable = this.tableItems;
-        self.__lockedSyncItems = locked;
+        cache.__lockedSyncTable = this.tableItems;
+        cache.__lockedSyncItems = locked;
       }
 
-      return self.__lockedSyncItems as any[];
+      return cache.__lockedSyncItems as any[];
     },
 
     readPersistedLocks() {
@@ -280,7 +285,7 @@ export const lockTableMixin = {
       const map = new Map();
 
       if (this.tableItems.length > 0) {
-        this.tableItems.forEach((item) => {
+        this.tableItems.forEach((item: any) => {
           map.set(item.id, {
             lockEnabled: !!item.lockEnabled,
             lockValue: this.normalizeLockValue(item.lockValue),
@@ -305,11 +310,11 @@ export const lockTableMixin = {
       return map;
     },
 
-    lockValueOf(id) {
+    lockValueOf(id: any) {
       return this.normalizeValue(this.readValue(id));
     },
 
-    applyLock(item) {
+    applyLock(item: any) {
       if (!item || !item.lockEnabled) {
         return;
       }
@@ -323,7 +328,7 @@ export const lockTableMixin = {
       item.value = this.normalizeValue(this.readValue(item.id));
     },
 
-    toggleItemLock(item) {
+    toggleItemLock(item: any) {
       if (
         !this.requireDataReady(t("features.lockItem", { kind: this.lockLabel }))
       )
@@ -345,7 +350,7 @@ export const lockTableMixin = {
       this.writePersistedLocks();
     },
 
-    toggleFavorite(item) {
+    toggleFavorite(item: any) {
       if (!item || !Number.isInteger(item.id) || item.id <= 0) {
         return;
       }
@@ -373,7 +378,7 @@ export const lockTableMixin = {
 
       const targetLockEnabled = !this.allFilteredLocked;
 
-      this.filteredTableItems.forEach((item) => {
+      this.filteredTableItems.forEach((item: any) => {
         if (item.id <= 0) {
           return;
         }
@@ -410,7 +415,7 @@ export const lockTableMixin = {
     },
 
     // 值被修改后刷新显示；锁定时把新值同步进锁定表
-    afterValueChange(item) {
+    afterValueChange(item: any) {
       item.value = this.normalizeValue(this.readValue(item.id));
 
       if (item.lockEnabled) {

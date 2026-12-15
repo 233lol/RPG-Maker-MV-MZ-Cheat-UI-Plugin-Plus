@@ -55,10 +55,26 @@ interface SnackbarOptions {
   color?: string;
 }
 
+type AlertHandlerFn = (
+  level: string,
+  msg: any,
+  err?: any,
+  timeout?: number,
+) => void;
+
+interface AlertSnackbarData {
+  showSnackbar: boolean;
+  snackbarKey: number;
+  text: string | string[];
+  timeout: number;
+  color: string;
+  alertHandler?: AlertHandlerFn | null;
+}
+
 export default defineComponent({
   name: "AlertSnackbar",
 
-  data() {
+  data(): AlertSnackbarData {
     return {
       showSnackbar: false,
       // 每条提示换一个 key，强制重建 v-snackbar：
@@ -71,7 +87,7 @@ export default defineComponent({
   },
 
   mounted() {
-    (this as any).alertHandler = (
+    this.alertHandler = (
       level: string,
       msg: any,
       err: any = null,
@@ -106,11 +122,11 @@ export default defineComponent({
       }
     };
 
-    Alert.setHandler((this as any).alertHandler);
+    Alert.setHandler(this.alertHandler);
   },
 
   beforeUnmount() {
-    Alert.clearHandler((this as any).alertHandler);
+    Alert.clearHandler(this.alertHandler);
   },
 
   methods: {

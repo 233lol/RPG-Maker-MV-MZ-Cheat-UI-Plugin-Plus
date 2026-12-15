@@ -23,7 +23,7 @@ export class SpeedCheat {
     return !!SpeedCheat.forceFixed;
   }
 
-  static setFixSpeedInterval(speed) {
+  static setFixSpeedInterval(speed: any) {
     if (SpeedCheat.isFixed()) {
       SpeedCheat.removeFixSpeedInterval();
     }
@@ -41,7 +41,7 @@ export class SpeedCheat {
     }
   }
 
-  static applyForceSpeedPatch(speed) {
+  static applyForceSpeedPatch(speed: any) {
     SpeedCheat.forceTargetSpeed = speed;
     SpeedCheat.forceFixed = true;
 
@@ -116,7 +116,7 @@ export class SpeedCheat {
 
   static __forceOriginalUpdate: any = null;
 
-  static setForceFixed(force, speed) {
+  static setForceFixed(force: any, speed: any) {
     if (!force) {
       SpeedCheat.disableForceSpeedPatch();
       return;
@@ -125,7 +125,7 @@ export class SpeedCheat {
     SpeedCheat.applyForceSpeedPatch(speed);
   }
 
-  static __setSpeed(speed) {
+  static __setSpeed(speed: any) {
     if ($gamePlayer) {
       $gamePlayer.setMoveSpeed(speed);
 
@@ -137,7 +137,7 @@ export class SpeedCheat {
     }
   }
 
-  static setSpeed(speed, fixed = false, force = false) {
+  static setSpeed(speed: any, fixed = false, force = false) {
     if (!requireGameReady(t("features.modifyMoveSpeed"))) {
       return;
     }
@@ -153,7 +153,7 @@ export class SpeedCheat {
     }
   }
 
-  static __writeSettings(speed, fixed, force = false) {
+  static __writeSettings(speed: any, fixed: any, force = false) {
     const storage = new KeyValueStorage(getCheatSettingsPath("speed.json"));
 
     storage.setItem(

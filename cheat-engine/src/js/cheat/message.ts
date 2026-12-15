@@ -70,7 +70,7 @@ export class MessageCheat {
     };
   }
 
-  static startSkip(gameSpeed) {
+  static startSkip(gameSpeed: any) {
     const rate = Number(gameSpeed);
 
     // 旧配置可能缺少 accelerate（undefined）或被改成 0 / NaN。

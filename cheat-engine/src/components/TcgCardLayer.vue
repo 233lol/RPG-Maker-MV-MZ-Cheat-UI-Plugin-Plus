@@ -42,12 +42,29 @@ import type { TcgCardSide, TcgCardState } from "../js/tcg/TcgCardController.js";
 const VIEWPORT_PADDING = 10;
 const ANCHOR_GAP = 10;
 
+interface TcgCardLayerData {
+  card: any;
+  side: TcgCardSide;
+  pinned: boolean;
+  closing: boolean;
+  style: { left: string; top: string };
+  _openedAt?: number;
+  _focusBaseline?: number;
+  _anchor?: Element | null;
+  _listening?: boolean;
+  _unsubscribe?: (() => void) | null;
+  _positionTimer?: ReturnType<typeof setTimeout> | null;
+  _onViewport?: (() => void) | null;
+  _onKeyDown?: ((event: KeyboardEvent) => void) | null;
+  _onPointerDown?: ((event: Event) => void) | null;
+}
+
 export default defineComponent({
   name: "TcgCardLayer",
 
   components: { TcgCard },
 
-  data() {
+  data(): TcgCardLayerData {
     return {
       card: null as any,
       side: "front" as TcgCardSide,
@@ -80,23 +97,23 @@ export default defineComponent({
   },
 
   created() {
-    (this as any)._openedAt = 0;
-    (this as any)._focusBaseline = 0;
-    (this as any)._anchor = null;
-    (this as any)._listening = false;
-    (this as any)._unsubscribe = subscribeTcgCard(this.applyState);
+    this._openedAt = 0;
+    this._focusBaseline = 0;
+    this._anchor = null;
+    this._listening = false;
+    this._unsubscribe = subscribeTcgCard(this.applyState);
   },
 
   beforeUnmount() {
-    const unsubscribe = (this as any)._unsubscribe as (() => void) | null;
+    const unsubscribe = this._unsubscribe;
 
     if (unsubscribe) {
       unsubscribe();
     }
 
-    if ((this as any)._positionTimer) {
-      clearTimeout((this as any)._positionTimer);
-      (this as any)._positionTimer = null;
+    if (this._positionTimer) {
+      clearTimeout(this._positionTimer);
+      this._positionTimer = null;
     }
 
     this.detachWindowListeners();
@@ -108,13 +125,13 @@ export default defineComponent({
     applyState(next: TcgCardState | null) {
       if (!next) {
         this.card = null;
-        (this as any)._anchor = null;
+        this._anchor = null;
 
-        if ((this as any)._positionTimer) {
-          clearTimeout((this as any)._positionTimer);
+        if (this._positionTimer) {
+          clearTimeout(this._positionTimer);
         }
 
-        (this as any)._positionTimer = null;
+        this._positionTimer = null;
         this.detachWindowListeners();
         return;
       }
@@ -134,7 +151,7 @@ export default defineComponent({
       this.side = next.side;
       this.pinned = next.pinned;
       this.closing = next.closing;
-      (this as any)._anchor = next.anchor;
+      this._anchor = next.anchor;
       this.attachWindowListeners();
 
       this.$nextTick(() => {
@@ -142,33 +159,33 @@ export default defineComponent({
 
         // 字体 / 美术 / 翻面动画会在一帧后改变高度，再夹一次，避免卡片
         // 有一半跑到屏幕外。
-        if ((this as any)._positionTimer) {
-          clearTimeout((this as any)._positionTimer);
+        if (this._positionTimer) {
+          clearTimeout(this._positionTimer);
         }
 
-        (this as any)._positionTimer = setTimeout(() => {
-          (this as any)._positionTimer = null;
+        this._positionTimer = setTimeout(() => {
+          this._positionTimer = null;
           this.position();
         }, 240);
 
-        if (next.openedAt !== (this as any)._openedAt) {
-          (this as any)._openedAt = next.openedAt;
-          (this as any)._focusBaseline = next.focusToken;
-        } else if (next.focusToken > (this as any)._focusBaseline) {
-          (this as any)._focusBaseline = next.focusToken;
+        if (next.openedAt !== this._openedAt) {
+          this._openedAt = next.openedAt;
+          this._focusBaseline = next.focusToken;
+        } else if (next.focusToken > this._focusBaseline) {
+          this._focusBaseline = next.focusToken;
           this.focusCard();
         }
       });
     },
 
     attachWindowListeners() {
-      if ((this as any)._listening) {
+      if (this._listening) {
         return;
       }
 
-      (this as any)._listening = true;
-      (this as any)._onViewport = () => this.position();
-      (this as any)._onKeyDown = (event: KeyboardEvent) => {
+      this._listening = true;
+      this._onViewport = () => this.position();
+      this._onKeyDown = (event: KeyboardEvent) => {
         if (event.key !== "Escape" && event.key !== "Esc") {
           return;
         }
@@ -177,7 +194,7 @@ export default defineComponent({
         event.preventDefault();
         this.closeAndRestore();
       };
-      (this as any)._onPointerDown = (event: Event) => {
+      this._onPointerDown = (event: Event) => {
         if (!this.$el) {
           return;
         }
@@ -186,7 +203,7 @@ export default defineComponent({
           return;
         }
 
-        const anchor = (this as any)._anchor;
+        const anchor = this._anchor;
 
         if (anchor && anchor.contains && anchor.contains(event.target)) {
           return;
@@ -194,30 +211,22 @@ export default defineComponent({
 
         this.closeAndRestore();
       };
-      window.addEventListener("resize", (this as any)._onViewport);
-      window.addEventListener("scroll", (this as any)._onViewport, true);
-      window.addEventListener("keydown", (this as any)._onKeyDown, true);
-      document.addEventListener(
-        "pointerdown",
-        (this as any)._onPointerDown,
-        true,
-      );
+      window.addEventListener("resize", this._onViewport);
+      window.addEventListener("scroll", this._onViewport, true);
+      window.addEventListener("keydown", this._onKeyDown, true);
+      document.addEventListener("pointerdown", this._onPointerDown, true);
     },
 
     detachWindowListeners() {
-      if (!(this as any)._listening) {
+      if (!this._listening) {
         return;
       }
 
-      (this as any)._listening = false;
-      window.removeEventListener("resize", (this as any)._onViewport);
-      window.removeEventListener("scroll", (this as any)._onViewport, true);
-      window.removeEventListener("keydown", (this as any)._onKeyDown, true);
-      document.removeEventListener(
-        "pointerdown",
-        (this as any)._onPointerDown,
-        true,
-      );
+      this._listening = false;
+      window.removeEventListener("resize", this._onViewport);
+      window.removeEventListener("scroll", this._onViewport, true);
+      window.removeEventListener("keydown", this._onKeyDown, true);
+      document.removeEventListener("pointerdown", this._onPointerDown, true);
     },
 
     position() {
@@ -231,7 +240,7 @@ export default defineComponent({
         window.innerHeight || document.documentElement.clientHeight;
       const width = this.$el.offsetWidth || 360;
       const height = this.$el.offsetHeight || 470;
-      const anchor = (this as any)._anchor;
+      const anchor = this._anchor;
       let rect: any = null;
 
       if (anchor && anchor.getBoundingClientRect) {
@@ -296,7 +305,7 @@ export default defineComponent({
     },
 
     restoreFocus() {
-      const anchor = (this as any)._anchor;
+      const anchor = this._anchor;
 
       if (!anchor || typeof anchor.focus !== "function") {
         return;

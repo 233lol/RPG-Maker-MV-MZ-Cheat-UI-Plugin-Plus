@@ -241,13 +241,13 @@ const EFFECT_LABELS = {
   flash: "utility.effectFlash",
   shake: "utility.effectShake",
   weather: "utility.effectWeather",
-};
+} as const;
 
 const AUDIO_LABELS = {
   bgm: "utility.bgm",
   bgs: "utility.bgs",
   me: "utility.me",
-};
+} as const;
 
 export default defineComponent({
   name: "UtilityPanel",
@@ -385,7 +385,9 @@ export default defineComponent({
 
   computed: {
     effectRows() {
-      return Object.keys(EFFECT_LABELS).map((kind) => ({
+      return (
+        Object.keys(EFFECT_LABELS) as Array<keyof typeof EFFECT_LABELS>
+      ).map((kind) => ({
         kind,
         labelKey: EFFECT_LABELS[kind],
         active: !!this.effects[kind],
@@ -393,7 +395,9 @@ export default defineComponent({
     },
 
     audioRows() {
-      return Object.keys(AUDIO_LABELS).map((kind) => ({
+      return (
+        Object.keys(AUDIO_LABELS) as Array<keyof typeof AUDIO_LABELS>
+      ).map((kind) => ({
         kind,
         labelKey: AUDIO_LABELS[kind],
         name: this.audio[kind],

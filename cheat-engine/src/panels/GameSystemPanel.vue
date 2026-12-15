@@ -421,7 +421,7 @@ export default defineComponent({
     },
 
     onCounterChange(key: string) {
-      const labels = {
+      const labels: Record<string, string> = {
         saveCount: t("gameSystem.saveCount"),
         battleCount: t("gameSystem.battleCount"),
         winCount: t("gameSystem.winCount"),

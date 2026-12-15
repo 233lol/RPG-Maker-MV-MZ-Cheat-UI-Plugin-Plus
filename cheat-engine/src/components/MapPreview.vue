@@ -113,8 +113,8 @@ export default defineComponent({
         this.mapData = data;
         this.hint = "";
 
-        if (typeof (this as any).$emit === "function") {
-          (this as any).$emit("loaded", {
+        if (typeof this.$emit === "function") {
+          this.$emit("loaded", {
             mapId,
             width: Number(data.width) || 0,
             height: Number(data.height) || 0,

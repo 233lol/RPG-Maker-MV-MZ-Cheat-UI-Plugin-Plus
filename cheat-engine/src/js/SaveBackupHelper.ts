@@ -68,7 +68,7 @@ export class SaveBackupCheat {
     return isMZEngine();
   }
 
-  static getSaveName(this: any, slot) {
+  static getSaveName(this: any, slot: any) {
     slot = Number(slot);
 
     try {
@@ -109,7 +109,7 @@ export class SaveBackupCheat {
   // 而 DataManager._lastAccessedId 是引擎自己在存档 / 读档时维护的，
   // 两个都拿不到才返回 -1（未知）。
   static getLoadedSlot(this: any) {
-    const isUsableSlot = (value) => Number.isInteger(value) && value > 0;
+    const isUsableSlot = (value: any) => Number.isInteger(value) && value > 0;
 
     try {
       const fromSystem = Number($gameSystem && $gameSystem._savefileId);
@@ -137,7 +137,7 @@ export class SaveBackupCheat {
   // 引擎自己的存档头读取：json 尾部带 {system:{_playtime,_savefileId},...} 摘要，
   // 不需要解压整个存档。菜单里的「读取」列表用的就是它，所以展示值与游戏一致，
   // 而且对 pako 等其他压缩方式的游戏同样有效（读不出完整 JSON 也能读头）。
-  static readSavefileInfo(this: any, slot) {
+  static readSavefileInfo(this: any, slot: any) {
     if (typeof DataManager === "undefined") {
       return null;
     }
@@ -198,7 +198,7 @@ export class SaveBackupCheat {
 
   /* ------------------------------------------------------- StorageManager */
 
-  static hasSave(this: any, slot) {
+  static hasSave(this: any, slot: any) {
     slot = Number(slot);
     if (!Number.isInteger(slot) || slot < 1) {
       return false;
@@ -237,7 +237,7 @@ export class SaveBackupCheat {
   // 读盘时解码一次成明文 JSON；写入快照时再按当前引擎的 codec 压缩，
   // 这样快照文件能直接改名成 .rpgsave / .rmmzsave，也不会把 base64
   // 再包一层导致体积翻倍。
-  static readSaveText(this: any, slot) {
+  static readSaveText(this: any, slot: any) {
     slot = Number(slot);
     if (!Number.isInteger(slot) || slot < 1) {
       return null;
@@ -275,7 +275,7 @@ export class SaveBackupCheat {
   //   MZ  ：pako 压缩后的二进制字符串
   // 解码实现复用 save-backup/codec.js：按 JSON 特征依次尝试明文 / pako /
   // LZString / 裸 base64，只有解出来确实像 JSON 才认。
-  static decodeEngineSaveText(this: any, raw) {
+  static decodeEngineSaveText(this: any, raw: any) {
     if (raw === null || raw === undefined || raw === "") {
       return null;
     }
@@ -290,7 +290,7 @@ export class SaveBackupCheat {
   }
 
   // jsonText 必须是 readSaveText / readPayload 得到的明文 JSON 文本
-  static writeSaveText(this: any, slot, jsonText) {
+  static writeSaveText(this: any, slot: any, jsonText: any) {
     slot = Number(slot);
     if (!Number.isInteger(slot) || slot < 1) {
       throw new Error(t("saveBackup.invalidSlot"));
@@ -353,7 +353,7 @@ export class SaveBackupCheat {
   }
 
   // 快照数据文件在磁盘上是否存在（用于「文件丢失」提示，不读内容）
-  static isSnapshotPresent(this: any, entry) {
+  static isSnapshotPresent(this: any, entry: any) {
     if (!entry) {
       return false;
     }
@@ -367,7 +367,7 @@ export class SaveBackupCheat {
     }
   }
 
-  static getSaveFilePath(this: any, slot) {
+  static getSaveFilePath(this: any, slot: any) {
     if (!this.isLocalMode()) {
       return null;
     }
@@ -430,7 +430,7 @@ export class SaveBackupCheat {
       const fs = this.requireFs();
 
       return this.readIndex()
-        .map((entry) => {
+        .map((entry: any) => {
           const payloadFile = this.findPayloadPath(entry);
           // 统一用记录里的快照大小，避免把磁盘上可能残留的孤儿文件算进来
           const size = Number(entry.sizeBytes) || 0;
@@ -460,7 +460,7 @@ export class SaveBackupCheat {
             playtimeText: playtimeText,
           };
         })
-        .sort((a, b) => {
+        .sort((a: any, b: any) => {
           const diff = Number(b.createdAt) - Number(a.createdAt);
           return diff !== 0 ? diff : String(b.id).localeCompare(String(a.id));
         });
@@ -499,7 +499,7 @@ export class SaveBackupCheat {
     // 当前槽位的存档是否就是快照拍的那一份。文件 mtime 与快照创建时间
     // 相差太大说明之后又存过档，此时用当前存档头回填会把旧快照的时间
     // 永久改成新存档的时间。
-    const isLikelySameSave = (slot, entryTime) => {
+    const isLikelySameSave = (slot: any, entryTime: any) => {
       const cacheKey = `${slot}:${entryTime}`;
 
       if (sameSaveCache.has(cacheKey)) {
@@ -606,7 +606,7 @@ export class SaveBackupCheat {
   //
   // 标记用 payloadBackfillChecked（旧版本叫 backfillMapChecked）：
   // 老版本只补过地图、没补过时长，如果沿用旧标记，这些快照的时长会永远补不上。
-  static backfillMapFromIndex(this: any, entries, infoCache: any = null) {
+  static backfillMapFromIndex(this: any, entries: any, infoCache: any = null) {
     const fs = this.requireFs();
     const BACKFILL_FAILED_RETRY_MS = 24 * 60 * 60 * 1000;
     const now = Date.now();
@@ -741,7 +741,7 @@ export class SaveBackupCheat {
     return anyChanged;
   }
 
-  static markPayloadBackfillFailed(this: any, entry, now = Date.now()) {
+  static markPayloadBackfillFailed(this: any, entry: any, now = Date.now()) {
     entry.payloadBackfillFailedAt = now;
 
     try {
@@ -783,10 +783,11 @@ export class SaveBackupCheat {
 
     return {
       count: entries.length,
-      autoCount: entries.filter((item) => item.kind === BACKUP_KIND_AUTO)
+      autoCount: entries.filter((item: any) => item.kind === BACKUP_KIND_AUTO)
         .length,
-      manualCount: entries.filter((item) => item.kind === BACKUP_KIND_MANUAL)
-        .length,
+      manualCount: entries.filter(
+        (item: any) => item.kind === BACKUP_KIND_MANUAL,
+      ).length,
       missingCount: missingCount,
       // 文件已丢失的快照不应再计入占用
       bytes: bytes,
@@ -795,7 +796,7 @@ export class SaveBackupCheat {
 
   static createSnapshot(
     this: any,
-    slot,
+    slot: any,
     kind = BACKUP_KIND_MANUAL,
     label = "",
     options: any = {},
@@ -807,7 +808,7 @@ export class SaveBackupCheat {
 
   static createSnapshotUnlocked(
     this: any,
-    slot,
+    slot: any,
     kind = BACKUP_KIND_MANUAL,
     label = "",
     options: any = {},
@@ -895,7 +896,7 @@ export class SaveBackupCheat {
       const entries = this.readIndex();
 
       // 另一个窗口刚好生成了同一个 id（概率极低）：不要覆盖。
-      if (!entries.some((item) => item.id === meta.id)) {
+      if (!entries.some((item: any) => item.id === meta.id)) {
         entries.push(entry);
         this.writeIndex(entries);
       }
@@ -919,35 +920,37 @@ export class SaveBackupCheat {
 
   // 每个槽只保留最近 N 份自动快照（N 取自设置），超出部分连磁盘文件一起删。
   // 按槽分别裁剪，手动快照永远不会被自动清理。
-  static pruneAutoBackups(this: any, slot) {
+  static pruneAutoBackups(this: any, slot: any) {
     return this.withIndexLock(() => this.pruneAutoBackupsUnlocked(slot));
   }
 
-  static pruneAutoBackupsUnlocked(this: any, slot) {
+  static pruneAutoBackupsUnlocked(this: any, slot: any) {
     const keepCount = this.getSettings().autoKeep;
     const all = this.readIndex();
     const autos = all
-      .filter((entry) => entry.slot === slot && entry.kind === BACKUP_KIND_AUTO)
-      .sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
+      .filter(
+        (entry: any) => entry.slot === slot && entry.kind === BACKUP_KIND_AUTO,
+      )
+      .sort((a: any, b: any) => Number(b.createdAt) - Number(a.createdAt));
 
     const removable = autos.slice(keepCount);
     if (removable.length === 0) {
       return 0;
     }
 
-    const removedIds = new Set(removable.map((entry) => entry.id));
+    const removedIds = new Set(removable.map((entry: any) => entry.id));
 
     // 先删文件再写索引：中途失败最多留下孤儿文件，不会出现「索引指向空文件」
     for (const entry of removable) {
       this.removeSnapshotFiles(entry);
     }
 
-    this.writeIndex(all.filter((entry) => !removedIds.has(entry.id)));
+    this.writeIndex(all.filter((entry: any) => !removedIds.has(entry.id)));
 
     return removable.length;
   }
 
-  static removeSnapshotFiles(this: any, entry) {
+  static removeSnapshotFiles(this: any, entry: any) {
     const fs = this.requireFs();
     const payloadFile = this.findPayloadPath(entry);
     const files = [payloadFile, this.getMetaPath(entry.id)];
@@ -967,16 +970,16 @@ export class SaveBackupCheat {
     }
   }
 
-  static renameBackup(this: any, id, newLabel) {
+  static renameBackup(this: any, id: any, newLabel: any) {
     return this.withIndexLock(() => this.renameBackupUnlocked(id, newLabel));
   }
 
-  static renameBackupUnlocked(this: any, id, newLabel) {
+  static renameBackupUnlocked(this: any, id: any, newLabel: any) {
     const label = String(newLabel || "")
       .trim()
       .slice(0, MAX_NAME_LENGTH);
     const entries = this.readIndex();
-    const entry = entries.find((item) => item.id === id);
+    const entry = entries.find((item: any) => item.id === id);
 
     if (!entry) {
       throw new Error(t("saveBackup.snapshotMissing"));
@@ -999,24 +1002,24 @@ export class SaveBackupCheat {
     return label;
   }
 
-  static deleteBackup(this: any, id) {
+  static deleteBackup(this: any, id: any) {
     return this.withIndexLock(() => this.deleteBackupUnlocked(id));
   }
 
-  static deleteBackupUnlocked(this: any, id) {
+  static deleteBackupUnlocked(this: any, id: any) {
     if (!this.isLocalMode()) {
       throw new Error(warnNoNwjs());
     }
 
     const entries = this.readIndex();
-    const entry = entries.find((item) => item.id === id);
+    const entry = entries.find((item: any) => item.id === id);
 
     if (!entry) {
       throw new Error(t("saveBackup.snapshotMissing"));
     }
 
     this.removeSnapshotFiles(entry);
-    this.writeIndex(entries.filter((item) => item.id !== id));
+    this.writeIndex(entries.filter((item: any) => item.id !== id));
   }
 
   static clearBackups(this: any, kind = null) {
@@ -1030,14 +1033,16 @@ export class SaveBackupCheat {
 
     const entries = this.readIndex();
     const targets = kind
-      ? entries.filter((item) => item.kind === kind)
+      ? entries.filter((item: any) => item.kind === kind)
       : entries;
 
     for (const entry of targets) {
       this.removeSnapshotFiles(entry);
     }
 
-    this.writeIndex(kind ? entries.filter((item) => item.kind !== kind) : []);
+    this.writeIndex(
+      kind ? entries.filter((item: any) => item.kind !== kind) : [],
+    );
 
     return targets.length;
   }
@@ -1049,7 +1054,7 @@ export class SaveBackupCheat {
   //
   // 返回值必须是三态，调用方才能区分「不需要备份」「已有等价快照」和
   // 「备份失败」：以前统一返回 null，备份失败时还原仍会继续覆盖且谎报已备份。
-  static backupCurrentSave(this: any, slot) {
+  static backupCurrentSave(this: any, slot: any) {
     if (!this.hasSave(slot)) {
       return { status: "skipped", reason: "no-save" };
     }
@@ -1082,7 +1087,7 @@ export class SaveBackupCheat {
   }
 
   // 该槽位最近的一份自动快照（用来判断「当前存档是否已经留过档」）
-  static findNewestAutoSnapshot(this: any, slot) {
+  static findNewestAutoSnapshot(this: any, slot: any) {
     const key = Number(slot);
 
     if (!Number.isInteger(key) || key < 1) {
@@ -1091,10 +1096,10 @@ export class SaveBackupCheat {
 
     const autos = this.readIndex()
       .filter(
-        (entry) =>
+        (entry: any) =>
           Number(entry.slot) === key && entry.kind === BACKUP_KIND_AUTO,
       )
-      .sort((a, b) => Number(b.createdAt) - Number(a.createdAt));
+      .sort((a: any, b: any) => Number(b.createdAt) - Number(a.createdAt));
 
     return autos.length > 0 ? autos[0] : null;
   }
@@ -1143,7 +1148,12 @@ export class SaveBackupCheat {
   // 不更新索引会出现两种问题：
   //   1. 还原到空槽位后，读档列表里看不到这个新存档；
   //   2. 还原到已有槽位后，列表里的时长 / 头像 / 时间还是旧存档的。
-  static updateGlobalInfoAfterRestore(this: any, slot, sourceSlot, jsonText) {
+  static updateGlobalInfoAfterRestore(
+    this: any,
+    slot: any,
+    sourceSlot: any,
+    jsonText: any,
+  ) {
     try {
       const saveObject = this.parseAnySaveData(jsonText) || {};
       const system = saveObject.system || {};
@@ -1191,7 +1201,7 @@ export class SaveBackupCheat {
 
         const result = DataManager.saveGlobalInfo();
         if (result && typeof result.catch === "function") {
-          result.catch((error) => {
+          result.catch((error: any) => {
             console.warn("[cheat plugin] 更新 MZ global 存档索引失败", error);
           });
         }
@@ -1227,7 +1237,7 @@ export class SaveBackupCheat {
   //
   // targetSlot 省略时写回快照自己的槽位（默认行为）；传入别的槽位就是
   // 「还原到自定义槽位」—— 用来把一份快照复制成另一个存档，原槽位不动。
-  static restoreBackup(this: any, id, targetSlot = null) {
+  static restoreBackup(this: any, id: any, targetSlot = null) {
     const meta = this.readMeta(id);
 
     if (!meta) {
@@ -1322,14 +1332,14 @@ export class SaveBackupCheat {
     };
   }
 
-  static touchBackup(this: any, id) {
+  static touchBackup(this: any, id: any) {
     return this.withIndexLock(() => this.touchBackupUnlocked(id));
   }
 
-  static touchBackupUnlocked(this: any, id) {
+  static touchBackupUnlocked(this: any, id: any) {
     try {
       const entries = this.readIndex();
-      const entry = entries.find((item) => item.id === id);
+      const entry = entries.find((item: any) => item.id === id);
       if (!entry) {
         return;
       }
@@ -1354,7 +1364,7 @@ export class SaveBackupCheat {
 
   // 把「引擎真正在用的存档文件」复制一份到快照目录，方便手工备份 / 发给别人。
   // 这是唯一直接操作引擎存档路径的功能，失败不影响时间机器本身。
-  static copySaveFileToLocal(this: any, slot) {
+  static copySaveFileToLocal(this: any, slot: any) {
     if (!this.isLocalMode()) {
       throw new Error(warnNoNwjs());
     }

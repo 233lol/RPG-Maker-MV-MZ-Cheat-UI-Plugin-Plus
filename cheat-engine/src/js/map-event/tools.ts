@@ -8,11 +8,11 @@
  * 读写独立开关，`$gameTemp.reserveCommonEvent(id)` 排队执行公共事件。
  */
 
-type SelfSwitchKey = "A" | "B" | "C" | "D";
+export type SelfSwitchKey = "A" | "B" | "C" | "D";
 
-export const SELF_SWITCH_KEYS = ["A", "B", "C", "D"];
+export const SELF_SWITCH_KEYS: readonly SelfSwitchKey[] = ["A", "B", "C", "D"];
 
-const SELF_SWITCH_KEY_SET = new Set(SELF_SWITCH_KEYS);
+const SELF_SWITCH_KEY_SET: Set<string> = new Set(SELF_SWITCH_KEYS);
 
 export function normalizeSelfSwitchKey(value: unknown): SelfSwitchKey | null {
   const key = String(value || "").toUpperCase();

@@ -151,6 +151,14 @@ function unobserveSharedVisibility(element: Element | null): void {
   }
 }
 
+interface GameAssetData {
+  ready: boolean;
+  visible: boolean;
+  observer: any;
+  _request?: object | null;
+  __observerElement?: Element | null;
+}
+
 export default defineComponent({
   name: "GameAsset",
 
@@ -177,7 +185,7 @@ export default defineComponent({
     },
   },
 
-  data() {
+  data(): GameAssetData {
     return {
       ready: false,
       // 列表里可能有几百个 GameAsset（敌人 / 物品编辑器），滚动到可见时才
@@ -235,18 +243,18 @@ export default defineComponent({
   },
 
   mounted() {
-    const observe = (this as any).observeVisibility;
+    const observe = this.observeVisibility;
 
     if (typeof observe === "function") {
       observe.call(this);
     } else {
-      (this as any).draw();
+      this.draw();
     }
   },
 
   beforeUnmount() {
-    (this as any)._request = null;
-    const disconnect = (this as any).disconnectObserver;
+    this._request = null;
+    const disconnect = this.disconnectObserver;
 
     if (typeof disconnect === "function") {
       disconnect.call(this);
@@ -278,14 +286,14 @@ export default defineComponent({
           }
         },
       };
-      (this as any).__observerElement = element;
+      this.__observerElement = element;
 
       if (
         !observeSharedVisibility(element, () => {
           this.reveal();
         })
       ) {
-        (this as any).__observerElement = null;
+        this.__observerElement = null;
         this.observer = null;
         this.reveal();
       }
@@ -302,15 +310,15 @@ export default defineComponent({
     },
 
     disconnectObserver() {
-      const element = (this as any).__observerElement || null;
-      (this as any).__observerElement = null;
+      const element = this.__observerElement || null;
+      this.__observerElement = null;
       unobserveSharedVisibility(element);
       this.observer = null;
     },
 
     draw() {
       const request = {};
-      (this as any)._request = request;
+      this._request = request;
       this.ready = false;
 
       const canvas = this.$refs.image as any;
@@ -321,7 +329,7 @@ export default defineComponent({
       }
 
       const paint = (bitmap: any): boolean => {
-        if ((this as any)._request !== request || !bitmap) {
+        if (this._request !== request || !bitmap) {
           return false;
         }
 
@@ -378,7 +386,7 @@ export default defineComponent({
 
         return loadOptionalAssetBitmap(game, descriptor)
           .then((loaded) => {
-            if (loaded && (this as any)._request === request) {
+            if (loaded && this._request === request) {
               paint(loaded);
             }
           })

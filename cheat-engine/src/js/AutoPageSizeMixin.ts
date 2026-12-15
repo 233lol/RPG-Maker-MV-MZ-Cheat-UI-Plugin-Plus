@@ -17,6 +17,15 @@ interface AutoPageSizeContext {
   startAutoPageSizeWatch(): void;
   stopAutoPageSizeWatch(): void;
   measureAutoPageSize(): void;
+  autoPageSizeLayoutSignature(): any[];
+  __autoPageSizeSignature?: any[];
+  filteredTableItems?: any[];
+  filteredMaps?: any[];
+  totalCount?: number;
+  resolvedItemsPerPage?: number;
+  pagination?: { page: number; itemsPerPage: number };
+  tableHeaders?: any;
+  selectedTab?: string;
 }
 
 export const autoPageSizeMixin = {
@@ -42,19 +51,18 @@ export const autoPageSizeMixin = {
   // 行高只在首次测量时缓存，updated 不会重新测量行高，避免「行高变化 ->
   // 页大小变化 -> 行高再变化」的反馈循环。
   updated(this: AutoPageSizeContext) {
-    const self = this as any;
-    const readSignature = self.autoPageSizeLayoutSignature;
+    const readSignature = this.autoPageSizeLayoutSignature;
     const signature =
       typeof readSignature === "function" ? readSignature.call(this) : null;
 
     // 表格结构 / 数据来源没变时（例如只是某个单元格值在定时刷新），
     // 不要每次 updated 都去 querySelectorAll + getComputedStyle 量 DOM。
     if (Array.isArray(signature)) {
-      const previous = self.__autoPageSizeSignature;
+      const previous = this.__autoPageSizeSignature;
       let unchanged =
         Array.isArray(previous) && previous.length === signature.length;
 
-      if (unchanged) {
+      if (unchanged && Array.isArray(previous)) {
         for (let i = 0; i < signature.length; i++) {
           if (!Object.is(previous[i], signature[i])) {
             unchanged = false;
@@ -67,7 +75,7 @@ export const autoPageSizeMixin = {
         return;
       }
 
-      self.__autoPageSizeSignature = signature;
+      this.__autoPageSizeSignature = signature;
     }
 
     this.scheduleAutoPageSizeMeasure();
@@ -79,15 +87,13 @@ export const autoPageSizeMixin = {
 
   methods: {
     autoPageSizeLayoutSignature(this: AutoPageSizeContext): any[] {
-      const self = this as any;
-
       return [
-        self.filteredTableItems || self.filteredMaps || null,
-        self.totalCount ?? null,
-        self.resolvedItemsPerPage ?? self.pagination?.itemsPerPage ?? null,
-        self.pagination?.page ?? null,
-        self.tableHeaders || null,
-        self.selectedTab ?? null,
+        this.filteredTableItems || this.filteredMaps || null,
+        this.totalCount ?? null,
+        this.resolvedItemsPerPage ?? this.pagination?.itemsPerPage ?? null,
+        this.pagination?.page ?? null,
+        this.tableHeaders || null,
+        this.selectedTab ?? null,
       ];
     },
 

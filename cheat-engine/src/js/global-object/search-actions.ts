@@ -55,7 +55,7 @@ export const globalVariableSearchMethods = {
       return this.container || window;
     }
 
-    const root = {};
+    const root: Record<string, any> = {};
     getRootNamesByFilter(this.rootScan, this.rootFilter).forEach((name) => {
       const child = getChildValue(window, name);
       if (child.ok) {
@@ -66,7 +66,7 @@ export const globalVariableSearchMethods = {
     return root;
   },
 
-  async runDeepSearch(keyword) {
+  async runDeepSearch(keyword: any) {
     if (!this.searchActive) {
       return;
     }
@@ -100,7 +100,7 @@ export const globalVariableSearchMethods = {
       this.deepSearchTruncated = truncated;
       this.deepSearchLimitReason = truncated
         ? t(
-            (reason && SEARCH_LIMIT_REASONS[reason]) ||
+            (reason && (SEARCH_LIMIT_REASONS as Record<string, any>)[reason]) ||
               "globalVariable.limitDefault",
           )
         : "";
@@ -134,7 +134,7 @@ export const globalVariableSearchMethods = {
       }
 
       const saved = JSON.parse(raw);
-      const merged = { ...SEARCH_LIMITS };
+      const merged: Record<string, number> = { ...SEARCH_LIMITS };
 
       Object.keys(merged).forEach((key) => {
         const value = Number(saved[key]);
@@ -160,7 +160,7 @@ export const globalVariableSearchMethods = {
   },
 
   saveSearchLimits() {
-    const next = { ...SEARCH_LIMITS };
+    const next: Record<string, number> = { ...SEARCH_LIMITS };
 
     Object.keys(next).forEach((key) => {
       const value = Math.floor(Number(this.limitsDialog[key]));
@@ -189,7 +189,7 @@ export const globalVariableSearchMethods = {
     }
   },
 
-  jumpToSearchResult(result) {
+  jumpToSearchResult(result: any) {
     if (!result) {
       return;
     }

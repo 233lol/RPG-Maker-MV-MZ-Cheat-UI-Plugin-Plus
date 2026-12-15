@@ -287,7 +287,7 @@ export default defineComponent({
     filteredHeaders(): any[] {
       const headers = this.tableHeaders as any;
       return headers.filter(
-        (header) => !this.hideDesc || header.key !== "desc",
+        (header: any) => !this.hideDesc || header.key !== "desc",
       );
     },
 

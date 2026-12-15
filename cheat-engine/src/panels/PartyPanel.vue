@@ -226,7 +226,7 @@ export default defineComponent({
     },
 
     availableOptions() {
-      return this.availableRows.map((actor) => ({
+      return this.availableRows.map((actor: any) => ({
         title: actor.name,
         value: actor.id,
       }));
@@ -254,7 +254,7 @@ export default defineComponent({
     },
 
     rowWatched(row: PartyRow): boolean {
-      return this.partyWatchFields.some((field) =>
+      return this.partyWatchFields.some((field: any) =>
         this.isActorStatWatched(row.id, field),
       );
     },
@@ -300,7 +300,9 @@ export default defineComponent({
       this.availableRows = getAvailableActors($gameParty, dataActors);
       this.battleMemberCount = getMaxBattleMembers($gameParty);
 
-      if (!this.availableRows.some((row) => row.id === this.selectedAddId)) {
+      if (
+        !this.availableRows.some((row: any) => row.id === this.selectedAddId)
+      ) {
         this.selectedAddId = this.availableRows[0]?.id ?? null;
       }
     },

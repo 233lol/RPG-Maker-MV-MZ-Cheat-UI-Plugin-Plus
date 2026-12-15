@@ -212,7 +212,7 @@ export function saveGameOptions(): boolean {
     const result = config.save();
 
     if (result && typeof result.catch === "function") {
-      result.catch((error) => {
+      result.catch((error: any) => {
         console.warn("[cheat plugin] 保存游戏选项失败", error);
       });
     }

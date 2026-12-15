@@ -551,7 +551,7 @@ export default defineComponent({
     },
 
     filteredTableItems(): WatchRow[] {
-      return this.rows.filter((row) =>
+      return this.rows.filter((row: any) =>
         matchesKeyword(
           this.search,
           row.name,
@@ -725,7 +725,7 @@ export default defineComponent({
     refresh() {
       const next = readWatchRows(resolveGameWindow());
       const previous = new Map<string, WatchRow>(
-        this.rows.map((row) => [row.key, row] as [string, WatchRow]),
+        this.rows.map((row: any) => [row.key, row] as [string, WatchRow]),
       );
 
       const changed: string[] = [];
@@ -814,7 +814,7 @@ export default defineComponent({
       this.search = "";
       this.$nextTick(() => {
         const index = this.filteredTableItems.findIndex(
-          (row) => row.key === target,
+          (row: any) => row.key === target,
         );
         const perPage =
           this.resolvedItemsPerPage || this.pagination.itemsPerPage;
@@ -833,11 +833,11 @@ export default defineComponent({
     },
 
     isFirst(item: WatchRow): boolean {
-      return this.rows.findIndex((row) => row.key === item.key) <= 0;
+      return this.rows.findIndex((row: any) => row.key === item.key) <= 0;
     },
 
     isLast(item: WatchRow): boolean {
-      const index = this.rows.findIndex((row) => row.key === item.key);
+      const index = this.rows.findIndex((row: any) => row.key === item.key);
 
       return index < 0 || index >= this.rows.length - 1;
     },

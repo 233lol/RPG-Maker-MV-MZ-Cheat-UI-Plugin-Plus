@@ -41,6 +41,7 @@ interface TablePanelContext {
   jumpToPage(page: any): void;
   getPanelStateSnapshot(): any;
   applyPanelState(state: any): void;
+  [key: string]: any;
 }
 
 export const tablePanelMixin = {
@@ -112,7 +113,7 @@ export const tablePanelMixin = {
     },
 
     getPanelStateSnapshot(this: TablePanelContext) {
-      const snapshot = {
+      const snapshot: Record<string, any> = {
         search: this.search,
         pagination: this.pagination,
         paginationVersion: PAGINATION_STATE_VERSION,

@@ -210,7 +210,7 @@ export class GameSpeedCheat {
     }
   }
 
-  static setGameSpeed(rate, sceneOption) {
+  static setGameSpeed(rate: any, sceneOption: any) {
     // 子窗口只把设置转发给游戏窗口；SceneManager.updateScene 必须由
     // 游戏窗口自己的 realm 安装，否则关闭子窗口后游戏循环会引用死函数。
     if (isChildCheatWindow()) {
@@ -229,7 +229,7 @@ export class GameSpeedCheat {
   }
 
   // 真正安装 / 还原 SceneManager.updateScene 包装器。rate === 1 时不包装。
-  static applySetting(rate, sceneOption) {
+  static applySetting(rate: any, sceneOption: any) {
     // 损坏的配置 / 缺失的 param 可能传进 NaN、0 或非函数，
     // 直接进入 updateScene 包装器会让 currStep 恒为 NaN，游戏一帧都不再更新。
     rate = this.normalizeRate(rate);
@@ -280,10 +280,11 @@ export class GameSpeedCheat {
     this.isApplied = true;
   }
 
-  static __writeSettings(rate, sceneOption) {
+  static __writeSettings(rate: any, sceneOption: any) {
     const options = GameSpeedCheat.sceneOptions();
-    const sceneOptionKey = Object.keys(GameSpeedCheat.sceneOptions()).find(
-      (key) => options[key] === sceneOption,
+    const optionsByKey = options as Record<string, () => boolean>;
+    const sceneOptionKey = Object.keys(options).find(
+      (key) => optionsByKey[key] === sceneOption,
     );
 
     const storage = new KeyValueStorage(getCheatSettingsPath("gameSpeed.json"));
@@ -324,11 +325,12 @@ export class GameSpeedCheat {
     // 白名单校验：__proto__ / 不存在的方法名会取到 Object.prototype，
     // 之后包装器每帧调用 sceneOption() 都会抛错，表现为游戏卡死。
     const options = GameSpeedCheat.sceneOptions();
+    const optionsByKey = options as Record<string, () => boolean>;
     const sceneOption = Object.prototype.hasOwnProperty.call(
       options,
       data.sceneOption,
     )
-      ? options[data.sceneOption]
+      ? optionsByKey[data.sceneOption]
       : options.all;
 
     GameSpeedCheat.setGameSpeed(data.rate, sceneOption);

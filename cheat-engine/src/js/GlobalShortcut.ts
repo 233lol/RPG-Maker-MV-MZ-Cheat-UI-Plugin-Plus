@@ -43,24 +43,18 @@ class ShortcutConfig {
   declare repeatAction: (param?: any) => void;
   declare leaveAction: (param?: any) => void;
 
-  constructor(id, config) {
+  constructor(id: any, config: any) {
     this.id = id;
     this.nameKey = config.nameKey || "";
     this.descKey = config.descKey || "";
     this.category = getShortcutCategory(id);
 
-    const fields = [
-      "necessary",
-      "combiningKeyAlone",
-      "param",
-      "enterAction",
-      "repeatAction",
-      "leaveAction",
-    ];
-
-    for (const field of fields) {
-      this[field] = config[field];
-    }
+    this.necessary = config.necessary;
+    this.combiningKeyAlone = config.combiningKeyAlone;
+    this.param = config.param;
+    this.enterAction = config.enterAction;
+    this.repeatAction = config.repeatAction;
+    this.leaveAction = config.leaveAction;
 
     if (!this.necessary) this.necessary = false;
     if (!this.combiningKeyAlone) this.combiningKeyAlone = false;
@@ -79,19 +73,19 @@ class ShortcutConfig {
     return this.descKey ? t(this.descKey) : "";
   }
 
-  getEnterAction(shortcutSetting) {
+  getEnterAction(shortcutSetting: any) {
     return () => {
       this.enterAction(shortcutSetting.param);
     };
   }
 
-  getRepeatAction(shortcutSetting) {
+  getRepeatAction(shortcutSetting: any) {
     return () => {
       this.repeatAction(shortcutSetting.param);
     };
   }
 
-  getLeaveAction(shortcutSetting) {
+  getLeaveAction(shortcutSetting: any) {
     return () => {
       this.leaveAction(shortcutSetting.param);
     };
@@ -151,7 +145,7 @@ function parseStringToKeyObject(src: any, stats?: { dropped?: number }) {
   return ret;
 }
 
-function parseKeyObjectToString(src) {
+function parseKeyObjectToString(src: any) {
   const ret = cloneObject(src);
 
   for (const key of Object.keys(src)) {
@@ -197,7 +191,10 @@ export class GlobalShortcut {
     this.shortcutConfig = {};
 
     for (const key of Object.keys(shortcutConfig)) {
-      this.shortcutConfig[key] = new ShortcutConfig(key, shortcutConfig[key]);
+      this.shortcutConfig[key] = new ShortcutConfig(
+        key,
+        (shortcutConfig as Record<string, any>)[key],
+      );
     }
   }
 
@@ -303,7 +300,7 @@ export class GlobalShortcut {
     }
   }
 
-  runKeyEnterEvent(e, key) {
+  runKeyEnterEvent(e: any, key: any) {
     if (this.shortcutMap.runEnterAction(key)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -311,7 +308,7 @@ export class GlobalShortcut {
     }
   }
 
-  runKeyRepeatEvent(e, key) {
+  runKeyRepeatEvent(e: any, key: any) {
     if (this.shortcutMap.runRepeatAction(key)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -319,7 +316,7 @@ export class GlobalShortcut {
     }
   }
 
-  runKeyLeaveEvent(e, key) {
+  runKeyLeaveEvent(e: any, key: any) {
     if (this.shortcutMap.runLeaveAction(key)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -439,7 +436,7 @@ export class GlobalShortcut {
     }
   }
 
-  writeRawShortcutSettings(shortcutSettings) {
+  writeRawShortcutSettings(shortcutSettings: any) {
     if (isNwjsRuntime()) {
       writeJsonAtomic(this.shortcutSettingsFile, shortcutSettings);
     }
@@ -460,28 +457,28 @@ export class GlobalShortcut {
     }
   }
 
-  getSettings(shortcutId) {
+  getSettings(shortcutId: any) {
     return this.shortcutSettings[shortcutId];
   }
 
-  getConfig(shortcutId) {
+  getConfig(shortcutId: any) {
     return this.shortcutConfig[shortcutId];
   }
 
-  getParamConfig(shortcutId, paramId) {
+  getParamConfig(shortcutId: any, paramId: any) {
     const config = this.getConfig(shortcutId);
     return config ? config.param[paramId] : undefined;
   }
 
-  getParam(shortcutId, paramId) {
+  getParam(shortcutId: any, paramId: any) {
     return this.getSettings(shortcutId).param[paramId];
   }
 
-  getShortcut(shortcutId) {
+  getShortcut(shortcutId: any) {
     return this.getSettings(shortcutId).shortcut;
   }
 
-  setShortcut(shortcutId, newKey) {
+  setShortcut(shortcutId: any, newKey: any) {
     if (!newKey || typeof newKey.isRepresentable !== "function") {
       throw Error(t("shortcut.invalidKey"));
     }
@@ -531,7 +528,7 @@ export class GlobalShortcut {
     notifySettingsChanged("shortcuts");
   }
 
-  setParam(shortcutId, paramId, newValue) {
+  setParam(shortcutId: any, paramId: any, newValue: any) {
     const paramConfig = this.getParamConfig(shortcutId, paramId);
 
     const invalidMsg = paramConfig.isInvalidValue(newValue);

@@ -515,7 +515,7 @@ function globalRoot() {
 
 // 轻量耗时统计：在 DevTools Performance 面板里能看到对应的 measure，
 // 用于对比优化前后的点击耗时构成。
-function measureFrom(name, startMs) {
+function measureFrom(name: any, startMs: any) {
   if (
     !startMs ||
     typeof performance === "undefined" ||
@@ -757,8 +757,7 @@ export default defineComponent({
 
     // 收藏视图与深度搜索结果互斥：搜索生效时优先显示搜索结果。
     favoritesActive() {
-      const self = this as any;
-      return self.showFavoritesOnly && !self.searchActive;
+      return this.showFavoritesOnly && !this.searchActive;
     },
 
     favoriteRows() {
@@ -768,8 +767,7 @@ export default defineComponent({
     },
 
     filteredFavoriteRows() {
-      const rows = (this as any).favoriteRows as Array<Record<string, any>>;
-      return filterFavoriteRows(rows, this.search);
+      return filterFavoriteRows(this.favoriteRows, this.search);
     },
 
     // 0 表示「全部」
@@ -779,17 +777,15 @@ export default defineComponent({
     },
 
     totalCount() {
-      const self = this as any;
-      return self.favoritesActive
-        ? self.filteredFavoriteRows.length
-        : self.filteredEntries.length;
+      return this.favoritesActive
+        ? this.filteredFavoriteRows.length
+        : this.filteredEntries.length;
     },
 
     pagedEntries() {
-      const self = this as any;
-      const source = self.favoritesActive
-        ? self.filteredFavoriteRows
-        : self.filteredEntries;
+      const source = this.favoritesActive
+        ? this.filteredFavoriteRows
+        : this.filteredEntries;
 
       return paginate(
         source,
@@ -896,8 +892,8 @@ export default defineComponent({
 
       this.rootScan = scanRootGlobalsCached(globalRoot());
 
-      const map = {};
-      this.rootScan.plugin.forEach((name) => {
+      const map: Record<string, boolean> = {};
+      this.rootScan.plugin.forEach((name: any) => {
         map[name] = true;
       });
       this.pluginNameMap = map;
@@ -1014,11 +1010,11 @@ export default defineComponent({
       this.navigateTo(this.path.slice(0, -1));
     },
 
-    onBreadcrumbClick(item) {
+    onBreadcrumbClick(item: any) {
       this.navigateTo(item.path);
     },
 
-    enterEntry(entry) {
+    enterEntry(entry: any) {
       if (!entry || !entry.isContainer) {
         return;
       }
@@ -1032,7 +1028,7 @@ export default defineComponent({
           ? item.fullPath
           : [...this.path, item && item.key];
 
-      return full.map((key) => String(key));
+      return full.map((key: any) => String(key));
     },
 
     isGlobalWatched(item: any): boolean {
@@ -1104,7 +1100,7 @@ export default defineComponent({
 
     // ---------- 分页 / 列表行辅助 ----------
 
-    findPageOfKey(key) {
+    findPageOfKey(key: any) {
       return findEntryPage(
         this.filteredEntries,
         key,
@@ -1118,7 +1114,7 @@ export default defineComponent({
       }
 
       const index = this.pagedEntries.findIndex(
-        (item) => String(item.key) === String(this.highlightKey),
+        (item: any) => String(item.key) === String(this.highlightKey),
       );
 
       if (index < 0) {
@@ -1135,11 +1131,11 @@ export default defineComponent({
       }
     },
 
-    rowKey(item, index) {
+    rowKey(item: any, index: any) {
       return `${String(item.key)}-${index}`;
     },
 
-    isHighlighted(item) {
+    isHighlighted(item: any) {
       return (
         this.highlightKey !== null && String(item.key) === this.highlightKey
       );

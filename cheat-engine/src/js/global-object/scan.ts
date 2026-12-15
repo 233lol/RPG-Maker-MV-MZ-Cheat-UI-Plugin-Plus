@@ -166,7 +166,7 @@ export function scanRootGlobals(root: any = window): ScanResult {
     }
   });
 
-  let ownNames;
+  let ownNames: string[];
   try {
     ownNames = Object.getOwnPropertyNames(root);
   } catch (error: any) {
@@ -307,7 +307,7 @@ export function formatPathText(path: any, rootLabel = "window"): string {
 
   let text = "";
 
-  path.forEach((key, index) => {
+  path.forEach((key: any, index: any) => {
     const name = String(key);
     if (/^\d+$/.test(name)) {
       text += `[${name}]`;

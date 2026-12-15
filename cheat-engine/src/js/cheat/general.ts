@@ -75,7 +75,7 @@ export class GeneralCheat {
     return this.godModeMap;
   }
 
-  static getGodModeData(actor) {
+  static getGodModeData(actor: any) {
     if (!(actor instanceof Game_Actor)) {
       return null;
     }
@@ -175,7 +175,7 @@ export class GeneralCheat {
     }, 1000);
   }
 
-  static godModeOn(actor) {
+  static godModeOn(actor: any) {
     if (!(actor instanceof Game_Actor) || this.isGodMode(actor)) {
       return;
     }
@@ -196,43 +196,43 @@ export class GeneralCheat {
     godModeData.godMode = true;
 
     actor.gainHP_bkup = actor.gainHp;
-    actor.gainHp = function (value) {
+    actor.gainHp = function (value: any) {
       value = actor.mhp;
       actor.gainHP_bkup(value);
     };
 
     actor.setHp_bkup = actor.setHp;
-    actor.setHp = function (hp) {
+    actor.setHp = function (hp: any) {
       hp = actor.mhp;
       actor.setHp_bkup(hp);
     };
 
     actor.gainMp_bkup = actor.gainMp;
-    actor.gainMp = function (value) {
+    actor.gainMp = function (value: any) {
       value = actor.mmp;
       actor.gainMp_bkup(value);
     };
 
     actor.setMp_bkup = actor.setMp;
-    actor.setMp = function (mp) {
+    actor.setMp = function (mp: any) {
       mp = actor.mmp;
       actor.setMp_bkup(mp);
     };
 
     actor.gainTp_bkup = actor.gainTp;
-    actor.gainTp = function (value) {
+    actor.gainTp = function (value: any) {
       value = actor.maxTp();
       actor.gainTp_bkup(value);
     };
 
     actor.setTp_bkup = actor.setTp;
-    actor.setTp = function (tp) {
+    actor.setTp = function (tp: any) {
       tp = actor.maxTp();
       actor.setTp_bkup(tp);
     };
 
     actor.paySkillCost_bkup = actor.paySkillCost;
-    actor.paySkillCost = function (_skill) {
+    actor.paySkillCost = function (_skill: any) {
       // do nothing
     };
 
@@ -240,7 +240,7 @@ export class GeneralCheat {
     publishEngineState();
   }
 
-  static godModeOff(actor) {
+  static godModeOff(actor: any) {
     if (!(actor instanceof Game_Actor) || !this.isGodMode(actor)) {
       return;
     }
@@ -283,7 +283,7 @@ export class GeneralCheat {
     publishEngineState();
   }
 
-  static toggleGodMode(actor) {
+  static toggleGodMode(actor: any) {
     if (this.isGodMode(actor)) {
       this.godModeOff(actor);
     } else {
@@ -291,7 +291,7 @@ export class GeneralCheat {
     }
   }
 
-  static isGodMode(actor) {
+  static isGodMode(actor: any) {
     const godModeData = this.getGodModeData(actor);
     return godModeData ? godModeData.godMode : false;
   }

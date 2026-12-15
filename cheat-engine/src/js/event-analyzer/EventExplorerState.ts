@@ -9,7 +9,7 @@ export function readNearbyEvents(game: any): any[] {
 
   return data.events
     .filter(Boolean)
-    .map((event) => {
+    .map((event: any) => {
       const live = map.event ? map.event(event.id) : null;
       const x = live && Number.isFinite(live.x) ? live.x : event.x;
       const y = live && Number.isFinite(live.y) ? live.y : event.y;
@@ -24,7 +24,7 @@ export function readNearbyEvents(game: any): any[] {
         page: live && live._pageIndex >= 0 ? live._pageIndex + 1 : 0,
       };
     })
-    .sort((a, b) => a.distance - b.distance || a.id - b.id);
+    .sort((a: any, b: any) => a.distance - b.distance || a.id - b.id);
 }
 
 // 面板每秒刷新一次附近事件；内容没变时保持原数组引用，避免整张列表重渲染。

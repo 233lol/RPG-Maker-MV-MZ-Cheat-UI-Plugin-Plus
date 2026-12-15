@@ -20,7 +20,7 @@ export class BattleCheat {
   declare static oneHitKill: boolean;
   declare static executeHpDamageBackup: any;
 
-  static recover(member) {
+  static recover(member: any) {
     member.setHp(member.mhp);
     member.setMp(member.mmp);
     // 不恢复 TP：部分游戏把 TP 当其它数值（例如欲望值）使用。
@@ -154,7 +154,7 @@ export class BattleCheat {
     Alert.success(t("alerts.partyStatesCleared"));
   }
 
-  static changeAllEnemyHealth(newHp) {
+  static changeAllEnemyHealth(newHp: any) {
     if (!requireGameReady(t("features.modifyEnemyHp"))) return;
 
     for (const member of $gameTroop.members()) {
@@ -164,7 +164,7 @@ export class BattleCheat {
     Alert.success(t("alerts.enemyHpSet", { hp: newHp }));
   }
 
-  static changeAllPartyHealth(newHp) {
+  static changeAllPartyHealth(newHp: any) {
     if (!requireGameReady(t("features.modifyPartyHp"))) return;
 
     for (const member of $gameParty.members()) {
@@ -244,7 +244,7 @@ export class BattleCheat {
 
     const original = this.executeHpDamageBackup;
 
-    Game_Action.prototype.executeHpDamage = function (target, value) {
+    Game_Action.prototype.executeHpDamage = function (target: any, value: any) {
       const subject =
         typeof this.subject === "function" ? this.subject() : null;
       const isActorAttack =
@@ -270,7 +270,7 @@ export class BattleCheat {
 
   static victory() {
     if (this.canExecuteBattleEndProcess()) {
-      $gameTroop.members().forEach((enemy) => {
+      $gameTroop.members().forEach((enemy: any) => {
         enemy.addNewState(enemy.deathStateId());
       });
       BattleManager.processVictory();
@@ -282,7 +282,7 @@ export class BattleCheat {
 
   static defeat() {
     if (this.canExecuteBattleEndProcess()) {
-      $gameParty.members().forEach((actor) => {
+      $gameParty.members().forEach((actor: any) => {
         actor.addNewState(actor.deathStateId());
       });
       BattleManager.processDefeat();
@@ -381,7 +381,7 @@ export class BattleCheat {
     return true;
   }
 
-  static setDisableRandomEncounter(disabled) {
+  static setDisableRandomEncounter(disabled: any) {
     if (!requireGameReady(t("features.toggleRandomEncounter"))) {
       return false;
     }

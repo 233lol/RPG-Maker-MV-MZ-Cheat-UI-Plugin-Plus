@@ -311,7 +311,7 @@ export const panelStateMixin = {
 
     this.__panelStateUnwatch = this.$watch(
       () => this.getPanelStateSnapshot(),
-      (state) => savePanelState(panelId, state),
+      (state: any) => savePanelState(panelId, state),
       { deep: true },
     );
   },
@@ -336,7 +336,7 @@ export const panelStateMixin = {
       return {};
     },
 
-    applyPanelState(state) {
+    applyPanelState(state: any) {
       for (const [key, value] of Object.entries(state || {})) {
         this[key] = value;
       }

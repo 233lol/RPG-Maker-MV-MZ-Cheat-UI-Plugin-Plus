@@ -144,7 +144,7 @@ function sanitizeGoldLock(raw: any): GoldLockEntry | null {
   return { lockEnabled: true, lockValue: value };
 }
 
-function cloneValue(value) {
+function cloneValue(value: any) {
   if (value === null || typeof value !== "object") {
     return value;
   }
@@ -166,7 +166,7 @@ function cloneValue(value) {
   }
 }
 
-function valuesEqual(a, b) {
+function valuesEqual(a: any, b: any) {
   if (Object.is(a, b)) {
     return true;
   }
@@ -288,7 +288,7 @@ function getItemTables() {
   };
 }
 
-function getPartyItemCount(item) {
+function getPartyItemCount(item: any) {
   if (
     typeof $gameParty === "undefined" ||
     !$gameParty ||
@@ -305,7 +305,7 @@ function getPartyItemCount(item) {
   }
 }
 
-function getPartyItemMax(item) {
+function getPartyItemMax(item: any) {
   if (
     typeof $gameParty !== "undefined" &&
     $gameParty &&
@@ -632,7 +632,7 @@ export class LockService {
   }
 
   // 面板用完整表数据重建锁定表，一次写入磁盘。
-  static setSwitchLocks(locks) {
+  static setSwitchLocks(locks: any) {
     this.ensureLoaded();
     this.switchLocks = sanitizeLocks(locks);
     this.writeStorage(this.switchStorage, this.switchLocks);
@@ -642,7 +642,7 @@ export class LockService {
     return this.switchLocks;
   }
 
-  static setVariableLocks(locks) {
+  static setVariableLocks(locks: any) {
     this.ensureLoaded();
     this.variableLocks = sanitizeLocks(locks);
     this.writeStorage(this.variableStorage, this.variableLocks);
@@ -652,7 +652,7 @@ export class LockService {
     return this.variableLocks;
   }
 
-  static setItemLocks(locks) {
+  static setItemLocks(locks: any) {
     this.ensureLoaded();
     this.itemLocks = sanitizeItemLocks(locks);
     this.writeStorage(this.itemStorage, this.itemLocks);
@@ -925,7 +925,7 @@ export class LockService {
     return this.applyItemLocksFor(Object.keys(this.itemLocks || {}));
   }
 
-  static applyItemLock(kind, id) {
+  static applyItemLock(kind: any, id: any) {
     this.ensureLoaded();
     const key = itemLockKey(kind, id);
     return key ? this.applyItemLocksFor([key]) : false;
@@ -1001,12 +1001,12 @@ export class LockService {
     return changed;
   }
 
-  static applySwitchLock(id) {
+  static applySwitchLock(id: any) {
     this.ensureLoaded();
     return this.applySwitchLocksFor([id]);
   }
 
-  static applyVariableLock(id) {
+  static applyVariableLock(id: any) {
     this.ensureLoaded();
     return this.applyVariableLocksFor([id]);
   }

@@ -362,7 +362,7 @@ export default defineComponent({
       return {
         selectedTab: this.selectedTab,
         paginationVersion: 2,
-        actors: this.actors.map((actor) => ({
+        actors: this.actors.map((actor: any) => ({
           id: actor.id,
           skillFilter: actor.skillFilter,
           skillSearch: actor.skillSearch,
@@ -423,8 +423,8 @@ export default defineComponent({
     extractActorData(actor: any) {
       const learnedSkillIds = actor
         .skills()
-        .filter((s) => !!s)
-        .map((s) => s.id);
+        .filter((s: any) => !!s)
+        .map((s: any) => s.id);
 
       return {
         _actor: markRaw(actor),
@@ -450,14 +450,14 @@ export default defineComponent({
       // markRaw：技能表只读展示且结构静态，无需 deep Proxy 响应式化
       this.allSkills = markRaw(
         ($dataSkills || [])
-          .filter((skill) => !!skill && skill.name)
-          .map((skill) => this.extractSkillData(skill)),
+          .filter((skill: any) => !!skill && skill.name)
+          .map((skill: any) => this.extractSkillData(skill)),
       );
 
       // 保留刷新前的筛选 / 分页状态：读档后 Game_Actor 会重建，
       // 但玩家正在看的过滤条件不应该跟着重置。
       const previousById = new Map<any, any>(
-        this.actors.map((actor) => [
+        this.actors.map((actor: any) => [
           actor.id,
           {
             skillFilter: actor.skillFilter,
@@ -468,7 +468,7 @@ export default defineComponent({
       );
 
       // Load actors
-      this.actors = $gameParty.members().map((actor) => {
+      this.actors = $gameParty.members().map((actor: any) => {
         const data = this.extractActorData(actor);
         const previous = previousById.get(data.id);
 
@@ -481,7 +481,7 @@ export default defineComponent({
         return data;
       });
 
-      if (!this.actors.some((actor) => actor.id === this.selectedTab)) {
+      if (!this.actors.some((actor: any) => actor.id === this.selectedTab)) {
         this.selectedTab = this.actors[0]?.id ?? null;
       }
     },
@@ -509,14 +509,14 @@ export default defineComponent({
       }
 
       const result = allSkills
-        .map((skill) => {
+        .map((skill: any) => {
           const isLearned = actor.learnedSkillIds.includes(skill.id);
           return {
             ...skill,
             isLearned: isLearned,
           };
         })
-        .filter((skill) => {
+        .filter((skill: any) => {
           // Learned / Available filters
           if (onlyLearned && !skill.isLearned) {
             return false;
@@ -836,8 +836,8 @@ export default defineComponent({
       // Refresh the actor's learned skill ids
       actor.learnedSkillIds = actorObj
         .skills()
-        .filter((s) => !!s)
-        .map((s) => s.id);
+        .filter((s: any) => !!s)
+        .map((s: any) => s.id);
 
       this.clampActorPage(actor);
     },
@@ -854,8 +854,8 @@ export default defineComponent({
       // Refresh the actor's learned skill ids
       actor.learnedSkillIds = actorObj
         .skills()
-        .filter((s) => !!s)
-        .map((s) => s.id);
+        .filter((s: any) => !!s)
+        .map((s: any) => s.id);
 
       this.clampActorPage(actor);
     },

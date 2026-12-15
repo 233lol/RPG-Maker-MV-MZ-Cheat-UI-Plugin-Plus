@@ -154,7 +154,7 @@ export class SaveBackupCodec {
   // 快照文件的内部编码与引擎存档保持一致：
   //   MV：LZString base64，扩展名 .rpgsave，可直接改名回存档
   //   MZ：pako 压缩，扩展名 .rmmzsave，可直接改名回存档
-  static encodePayloadText(this: SaveBackupApi, jsonText, codec = null) {
+  static encodePayloadText(this: SaveBackupApi, jsonText: any, codec = null) {
     const resolvedCodec = codec ?? this.getSnapshotCodec();
     const text = String(jsonText);
 
@@ -199,13 +199,13 @@ export class SaveBackupCodec {
   }
 
   // 兼容旧调用：按当前引擎编码
-  static encodeSaveText(this: SaveBackupApi, jsonText) {
+  static encodeSaveText(this: SaveBackupApi, jsonText: any) {
     return this.encodePayloadText(jsonText);
   }
 
   static decodePayloadText(
     this: SaveBackupApi,
-    raw,
+    raw: any,
     codec: string | null = null,
     label: string | null = null,
   ) {
@@ -215,7 +215,7 @@ export class SaveBackupCodec {
     }
 
     const text = String(raw);
-    const looksLikeJson = (value) => {
+    const looksLikeJson = (value: any) => {
       if (typeof value !== "string") {
         return false;
       }
@@ -273,7 +273,7 @@ export class SaveBackupCodec {
   // 兼容旧调用：自动探测编码
   static decodeSaveText(
     this: SaveBackupApi,
-    text,
+    text: any,
     label: string | null = null,
   ) {
     label = label || t("saveBackup.saveData");

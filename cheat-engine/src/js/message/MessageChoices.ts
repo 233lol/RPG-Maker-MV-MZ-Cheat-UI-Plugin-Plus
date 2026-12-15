@@ -25,7 +25,7 @@ export function createMessageChoices(
         return;
       }
 
-      proto.setChoices = function (values) {
+      proto.setChoices = function (values: any) {
         const result = setChoices.apply(this, arguments);
 
         pending.delete(this);
@@ -50,7 +50,7 @@ export function createMessageChoices(
         return result;
       };
 
-      proto.onChoice = function (index) {
+      proto.onChoice = function (index: any) {
         const options = pending.get(this);
 
         pending.delete(this);

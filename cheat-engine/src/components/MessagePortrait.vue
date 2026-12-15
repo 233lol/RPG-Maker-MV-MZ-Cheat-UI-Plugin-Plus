@@ -117,7 +117,7 @@ export default defineComponent({
     },
   },
 
-  data() {
+  data(): { ready: boolean; size: number; _request?: object | null } {
     return {
       ready: false,
       size: 56,
@@ -149,13 +149,13 @@ export default defineComponent({
   },
 
   beforeUnmount() {
-    (this as any)._request = null;
+    this._request = null;
   },
 
   methods: {
     draw() {
       const request = {};
-      (this as any)._request = request;
+      this._request = request;
       this.ready = false;
 
       const canvas = this.$refs.canvas;
@@ -165,7 +165,7 @@ export default defineComponent({
       }
 
       const paint = (bitmap: any, source: any) => {
-        if ((this as any)._request !== request || !bitmap) {
+        if (this._request !== request || !bitmap) {
           return false;
         }
 
@@ -235,7 +235,7 @@ export default defineComponent({
             index,
           })
             .then((bitmap) => {
-              if (!bitmap || (this as any)._request !== request) {
+              if (!bitmap || this._request !== request) {
                 return;
               }
 

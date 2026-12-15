@@ -1046,6 +1046,7 @@ import { getCheatSettingsPath } from "../js/SettingsPath.js";
 import { mapEventCanvasMethods } from "../js/map-event/canvas.js";
 import { baseUnit, cameraOrigin, clampCamera } from "../js/map/MapGeometry.js";
 import { readMapLayers, subscribeMapLayers } from "../js/map/MapLayers.js";
+import type { MapLayers } from "../js/map/MapLayers.js";
 import {
   MINIMAP_CORNERS,
   readMinimapSettings,
@@ -1479,7 +1480,7 @@ export default defineComponent({
     },
 
     markerOptions() {
-      return this.collectMarkerRows().map((marker) => ({
+      return this.collectMarkerRows().map((marker: any) => ({
         title:
           marker.name +
           " · " +
@@ -1491,7 +1492,7 @@ export default defineComponent({
       }));
     },
 
-    layerItems(): Array<{ key: string; labelKey: TranslationKey }> {
+    layerItems(): Array<{ key: keyof MapLayers; labelKey: TranslationKey }> {
       const layers = [
         ["background", "background"],
         ["grid", "grid"],
@@ -1682,8 +1683,11 @@ export default defineComponent({
         return null;
       }
 
-      const byId = (this as any).__eventRowsById as
-        Map<number, EventInspectorRow> | null | undefined;
+      const byId = (
+        this as unknown as {
+          __eventRowsById?: Map<number, EventInspectorRow> | null;
+        }
+      ).__eventRowsById;
 
       if (byId && byId.size === (this.eventTools.rows || []).length) {
         const row = byId.get(id);
@@ -1995,7 +1999,7 @@ export default defineComponent({
       return getSharedSettingsStorage();
     },
 
-    loadSetting(key, defaultValue) {
+    loadSetting(key: any, defaultValue: any) {
       try {
         return loadMapEventSetting(
           this.getSettingsStorage(),
@@ -2008,7 +2012,7 @@ export default defineComponent({
       }
     },
 
-    saveSetting(key, value) {
+    saveSetting(key: any, value: any) {
       try {
         saveMapEventSetting(this.getSettingsStorage(), key, value);
       } catch (error: any) {
@@ -2069,7 +2073,7 @@ export default defineComponent({
 
     // 设置文件里的值可能是旧版本 / 手改 / 空串，直接进 setInterval
     // 会变成 0ms 忙循环，必须先按界面允许的范围收敛。
-    normalizeReadInterval(value) {
+    normalizeReadInterval(value: any) {
       return normalizeReadIntervalValue(value);
     },
 
@@ -2107,7 +2111,7 @@ export default defineComponent({
 
     // $dataMap 在地图异步加载期间是 null（传送 / 读档 / 新游戏起始的一瞬间）。
     // Vue 3.5 的 markRaw(null) 会直接抛 TypeError，所以先判断数据是否真的可用。
-    isMapDataReady(dataMap) {
+    isMapDataReady(dataMap: any) {
       return (
         !!dataMap &&
         typeof dataMap === "object" &&
@@ -2473,7 +2477,7 @@ export default defineComponent({
       checkVisibility();
     },
 
-    setCanvasVisible(visible) {
+    setCanvasVisible(visible: any) {
       if (this.isCanvasVisible === visible) return;
       this.isCanvasVisible = visible;
       if (visible) {
@@ -2579,18 +2583,18 @@ export default defineComponent({
       }
     },
 
-    isEnemyEvent(event) {
+    isEnemyEvent(event: any) {
       return MapEventClassifier.isEnemyEvent(event);
     },
 
-    isTreasureEvent(event) {
+    isTreasureEvent(event: any) {
       return MapEventClassifier.isTreasureEvent(event);
     },
 
     updateEnemyPositions() {
       try {
         let changed = false;
-        this.enemies.forEach((enemy) => {
+        this.enemies.forEach((enemy: any) => {
           const gameEvent = $gameMap._events[enemy.id];
           if (gameEvent) {
             const page =

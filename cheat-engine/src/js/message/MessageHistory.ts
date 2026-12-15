@@ -301,7 +301,7 @@ export function createMessageHistory(
     const add = proto.add;
 
     if (typeof add === "function") {
-      proto.add = function (text) {
+      proto.add = function (text: any) {
         installRenderer();
 
         const before = this._texts ? this._texts.length : 0;
@@ -317,7 +317,7 @@ export function createMessageHistory(
         if (!game.$gameMessage || this === game.$gameMessage) {
           const delivered = this._texts ? this._texts.slice(before) : [text];
 
-          delivered.forEach((line) =>
+          delivered.forEach((line: any) =>
             append(
               this,
               line,
@@ -368,7 +368,7 @@ export function createMessageHistory(
     installRenderer();
 
     if (typeof options.subscribeGameData === "function") {
-      unsubscribeGameData = options.subscribeGameData((reason) => {
+      unsubscribeGameData = options.subscribeGameData((reason: any) => {
         if (
           (reason === "new-game" || reason === "load-game") &&
           preferences.clearOnLoad

@@ -106,7 +106,7 @@ export const gameDataWatcherMixin = {
         // 面板的 initializeVariables / reload 可能是 async；同步 try/catch
         // 抓不到 rejection，这里补一层 warn，避免未处理的 Promise 异常。
         if (result && typeof result.catch === "function") {
-          result.catch((error) => {
+          result.catch((error: any) => {
             console.warn("[cheat plugin] 游戏数据变化后刷新面板失败", error);
           });
         }

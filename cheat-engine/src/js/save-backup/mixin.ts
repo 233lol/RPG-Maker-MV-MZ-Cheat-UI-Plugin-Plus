@@ -5,7 +5,7 @@
  * `SaveBackupCheat.xxx()` 调用时，`this` 仍然是 SaveBackupCheat，
  * 因此行为与拆分前完全一致。
  */
-export function applyStaticMethods(target, source) {
+export function applyStaticMethods(target: any, source: any) {
   for (const key of Object.getOwnPropertyNames(source)) {
     if (key === "length" || key === "name" || key === "prototype") {
       continue;

@@ -261,6 +261,38 @@ function previewTopOffset() {
   return 56;
 }
 
+type WindowGeometry = ReturnType<typeof getDefaultGeometry>;
+
+interface ResizeState {
+  direction: string;
+  startX: number;
+  startY: number;
+  origin: WindowGeometry;
+}
+
+interface DragState {
+  startX: number;
+  startY: number;
+  originX: number;
+  originY: number;
+}
+
+interface CheatModalData {
+  geometry: WindowGeometry;
+  resizeDirections: string[];
+  openedGroups: string[];
+  sidebarVisible: boolean;
+  navCollapsed: boolean;
+  fadeWhenIdle: boolean;
+  __unsubscribeAppearance?: (() => void) | null;
+  __sizeSyncTimer?: number | null;
+  __pendingSize?: { width: number; height: number } | null;
+  __resizeObserver?: ResizeObserver | null;
+  __resizeState?: ResizeState | null;
+  __dragState?: DragState | null;
+  __savedGeometry?: WindowGeometry | null;
+}
+
 export default defineComponent({
   name: "CheatModal",
 
@@ -283,7 +315,7 @@ export default defineComponent({
     },
   },
 
-  data() {
+  data(): CheatModalData {
     return {
       geometry: getInitialGeometry(),
       resizeDirections: ["n", "s", "e", "w", "ne", "nw", "se", "sw"],
@@ -297,13 +329,11 @@ export default defineComponent({
   },
 
   created() {
-    (this as any).__unsubscribeAppearance = subscribeAppearance(
-      (appearance: any) => {
-        this.sidebarVisible = appearance.sidebarVisible !== false;
-        this.navCollapsed = appearance.navCollapsed === true;
-        this.fadeWhenIdle = appearance.fadeWhenIdle !== false;
-      },
-    );
+    this.__unsubscribeAppearance = subscribeAppearance((appearance: any) => {
+      this.sidebarVisible = appearance.sidebarVisible !== false;
+      this.navCollapsed = appearance.navCollapsed === true;
+      this.fadeWhenIdle = appearance.fadeWhenIdle !== false;
+    });
 
     window.addEventListener("cheat-window-resize", this.onExternalWindowResize);
   },
@@ -358,8 +388,8 @@ export default defineComponent({
     },
 
     componentNameToNavItem() {
-      const ret = {};
-      this.iterateLeaf(this.navTreeItems, (item) => {
+      const ret: Record<string, any> = {};
+      this.iterateLeaf(this.navTreeItems, (item: any) => {
         ret[item.component] = item;
       });
       return ret;
@@ -407,9 +437,9 @@ export default defineComponent({
     this.stopDrag();
     this.stopResize();
 
-    if ((this as any).__unsubscribeAppearance) {
-      (this as any).__unsubscribeAppearance();
-      (this as any).__unsubscribeAppearance = null;
+    if (this.__unsubscribeAppearance) {
+      this.__unsubscribeAppearance();
+      this.__unsubscribeAppearance = null;
     }
 
     window.removeEventListener(
@@ -417,15 +447,15 @@ export default defineComponent({
       this.onExternalWindowResize,
     );
 
-    if ((this as any).__sizeSyncTimer) {
-      window.clearTimeout((this as any).__sizeSyncTimer);
-      (this as any).__sizeSyncTimer = null;
+    if (this.__sizeSyncTimer) {
+      window.clearTimeout(this.__sizeSyncTimer);
+      this.__sizeSyncTimer = null;
     }
-    (this as any).__pendingSize = null;
+    this.__pendingSize = null;
 
-    if ((this as any).__resizeObserver) {
-      (this as any).__resizeObserver.disconnect();
-      (this as any).__resizeObserver = null;
+    if (this.__resizeObserver) {
+      this.__resizeObserver.disconnect();
+      this.__resizeObserver = null;
     }
 
     window.removeEventListener("resize", this.onViewportResize);
@@ -449,7 +479,7 @@ export default defineComponent({
         return;
       }
 
-      (this as any).__resizeState = {
+      this.__resizeState = {
         direction,
         startX: event.clientX,
         startY: event.clientY,
@@ -464,7 +494,7 @@ export default defineComponent({
     },
 
     onResizeMove(event: PointerEvent) {
-      const state = (this as any).__resizeState;
+      const state = this.__resizeState;
 
       if (!state) {
         return;
@@ -500,11 +530,11 @@ export default defineComponent({
     },
 
     stopResize() {
-      if (!(this as any).__resizeState) {
+      if (!this.__resizeState) {
         return;
       }
 
-      (this as any).__resizeState = null;
+      this.__resizeState = null;
       window.removeEventListener("pointermove", this.onResizeMove);
       window.removeEventListener("pointerup", this.stopResize);
       window.removeEventListener("pointercancel", this.stopResize);
@@ -540,7 +570,7 @@ export default defineComponent({
       }
     },
 
-    trapFocus(event) {
+    trapFocus(event: any) {
       const root = this.getRootElement();
 
       if (!root) {
@@ -596,7 +626,7 @@ export default defineComponent({
       return clampWindowGeometry(geometry);
     },
 
-    updateGeometry(patch) {
+    updateGeometry(patch: any) {
       const next = this.clampGeometry({ ...this.geometry, ...patch });
 
       if (
@@ -624,7 +654,7 @@ export default defineComponent({
         return;
       }
 
-      (this as any).__resizeObserver = new ResizeObserver((entries) => {
+      this.__resizeObserver = new ResizeObserver((entries) => {
         const entry = entries[0];
 
         if (!entry) {
@@ -652,23 +682,23 @@ export default defineComponent({
         this.scheduleSizeSync(width, height);
       });
 
-      (this as any).__resizeObserver.observe(root);
+      this.__resizeObserver.observe(root);
     },
 
-    scheduleSizeSync(width, height) {
-      (this as any).__pendingSize = { width, height };
+    scheduleSizeSync(width: any, height: any) {
+      this.__pendingSize = { width, height };
 
-      if ((this as any).__sizeSyncTimer) {
+      if (this.__sizeSyncTimer) {
         return;
       }
 
       // 用 setTimeout 而不是 requestAnimationFrame：窗口最小化 / 被遮挡时
       // rAF 可能长时间不触发，尺寸就再也同步不回来了。
-      (this as any).__sizeSyncTimer = window.setTimeout(() => {
-        (this as any).__sizeSyncTimer = null;
+      this.__sizeSyncTimer = window.setTimeout(() => {
+        this.__sizeSyncTimer = null;
 
-        const pending = (this as any).__pendingSize;
-        (this as any).__pendingSize = null;
+        const pending = this.__pendingSize;
+        this.__pendingSize = null;
 
         if (!pending) {
           return;
@@ -685,7 +715,7 @@ export default defineComponent({
       }, 0);
     },
 
-    startDrag(event) {
+    startDrag(event: any) {
       // 独立窗口铺满视口，拖动/缩放手柄没有意义，也避免写回游戏内几何信息。
       if (isStandaloneWindow()) {
         return;
@@ -698,7 +728,7 @@ export default defineComponent({
 
       event.preventDefault();
 
-      (this as any).__dragState = {
+      this.__dragState = {
         startX: event.clientX,
         startY: event.clientY,
         originX: this.geometry.x,
@@ -723,8 +753,8 @@ export default defineComponent({
       window.addEventListener("pointercancel", this.stopDrag, { once: true });
     },
 
-    onDragMove(event) {
-      if (!(this as any).__dragState) {
+    onDragMove(event: any) {
+      if (!this.__dragState) {
         return;
       }
 
@@ -735,17 +765,13 @@ export default defineComponent({
       }
 
       this.updateGeometry({
-        x:
-          (this as any).__dragState.originX +
-          (event.clientX - (this as any).__dragState.startX),
-        y:
-          (this as any).__dragState.originY +
-          (event.clientY - (this as any).__dragState.startY),
+        x: this.__dragState.originX + (event.clientX - this.__dragState.startX),
+        y: this.__dragState.originY + (event.clientY - this.__dragState.startY),
       });
     },
 
     stopDrag() {
-      (this as any).__dragState = null;
+      this.__dragState = null;
       window.removeEventListener("pointermove", this.onDragMove);
       window.removeEventListener("pointerup", this.stopDrag);
       window.removeEventListener("pointercancel", this.stopDrag);
@@ -759,7 +785,7 @@ export default defineComponent({
       // 独立窗口不保存自己的全屏尺寸，否则会把游戏内窗口的位置/大小覆盖掉。
       if (isStandaloneWindow()) {
         return {
-          geometry: (this as any).__savedGeometry || getDefaultGeometry(),
+          geometry: this.__savedGeometry || getDefaultGeometry(),
           openedGroups,
         };
       }
@@ -767,14 +793,14 @@ export default defineComponent({
       return { geometry: this.geometry, openedGroups };
     },
 
-    applyPanelState(state) {
+    applyPanelState(state: any) {
       if (!state || typeof state !== "object") {
         return;
       }
 
       if (state.geometry && !isPreviewWindow()) {
         const geometry = this.clampGeometry(state.geometry);
-        (this as any).__savedGeometry = geometry;
+        this.__savedGeometry = geometry;
 
         if (!isStandaloneWindow()) {
           this.geometry = geometry;
@@ -785,7 +811,7 @@ export default defineComponent({
     },
 
     // 展开状态只接受已知分组 id，兼容旧版本 / 手改坏的 panel-state.json。
-    applyOpenedGroups(value) {
+    applyOpenedGroups(value: any) {
       if (!Array.isArray(value)) {
         return;
       }
@@ -800,11 +826,11 @@ export default defineComponent({
 
     groupIds() {
       return this.navTreeItems
-        .filter((item) => Array.isArray(item.children) && item.id)
-        .map((item) => item.id);
+        .filter((item: any) => Array.isArray(item.children) && item.id)
+        .map((item: any) => item.id);
     },
 
-    groupIdOf(componentName) {
+    groupIdOf(componentName: any) {
       if (!componentName) {
         return null;
       }
@@ -814,7 +840,9 @@ export default defineComponent({
           continue;
         }
 
-        if (item.children.some((child) => child.component === componentName)) {
+        if (
+          item.children.some((child: any) => child.component === componentName)
+        ) {
           return item.id || null;
         }
       }
@@ -822,7 +850,7 @@ export default defineComponent({
       return null;
     },
 
-    ensureActiveGroupOpen(componentName) {
+    ensureActiveGroupOpen(componentName: any) {
       const groupId = this.groupIdOf(componentName);
 
       if (!groupId) {
@@ -840,11 +868,11 @@ export default defineComponent({
       this.openedGroups = [...this.openedGroups, groupId];
     },
 
-    onNavItemClick(item) {
+    onNavItemClick(item: any) {
       this.$emit("update:modelValue", item.component);
     },
 
-    iterateLeaf(node, leafFunc) {
+    iterateLeaf(node: any, leafFunc: any) {
       if (Array.isArray(node)) {
         for (const item of node) {
           this.iterateLeaf(item, leafFunc);

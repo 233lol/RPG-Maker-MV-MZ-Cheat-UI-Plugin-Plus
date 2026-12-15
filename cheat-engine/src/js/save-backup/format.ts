@@ -5,7 +5,7 @@
 import { t } from "../strings.js";
 
 export class SaveBackupFormat {
-  static formatBytes(bytes) {
+  static formatBytes(bytes: any) {
     const value = Number(bytes);
     if (!Number.isFinite(value) || value <= 0) {
       return "-";
@@ -23,7 +23,7 @@ export class SaveBackupFormat {
   }
 
   // 存档头部记录的时间用本地格式展示（比 toLocaleString 更紧凑、跨平台一致）
-  static formatDateTime(ms) {
+  static formatDateTime(ms: any) {
     const value = Number(ms);
     if (!Number.isFinite(value) || value <= 0) {
       return "";
@@ -33,7 +33,7 @@ export class SaveBackupFormat {
   }
 
   // 快照列表 / 还原确认框用的「存档时间」文案，兼容几种历史字段
-  static getSaveTimeText(item) {
+  static getSaveTimeText(item: any) {
     if (!item) {
       return "";
     }
@@ -46,14 +46,14 @@ export class SaveBackupFormat {
     );
   }
 
-  static formatTime(ms) {
+  static formatTime(ms: any) {
     const value = Number(ms);
     if (!Number.isFinite(value) || value <= 0) {
       return "-";
     }
 
     const date = new Date(value);
-    const pad = (n) => String(n).padStart(2, "0");
+    const pad = (n: any) => String(n).padStart(2, "0");
 
     return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(
       date.getDate(),
@@ -64,7 +64,7 @@ export class SaveBackupFormat {
 
   // 快照大小按 UTF-8 字节算。String.length 是 UTF-16 代码单元，
   // 中文 / 日文存档会被明显低估。
-  static getTextByteLength(text) {
+  static getTextByteLength(text: any) {
     const value = String(text ?? "");
 
     try {
@@ -97,7 +97,7 @@ export class SaveBackupFormat {
     return `${this.formatTime(safe)}-${millis}`.replace(/[: ]/g, "-");
   }
 
-  static formatRelative(ms) {
+  static formatRelative(ms: any) {
     const value = Number(ms);
     if (!Number.isFinite(value) || value <= 0) {
       return "";
@@ -127,7 +127,7 @@ export class SaveBackupFormat {
     return t("time.daysAgo", { count: Math.floor(diff / day) });
   }
 
-  static generateId(kind, slot, existingIds) {
+  static generateId(kind: any, slot: any, existingIds: any) {
     let id = "";
 
     for (let i = 0; i < 5; i++) {

@@ -308,6 +308,13 @@ function firstId(rows: any[]): number {
   return rows && rows.length ? Number(rows[0].id) || 0 : 0;
 }
 
+interface DatabaseRowsEditorData {
+  rows: any[];
+  __lastEmitted?: any[];
+  __optionCacheRefs?: any;
+  __optionCache?: Map<string, any[]>;
+}
+
 export default defineComponent({
   name: "DatabaseRowsEditor",
 
@@ -328,7 +335,7 @@ export default defineComponent({
 
   emits: ["update:modelValue"],
 
-  data() {
+  data(): DatabaseRowsEditorData {
     return {
       rows: [] as any[],
     };
@@ -340,7 +347,7 @@ export default defineComponent({
     },
 
     skillOptions() {
-      return (this.refs.skills || []).map((row) => ({
+      return (this.refs.skills || []).map((row: any) => ({
         title: row.name,
         value: row.id,
       }));
@@ -367,13 +374,12 @@ export default defineComponent({
     modelValue: {
       immediate: true,
       handler(value: any) {
-        const self = this as any;
         // sync() emit 出去的值被父组件通过 v-model 回传时会触发这个 watcher；
         // 本地 rows 已经是这份数据，不需要再整表 JSON 克隆一次。
         if (
           value &&
-          self.__lastEmitted &&
-          toRaw(value) === toRaw(self.__lastEmitted)
+          this.__lastEmitted &&
+          toRaw(value) === toRaw(this.__lastEmitted)
         ) {
           return;
         }
@@ -388,20 +394,19 @@ export default defineComponent({
 
     sync() {
       const next = clone(this.rows);
-      (this as any).__lastEmitted = next;
+      this.__lastEmitted = next;
       this.$emit("update:modelValue", next);
     },
 
     cachedOptions(key: string, build: () => any[]): any[] {
-      const self = this as any;
       const refs = this.refs;
 
-      if (self.__optionCacheRefs !== refs) {
-        self.__optionCacheRefs = refs;
-        self.__optionCache = new Map<string, any[]>();
+      if (this.__optionCacheRefs !== refs) {
+        this.__optionCacheRefs = refs;
+        this.__optionCache = new Map<string, any[]>();
       }
 
-      const cache = self.__optionCache as Map<string, any[]>;
+      const cache = this.__optionCache as Map<string, any[]>;
 
       if (cache.has(key)) {
         return cache.get(key) as any[];

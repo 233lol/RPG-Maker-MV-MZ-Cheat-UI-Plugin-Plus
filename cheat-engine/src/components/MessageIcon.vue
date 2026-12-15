@@ -34,8 +34,16 @@ export function iconSourceRect(index: number): {
   };
 }
 
+interface MessageIconData {
+  _request?: object | null;
+}
+
 export default defineComponent({
   name: "MessageIcon",
+
+  data(): MessageIconData {
+    return {};
+  },
 
   props: {
     index: {
@@ -62,13 +70,13 @@ export default defineComponent({
   },
 
   beforeUnmount() {
-    (this as any)._request = null;
+    this._request = null;
   },
 
   methods: {
     draw() {
       const request = {};
-      (this as any)._request = request;
+      this._request = request;
       const canvas = this.$refs.canvas;
 
       if (!canvas || typeof ImageManager === "undefined" || !ImageManager) {
@@ -76,11 +84,7 @@ export default defineComponent({
       }
 
       const paint = (bitmap: any) => {
-        if (
-          (this as any)._request !== request ||
-          !bitmap ||
-          !bitmap.isReady()
-        ) {
+        if (this._request !== request || !bitmap || !bitmap.isReady()) {
           return false;
         }
 

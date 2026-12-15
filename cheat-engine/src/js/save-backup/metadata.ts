@@ -14,7 +14,11 @@ export class SaveBackupMetadata {
   //      与菜单完全一致，而且不依赖整份存档能解压；
   //   2. 自己解压整份存档 —— 用来补 savefileInfo 里没有的地图信息（尽力而为）。
   // 任何一步失败都只是少几个展示字段，绝不影响快照本身。
-  static parseSaveMeta(this: SaveBackupApi, slot, saveText: any = undefined) {
+  static parseSaveMeta(
+    this: SaveBackupApi,
+    slot: any,
+    saveText: any = undefined,
+  ) {
     const meta = {
       slot: slot,
       mapId: 0,
@@ -137,7 +141,7 @@ export class SaveBackupMetadata {
     return meta;
   }
 
-  static parseAnySaveData(this: SaveBackupApi, raw) {
+  static parseAnySaveData(this: SaveBackupApi, raw: any) {
     if (raw === null || raw === undefined || raw === "") {
       return null;
     }
@@ -167,7 +171,7 @@ export class SaveBackupMetadata {
   // 等对象，这里只要求至少命中一个，避免误伤改过结构的游戏。
   static validateSaveText(
     this: SaveBackupApi,
-    jsonText,
+    jsonText: any,
     label: string | null = null,
   ) {
     label = label || t("saveBackup.saveData");
@@ -208,7 +212,7 @@ export class SaveBackupMetadata {
     return data;
   }
 
-  static getMapInfo(this: SaveBackupApi, mapId) {
+  static getMapInfo(this: SaveBackupApi, mapId: any) {
     try {
       if (
         typeof $dataMapInfos !== "undefined" &&
@@ -224,7 +228,7 @@ export class SaveBackupMetadata {
     return null;
   }
 
-  static formatFrames(this: SaveBackupApi, frames) {
+  static formatFrames(this: SaveBackupApi, frames: any) {
     const value = Number(frames);
     // 0 帧视为「没有记录」而不是 00:00:00 —— 旧快照 / 读不到存档头时
     // 会走到这里，显示 00:00:00 会让人误以为存档真的没有游玩时长
@@ -236,7 +240,7 @@ export class SaveBackupMetadata {
     const seconds = total % 60;
     const minutes = Math.floor(total / 60) % 60;
     const hours = Math.floor(total / 3600);
-    const pad = (n) => String(n).padStart(2, "0");
+    const pad = (n: any) => String(n).padStart(2, "0");
 
     return `${pad(hours)}:${pad(minutes)}:${pad(seconds)}`;
   }

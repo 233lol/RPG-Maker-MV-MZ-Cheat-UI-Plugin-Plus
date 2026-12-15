@@ -79,7 +79,7 @@ export class SaveBackupSettings {
     }
   }
 
-  static writeSettings(this: SaveBackupApi, patch) {
+  static writeSettings(this: SaveBackupApi, patch: any) {
     if (!this.isLocalMode()) {
       throw new Error(warnNoNwjs());
     }
@@ -116,7 +116,7 @@ export class SaveBackupSettings {
 
   // 记录「这个槽位已经因为第 saveCount 次存档留过档了」。
   // 存档后钩子与还原前快照共用这份记录，保证同一次存档不会留两份。
-  static markAutoSnapshot(this: SaveBackupApi, slot, saveCount) {
+  static markAutoSnapshot(this: SaveBackupApi, slot: any, saveCount: any) {
     const key = Number(slot);
 
     if (!Number.isInteger(key) || key < 1) {
@@ -131,7 +131,7 @@ export class SaveBackupSettings {
   //  1. 用 $gameSystem._saveCount 去重 —— 保证「一次存档 = 最多一份快照」，
   //     存档流程内部再调一次 saveGame 也不会重复留档；
   //  2. 按 autoSaveInterval 节流，给「每次存档都留太占地方」的玩家一个旋钮。
-  static onGameSave(this: SaveBackupApi, savefileId) {
+  static onGameSave(this: SaveBackupApi, savefileId: any) {
     const slot = Number(savefileId);
 
     if (!this.isLocalMode() || !Number.isInteger(slot) || slot < 1) {
@@ -195,14 +195,14 @@ export class SaveBackupSettings {
 
     const host = this;
 
-    const wrap = (name) => {
+    const wrap = (name: any) => {
       const original = DataManager[name];
 
       if (typeof original !== "function" || original.__cheatAutoSnapshotReset) {
         return;
       }
 
-      const wrapped = function (...args) {
+      const wrapped = function (...args: any[]) {
         const result = original.apply(this, args);
         host.getAutoSnapshotMarker().clear();
         return result;
@@ -244,7 +244,7 @@ export class SaveBackupSettings {
     // this 是 DataManager，而 onGameSave 在 SaveBackupCheat 上。
     const host = this;
 
-    DataManager.saveGame = function (savefileId) {
+    DataManager.saveGame = function (savefileId: any) {
       const result = original.apply(this, arguments);
 
       const afterSave = () => {
@@ -263,12 +263,12 @@ export class SaveBackupSettings {
           // MZ：DataManager.saveGame 返回 Promise，必须等文件真正写完再快照。
           // 有些插件会用 resolve(false) 表示失败，不能只看是否 reject。
           result.then(
-            (value) => {
+            (value: any) => {
               if (value !== false) {
                 afterSave();
               }
             },
-            (error) => {
+            (error: any) => {
               console.warn("[cheat plugin] MZ 存档失败，跳过自动快照", error);
             },
           );
