@@ -1650,10 +1650,7 @@ export default defineComponent({
     selectedEventOption() {
       const id = Number(this.eventTools && this.eventTools.selectedEventId);
 
-      return (
-        buildEventOptions(this.mapEvents).find((option) => option.id === id) ||
-        null
-      );
+      return this.eventOptions.find((option: any) => option.id === id) || null;
     },
 
     commonEventOptions() {
@@ -1683,6 +1680,17 @@ export default defineComponent({
 
       if (!id) {
         return null;
+      }
+
+      const byId = (this as any).__eventRowsById as
+        Map<number, EventInspectorRow> | null | undefined;
+
+      if (byId && byId.size === (this.eventTools.rows || []).length) {
+        const row = byId.get(id);
+
+        if (row) {
+          return row;
+        }
       }
 
       return (

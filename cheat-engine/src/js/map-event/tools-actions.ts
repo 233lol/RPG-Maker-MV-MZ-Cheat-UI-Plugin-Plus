@@ -3,7 +3,10 @@ import { GeneralCheat } from "../CheatHelper.js";
 import { copyText } from "../Clipboard.js";
 import { ConfirmDialog } from "../DialogHelper.js";
 import { requireGameReady } from "../GameState.js";
-import { buildEventInspectorRows } from "./inspector.js";
+import {
+  buildEventInspectorRows,
+  mergeEventInspectorRows,
+} from "./inspector.js";
 import {
   readSelfSwitchState,
   resolveCommonEvent,
@@ -31,7 +34,7 @@ export const mapEventToolsMethods = {
       return [];
     }
 
-    const rows = buildEventInspectorRows({
+    const nextRows = buildEventInspectorRows({
       events: this.mapEvents || [],
       mapId: Number(this.currentMapId) || 0,
       gameMap: typeof $gameMap !== "undefined" ? $gameMap : null,
@@ -44,10 +47,23 @@ export const mapEventToolsMethods = {
       gameParty: typeof $gameParty !== "undefined" ? $gameParty : null,
       dataItems: typeof $dataItems !== "undefined" ? $dataItems : null,
     });
+    const merged = mergeEventInspectorRows(this.eventTools.rows, nextRows) as {
+      rows: any[];
+      changed: boolean;
+    };
 
-    this.eventTools.rows = rows;
+    if (merged.changed) {
+      this.eventTools.rows = merged.rows;
+      (this as any).__eventRowsById = new Map<number, any>(
+        merged.rows.map((row: any) => [Number(row.id), row]),
+      );
+    } else if (!(this as any).__eventRowsById) {
+      (this as any).__eventRowsById = new Map<number, any>(
+        merged.rows.map((row: any) => [Number(row.id), row]),
+      );
+    }
 
-    return rows;
+    return merged.rows;
   },
 
   getSelectedInspectorRow() {
@@ -55,6 +71,17 @@ export const mapEventToolsMethods = {
 
     if (!id || !this.eventTools || !Array.isArray(this.eventTools.rows)) {
       return null;
+    }
+
+    const byId = (this as any).__eventRowsById as
+      Map<number, any> | null | undefined;
+
+    if (byId && byId.size === this.eventTools.rows.length) {
+      const row = byId.get(id);
+
+      if (row) {
+        return row;
+      }
     }
 
     return (

@@ -518,6 +518,129 @@ export function buildEventInspectorRows(
   return rows;
 }
 
+function conditionsEqual(
+  left: EventConditionInfo[],
+  right: EventConditionInfo[],
+): boolean {
+  if (left === right) {
+    return true;
+  }
+
+  if (
+    !Array.isArray(left) ||
+    !Array.isArray(right) ||
+    left.length !== right.length
+  ) {
+    return false;
+  }
+
+  for (let i = 0; i < left.length; i++) {
+    const a = left[i];
+    const b = right[i];
+
+    if (
+      !a ||
+      !b ||
+      a.kind !== b.kind ||
+      a.id !== b.id ||
+      a.key !== b.key ||
+      a.expected !== b.expected ||
+      a.value !== b.value ||
+      a.met !== b.met
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
+function selfSwitchesEqual(left: any, right: any): boolean {
+  if (left === right) {
+    return true;
+  }
+
+  if (!left || !right) {
+    return false;
+  }
+
+  return (
+    !!left.A === !!right.A &&
+    !!left.B === !!right.B &&
+    !!left.C === !!right.C &&
+    !!left.D === !!right.D
+  );
+}
+
+export function eventInspectorRowEqual(
+  left: EventInspectorRow | null | undefined,
+  right: EventInspectorRow | null | undefined,
+): boolean {
+  if (left === right) {
+    return true;
+  }
+
+  if (!left || !right) {
+    return false;
+  }
+
+  return (
+    left.id === right.id &&
+    left.name === right.name &&
+    left.x === right.x &&
+    left.y === right.y &&
+    left.tileX === right.tileX &&
+    left.tileY === right.tileY &&
+    left.distance === right.distance &&
+    left.kind === right.kind &&
+    left.runtime === right.runtime &&
+    left.erased === right.erased &&
+    left.active === right.active &&
+    left.pageIndex === right.pageIndex &&
+    left.predictedPageIndex === right.predictedPageIndex &&
+    left.pageCount === right.pageCount &&
+    left.through === right.through &&
+    left.trigger === right.trigger &&
+    left.priority === right.priority &&
+    left.moveType === right.moveType &&
+    left.characterName === right.characterName &&
+    left.note === right.note &&
+    left.commandCount === right.commandCount &&
+    left.preview === right.preview &&
+    selfSwitchesEqual(left.selfSwitches, right.selfSwitches) &&
+    conditionsEqual(left.conditions, right.conditions)
+  );
+}
+
+/**
+ * 复用内容未变化的旧行对象；全部未变时返回原数组引用，避免轮询触发
+ * 事件浏览器整张表格重渲染。
+ */
+export function mergeEventInspectorRows(
+  previous: EventInspectorRow[] | null | undefined,
+  next: EventInspectorRow[],
+): { rows: EventInspectorRow[]; changed: boolean } {
+  const previousRows = Array.isArray(previous) ? previous : [];
+
+  if (previousRows.length !== next.length) {
+    return { rows: next, changed: true };
+  }
+
+  let changed = false;
+  const rows = next.map((row, index) => {
+    const oldRow = previousRows[index];
+
+    if (oldRow && eventInspectorRowEqual(oldRow, row)) {
+      return oldRow;
+    }
+
+    changed = true;
+    return row;
+  });
+
+  return { rows: changed ? rows : previousRows, changed };
+}
+
 export function filterEventInspectorRows(
   rows: EventInspectorRow[],
   filters: EventInspectorFilters = {},
