@@ -129,6 +129,38 @@ test("autoPageSizeMixin：生命周期启动 / 重新测量 / 清理", () => {
   ]);
 });
 
+test("autoPageSizeMixin：updated 在表格布局依赖未变化时跳过 DOM 测量", () => {
+  let scheduled = 0;
+  const panel = makePanel({
+    filteredTableItems: [1, 2],
+    totalCount: 2,
+    pagination: { page: 1, itemsPerPage: 10 },
+    resolvedItemsPerPage: 10,
+    tableHeaders: [{ key: "name" }],
+    scheduleAutoPageSizeMeasure() {
+      scheduled += 1;
+    },
+  });
+
+  autoPageSizeMixin.updated.call(panel);
+  autoPageSizeMixin.updated.call(panel);
+  assert.equal(scheduled, 1);
+
+  // 单元格值刷新但不影响表格结构时，updated 仍然跳过。
+  panel.totalCount = 2;
+  autoPageSizeMixin.updated.call(panel);
+  assert.equal(scheduled, 1);
+
+  panel.filteredTableItems = [1, 2, 3];
+  panel.totalCount = 3;
+  autoPageSizeMixin.updated.call(panel);
+  assert.equal(scheduled, 2);
+
+  panel.pagination = { page: 2, itemsPerPage: 10 };
+  autoPageSizeMixin.updated.call(panel);
+  assert.equal(scheduled, 3);
+});
+
 test("autoPageSizeMixin.startAutoPageSizeWatch：监听滚动容器并在回调里重排", () => {
   let observed = null;
   let scheduled = 0;
