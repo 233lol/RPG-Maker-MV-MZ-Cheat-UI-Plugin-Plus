@@ -38,11 +38,12 @@
         <v-data-table
           density="compact"
           :headers="skillHeaders"
-          :items="getFilteredSkills(actor)"
-          v-model:page="actor.pagination.page"
-          :items-per-page="resolvedItemsPerPageFor(actor)"
-          :items-per-page-options="itemsPerPageOptions"
+          :items="getPagedSkills(actor)"
+          :items-per-page="-1"
+          :sort-by="actor.sortBy || []"
+          :custom-key-sort="skillSortComparators"
           :no-data-text="t('skill.noMatch')"
+          @update:sort-by="onActorSortChange(actor, $event)"
         >
           <template #header.isLearned="{ column }">
             <span class="text-no-wrap">{{ column.title }}</span>
@@ -212,7 +213,9 @@ import {
   AUTO_ITEMS_PER_PAGE,
   getItemsPerPageOptions,
   getPageCount,
+  paginate,
 } from "../js/PaginationHelper.js";
+import { compareTableValues, sortTableItems } from "../js/TableSort.js";
 import { autoPageSizeMixin } from "../js/AutoPageSizeMixin.js";
 import { resolveItemsPerPage } from "../js/AutoPageSize.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
@@ -230,6 +233,7 @@ import {
 // 缓存过滤结果避免重复全量 map+filter；搜索/过滤开关/已学技能/刷新数据任一变化即失效。
 // 按 actor.id 存储，entry 内校验 actor 引用，重建 actors 后自动重算，不会堆积泄漏。
 const filteredSkillsCache = new Map<any, any>();
+const pagedSkillsCache = new Map<any, any>();
 
 function gameWindow() {
   try {
@@ -335,6 +339,12 @@ export default defineComponent({
       ];
     },
 
+    skillSortComparators() {
+      return {
+        name: (left: any, right: any) => compareTableValues(left, right),
+      };
+    },
+
     reviewHeaders() {
       return [
         { title: t("skill.reviewKind"), key: "kind", width: 90 },
@@ -424,6 +434,7 @@ export default defineComponent({
         skillFilter: "all",
         skillSearch: "",
         learnedSkillIds: learnedSkillIds,
+        sortBy: [] as Array<{ key: string; order?: string | boolean }>,
         pagination: { page: 1, itemsPerPage: AUTO_ITEMS_PER_PAGE },
       };
     },
@@ -535,6 +546,47 @@ export default defineComponent({
         search,
         skillFilter,
         learnedKey,
+        result,
+      });
+
+      return result;
+    },
+
+    onActorSortChange(actor: any, sortBy: any) {
+      actor.sortBy = Array.isArray(sortBy) ? sortBy : [];
+      actor.pagination.page = 1;
+    },
+
+    getPagedSkills(actor: any): any[] {
+      const skills = this.getFilteredSkills(actor);
+      const page = Number(actor?.pagination?.page) || 1;
+      const perPage = this.resolvedItemsPerPageFor(actor);
+      const sortBy = Array.isArray(actor?.sortBy) ? actor.sortBy : [];
+      const sortKey = sortBy
+        .map((entry: any) => `${entry.key}:${entry.order ?? "asc"}`)
+        .join("|");
+      const cached = pagedSkillsCache.get(actor.id);
+
+      if (
+        cached &&
+        cached.actor === actor &&
+        cached.skills === skills &&
+        cached.page === page &&
+        cached.perPage === perPage &&
+        cached.sortKey === sortKey
+      ) {
+        return cached.result;
+      }
+
+      const sorted = sortTableItems(skills, sortBy);
+      const result = paginate(sorted, page, perPage);
+
+      pagedSkillsCache.set(actor.id, {
+        actor,
+        skills,
+        page,
+        perPage,
+        sortKey,
         result,
       });
 

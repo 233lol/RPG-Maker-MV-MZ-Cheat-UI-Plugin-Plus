@@ -1549,6 +1549,42 @@ test("SkillSettingPanel：分页与页码收敛", () => {
   assert.doesNotThrow(() => panel.clampActorPage({}));
 });
 
+test("SkillSettingPanel.getPagedSkills：排序后再切出当前页", () => {
+  const panel = makeSkillPanel({
+    allSkills: [
+      { id: 1, name: "Cure", description: "" },
+      { id: 2, name: "Fire", description: "" },
+      { id: 3, name: "Ice", description: "" },
+    ],
+  });
+  const actor = {
+    id: 1,
+    learnedSkillIds: [],
+    skillFilter: "all",
+    skillSearch: "",
+    sortBy: [],
+    pagination: { page: 1, itemsPerPage: 2 },
+  };
+
+  assert.deepEqual(
+    panel.getPagedSkills(actor).map((skill) => skill.name),
+    ["Cure", "Fire"],
+  );
+
+  panel.onActorSortChange(actor, [{ key: "name", order: "desc" }]);
+  assert.equal(actor.pagination.page, 1);
+  assert.deepEqual(
+    panel.getPagedSkills(actor).map((skill) => skill.name),
+    ["Ice", "Fire"],
+  );
+  assert.equal(
+    SkillSettingPanel.computed.skillSortComparators
+      .call(panel)
+      .name("Fire", "Ice") < 0,
+    true,
+  );
+});
+
 test("SkillSettingPanel.addSkill / removeSkill：学会 / 遗忘后刷新已学列表", () => {
   const panel = makeSkillPanel({
     allSkills: [
