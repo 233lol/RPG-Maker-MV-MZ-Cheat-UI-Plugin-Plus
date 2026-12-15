@@ -59,6 +59,98 @@ function bitmapCanvas(bitmap: any): any {
   );
 }
 
+// 列表里可能有几百上千个 GameAsset；给每个实例单独 new IntersectionObserver
+// 会在面板挂载时创建同样多的 observer。这里共用一个 observer 和元素回调表，
+// 元素进入视口后立即注销，组件卸载时也只摘掉自己的元素。
+let sharedVisibilityObserver: any = null;
+let sharedVisibilityObserverCtor: any = null;
+const visibilityCallbacks = new Map<Element, () => void>();
+
+function getSharedVisibilityObserver(): any {
+  if (typeof IntersectionObserver === "undefined") {
+    sharedVisibilityObserver = null;
+    sharedVisibilityObserverCtor = null;
+    visibilityCallbacks.clear();
+    return null;
+  }
+
+  if (
+    sharedVisibilityObserver &&
+    sharedVisibilityObserverCtor === IntersectionObserver
+  ) {
+    return sharedVisibilityObserver;
+  }
+
+  sharedVisibilityObserver = null;
+  sharedVisibilityObserverCtor = null;
+  visibilityCallbacks.clear();
+
+  try {
+    sharedVisibilityObserver = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          if (!entry.isIntersecting) {
+            continue;
+          }
+
+          const callback = visibilityCallbacks.get(entry.target);
+
+          if (callback) {
+            callback();
+          }
+        }
+      },
+      { rootMargin: "200px 0px" },
+    );
+    sharedVisibilityObserverCtor = IntersectionObserver;
+  } catch (error: any) {
+    sharedVisibilityObserver = null;
+    sharedVisibilityObserverCtor = null;
+  }
+
+  return sharedVisibilityObserver;
+}
+
+function observeSharedVisibility(
+  element: Element,
+  callback: () => void,
+): boolean {
+  const observer = getSharedVisibilityObserver();
+
+  if (!observer) {
+    return false;
+  }
+
+  try {
+    visibilityCallbacks.set(element, callback);
+    observer.observe(element);
+    return true;
+  } catch (error: any) {
+    visibilityCallbacks.delete(element);
+    return false;
+  }
+}
+
+function unobserveSharedVisibility(element: Element | null): void {
+  if (!element) {
+    return;
+  }
+
+  visibilityCallbacks.delete(element);
+
+  if (sharedVisibilityObserver) {
+    try {
+      if (typeof sharedVisibilityObserver.unobserve === "function") {
+        sharedVisibilityObserver.unobserve(element);
+      } else if (typeof sharedVisibilityObserver.disconnect === "function") {
+        sharedVisibilityObserver.disconnect();
+      }
+    } catch (error: any) {
+      // 忽略 observer 已失效的情况
+    }
+  }
+}
+
 export default defineComponent({
   name: "GameAsset",
 
@@ -126,8 +218,9 @@ export default defineComponent({
   },
 
   watch: {
+    // descriptor 由 kind / recordId 和游戏静态数据算出，不需要 deep watch
+    // 每次变化都递归遍历整个描述对象。
     descriptor: {
-      deep: true,
       handler() {
         if (this.visible) {
           this.draw();
@@ -164,22 +257,36 @@ export default defineComponent({
     observeVisibility() {
       const element = this.$el as any;
 
-      if (!element || typeof IntersectionObserver === "undefined") {
+      if (!element) {
         this.reveal();
         return;
       }
 
-      try {
-        this.observer = new IntersectionObserver(
-          (entries) => {
-            if (entries.some((entry) => entry.isIntersecting)) {
-              this.reveal();
-            }
-          },
-          { rootMargin: "200px 0px" },
-        );
-        this.observer.observe(element);
-      } catch (error: any) {
+      const observer = getSharedVisibilityObserver();
+
+      if (!observer) {
+        this.reveal();
+        return;
+      }
+
+      // 兼容调试 / 单测直接触发 observer.callback；真正的共享 observer
+      // 由模块级表统一派发，这里不再为每个实例构造 IntersectionObserver。
+      this.observer = {
+        callback: (entries: any[]) => {
+          if (entries.some((entry: any) => entry && entry.isIntersecting)) {
+            this.reveal();
+          }
+        },
+      };
+      (this as any).__observerElement = element;
+
+      if (
+        !observeSharedVisibility(element, () => {
+          this.reveal();
+        })
+      ) {
+        (this as any).__observerElement = null;
+        this.observer = null;
         this.reveal();
       }
     },
@@ -195,10 +302,10 @@ export default defineComponent({
     },
 
     disconnectObserver() {
-      if (this.observer) {
-        this.observer.disconnect();
-        this.observer = null;
-      }
+      const element = (this as any).__observerElement || null;
+      (this as any).__observerElement = null;
+      unobserveSharedVisibility(element);
+      this.observer = null;
     },
 
     draw() {

@@ -39,41 +39,48 @@
             v-model:hide-images="hideImages"
           ></table-display-toggles>
         </div>
-        <div class="database-editor__list hide-scrollbar">
-          <button
-            v-for="row in filteredRows"
-            :key="row.id"
-            type="button"
-            class="database-editor__choice"
-            :class="{ 'is-selected': state.selectedId === row.id }"
-            :aria-pressed="state.selectedId === row.id"
-            @click="choose(row)"
-          >
-            <span class="database-editor__choice-main">
-              <game-asset
-                v-if="kind !== 'class' && !hideImages"
-                :kind="kind"
-                :record-id="row.id"
-                :label="row.name"
-                :size="20"
-              >
-              </game-asset>
-              <span class="database-editor__choice-name">{{ row.name }}</span>
-            </span>
-            <small>
-              <template v-if="!hideIds">#{{ row.id }}</template>
-              <span v-if="row.edited" class="database-editor__edited">{{
-                t("databaseEditor.edited")
-              }}</span>
-            </small>
-          </button>
-          <p
-            v-if="!filteredRows.length"
-            class="text-body-small text-medium-emphasis pa-2"
-          >
-            {{ t("databaseEditor.noMatch") }}
-          </p>
-        </div>
+        <v-virtual-scroll
+          v-if="filteredRows.length"
+          class="database-editor__list hide-scrollbar"
+          :items="filteredRows"
+          item-key="id"
+          item-height="48"
+          :overscan="4"
+        >
+          <template #default="{ item: row }">
+            <button
+              type="button"
+              class="database-editor__choice"
+              :class="{ 'is-selected': state.selectedId === row.id }"
+              :aria-pressed="state.selectedId === row.id"
+              @click="choose(row)"
+            >
+              <span class="database-editor__choice-main">
+                <game-asset
+                  v-if="kind !== 'class' && !hideImages"
+                  :kind="kind"
+                  :record-id="row.id"
+                  :label="row.name"
+                  :size="20"
+                >
+                </game-asset>
+                <span class="database-editor__choice-name">{{ row.name }}</span>
+              </span>
+              <small>
+                <template v-if="!hideIds">#{{ row.id }}</template>
+                <span v-if="row.edited" class="database-editor__edited">{{
+                  t("databaseEditor.edited")
+                }}</span>
+              </small>
+            </button>
+          </template>
+        </v-virtual-scroll>
+        <p
+          v-if="!filteredRows.length"
+          class="text-body-small text-medium-emphasis pa-2"
+        >
+          {{ t("databaseEditor.noMatch") }}
+        </p>
       </aside>
 
       <div class="database-editor__inspector">
@@ -641,8 +648,9 @@ import {
   applyDatabaseDraft,
   createDatabaseEditorState,
   discardDatabaseDraft,
+  getCachedDatabaseReferences,
   hasDatabaseDraftChanges,
-  readDatabaseReferences,
+  invalidateDatabaseReferenceCache,
   resetDatabaseRecord,
   selectDatabaseRecord,
 } from "../js/database/DatabaseEditorState.js";
@@ -882,6 +890,8 @@ export default defineComponent({
     this.initializeVariables();
 
     this.__unsubscribe = subscribeGameData((reason) => {
+      invalidateDatabaseReferenceCache();
+
       if (reason === "database-edit") {
         return;
       }
@@ -962,7 +972,7 @@ export default defineComponent({
         const previous = preserve && this.state ? this.state.selectedId : null;
         const state = createDatabaseEditorState(
           this.databaseKind,
-          readDatabaseReferences(game),
+          getCachedDatabaseReferences(game),
         );
 
         this.state = state;
@@ -991,6 +1001,7 @@ export default defineComponent({
         return;
       }
 
+      invalidateDatabaseReferenceCache();
       this.initializeVariables(true);
     },
 
@@ -1025,6 +1036,7 @@ export default defineComponent({
     apply() {
       try {
         applyDatabaseDraft(this.state);
+        invalidateDatabaseReferenceCache();
         this.error = "";
         this.status = t("databaseEditor.applied");
         notifyGameDataChanged("database-edit");
@@ -1069,6 +1081,7 @@ export default defineComponent({
         }
 
         if (action.type === "reload") {
+          invalidateDatabaseReferenceCache();
           this.initializeVariables(true);
           return;
         }
@@ -1080,6 +1093,7 @@ export default defineComponent({
 
         if (action.type === "reset") {
           resetDatabaseRecord(this.state);
+          invalidateDatabaseReferenceCache();
           this.error = "";
           this.status = t("databaseEditor.resetStatus");
           notifyGameDataChanged("database-edit");

@@ -934,13 +934,25 @@ export function createDatabaseOverrides(provider: () => any) {
       return [];
     }
 
-    return table
-      .filter((row: any) => row && Number(row.id) > 0)
-      .map((row: any) => ({
-        id: Number(row.id),
+    const overrideKeys = changes();
+    const rows: DatabaseRow[] = [];
+
+    for (let index = 0; index < table.length; index++) {
+      const row = table[index];
+      const id = row ? Number(row.id) : 0;
+
+      if (!row || id <= 0) {
+        continue;
+      }
+
+      rows.push({
+        id,
         name: String(row.name || `#${row.id}`),
-        edited: changes().has(keyFor(kind, Number(row.id))),
-      }));
+        edited: overrideKeys.has(keyFor(kind, id)),
+      });
+    }
+
+    return rows;
   }
 
   function read(kind: DatabaseKind, id: number): any {

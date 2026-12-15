@@ -286,7 +286,7 @@
 </template>
 
 <script lang="ts">
-import { defineComponent } from "../libs/vue.js";
+import { defineComponent, toRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
 import type { DatabaseReferences } from "../js/database/DatabaseEditorState.js";
 import {
@@ -367,6 +367,17 @@ export default defineComponent({
     modelValue: {
       immediate: true,
       handler(value: any) {
+        const self = this as any;
+        // sync() emit 出去的值被父组件通过 v-model 回传时会触发这个 watcher；
+        // 本地 rows 已经是这份数据，不需要再整表 JSON 克隆一次。
+        if (
+          value &&
+          self.__lastEmitted &&
+          toRaw(value) === toRaw(self.__lastEmitted)
+        ) {
+          return;
+        }
+
         this.rows = clone(value || []);
       },
     },
@@ -376,7 +387,29 @@ export default defineComponent({
     t,
 
     sync() {
-      this.$emit("update:modelValue", clone(this.rows));
+      const next = clone(this.rows);
+      (this as any).__lastEmitted = next;
+      this.$emit("update:modelValue", next);
+    },
+
+    cachedOptions(key: string, build: () => any[]): any[] {
+      const self = this as any;
+      const refs = this.refs;
+
+      if (self.__optionCacheRefs !== refs) {
+        self.__optionCacheRefs = refs;
+        self.__optionCache = new Map<string, any[]>();
+      }
+
+      const cache = self.__optionCache as Map<string, any[]>;
+
+      if (cache.has(key)) {
+        return cache.get(key) as any[];
+      }
+
+      const options = build();
+      cache.set(key, options);
+      return options;
     },
 
     addRow() {
@@ -433,26 +466,44 @@ export default defineComponent({
     },
 
     traitParamOptions(row: any) {
-      return traitDataOptions(Number(row.code), this.refs) || [];
+      const code = Number(row.code);
+
+      return this.cachedOptions(
+        `trait:${code}`,
+        () => traitDataOptions(code, this.refs) || [],
+      );
     },
 
     effectParamOptions(row: any) {
-      return effectDataOptions(Number(row.code), this.refs) || [];
+      const code = Number(row.code);
+
+      return this.cachedOptions(
+        `effect:${code}`,
+        () => effectDataOptions(code, this.refs) || [],
+      );
     },
 
     actionParamOptions(row: any) {
-      return (
-        actionConditionParamOptions(Number(row.conditionType), this.refs) || []
+      const type = Number(row.conditionType);
+
+      return this.cachedOptions(
+        `action:${type}`,
+        () => actionConditionParamOptions(type, this.refs) || [],
       );
     },
 
     dropOptions(row: any) {
-      return dropDataOptions(Number(row.kind), this.refs) || [];
+      const kind = Number(row.kind);
+
+      return this.cachedOptions(
+        `drop:${kind}`,
+        () => dropDataOptions(kind, this.refs) || [],
+      );
     },
 
     onTraitCodeChange(row: any, code: number) {
       row.code = Number(code);
-      const options = traitDataOptions(row.code, this.refs) || [];
+      const options = this.traitParamOptions(row);
 
       if (options[0]) {
         row.dataId = options[0].value;
@@ -463,7 +514,7 @@ export default defineComponent({
 
     onEffectCodeChange(row: any, code: number) {
       row.code = Number(code);
-      const options = effectDataOptions(row.code, this.refs) || [];
+      const options = this.effectParamOptions(row);
 
       row.dataId = options[0] ? options[0].value : 0;
       this.sync();

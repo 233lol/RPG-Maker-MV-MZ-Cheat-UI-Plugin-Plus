@@ -6,7 +6,9 @@ import {
   buildDatabasePatch,
   createDatabaseEditorState,
   discardDatabaseDraft,
+  getCachedDatabaseReferences,
   hasDatabaseDraftChanges,
+  invalidateDatabaseReferenceCache,
   readDatabaseReferences,
   resetDatabaseRecord,
   selectDatabaseRecord,
@@ -119,6 +121,49 @@ test("readDatabaseReferences：表引用 / 系统引用 / 术语表", () => {
   const fallback = readDatabaseReferences({ $dataSystem: {} });
   assert.equal(fallback.xparams[0].name, "Hit");
   assert.equal(fallback.sparams[0].name, "Target Rate");
+});
+
+test("getCachedDatabaseReferences：同局共享，失效后重新读取", () => {
+  withGame((game) => {
+    const first = getCachedDatabaseReferences(game);
+
+    assert.equal(getCachedDatabaseReferences(game), first);
+    assert.equal(first.items.length, 1);
+
+    game.$dataItems.push({ id: 2, name: "Ether" });
+    invalidateDatabaseReferenceCache();
+
+    const second = getCachedDatabaseReferences(game);
+    assert.notEqual(second, first);
+    assert.deepEqual(second.items, [
+      { id: 1, name: "Potion" },
+      { id: 2, name: "Ether" },
+    ]);
+    assert.deepEqual(
+      getCachedDatabaseReferences(null),
+      readDatabaseReferences(null),
+    );
+  });
+});
+
+test("hasDatabaseDraftChanges：支持数组与原值恢复比较", () => {
+  withGame((game) => {
+    const state = createDatabaseEditorState(
+      "class",
+      readDatabaseReferences(game),
+    );
+    selectDatabaseRecord(state, 1);
+    const originalCurve = state.draft.params[0].slice();
+
+    state.draft.params[0][2] = 999;
+    assert.equal(hasDatabaseDraftChanges(state), true);
+
+    state.draft.params[0] = originalCurve;
+    assert.equal(hasDatabaseDraftChanges(state), false);
+
+    state.draft.extra = undefined;
+    assert.equal(hasDatabaseDraftChanges(state), false);
+  });
 });
 
 test("createDatabaseEditorState：冻结行与引用", () => {

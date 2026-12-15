@@ -3231,10 +3231,6 @@ body > .v-overlay__content {
 }
 
 .database-editor__layout.is-stacked .database-editor__list {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
-  align-content: start;
-  gap: 4px;
   max-height: 190px;
 }
 

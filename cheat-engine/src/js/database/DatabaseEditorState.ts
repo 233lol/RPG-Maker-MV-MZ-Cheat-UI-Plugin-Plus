@@ -83,9 +83,7 @@ function normalizeRows(rows: any, defaults: Record<string, any>): any[] {
   );
 }
 
-export function normalizeDatabaseRecord(kind: DatabaseKind, record: any): any {
-  const copy = clone(record) || {};
-
+function normalizeDatabaseRecordInPlace(kind: DatabaseKind, copy: any): any {
   if (kind === "enemy") {
     copy.actions = normalizeRows(copy.actions, {
       rating: 5,
@@ -135,6 +133,12 @@ export function normalizeDatabaseRecord(kind: DatabaseKind, record: any): any {
   return copy;
 }
 
+export function normalizeDatabaseRecord(kind: DatabaseKind, record: any): any {
+  const copy = clone(record) || {};
+
+  return normalizeDatabaseRecordInPlace(kind, copy);
+}
+
 function tableRows(game: any, tableName: string): DatabaseReferenceRow[] {
   const table = game && game[tableName];
 
@@ -174,40 +178,125 @@ function termRows(
   }));
 }
 
+const REFERENCE_FIELDS: Array<{
+  key: keyof DatabaseReferences;
+  build: (game: any, system: any) => DatabaseReferenceRow[];
+}> = [
+  { key: "skills", build: (game) => tableRows(game, "$dataSkills") },
+  { key: "states", build: (game) => tableRows(game, "$dataStates") },
+  {
+    key: "commonEvents",
+    build: (game) => tableRows(game, "$dataCommonEvents"),
+  },
+  { key: "troops", build: (game) => tableRows(game, "$dataTroops") },
+  { key: "items", build: (game) => tableRows(game, "$dataItems") },
+  { key: "weapons", build: (game) => tableRows(game, "$dataWeapons") },
+  { key: "armors", build: (game) => tableRows(game, "$dataArmors") },
+  { key: "elements", build: (_game, system) => systemRows(system.elements) },
+  {
+    key: "skillTypes",
+    build: (_game, system) => systemRows(system.skillTypes),
+  },
+  {
+    key: "weaponTypes",
+    build: (_game, system) => systemRows(system.weaponTypes),
+  },
+  {
+    key: "armorTypes",
+    build: (_game, system) => systemRows(system.armorTypes),
+  },
+  {
+    key: "equipTypes",
+    build: (_game, system) => systemRows(system.equipTypes),
+  },
+  { key: "switches", build: (_game, system) => systemRows(system.switches) },
+  {
+    key: "xparams",
+    build: (game) => termRows(game, "xparams", DEFAULT_XPARAMS),
+  },
+  {
+    key: "sparams",
+    build: (game) => termRows(game, "sparams", DEFAULT_SPARAMS),
+  },
+  {
+    key: "params",
+    build: (game) =>
+      termRows(game, "params", [
+        "MHP",
+        "MMP",
+        "ATK",
+        "DEF",
+        "MAT",
+        "MDF",
+        "AGI",
+        "LUK",
+      ]),
+  },
+  { key: "animations", build: (game) => tableRows(game, "$dataAnimations") },
+];
+
+function createLazyReferences(game: any): DatabaseReferences {
+  const system = (game && game.$dataSystem) || {};
+  const values = new Map<string, DatabaseReferenceRow[]>();
+  const references: Record<string, unknown> = {};
+
+  for (const field of REFERENCE_FIELDS) {
+    Object.defineProperty(references, field.key, {
+      enumerable: true,
+      configurable: false,
+      get() {
+        if (!values.has(field.key)) {
+          values.set(
+            field.key,
+            Object.freeze(field.build(game, system)) as DatabaseReferenceRow[],
+          );
+        }
+
+        return values.get(field.key);
+      },
+    });
+  }
+
+  return Object.freeze(references) as unknown as DatabaseReferences;
+}
+
 /**
  * 读取下拉框需要的引用表；只返回新分配的 { id, name }，不暴露引擎记录。
+ * 各表在第一次访问时构建，避免打开一个面板就扫描整个数据库和 5000 个开关。
  */
 export function readDatabaseReferences(game: any): DatabaseReferences {
-  const system = (game && game.$dataSystem) || {};
+  return createLazyReferences(game);
+}
 
-  return {
-    skills: tableRows(game, "$dataSkills"),
-    states: tableRows(game, "$dataStates"),
-    commonEvents: tableRows(game, "$dataCommonEvents"),
-    troops: tableRows(game, "$dataTroops"),
-    items: tableRows(game, "$dataItems"),
-    weapons: tableRows(game, "$dataWeapons"),
-    armors: tableRows(game, "$dataArmors"),
-    elements: systemRows(system.elements),
-    skillTypes: systemRows(system.skillTypes),
-    weaponTypes: systemRows(system.weaponTypes),
-    armorTypes: systemRows(system.armorTypes),
-    equipTypes: systemRows(system.equipTypes),
-    switches: systemRows(system.switches),
-    xparams: termRows(game, "xparams", DEFAULT_XPARAMS),
-    sparams: termRows(game, "sparams", DEFAULT_SPARAMS),
-    params: termRows(game, "params", [
-      "MHP",
-      "MMP",
-      "ATK",
-      "DEF",
-      "MAT",
-      "MDF",
-      "AGI",
-      "LUK",
-    ]),
-    animations: tableRows(game, "$dataAnimations"),
-  };
+// 同一局游戏里三个数据库面板共用引用表；新游戏 / 读档 / 数据库编辑后再失效。
+const cachedReferenceGeneration = { value: 0 };
+const cachedReferences = new WeakMap<
+  object,
+  { generation: number; references: DatabaseReferences }
+>();
+
+export function invalidateDatabaseReferenceCache(): void {
+  cachedReferenceGeneration.value += 1;
+}
+
+export function getCachedDatabaseReferences(game: any): DatabaseReferences {
+  if (!game || (typeof game !== "object" && typeof game !== "function")) {
+    return readDatabaseReferences(game);
+  }
+
+  const key = game as object;
+  const cached = cachedReferences.get(key);
+
+  if (cached && cached.generation === cachedReferenceGeneration.value) {
+    return cached.references;
+  }
+
+  const references = createLazyReferences(game);
+  cachedReferences.set(key, {
+    generation: cachedReferenceGeneration.value,
+    references,
+  });
+  return references;
 }
 
 export function createDatabaseEditorState(
@@ -221,21 +310,56 @@ export function createDatabaseEditorState(
     draft: null,
     original: null,
     edited: false,
-    references: Object.freeze({
-      ...references,
-      skills: Object.freeze((references.skills || []).slice()),
-    }) as DatabaseReferences,
+    references: Object.freeze(references) as DatabaseReferences,
     error: "",
     status: "",
   };
 }
 
+function valuesEqual(a: any, b: any): boolean {
+  if (Object.is(a, b)) {
+    return true;
+  }
+
+  if (!a || !b || typeof a !== "object" || typeof b !== "object") {
+    return false;
+  }
+
+  if (Array.isArray(a) || Array.isArray(b)) {
+    if (!Array.isArray(a) || !Array.isArray(b) || a.length !== b.length) {
+      return false;
+    }
+
+    for (let i = 0; i < a.length; i++) {
+      if (!valuesEqual(a[i], b[i])) {
+        return false;
+      }
+    }
+
+    return true;
+  }
+
+  const aKeys = Object.keys(a).filter((key) => a[key] !== undefined);
+  const bKeys = Object.keys(b).filter((key) => b[key] !== undefined);
+
+  if (aKeys.length !== bKeys.length) {
+    return false;
+  }
+
+  for (const key of aKeys) {
+    if (
+      !Object.prototype.hasOwnProperty.call(b, key) ||
+      !valuesEqual(a[key], b[key])
+    ) {
+      return false;
+    }
+  }
+
+  return true;
+}
+
 export function hasDatabaseDraftChanges(state: DatabaseEditorState): boolean {
-  return !!(
-    state &&
-    state.draft &&
-    JSON.stringify(state.draft) !== JSON.stringify(state.original)
-  );
+  return !!(state && state.draft && !valuesEqual(state.draft, state.original));
 }
 
 export function buildDatabasePatch(
@@ -250,9 +374,7 @@ export function buildDatabasePatch(
       continue;
     }
 
-    if (
-      JSON.stringify(draft[field]) === JSON.stringify((original || {})[field])
-    ) {
+    if (valuesEqual(draft[field], (original || {})[field])) {
       continue;
     }
 
@@ -275,13 +397,15 @@ export function selectDatabaseRecord(
     throw new Error(t("databaseEditor.selectValidRecord"));
   }
 
-  const record = normalizeDatabaseRecord(
+  // DatabaseOverrides.read 已经返回一份与引擎数据隔离的新副本，
+  // 原地补齐字段后再克隆一份给草稿，避免整条记录重复 JSON 序列化多次。
+  const record = normalizeDatabaseRecordInPlace(
     state.kind,
     DatabaseOverrides.read(state.kind, numeric),
   );
 
   state.selectedId = numeric;
-  state.original = clone(record);
+  state.original = record;
   state.draft = clone(record);
   state.edited = DatabaseOverrides.isEdited(state.kind, numeric);
   state.error = "";
@@ -294,12 +418,12 @@ export function applyDatabaseDraft(state: DatabaseEditorState): any {
   }
 
   const patch = buildDatabasePatch(state.kind, state.draft, state.original);
-  const updated = normalizeDatabaseRecord(
+  const updated = normalizeDatabaseRecordInPlace(
     state.kind,
     DatabaseOverrides.apply(state.kind, state.selectedId, patch),
   );
 
-  state.original = clone(updated);
+  state.original = updated;
   state.draft = clone(updated);
   state.edited = DatabaseOverrides.isEdited(state.kind, state.selectedId);
   state.error = "";
