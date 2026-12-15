@@ -627,3 +627,231 @@ test("固定游戏选项：写入时自动固定 / 取消固定 / 启动时应�
     globalThis.localStorage = originalLocalStorage;
   }
 });
+
+test("GameOptions：损坏的修改 / 固定记录被过滤，读写异常降级", () => {
+  const values = new Map();
+  let failSet = false;
+  let failRemove = false;
+  let failGet = false;
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+
+  globalThis.window = {};
+  globalThis.localStorage = {
+    getItem(key) {
+      if (failGet) throw new Error("get failed");
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem(key, value) {
+      if (failSet) throw new Error("set failed");
+      values.set(key, String(value));
+    },
+    removeItem(key) {
+      if (failRemove) throw new Error("remove failed");
+      values.delete(key);
+    },
+  };
+
+  const metaKey = new KeyValueStorage(
+    getCheatSettingsPath("game-options-meta.json"),
+  ).__browserStorageKey("changed");
+  const pinnedKey = new KeyValueStorage(
+    getCheatSettingsPath("game-options-pinned.json"),
+  ).__browserStorageKey("pinned");
+
+  try {
+    values.set(
+      metaKey,
+      JSON.stringify({
+        valid: { value: true },
+        "bad-key": { value: true },
+        nullEntry: null,
+        arrEntry: [],
+        badValue: { value: { nested: true } },
+        long: { value: "x".repeat(300) },
+        ctrl: { value: "a\u0000b" },
+        nan: { value: Number.NaN },
+      }),
+    );
+    assert.deepEqual(readChangedGameOptions(), {
+      valid: { kind: "boolean", value: true },
+      ctrl: { kind: "string", value: "a\u0000b" },
+    });
+
+    values.set(
+      pinnedKey,
+      JSON.stringify({
+        alwaysDash: { value: true },
+        badKey: { value: true },
+        commandRemember: null,
+        bgsVolume: [],
+        meVolume: { value: { nested: true } },
+        seVolume: { value: true },
+      }),
+    );
+    assert.deepEqual(readPinnedGameOptions(), {
+      alwaysDash: { kind: "boolean", value: true },
+      seVolume: { kind: "boolean", value: true },
+    });
+
+    values.set(metaKey, "{bad");
+    values.set(pinnedKey, "{bad");
+    const beforeWarnings = warnings.length;
+    assert.deepEqual(readChangedGameOptions(), {});
+    assert.deepEqual(readPinnedGameOptions(), {});
+    assert.ok(warnings.length > beforeWarnings);
+
+    values.set(metaKey, JSON.stringify(["bad"]));
+    values.set(pinnedKey, JSON.stringify(["bad"]));
+    assert.deepEqual(readChangedGameOptions(), {});
+    assert.deepEqual(readPinnedGameOptions(), {});
+
+    failGet = true;
+    assert.deepEqual(readChangedGameOptions(), {});
+    assert.deepEqual(readPinnedGameOptions(), {});
+
+    failGet = false;
+    globalThis.ConfigManager = { valid: true };
+    failSet = true;
+    assert.doesNotThrow(() => trackGameOptionChange("valid"));
+
+    globalThis.ConfigManager = { touchUI: true };
+    assert.equal(pinGameOption("touchUI"), true);
+    assert.equal(pinGameOption("unknown-key"), false);
+
+    failSet = false;
+    values.delete(pinnedKey);
+    assert.equal(pinGameOption("touchUI"), true);
+    assert.equal(unpinGameOption("missing"), false);
+    failSet = true;
+    assert.doesNotThrow(() => pinGameOption("touchUI"));
+    failSet = false;
+
+    failRemove = true;
+    assert.doesNotThrow(() => clearPinnedGameOptions());
+  } finally {
+    failGet = false;
+    failSet = false;
+    failRemove = false;
+    console.warn = originalWarn;
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
+  }
+
+  assert.ok(warnings.length >= 4);
+});
+
+test("GameOptions：固定选项类型不匹配、写入异常与 AudioManager 异常", () => {
+  const values = new Map();
+  const originalWindow = globalThis.window;
+  const originalLocalStorage = globalThis.localStorage;
+  const originalWarn = console.warn;
+  const warnings = [];
+  console.warn = (...args) => warnings.push(args);
+
+  globalThis.window = {};
+  globalThis.localStorage = {
+    getItem: (key) => (values.has(key) ? values.get(key) : null),
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: (key) => values.delete(key),
+  };
+
+  const pinnedKey = new KeyValueStorage(
+    getCheatSettingsPath("game-options-pinned.json"),
+  ).__browserStorageKey("pinned");
+
+  try {
+    values.set(
+      pinnedKey,
+      JSON.stringify({
+        alwaysDash: { kind: "boolean", value: true },
+        commandRemember: { kind: "boolean", value: true },
+        bgmVolume: { kind: "number", value: 60 },
+        bgsVolume: { kind: "number", value: 60 },
+        unknown: { kind: "string", value: "x" },
+      }),
+    );
+    const config = {
+      alwaysDash: false,
+      commandRemember: "wrong",
+      bgmVolume: 100,
+      bgsVolume: 50,
+    };
+    globalThis.ConfigManager = config;
+    globalThis.AudioManager = {};
+    Object.defineProperty(globalThis.AudioManager, "bgmVolume", {
+      configurable: true,
+      set() {
+        throw new Error("audio set failed");
+      },
+    });
+
+    assert.deepEqual(applyPinnedGameOptions(), [
+      "alwaysDash",
+      "bgmVolume",
+      "bgsVolume",
+    ]);
+    assert.equal(config.alwaysDash, true);
+    assert.equal(config.commandRemember, "wrong");
+    assert.equal(config.bgmVolume, 60);
+    assert.equal(config.bgsVolume, 60);
+
+    // 写入固定项抛错时应用阶段捕获并记录警告
+    values.set(
+      pinnedKey,
+      JSON.stringify({ commandRemember: { kind: "boolean", value: true } }),
+    );
+    const throwingConfig = {};
+    Object.defineProperty(throwingConfig, "commandRemember", {
+      configurable: true,
+      get: () => false,
+      set() {
+        throw new Error("setter failed");
+      },
+    });
+    globalThis.ConfigManager = throwingConfig;
+    assert.deepEqual(applyPinnedGameOptions(), []);
+    assert.ok(
+      warnings.some((entry) => String(entry[0]).includes("应用固定游戏选项")),
+    );
+
+    delete globalThis.ConfigManager;
+    assert.deepEqual(applyPinnedGameOptions(), []);
+    assert.doesNotThrow(() => installPinnedGameOptions());
+    globalThis.ConfigManager = {};
+    assert.doesNotThrow(() => installPinnedGameOptions());
+
+    // 非标准选项写入失败
+    const throwingDiscovered = { alwaysDash: false, pluginFlag: true };
+    Object.defineProperty(throwingDiscovered, "pluginFlag", {
+      configurable: true,
+      get: () => true,
+      set() {
+        throw new Error("discovered set failed");
+      },
+    });
+    globalThis.ConfigManager = throwingDiscovered;
+    assert.equal(writeDiscoveredGameOption("pluginFlag", false), false);
+    assert.ok(
+      warnings.some((entry) => String(entry[0]).includes("修改游戏选项")),
+    );
+
+    // discover 跳过超长字符串和控制字符
+    globalThis.ConfigManager = {
+      longText: "x".repeat(300),
+      controlText: "a\u0000b",
+      ok: true,
+    };
+    assert.deepEqual(
+      discoverGameOptions().map((option) => option.key),
+      ["ok"],
+    );
+  } finally {
+    console.warn = originalWarn;
+    globalThis.window = originalWindow;
+    globalThis.localStorage = originalLocalStorage;
+  }
+});

@@ -213,3 +213,126 @@ func TestDetectOverride(t *testing.T) {
 		t.Fatalf("engine = %s, want MV", detected.Engine)
 	}
 }
+
+func TestEngineString(t *testing.T) {
+	cases := []struct {
+		engine Engine
+		want   string
+	}{
+		{EngineMV, "MV"},
+		{EngineMZ, "MZ"},
+		{EngineUnknown, "未知"},
+		{Engine(99), "未知"},
+	}
+
+	for _, tc := range cases {
+		if got := tc.engine.String(); got != tc.want {
+			t.Fatalf("Engine(%d).String() = %q, want %q", tc.engine, got, tc.want)
+		}
+	}
+}
+
+func TestDetectRejectsInvalidRoots(t *testing.T) {
+	missing := filepath.Join(t.TempDir(), "missing")
+	if _, err := Detect(missing, EngineUnknown); err == nil {
+		t.Fatal("expected an error for a missing directory")
+	}
+
+	file := filepath.Join(t.TempDir(), "game.txt")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+
+	if _, err := Detect(file, EngineUnknown); err == nil {
+		t.Fatal("expected an error for a non-directory path")
+	}
+
+	empty := t.TempDir()
+	if _, err := Detect(empty, EngineUnknown); err == nil {
+		t.Fatal("expected an error for a directory without an entry point")
+	}
+
+	noMain := t.TempDir()
+	writeTestFile(t, noMain, map[string]string{"index.html": "<html></html>"})
+	if _, err := Detect(noMain, EngineUnknown); err == nil {
+		t.Fatal("expected an error when js/main.js is missing")
+	}
+}
+
+func TestFindEntryPackageJSONFallback(t *testing.T) {
+	cases := map[string]string{
+		"invalid json": `{not json`,
+		"empty main":   `{"main":""}`,
+		"absolute":     `{"main":"/etc/passwd"}`,
+		"missing file": `{"main":"www/missing.html"}`,
+	}
+
+	for name, meta := range cases {
+		t.Run(name, func(t *testing.T) {
+			root := t.TempDir()
+			writeTestFile(t, root, map[string]string{
+				"package.json": meta,
+				"js/main.js":   testMVMain,
+			})
+
+			if _, err := Detect(root, EngineUnknown); err == nil {
+				t.Fatal("expected detection to fail")
+			}
+		})
+	}
+}
+
+func TestDetectEngineFallbacks(t *testing.T) {
+	t.Run("both core files prefer MZ", func(t *testing.T) {
+		root := t.TempDir()
+		writeTestFile(t, root, map[string]string{
+			"index.html":      `<script src="js/main.js"></script>`,
+			"js/main.js":      `console.log("no markers");`,
+			"js/rmmz_core.js": `// core`,
+			"js/rpg_core.js":  `// core`,
+		})
+
+		detected, err := Detect(root, EngineUnknown)
+		if err != nil {
+			t.Fatalf("Detect: %v", err)
+		}
+
+		if detected.Engine != EngineMZ {
+			t.Fatalf("engine = %s, want MZ", detected.Engine)
+		}
+	})
+
+	t.Run("entry html names MV core", func(t *testing.T) {
+		root := t.TempDir()
+		writeTestFile(t, root, map[string]string{
+			"index.html": `<script src="js/rpg_core.js"></script>`,
+			"js/main.js": `console.log("main");`,
+		})
+
+		detected, err := Detect(root, EngineUnknown)
+		if err != nil {
+			t.Fatalf("Detect: %v", err)
+		}
+
+		if detected.Engine != EngineMV {
+			t.Fatalf("engine = %s, want MV", detected.Engine)
+		}
+	})
+
+	t.Run("main.js PluginManager marker names MV", func(t *testing.T) {
+		root := t.TempDir()
+		writeTestFile(t, root, map[string]string{
+			"index.html": `<script src="js/main.js"></script>`,
+			"js/main.js": testMVMain,
+		})
+
+		detected, err := Detect(root, EngineUnknown)
+		if err != nil {
+			t.Fatalf("Detect: %v", err)
+		}
+
+		if detected.Engine != EngineMV {
+			t.Fatalf("engine = %s, want MV", detected.Engine)
+		}
+	})
+}

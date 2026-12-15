@@ -216,3 +216,49 @@ test("MouseControls：独立窗口通过 EngineBridge 委托给游戏窗口", ()
   // 子窗口不直接改写游戏窗口的 TouchInput 原型。
   assert.equal(touchInput.isPressed(), false);
 });
+
+test("MouseControls：替换后的重复、长按、取消、移动与释放查询", () => {
+  const { game, touchInput } = makeGame();
+  globalThis.window = game;
+
+  try {
+    setMouseControlsEnabled(true);
+
+    touchInput._mousePressed = true;
+    touchInput._triggered = false;
+    touchInput._pressedTime = 25;
+    assert.equal(touchInput.isRepeated(), false);
+    assert.equal(touchInput.isLongPressed(), true);
+
+    touchInput._pressedTime = 24;
+    assert.equal(touchInput.isRepeated(), true);
+
+    touchInput._triggered = true;
+    touchInput._pressedTime = 1;
+    assert.equal(touchInput.isRepeated(), true);
+    assert.equal(touchInput.isLongPressed(), false);
+
+    touchInput._mousePressed = false;
+    touchInput._screenPressed = false;
+    touchInput._triggered = false;
+    assert.equal(touchInput.isPressed(), false);
+    assert.equal(touchInput.isRepeated(), false);
+    assert.equal(touchInput.isLongPressed(), false);
+
+    touchInput._cancelled = true;
+    touchInput._moved = true;
+    touchInput._released = true;
+    assert.equal(touchInput.isCancelled(), true);
+    assert.equal(touchInput.isMoved(), true);
+    assert.equal(touchInput.isReleased(), true);
+
+    touchInput._cancelled = false;
+    touchInput._moved = false;
+    touchInput._released = false;
+    assert.equal(touchInput.isCancelled(), false);
+    assert.equal(touchInput.isMoved(), false);
+    assert.equal(touchInput.isReleased(), false);
+  } finally {
+    setMouseControlsEnabled(false);
+  }
+});

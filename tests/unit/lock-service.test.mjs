@@ -711,3 +711,325 @@ test("LockService：装备槽锁定读取当前装备并在被改动后写回", 
   delete globalThis.$gameActors;
   delete globalThis.$dataWeapons;
 });
+
+test("LockService：清洗无效装备 / 状态 / 金币条目与写入异常", () => {
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+
+  const equipment = LockService.setEquipmentLocks({
+    "1:0": { kind: "weapon", id: 3.9 },
+    "1:1": { kind: "none", id: 5 },
+    "1:2": { kind: "unknown", id: -1 },
+    "0:1": { kind: "weapon", id: 1 },
+    "1:-1": { kind: "weapon", id: 1 },
+    bad: { kind: "weapon", id: 1 },
+    "1:3": null,
+  });
+  assert.deepEqual(equipment, {
+    "1:0": { kind: "weapon", id: 3 },
+    "1:1": { kind: "none", id: 0 },
+    "1:2": { kind: "none", id: 0 },
+  });
+  assert.deepEqual(LockService.setEquipmentLocks([]), {});
+
+  const states = LockService.setActorStateLocks({
+    "1:2": true,
+    "0:1": true,
+    "1:0": true,
+    "x:y": true,
+    "1:3": false,
+  });
+  assert.deepEqual(states, { "1:2": true });
+  assert.deepEqual(LockService.setActorStateLocks("bad"), {});
+
+  assert.deepEqual(
+    LockService.setGoldLock({ lockEnabled: true, lockValue: 5.9 }),
+    { lockEnabled: true, lockValue: 5 },
+  );
+  assert.equal(
+    LockService.setGoldLock({ lockEnabled: true, lockValue: -1 }),
+    null,
+  );
+  assert.equal(
+    LockService.setGoldLock({ lockEnabled: true, lockValue: "bad" }),
+    null,
+  );
+  assert.equal(LockService.setGoldLock(null), null);
+
+  const originals = {
+    actorState: LockService.actorStateStorage.setItem,
+    equipment: LockService.equipmentStorage.setItem,
+    gold: LockService.goldStorage.setItem,
+  };
+
+  try {
+    const thrower = () => {
+      throw new Error("disk full");
+    };
+    LockService.actorStateStorage.setItem = thrower;
+    LockService.equipmentStorage.setItem = thrower;
+    LockService.goldStorage.setItem = thrower;
+
+    assert.doesNotThrow(() => LockService.setActorStateLocks({ "1:1": true }));
+    assert.doesNotThrow(() =>
+      LockService.setEquipmentLocks({ "1:0": { kind: "weapon", id: 1 } }),
+    );
+    assert.doesNotThrow(() =>
+      LockService.setGoldLock({ lockEnabled: true, lockValue: 9 }),
+    );
+  } finally {
+    LockService.actorStateStorage.setItem = originals.actorState;
+    LockService.equipmentStorage.setItem = originals.equipment;
+    LockService.goldStorage.setItem = originals.gold;
+    console.warn = originalWarn;
+  }
+
+  assert.ok(
+    warnings.some((entry) =>
+      String(entry[0]).includes("写入角色状态锁定设置失败"),
+    ),
+  );
+  assert.ok(
+    warnings.some((entry) => String(entry[0]).includes("写入装备锁定设置失败")),
+  );
+  assert.ok(
+    warnings.some((entry) => String(entry[0]).includes("写入金币锁定设置失败")),
+  );
+});
+
+test("LockService：装备锁辅助方法与角色装备读取", () => {
+  assert.equal(LockService.hasEquipmentLock(0, 0), false);
+  assert.equal(LockService.getEquipmentLock("bad", -1), null);
+  assert.equal(LockService.toggleEquipmentLock(0, 0), false);
+
+  const equipment = LockService.setEquipmentLocks({
+    "1:0": { kind: "weapon", id: 1 },
+  });
+  assert.equal(equipment["1:0"].kind, "weapon");
+  assert.equal(LockService.hasEquipmentLock(1, 0), true);
+  assert.deepEqual(LockService.getEquipmentLock(1, 0), {
+    kind: "weapon",
+    id: 1,
+  });
+
+  // 当前没有角色数据时无法新增装备锁
+  assert.equal(LockService.toggleEquipmentLock(1, 1), false);
+
+  delete globalThis.$gameActors;
+  assert.equal(LockService.readActorEquipment(1, 0), null);
+
+  globalThis.$gameActors = {};
+  assert.equal(LockService.readActorEquipment(1, 0), null);
+
+  globalThis.$gameActors = {
+    actor() {
+      throw new Error("actor failed");
+    },
+  };
+  assert.equal(LockService.readActorEquipment(1, 0), null);
+
+  globalThis.$gameActors = { actor: () => ({}) };
+  assert.equal(LockService.readActorEquipment(1, 0), null);
+
+  globalThis.$gameActors = { actor: () => ({ equips: () => [null] }) };
+  assert.deepEqual(LockService.readActorEquipment(1, 0), {
+    kind: "none",
+    id: 0,
+  });
+
+  globalThis.$gameActors = {
+    actor: () => ({
+      equips: () => [{ wtypeId: 1, id: 5 }, { id: 7 }],
+    }),
+  };
+  assert.deepEqual(LockService.readActorEquipment(1, 0), {
+    kind: "weapon",
+    id: 5,
+  });
+  assert.deepEqual(LockService.readActorEquipment(1, 1), {
+    kind: "armor",
+    id: 7,
+  });
+
+  // 通过 toggle 移除已有锁
+  assert.equal(LockService.toggleEquipmentLock(1, 0), false);
+  assert.equal(LockService.hasEquipmentLock(1, 0), false);
+
+  // 通过 toggle 添加当前装备锁
+  globalThis.$gameActors = {
+    actor: () => ({
+      equips: () => [{ wtypeId: 1, id: 5 }],
+    }),
+  };
+  assert.equal(LockService.toggleEquipmentLock(1, 0), true);
+  assert.deepEqual(LockService.getEquipmentLock(1, 0), {
+    kind: "weapon",
+    id: 5,
+  });
+});
+
+test("LockService：应用状态 / 装备锁并容忍异常与缺失数据", () => {
+  LockService.setActorStateLocks({ "1:2": true, "1:3": true });
+  LockService.setEquipmentLocks({
+    "1:0": { kind: "weapon", id: 1 },
+    "1:1": { kind: "armor", id: 2 },
+    "1:2": { kind: "none", id: 0 },
+  });
+
+  delete globalThis.$gameActors;
+  assert.equal(LockService.applyActorStateLocks(), false);
+  assert.equal(LockService.applyEquipmentLocks(), false);
+
+  globalThis.$gameActors = {};
+  assert.equal(LockService.applyActorStateLocks(), false);
+  assert.equal(LockService.applyEquipmentLocks(), false);
+
+  globalThis.$gameActors = { actor: () => null };
+  assert.equal(LockService.applyActorStateLocks(), false);
+  assert.equal(LockService.applyEquipmentLocks(), false);
+
+  const added = [];
+  let affected = false;
+  globalThis.$gameActors = {
+    actor: () => ({
+      isStateAffected: () => affected,
+      addState: (id) => {
+        added.push(id);
+        affected = true;
+      },
+    }),
+  };
+  assert.equal(LockService.applyActorStateLocks(), true);
+  assert.equal(added.length, 1);
+  assert.equal(LockService.applyActorStateLocks(), false);
+
+  globalThis.$gameActors = {
+    actor() {
+      throw new Error("actor broken");
+    },
+  };
+  assert.equal(LockService.applyActorStateLocks(), false);
+
+  // 没有 equips / forceChangeEquip 方法时跳过
+  globalThis.$gameActors = { actor: () => ({ equips: () => [] }) };
+  assert.equal(LockService.applyEquipmentLocks(), false);
+
+  globalThis.$gameActors = {
+    actor: () => ({
+      equips() {
+        throw new Error("equips failed");
+      },
+    }),
+  };
+  assert.equal(LockService.applyEquipmentLocks(), false);
+
+  const changes = [];
+  const equips = [
+    { id: 9, wtypeId: 1 },
+    { id: 8, wtypeId: 1 },
+    { id: 7, wtypeId: 1 },
+  ];
+  globalThis.$dataWeapons = [null, { id: 1, wtypeId: 1 }];
+  globalThis.$dataArmors = [null, null, { id: 2 }];
+  globalThis.$gameActors = {
+    actor: () => ({
+      equips: () => equips,
+      forceChangeEquip: (slot, item) => {
+        changes.push([slot, item]);
+        equips[slot] = item;
+      },
+    }),
+  };
+
+  assert.equal(LockService.applyEquipmentLocks(), true);
+  assert.equal(changes.length, 3);
+  assert.deepEqual(changes[0], [0, { id: 1, wtypeId: 1 }]);
+  assert.deepEqual(changes[1], [1, { id: 2 }]);
+  assert.deepEqual(changes[2], [2, null]);
+  assert.equal(LockService.applyEquipmentLocks(), false);
+
+  // 缺少目标物品数据时仍会清空对应槽位
+  LockService.setEquipmentLocks({
+    "1:0": { kind: "weapon", id: 99 },
+    "1:1": { kind: "armor", id: 99 },
+  });
+  globalThis.$dataWeapons = [];
+  globalThis.$dataArmors = undefined;
+  const cleared = [];
+  globalThis.$gameActors = {
+    actor: () => ({
+      equips: () => [{ id: 1, wtypeId: 1 }, { id: 1 }],
+      forceChangeEquip: (slot, item) => cleared.push([slot, item]),
+    }),
+  };
+  assert.equal(LockService.applyEquipmentLocks(), true);
+  assert.deepEqual(cleared, [
+    [0, null],
+    [1, null],
+  ]);
+});
+
+test("LockService：金币 / 物品应用异常与无效锁定项", () => {
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+
+  try {
+    LockService.setGoldLock({ lockEnabled: true, lockValue: 50 });
+
+    delete globalThis.$gameParty;
+    assert.equal(LockService.applyGoldLock(), false);
+
+    globalThis.$gameParty = { _gold: 50 };
+    assert.equal(LockService.applyGoldLock(), false);
+
+    globalThis.$gameParty = { _gold: 10 };
+    assert.equal(LockService.applyGoldLock(), true);
+    assert.equal(globalThis.$gameParty._gold, 50);
+
+    globalThis.$gameParty = {};
+    Object.defineProperty(globalThis.$gameParty, "_gold", {
+      configurable: true,
+      get: () => 10,
+      set() {
+        throw new Error("gold readonly");
+      },
+    });
+    assert.equal(LockService.applyGoldLock(), false);
+
+    const item1 = { id: 1, kind: "item" };
+    const item3 = { id: 3, kind: "item" };
+    globalThis.$dataItems = [null, item1, null, item3];
+    globalThis.$dataWeapons = [];
+    globalThis.$dataArmors = [];
+    globalThis.$gameParty = {
+      numItems(item) {
+        return item === item1 ? "bad" : 0;
+      },
+      maxItems: () => 5,
+      gainItem() {
+        throw new Error("gain failed");
+      },
+    };
+
+    LockService.itemLocks = {
+      bad: { lockEnabled: true, lockValue: 2 },
+      "item:1": { lockEnabled: true, lockValue: 2 },
+      "item:2": { lockEnabled: true, lockValue: 2 },
+      "item:3": { lockEnabled: true, lockValue: 2 },
+      "item:4": { lockEnabled: false, lockValue: 2 },
+    };
+
+    assert.equal(LockService.applyItemLocks(), false);
+    assert.ok(
+      warnings.some((entry) => String(entry[0]).includes("应用物品锁定失败")),
+    );
+
+    // gainItem 缺失时直接返回 false
+    delete globalThis.$gameParty.gainItem;
+    assert.equal(LockService.applyItemLocks(), false);
+  } finally {
+    console.warn = originalWarn;
+  }
+});

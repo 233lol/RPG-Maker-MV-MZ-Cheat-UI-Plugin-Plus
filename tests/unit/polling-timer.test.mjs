@@ -168,3 +168,87 @@ test("stopPollingTimer：兼容裸 interval id 与空值", () => {
     globalThis.clearInterval = originalClearInterval;
   }
 });
+
+test("PollingTimer：未启动 / 已停止的可见性事件与监听异常", () => {
+  const scope = makeScope();
+  const doc = makeDocument("visible");
+  const timer = new PollingTimer(() => {}, 0, { scope, document: doc });
+
+  // 未启动时触发可见性事件直接返回；间隔非法回退到 1ms
+  timer.onVisibilityChange();
+  timer.start();
+  assert.equal([...scope.intervals.values()][0].delay, 1);
+
+  timer.stop();
+  // stop 后监听已移除，手动调用也要因未启动而忽略
+  timer.onVisibilityChange();
+  assert.equal(scope.intervals.size, 0);
+
+  // addEventListener / removeEventListener 抛错或缺失都安全
+  const docs = [
+    {
+      visibilityState: "visible",
+      addEventListener() {
+        throw new Error("add failed");
+      },
+      removeEventListener() {
+        throw new Error("remove failed");
+      },
+    },
+    { visibilityState: "visible" },
+    {
+      get visibilityState() {
+        throw new Error("visibility unavailable");
+      },
+      addEventListener() {},
+      removeEventListener() {
+        throw new Error("remove failed");
+      },
+    },
+  ];
+
+  for (const testDoc of docs) {
+    const testScope = makeScope();
+    const testTimer = new PollingTimer(() => {}, 100, {
+      scope: testScope,
+      document: testDoc,
+    });
+
+    assert.doesNotThrow(() => testTimer.start());
+    assert.equal(testScope.intervals.size, 1);
+    assert.doesNotThrow(() => testTimer.stop());
+    assert.equal(testScope.intervals.size, 0);
+  }
+});
+
+test("PollingTimer：scope 缺少 clearInterval 时回退全局 clearInterval", () => {
+  const originalClearInterval = globalThis.clearInterval;
+  const cleared = [];
+  globalThis.clearInterval = (id) => cleared.push(id);
+
+  try {
+    const scope = {
+      setInterval() {
+        return 55;
+      },
+    };
+    const timer = new PollingTimer(() => {}, 100, { scope, document: null });
+    timer.start();
+    assert.equal(timer.active, true);
+    timer.stop();
+    assert.equal(timer.active, false);
+    assert.deepEqual(cleared, [55]);
+  } finally {
+    globalThis.clearInterval = originalClearInterval;
+  }
+});
+
+test("stopPollingTimer：也接受 PollingTimer 实例", () => {
+  const scope = makeScope();
+  const timer = new PollingTimer(() => {}, 500, { scope, document: null });
+  timer.start();
+  assert.equal(scope.intervals.size, 1);
+  assert.equal(stopPollingTimer(timer), null);
+  assert.equal(scope.intervals.size, 0);
+  assert.equal(timer.active, false);
+});

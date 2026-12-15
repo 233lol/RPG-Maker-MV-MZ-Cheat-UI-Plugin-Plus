@@ -866,3 +866,310 @@ test("移动到事件旁边：选择第一个可通行格子", () => {
   assert.equal(panel.movePlayerNearSelectedEvent(), true);
   assert.deepEqual(teleports, [[4, 5]]);
 });
+
+test("setSelectedEventErased / confirmEraseSelectedEvent：擦除、恢复与异常路径", (t) => {
+  const alerts = captureAlerts(t);
+  const panel = makePanel();
+
+  assert.equal(panel.setSelectedEventErased(true), false);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  installGame();
+  panel.eventTools.rows = [{ id: 1, erased: false }];
+  panel.eventTools.selectedEventId = 0;
+  assert.equal(panel.setSelectedEventErased(true), false);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  const event = {};
+  globalThis.$gameMap = { event: () => event };
+  panel.eventTools.selectedEventId = 1;
+
+  assert.equal(panel.setSelectedEventErased(true), true);
+  assert.equal(event._erased, true);
+  assert.equal(panel.setSelectedEventErased(false), true);
+  assert.equal(event._erased, false);
+
+  let refreshed = 0;
+  event.refresh = () => {
+    refreshed += 1;
+  };
+  assert.equal(panel.setSelectedEventErased(false), true);
+  assert.equal(refreshed, 1);
+
+  event.erase = () => {
+    throw new Error("erase failed");
+  };
+  assert.equal(panel.setSelectedEventErased(true), false);
+  assert.equal(alerts.at(-1).level, "error");
+
+  const dialogs = [];
+  const originalShow = ConfirmDialog.show;
+  const originalClose = ConfirmDialog.close;
+  t.after(() => {
+    ConfirmDialog.show = originalShow;
+    ConfirmDialog.close = originalClose;
+  });
+  ConfirmDialog.show = (option) => dialogs.push(option);
+  ConfirmDialog.close = () => dialogs.push("closed");
+  const calls = [];
+  panel.setSelectedEventErased = (value) => {
+    calls.push(value);
+    return true;
+  };
+  panel.getSelectedInspectorRow = () => null;
+  panel.confirmEraseSelectedEvent();
+  assert.deepEqual(dialogs, []);
+
+  panel.getSelectedInspectorRow = () => ({ id: 1, erased: false });
+  panel.confirmEraseSelectedEvent();
+  assert.equal(dialogs.length, 1);
+  assert.match(String(dialogs[0].message), /1/);
+  dialogs[0].actions[1].action();
+  assert.deepEqual(calls, [true]);
+  assert.equal(dialogs.at(-1), "closed");
+
+  dialogs.length = 0;
+  calls.length = 0;
+  panel.getSelectedInspectorRow = () => ({ id: 1, erased: true });
+  panel.confirmEraseSelectedEvent();
+  dialogs[0].actions[1].action();
+  assert.deepEqual(calls, [false]);
+});
+
+test("移动事件：开始 / 取消 / 无效坐标 / 无 locate / 异常", (t) => {
+  const alerts = captureAlerts(t);
+  const panel = makePanel();
+  installGame();
+
+  assert.equal(panel.beginMoveSelectedEvent(), false);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  panel.eventTools.selectedEventId = 1;
+  assert.equal(panel.beginMoveSelectedEvent(), true);
+  assert.equal(panel.pendingMoveEventId, 1);
+  assert.equal(alerts.at(-1).level, "info");
+
+  panel.cancelMoveSelectedEvent();
+  assert.equal(panel.pendingMoveEventId, 0);
+
+  panel.pendingMoveEventId = 1;
+  assert.equal(panel.moveSelectedEventTo(-1, 2), false);
+  assert.equal(panel.moveSelectedEventTo("bad", 2), false);
+  assert.equal(panel.moveSelectedEventTo(1.5, 2), false);
+
+  panel.pendingMoveEventId = 99;
+  assert.equal(panel.moveSelectedEventTo(2, 3), false);
+  assert.equal(panel.pendingMoveEventId, 0);
+
+  const event = {};
+  globalThis.$gameMap = { event: () => event };
+  panel.pendingMoveEventId = 1;
+  assert.equal(panel.moveSelectedEventTo(3, 4), true);
+  assert.equal(event._x, 3);
+  assert.equal(event._y, 4);
+  assert.equal(event._realX, 3);
+  assert.equal(event._realY, 4);
+
+  event.locate = () => {
+    throw new Error("move failed");
+  };
+  panel.pendingMoveEventId = 1;
+  assert.equal(panel.moveSelectedEventTo(5, 6), false);
+  assert.equal(panel.pendingMoveEventId, 0);
+  assert.equal(alerts.at(-1).level, "error");
+});
+
+test("movePlayerNearSelectedEvent：未就绪 / 无事件 / 不可通行 / 异常回退", (t) => {
+  const alerts = captureAlerts(t);
+  const panel = makePanel();
+
+  assert.equal(panel.movePlayerNearSelectedEvent(), false);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  installGame();
+  panel.eventTools.selectedEventId = 99;
+  const teleports = [];
+  panel.teleportPlayerTo = (x, y) => teleports.push([x, y]);
+  assert.equal(panel.movePlayerNearSelectedEvent(), false);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  panel.eventTools.selectedEventId = 1;
+  globalThis.$gameMap = {
+    _events: { 1: { _x: 5, _y: 5 } },
+  };
+  globalThis.$gameMap.isValid = () => false;
+  assert.equal(panel.movePlayerNearSelectedEvent(), false);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  globalThis.$gameMap.isValid = () => true;
+  globalThis.$gameMap.isPassable = () => false;
+  assert.equal(panel.movePlayerNearSelectedEvent(), false);
+
+  globalThis.$gameMap.isPassable = (x, y) => x === 5 && y === 4;
+  assert.equal(panel.movePlayerNearSelectedEvent(), true);
+  assert.deepEqual(teleports.at(-1), [5, 4]);
+
+  globalThis.$gameMap.isPassable = () => {
+    throw new Error("passability failed");
+  };
+  assert.equal(panel.movePlayerNearSelectedEvent(), true);
+  assert.deepEqual(teleports.at(-1), [6, 5]);
+
+  panel.eventTools.selectedEventId = 99;
+  assert.equal(panel.movePlayerNearSelectedEvent(), false);
+});
+
+test("页选择与数据查找：同步、边界、上一页 / 下一页", () => {
+  const panel = makePanel({
+    mapEvents: [
+      {
+        id: 1,
+        name: "Villager",
+        pages: [{ id: "p1" }, { id: "p2" }, { id: "p3" }],
+      },
+    ],
+  });
+  panel.eventTools.selectedEventId = 1;
+  panel.eventTools.rows = [{ id: 1, pageIndex: 2 }];
+
+  panel.syncSelectedPageIndex();
+  assert.equal(panel.eventTools.pageIndex, 1);
+
+  panel.eventTools.rows = [{ id: 1, pageIndex: 0 }];
+  panel.syncSelectedPageIndex();
+  assert.equal(panel.eventTools.pageIndex, 0);
+
+  assert.equal(panel.getSelectedDataEvent().name, "Villager");
+  panel.eventTools.selectedEventId = 0;
+  assert.equal(panel.getSelectedDataEvent(), null);
+  panel.eventTools.selectedEventId = 1.5;
+  assert.equal(panel.getSelectedDataEvent(), null);
+  panel.eventTools.selectedEventId = 1;
+
+  assert.equal(panel.getSelectedDataPages().length, 3);
+  panel.mapEvents = [{ id: 1, pages: "not-array" }];
+  assert.deepEqual(panel.getSelectedDataPages(), []);
+  panel.mapEvents = null;
+  assert.equal(panel.getSelectedDataEvent(), null);
+
+  panel.mapEvents = [
+    { id: 1, pages: [{ id: "p1" }, { id: "p2" }, { id: "p3" }] },
+  ];
+  panel.eventTools.pageIndex = 5;
+  assert.equal(panel.getSelectedPageIndex(), 2);
+
+  panel.eventTools.pageIndex = -1;
+  panel.eventTools.rows = [{ id: 1, pageIndex: 3 }];
+  assert.equal(panel.getSelectedPageIndex(), 2);
+
+  panel.eventTools.pageIndex = "bad";
+  assert.equal(panel.getSelectedPageIndex(), 2);
+
+  panel.eventTools.rows = [{ id: 1, pageIndex: 0 }];
+  assert.equal(panel.setSelectedPageIndex(1.5), false);
+  assert.equal(panel.setSelectedPageIndex(-5), true);
+  assert.equal(panel.eventTools.pageIndex, 0);
+  assert.equal(panel.setSelectedPageIndex(99), true);
+  assert.equal(panel.eventTools.pageIndex, 2);
+  assert.equal(panel.previousSelectedPage(), true);
+  assert.equal(panel.eventTools.pageIndex, 1);
+  assert.equal(panel.nextSelectedPage(), true);
+  assert.equal(panel.eventTools.pageIndex, 2);
+
+  panel.mapEvents = [];
+  assert.equal(panel.setSelectedPageIndex(1), false);
+  assert.equal(panel.eventTools.pageIndex, 0);
+  assert.equal(panel.getSelectedPageIndex(), 0);
+});
+
+test("forceSelectedEventPage / toggleSelectedEventThrough：成功、回退与异常", (t) => {
+  const alerts = captureAlerts(t);
+  const panel = makePanel({
+    mapEvents: [
+      {
+        id: 1,
+        pages: [{ id: "p1" }, { id: "p2" }],
+      },
+    ],
+  });
+
+  assert.equal(panel.forceSelectedEventPage(), false);
+  assert.equal(panel.toggleSelectedEventThrough(), false);
+
+  installGame();
+  panel.eventTools.selectedEventId = 1;
+  panel.eventTools.rows = [];
+  panel.refreshEventRows = () => [];
+  panel.loadSelfSwitches = () => {};
+
+  // 事件运行时没有 setupPage 时走 refresh
+  const event = { refresh() {} };
+  globalThis.$gameMap = { event: () => event };
+  panel.eventTools.pageIndex = 1;
+  assert.equal(panel.forceSelectedEventPage(), true);
+  assert.equal(event._pageIndex, 1);
+
+  let setupCalls = 0;
+  event.setupPage = () => {
+    setupCalls += 1;
+  };
+  event.refresh = () => {
+    throw new Error("refresh should not run");
+  };
+  assert.equal(panel.forceSelectedEventPage(), true);
+  assert.equal(setupCalls, 1);
+
+  event.setupPage = () => {
+    throw new Error("setup failed");
+  };
+  assert.equal(panel.forceSelectedEventPage(), false);
+  assert.equal(alerts.at(-1).level, "error");
+
+  panel.eventTools.selectedEventId = 0;
+  assert.equal(panel.forceSelectedEventPage(), false);
+  assert.equal(alerts.at(-1).level, "warn");
+
+  const throughEvent = {
+    _through: false,
+    isThrough() {
+      return this._through;
+    },
+    setThrough(value) {
+      this._through = value;
+    },
+  };
+  globalThis.$gameMap = { event: () => throughEvent };
+  panel.eventTools.selectedEventId = 1;
+  assert.equal(panel.toggleSelectedEventThrough(), true);
+  assert.equal(throughEvent._through, true);
+  assert.equal(panel.toggleSelectedEventThrough(), true);
+  assert.equal(throughEvent._through, false);
+
+  delete throughEvent.isThrough;
+  delete throughEvent.setThrough;
+  assert.equal(panel.toggleSelectedEventThrough(), true);
+  assert.equal(throughEvent._through, true);
+  assert.equal(panel.toggleSelectedEventThrough(), true);
+  assert.equal(throughEvent._through, false);
+
+  throughEvent.setThrough = () => {
+    throw new Error("through failed");
+  };
+  assert.equal(panel.toggleSelectedEventThrough(), false);
+  assert.equal(alerts.at(-1).level, "error");
+
+  globalThis.$gameMap = { event: () => null };
+  assert.equal(panel.toggleSelectedEventThrough(), false);
+  assert.equal(alerts.at(-1).level, "warn");
+});
+
+test("refreshEventRows：构建行并缓存事件索引", () => {
+  installGame();
+  const panel = makePanel();
+  const rows = panel.refreshEventRows();
+
+  assert.ok(Array.isArray(rows));
+  assert.ok(rows.length >= 0);
+  assert.equal(panel.eventTools.rows, rows);
+  assert.equal(panel.__eventRowsById instanceof Map, true);
+});

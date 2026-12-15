@@ -5,7 +5,10 @@ import (
 	"bytes"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
+
+	"rpgmaker-cheat-installer/internal/game"
 )
 
 const testMVMain = `// main.js
@@ -307,5 +310,271 @@ func TestExtractPayloadWritesFiles(t *testing.T) {
 		if _, err := os.Stat(path); err != nil {
 			t.Fatalf("%s missing: %v", path, err)
 		}
+	}
+}
+
+func TestParseEngine(t *testing.T) {
+	cases := []struct {
+		input   string
+		want    game.Engine
+		wantErr bool
+	}{
+		{"", game.EngineUnknown, false},
+		{"mv", game.EngineMV, false},
+		{"MV", game.EngineMV, false},
+		{" mz ", game.EngineMZ, false},
+		{"MZ", game.EngineMZ, false},
+		{"bad", game.EngineUnknown, true},
+	}
+
+	for _, tc := range cases {
+		got, err := parseEngine(tc.input)
+		if tc.wantErr {
+			if err == nil {
+				t.Fatalf("parseEngine(%q) expected error", tc.input)
+			}
+			continue
+		}
+
+		if err != nil {
+			t.Fatalf("parseEngine(%q): %v", tc.input, err)
+		}
+
+		if got != tc.want {
+			t.Fatalf("parseEngine(%q) = %v, want %v", tc.input, got, tc.want)
+		}
+	}
+}
+
+func TestDisplayVersion(t *testing.T) {
+	oldVersion, oldCommit := version, commit
+	defer func() {
+		version, commit = oldVersion, oldCommit
+	}()
+
+	cases := []struct {
+		version string
+		commit  string
+		want    string
+	}{
+		{"", "", "dev"},
+		{"  ", "unknown", "dev"},
+		{"2.0.0", "", "2.0.0"},
+		{"2.0.0", "unknown", "2.0.0"},
+		{" 2.0.0 ", " abc123 ", "2.0.0+abc123"},
+	}
+
+	for _, tc := range cases {
+		version, commit = tc.version, tc.commit
+		if got := displayVersion(); got != tc.want {
+			t.Fatalf("displayVersion(%q, %q) = %q, want %q", tc.version, tc.commit, got, tc.want)
+		}
+	}
+}
+
+func TestResolveStart(t *testing.T) {
+	root := t.TempDir()
+
+	if got, err := resolveStart("explicit", []string{"ignored"}); err != nil || got != "explicit" {
+		t.Fatalf("resolveStart flag = %q err=%v", got, err)
+	}
+
+	if got, err := resolveStart("", nil); err != nil || got != "" {
+		t.Fatalf("resolveStart empty = %q err=%v", got, err)
+	}
+
+	if got, err := resolveStart("", []string{root}); err != nil || got != root {
+		t.Fatalf("resolveStart dir = %q err=%v", got, err)
+	}
+
+	if _, err := resolveStart("", []string{filepath.Join(root, "missing")}); err == nil {
+		t.Fatal("expected missing positional directory to fail")
+	}
+
+	file := filepath.Join(root, "file.txt")
+	if err := os.WriteFile(file, []byte("x"), 0o644); err != nil {
+		t.Fatalf("write file: %v", err)
+	}
+
+	if _, err := resolveStart("", []string{file}); err == nil {
+		t.Fatal("expected file positional argument to fail")
+	}
+}
+
+func TestFindGameAndHtmlEntries(t *testing.T) {
+	if _, err := findGame(t.TempDir(), game.EngineUnknown); err == nil {
+		t.Fatal("expected findGame to fail for an empty directory")
+	}
+
+	root := mzFixture(t)
+	oldCwd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("getwd: %v", err)
+	}
+	if err := os.Chdir(root); err != nil {
+		t.Fatalf("chdir: %v", err)
+	}
+	defer func() {
+		_ = os.Chdir(oldCwd)
+	}()
+
+	detected, err := findGame("", game.EngineUnknown)
+	if err != nil {
+		t.Fatalf("findGame: %v", err)
+	}
+	if detected.Engine != game.EngineMZ || detected.WebRoot != root {
+		t.Fatalf("detected = %+v", detected)
+	}
+
+	indexPath := filepath.Join(root, "index.html")
+	fossilPath := filepath.Join(root, "FOSSILindex.html")
+	entry := game.Game{Root: root, WebRoot: root, Entry: indexPath, Engine: game.EngineMZ}
+
+	entries := htmlEntries(entry)
+	if len(entries) != 1 || entries[0].path != indexPath || entries[0].anchor != "js/main.js" {
+		t.Fatalf("entries without FOSSIL = %+v", entries)
+	}
+
+	if err := os.WriteFile(fossilPath, []byte("<html></html>"), 0o644); err != nil {
+		t.Fatalf("write FOSSIL: %v", err)
+	}
+
+	entries = htmlEntries(entry)
+	if len(entries) != 2 || entries[1].path != fossilPath || entries[1].anchor != "FOSSIL.js" {
+		t.Fatalf("entries with FOSSIL = %+v", entries)
+	}
+
+	entry.Entry = fossilPath
+	entries = htmlEntries(entry)
+	if len(entries) != 1 || entries[0].path != fossilPath || entries[0].anchor != "js/main.js" {
+		t.Fatalf("entries when Entry is FOSSIL = %+v", entries)
+	}
+
+	entry.Entry = ""
+	entries = htmlEntries(entry)
+	if len(entries) != 1 || entries[0].path != fossilPath {
+		t.Fatalf("entries with empty Entry = %+v", entries)
+	}
+}
+
+func TestRunFlagsAndPositionalPath(t *testing.T) {
+	if code, pause := run([]string{"-version"}); code != 0 || pause {
+		t.Fatalf("-version returned code=%d pause=%v", code, pause)
+	}
+
+	if code, pause := run([]string{"-engine", "bad", "-no-pause"}); code != 1 || pause {
+		t.Fatalf("invalid engine returned code=%d pause=%v", code, pause)
+	}
+
+	root := mvFixture(t)
+
+	if code, pause := run([]string{"-no-pause", root}); code != 0 || pause {
+		t.Fatalf("positional path returned code=%d pause=%v", code, pause)
+	}
+
+	if code, pause := run([]string{"-no-pause", filepath.Join(root, "missing")}); code != 2 || pause {
+		t.Fatalf("missing positional path returned code=%d pause=%v", code, pause)
+	}
+
+	second := mvFixture(t)
+	if code, pause := run([]string{"-path", second}); code != 0 || !pause {
+		t.Fatalf("default pause returned code=%d pause=%v", code, pause)
+	}
+}
+
+func TestRunAutoDetectsFromWorkingDirectory(t *testing.T) {
+	root := mzFixture(t)
+	oldCwd, err := os.Getwd()
+	if err != nil {
+		t.Fatalf("getwd: %v", err)
+	}
+	if err := os.Chdir(root); err != nil {
+		t.Fatalf("chdir: %v", err)
+	}
+	defer func() {
+		_ = os.Chdir(oldCwd)
+	}()
+
+	if code, pause := run([]string{"-no-pause"}); code != 0 || pause {
+		t.Fatalf("auto-detect returned code=%d pause=%v", code, pause)
+	}
+}
+
+func TestExtractPayloadEdgeCases(t *testing.T) {
+	if _, err := extractPayload([]byte("not a zip"), t.TempDir()); err == nil {
+		t.Fatal("expected invalid zip to fail")
+	}
+
+	if _, err := extractPayload(buildZip(t), t.TempDir()); err == nil {
+		t.Fatal("expected empty zip to fail")
+	}
+
+	if _, err := extractPayload(buildZip(t, "cheat/init/setup.js"), t.TempDir()); err == nil {
+		t.Fatal("expected missing import.js to fail")
+	}
+
+	var symlinkBuf bytes.Buffer
+	symlinkWriter := zip.NewWriter(&symlinkBuf)
+	symlinkHeader := &zip.FileHeader{Name: "cheat/link", Method: zip.Store}
+	symlinkHeader.SetMode(os.ModeSymlink | 0o777)
+	symlinkEntry, err := symlinkWriter.CreateHeader(symlinkHeader)
+	if err != nil {
+		t.Fatalf("create symlink entry: %v", err)
+	}
+	if _, err := symlinkEntry.Write([]byte("target")); err != nil {
+		t.Fatalf("write symlink entry: %v", err)
+	}
+	if err := symlinkWriter.Close(); err != nil {
+		t.Fatalf("close symlink zip: %v", err)
+	}
+	if _, err := extractPayload(symlinkBuf.Bytes(), t.TempDir()); err == nil || !strings.Contains(err.Error(), "符号链接") {
+		t.Fatalf("expected symlink error, got %v", err)
+	}
+
+	var dirBuf bytes.Buffer
+	dirWriter := zip.NewWriter(&dirBuf)
+	dirHeader := &zip.FileHeader{Name: "cheat/init/", Method: zip.Store}
+	dirHeader.SetMode(os.ModeDir | 0o755)
+	if _, err := dirWriter.CreateHeader(dirHeader); err != nil {
+		t.Fatalf("create dir entry: %v", err)
+	}
+	importEntry, err := dirWriter.Create("cheat/init/import.js")
+	if err != nil {
+		t.Fatalf("create import entry: %v", err)
+	}
+	if _, err := importEntry.Write([]byte("// import")); err != nil {
+		t.Fatalf("write import entry: %v", err)
+	}
+	if err := dirWriter.Close(); err != nil {
+		t.Fatalf("close dir zip: %v", err)
+	}
+
+	root := t.TempDir()
+	count, err := extractPayload(dirBuf.Bytes(), root)
+	if err != nil {
+		t.Fatalf("extract zip with dir entry: %v", err)
+	}
+	if count != 1 {
+		t.Fatalf("count = %d, want 1", count)
+	}
+	if _, err := os.Stat(filepath.Join(root, "cheat", "init", "import.js")); err != nil {
+		t.Fatalf("import.js missing: %v", err)
+	}
+}
+
+func TestWithin(t *testing.T) {
+	base := filepath.Join(t.TempDir(), "cheat")
+
+	if !within(base, base) {
+		t.Fatal("base should be within itself")
+	}
+	if !within(base, filepath.Join(base, "init", "import.js")) {
+		t.Fatal("child path should be within base")
+	}
+	if within(base, filepath.Join(base, "..", "other")) {
+		t.Fatal("parent traversal should be rejected")
+	}
+	if within(base, "relative/path") {
+		t.Fatal("relative path should be rejected")
 	}
 }

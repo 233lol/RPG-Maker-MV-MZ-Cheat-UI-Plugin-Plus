@@ -307,3 +307,108 @@ func TestApplyMissingFile(t *testing.T) {
 		t.Fatal("expected an error for a missing main.js")
 	}
 }
+
+func TestApplyMVWithoutTrailingNewline(t *testing.T) {
+	content := strings.TrimRight(stockMVMain, "\n")
+	path := writeMain(t, content)
+
+	if _, err := Apply(path, game.EngineMV, "1.4.1"); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+
+	patched, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read patched: %v", err)
+	}
+
+	if !strings.HasPrefix(string(patched), content+"\n\n") {
+		t.Fatalf("snippet was not separated from content:\n%s", string(patched))
+	}
+}
+
+func TestApplyMZEmptyVersionUsesDev(t *testing.T) {
+	path := writeMain(t, stockMZMain)
+
+	if _, err := Apply(path, game.EngineMZ, ""); err != nil {
+		t.Fatalf("Apply: %v", err)
+	}
+
+	patched, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read patched: %v", err)
+	}
+
+	text := string(patched)
+	if !strings.Contains(text, "vdev") {
+		t.Fatalf("expected dev version in snippet:\n%s", text)
+	}
+
+	if strings.Count(text, "vdev") != 2 {
+		t.Fatalf("expected both guard and loader to use dev version:\n%s", text)
+	}
+}
+
+func TestApplyMZUseStrictVariations(t *testing.T) {
+	cases := map[string]string{
+		"single quote with semicolon": "'use strict';\n",
+		"double quote no semicolon":   "\"use strict\"\n",
+		"leading block comment":       "/* header */\n\"use strict\";\n",
+		"leading line comment":        "// header\n'use strict'\r\n",
+		"leading whitespace":          "  \t\n'use strict';\n",
+		"not a directive":             "\"not strict\";\n",
+		"unterminated block comment":  "/* header\n",
+	}
+
+	for name, prefix := range cases {
+		t.Run(name, func(t *testing.T) {
+			path := writeMain(t, prefix+stockMZMain)
+			if _, err := Apply(path, game.EngineMZ, "1.0.0"); err != nil {
+				t.Fatalf("Apply: %v", err)
+			}
+
+			patched, err := os.ReadFile(path)
+			if err != nil {
+				t.Fatalf("read patched: %v", err)
+			}
+
+			text := string(patched)
+			guardIndex := strings.Index(text, "__RPG_CHEAT_UI_ERROR_GUARD__")
+			bodyIndex := strings.Index(text, "class Main")
+
+			if guardIndex < 0 || bodyIndex < 0 || guardIndex > bodyIndex {
+				t.Fatalf("guard is missing or misplaced:\n%s", text)
+			}
+		})
+	}
+}
+
+func TestApplyOnDirectoryAndWriteFileAtomicErrors(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := Apply(dir, game.EngineMV, "1.0.0"); err == nil {
+		t.Fatal("expected an error when main.js is a directory")
+	}
+
+	missingDir := filepath.Join(t.TempDir(), "missing", "main.js")
+	if err := writeFileAtomic(missingDir, []byte("data"), 0o600); err == nil {
+		t.Fatal("expected writeFileAtomic to fail for a missing directory")
+	}
+
+	target := filepath.Join(t.TempDir(), "atomic.txt")
+	if err := writeFileAtomic(target, []byte("data"), 0o600); err != nil {
+		t.Fatalf("writeFileAtomic: %v", err)
+	}
+
+	info, err := os.Stat(target)
+	if err != nil {
+		t.Fatalf("stat: %v", err)
+	}
+
+	if info.Mode().Perm() != 0o600 {
+		t.Fatalf("mode = %v, want 0600", info.Mode().Perm())
+	}
+
+	content, err := os.ReadFile(target)
+	if err != nil || string(content) != "data" {
+		t.Fatalf("content = %q err=%v", string(content), err)
+	}
+}

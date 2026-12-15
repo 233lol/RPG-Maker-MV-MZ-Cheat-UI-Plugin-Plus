@@ -165,3 +165,52 @@ test("generateId：带 kind / 槽位且不与已有 ID 冲突", () => {
     existing.add(id);
   }
 });
+
+test("getTextByteLength：Buffer / TextEncoder 缺失时逐级回退", () => {
+  const originalBuffer = globalThis.Buffer;
+  const originalTextEncoder = globalThis.TextEncoder;
+
+  try {
+    globalThis.Buffer = undefined;
+    assert.equal(SaveBackupCheat.getTextByteLength("中文"), 6);
+
+    globalThis.TextEncoder = undefined;
+    assert.equal(SaveBackupCheat.getTextByteLength("中文"), 2);
+    assert.equal(SaveBackupCheat.getTextByteLength("abcd"), 4);
+
+    globalThis.Buffer = {
+      byteLength() {
+        throw new Error("buffer broken");
+      },
+    };
+    assert.equal(SaveBackupCheat.getTextByteLength("abc"), 3);
+  } finally {
+    globalThis.Buffer = originalBuffer;
+    globalThis.TextEncoder = originalTextEncoder;
+  }
+});
+
+test("formatRelative：非法值与未来时间", () => {
+  assert.equal(SaveBackupCheat.formatRelative(Number.NaN), "");
+  assert.equal(SaveBackupCheat.formatRelative(-1), "");
+  assert.equal(SaveBackupCheat.formatRelative("bad"), "");
+  assert.equal(SaveBackupCheat.formatRelative("1000") !== undefined, true);
+});
+
+test("generateId：连续冲突 5 次后仍返回最后一个候选 ID", () => {
+  const originalNow = Date.now;
+  const originalRandom = Math.random;
+  Date.now = () => 1000;
+  Math.random = () => 0.5;
+
+  try {
+    const existing = { has: () => true };
+    const id = SaveBackupCheat.generateId("auto", 2, existing);
+    assert.match(id, /^auto-s2-/);
+    const repeated = SaveBackupCheat.generateId("auto", 2, existing);
+    assert.equal(id, repeated);
+  } finally {
+    Date.now = originalNow;
+    Math.random = originalRandom;
+  }
+});

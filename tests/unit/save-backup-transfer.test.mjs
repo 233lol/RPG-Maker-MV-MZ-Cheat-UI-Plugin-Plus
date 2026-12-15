@@ -361,3 +361,143 @@ test("importFromJson：自动快照导入后按 autoKeep 裁剪", () => {
     assert.deepEqual(autos, [2, 3], "只保留最新的 autoKeep 份自动快照");
   });
 });
+
+test("importFromJson：payload 写入中途失败时先登记已写入快照再抛错", () => {
+  withTempCwd(() => {
+    const originalWritePayload = SaveBackupCheat.writePayload;
+    let calls = 0;
+    const warnings = [];
+    const originalWarn = console.warn;
+    console.warn = (...args) => warnings.push(args);
+
+    SaveBackupCheat.writePayload = function (...args) {
+      calls += 1;
+      if (calls === 2) {
+        throw new Error("disk full");
+      }
+      return originalWritePayload.apply(this, args);
+    };
+
+    try {
+      const imported = {
+        format: "cheat-save-backups",
+        version: 1,
+        backups: [
+          {
+            meta: { slot: 1, kind: "manual", label: "first" },
+            data: saveText(1),
+          },
+          {
+            meta: { slot: 2, kind: "manual", label: "second" },
+            data: saveText(2),
+          },
+        ],
+      };
+
+      assert.throws(
+        () => SaveBackupCheat.importFromJson(JSON.stringify(imported)),
+        /disk full/,
+      );
+      const entries = SaveBackupCheat.readIndex();
+      assert.equal(entries.length, 1);
+      assert.equal(entries[0].label, "first");
+    } finally {
+      SaveBackupCheat.writePayload = originalWritePayload;
+      console.warn = originalWarn;
+    }
+  });
+});
+
+test("importFromJson：索引写入 / 自动快照裁剪失败只警告；生成 ID 冲突时跳过", () => {
+  withTempCwd(() => {
+    const originalWriteIndex = SaveBackupCheat.writeIndex;
+    const originalPrune = SaveBackupCheat.pruneAutoBackups;
+    const originalGenerateId = SaveBackupCheat.generateId;
+    const originalWarn = console.warn;
+    const warnings = [];
+    console.warn = (...args) => warnings.push(args);
+
+    try {
+      let indexWrites = 0;
+      SaveBackupCheat.writeIndex = function (...args) {
+        indexWrites += 1;
+        if (indexWrites >= 2) {
+          throw new Error("index write failed");
+        }
+        return originalWriteIndex.apply(this, args);
+      };
+
+      const imported = {
+        format: "cheat-save-backups",
+        version: 1,
+        backups: [
+          { meta: { slot: 1, kind: "auto", label: "auto" }, data: saveText(1) },
+        ],
+      };
+      SaveBackupCheat.pruneAutoBackups = () => {
+        throw new Error("prune failed");
+      };
+
+      const result = SaveBackupCheat.importFromJson(JSON.stringify(imported));
+      assert.deepEqual(result, { added: 1, skipped: 0 });
+      assert.ok(
+        warnings.some((entry) =>
+          String(entry[0]).includes("写入导入后的索引失败"),
+        ),
+      );
+      assert.ok(
+        warnings.some((entry) =>
+          String(entry[0]).includes("裁剪导入的自动快照失败"),
+        ),
+      );
+
+      // 生成相同 ID 时第二条被跳过
+      SaveBackupCheat.writeIndex = originalWriteIndex;
+      SaveBackupCheat.pruneAutoBackups = originalPrune;
+      SaveBackupCheat.generateId = () => "duplicate-id";
+
+      const duplicate = SaveBackupCheat.importFromJson(
+        JSON.stringify({
+          format: "cheat-save-backups",
+          version: 1,
+          backups: [
+            {
+              meta: { slot: 2, kind: "manual", label: "a" },
+              data: saveText(2),
+            },
+            {
+              meta: { slot: 3, kind: "manual", label: "b" },
+              data: saveText(3),
+            },
+          ],
+        }),
+      );
+      assert.deepEqual(duplicate, { added: 1, skipped: 1 });
+    } finally {
+      SaveBackupCheat.writeIndex = originalWriteIndex;
+      SaveBackupCheat.pruneAutoBackups = originalPrune;
+      SaveBackupCheat.generateId = originalGenerateId;
+      console.warn = originalWarn;
+    }
+  });
+});
+
+test("importFromJson：TextEncoder 不可用时按字符数判断大小", () => {
+  withTempCwd(() => {
+    const originalTextEncoder = globalThis.TextEncoder;
+    globalThis.TextEncoder = undefined;
+
+    try {
+      const result = SaveBackupCheat.importFromJson(
+        JSON.stringify({
+          format: "cheat-save-backups",
+          version: 1,
+          backups: [],
+        }),
+      );
+      assert.deepEqual(result, { added: 0, skipped: 0 });
+    } finally {
+      globalThis.TextEncoder = originalTextEncoder;
+    }
+  });
+});

@@ -249,3 +249,93 @@ test("SaveSlotPanel.performLoad / performSave：调用快速读档并刷新", as
 
   assert.deepEqual(calls, [["load", 2], "refresh", ["save", 3], "refresh"]);
 });
+
+test("SaveSlotPanel：表头、槽位异常降级与生命周期清理", () => {
+  const panel = makePanel();
+  const headers = panel.tableHeaders;
+  assert.deepEqual(
+    headers.map((header) => header.key),
+    ["slot", "map", "playtime", "savedAt", "size", "actions"],
+  );
+  assert.equal(headers[5].sortable, false);
+
+  setGameReady();
+  BackupCheat.isLocalMode = () => true;
+  BackupCheat.maxSavefiles = () => 2;
+  BackupCheat.getLoadedSlot = () => 0;
+  BackupCheat.hasSave = (slot) => {
+    if (slot === 1) throw new Error("hasSave failed");
+    return true;
+  };
+  BackupCheat.parseSaveMeta = () => {
+    throw new Error("parse failed");
+  };
+
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+
+  try {
+    panel.initializeVariables();
+  } finally {
+    console.warn = originalWarn;
+  }
+
+  assert.equal(panel.currentSlot, -1);
+  assert.equal(panel.slots.length, 2);
+  assert.equal(panel.slots[0].exists, false);
+  assert.equal(panel.slots[1].exists, true);
+  assert.equal(panel.slots[1].mapText, "无记录");
+  assert.equal(panel.slots[1].playtimeText, "无时长记录");
+  assert.equal(panel.slots[1].savedAtText, "无记录");
+  assert.equal(panel.slots[1].sizeText, "-");
+  assert.equal(warnings.length, 2);
+
+  let rebuilt = 0;
+  const lifecycle = {
+    initializeVariables() {
+      rebuilt += 1;
+    },
+  };
+  SaveSlotPanel.created.call(lifecycle);
+  SaveSlotPanel.activated.call(lifecycle);
+  assert.equal(rebuilt, 1, "未标脏时 activated 不重建");
+  SaveSlotPanel.beforeUnmount.call(lifecycle);
+  assert.equal(lifecycle.__unsubscribeLocale, null);
+  assert.doesNotThrow(() => SaveSlotPanel.beforeUnmount.call(lifecycle));
+});
+
+test("SaveSlotPanel.loadSlot / saveSlot：确认按钮执行读档 / 存档", async () => {
+  const shown = [];
+  const originalShow = ConfirmDialog.show;
+  const originalClose = ConfirmDialog.close;
+  ConfirmDialog.show = (options) => shown.push(options);
+  ConfirmDialog.close = () => shown.push("closed");
+
+  const calls = [];
+  const panel = makePanel({
+    performLoad(slot) {
+      calls.push(["load", slot]);
+    },
+    performSave(slot) {
+      calls.push(["save", slot]);
+    },
+  });
+
+  try {
+    panel.loadSlot({ slot: 2, exists: true });
+    shown[0].actions[1].action();
+    assert.deepEqual(calls.at(-1), ["load", 2]);
+    assert.equal(shown.at(-1), "closed");
+
+    panel.saveSlot(null);
+    shown.length = 0;
+    panel.saveSlot({ slot: 3, exists: false });
+    shown[0].actions[1].action();
+    assert.deepEqual(calls.at(-1), ["save", 3]);
+    assert.equal(shown.at(-1), "closed");
+  } finally {
+    ConfirmDialog.show = originalShow;
+    ConfirmDialog.close = originalClose;
+  }
+});

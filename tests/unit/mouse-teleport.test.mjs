@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 import * as MouseTeleport from "../../cheat-engine/www/cheat/js/MouseTeleport.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
 function captureAlerts() {
   const messages = [];
@@ -319,4 +320,168 @@ test("目标文档不可用 / 画布尺寸为 0 时安全降级", () => {
     ["center", 2, 3],
     ["makeEncounterCount"],
   ]);
+});
+
+test("重复设置状态时 notify 仍提示，非子窗口 hydrate 被忽略", () => {
+  const alerts = captureAlerts();
+  globalThis.window = makeWindow();
+
+  MouseTeleport.hydrateMouseTeleportState(true);
+  assert.equal(MouseTeleport.isMouseTeleportEnabled(), false);
+
+  MouseTeleport.setMouseTeleportEnabled(true, true);
+  assert.equal(alerts.at(-1).msg, t("alerts.mouseTeleportEnabled"));
+
+  MouseTeleport.setMouseTeleportEnabled(true, true);
+  assert.equal(alerts.length, 2);
+  assert.equal(alerts.at(-1).msg, t("alerts.mouseTeleportEnabled"));
+
+  assert.equal(MouseTeleport.toggleMouseTeleport(true), false);
+  assert.equal(alerts.length, 3);
+  assert.equal(alerts.at(-1).msg, t("alerts.mouseTeleportDisabled"));
+
+  MouseTeleport.setMouseTeleportEnabled(false, true);
+  assert.equal(alerts.length, 4);
+  assert.equal(alerts.at(-1).msg, t("alerts.mouseTeleportDisabled"));
+});
+
+test("禁用状态下的监听器、目标文档异常与缺失地图方法都安全返回", () => {
+  const calls = makeGame();
+  globalThis.window = makeWindow();
+  MouseTeleport.setMouseTeleportEnabled(true);
+  const handler = globalThis.window.listeners.get("pointerdown:true");
+
+  // 保存处理器后关闭：处理器仍可被调用，但应直接忽略
+  MouseTeleport.stopMouseTeleport();
+  const disabledEvent = makeEvent(makeCanvas());
+  handler(disabledEvent);
+  assert.deepEqual(calls, []);
+  assert.equal(disabledEvent.prevented, false);
+
+  // 文档访问抛错时不安装监听
+  const throwingDoc = makeWindow();
+  Object.defineProperty(throwingDoc, "document", {
+    configurable: true,
+    get() {
+      throw new Error("cross-origin");
+    },
+  });
+  globalThis.window = throwingDoc;
+  assert.equal(MouseTeleport.setMouseTeleportEnabled(true), true);
+  assert.equal(throwingDoc.listeners.size, 0);
+  MouseTeleport.stopMouseTeleport();
+
+  // 非 canvas 目标：通过 document.getElementById / querySelector 查找
+  const canvas = makeCanvas();
+  const docWindow = makeWindow();
+  docWindow.document.getElementById = () => null;
+  docWindow.document.querySelector = () => canvas;
+  globalThis.window = docWindow;
+  MouseTeleport.setMouseTeleportEnabled(true);
+  const docHandler = docWindow.listeners.get("pointerdown:true");
+  const event = {
+    button: undefined,
+    target: { tagName: "DIV" },
+    clientX: 96,
+    clientY: 144,
+    preventDefault() {},
+    stopPropagation() {},
+  };
+  docHandler(event);
+  assert.deepEqual(calls, [
+    ["setPosition", 2, 3],
+    ["center", 2, 3],
+    ["makeEncounterCount"],
+  ]);
+
+  // 文档变为 null 时找不到 canvas
+  calls.length = 0;
+  docWindow.document = null;
+  docHandler(makeEvent({ tagName: "DIV" }));
+  assert.deepEqual(calls, []);
+
+  // querySelector 也找不到 canvas
+  docWindow.document = {
+    addEventListener() {},
+    removeEventListener() {},
+    getElementById: () => null,
+    querySelector: () => null,
+  };
+  docHandler(makeEvent({ tagName: "DIV" }));
+  assert.deepEqual(calls, []);
+
+  // 缺少 canvasToMapX / canvasToMapY
+  delete globalThis.$gameMap.canvasToMapX;
+  docHandler(makeEvent(canvas));
+  assert.deepEqual(calls, []);
+  globalThis.$gameMap.canvasToMapX = () => 2;
+  docHandler(makeEvent(canvas));
+  assert.equal(calls.length, 3);
+});
+
+test("坐标越界 / 非整数时不传送，角色方法抛错只记录警告", () => {
+  const calls = makeGame();
+  globalThis.window = makeWindow();
+  MouseTeleport.setMouseTeleportEnabled(true);
+  const handler = globalThis.window.listeners.get("pointerdown:true");
+
+  for (const result of [1.5, -1, Number.NaN, 20]) {
+    globalThis.$gameMap.canvasToMapX = () => result;
+    handler(makeEvent(makeCanvas()));
+  }
+  globalThis.$gameMap.canvasToMapX = () => 2;
+  globalThis.$gameMap.canvasToMapY = () => -1;
+  handler(makeEvent(makeCanvas()));
+  globalThis.$gameMap.canvasToMapY = () => 2;
+  assert.deepEqual(calls, []);
+
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+
+  try {
+    globalThis.$gamePlayer.setPosition = () => {
+      throw new Error("player broken");
+    };
+    const event = makeEvent(makeCanvas());
+    handler(event);
+    assert.equal(warnings.length, 1);
+    assert.equal(event.prevented, false);
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test("移除监听抛错、独立窗口 opener 访问失败时仍能关闭", () => {
+  const windowMock = makeWindow();
+  windowMock.document.removeEventListener = () => {
+    throw new Error("document destroyed");
+  };
+  globalThis.window = windowMock;
+
+  MouseTeleport.setMouseTeleportEnabled(true);
+  assert.doesNotThrow(() => MouseTeleport.setMouseTeleportEnabled(false));
+  assert.equal(MouseTeleport.isMouseTeleportEnabled(), false);
+
+  const child = makeWindow();
+  child.__CHEAT_STANDALONE__ = true;
+  Object.defineProperty(child, "opener", {
+    configurable: true,
+    get() {
+      throw new Error("opener inaccessible");
+    },
+  });
+  globalThis.window = child;
+
+  const warnings = [];
+  const originalWarn = console.warn;
+  console.warn = (...args) => warnings.push(args);
+
+  try {
+    assert.doesNotThrow(() => MouseTeleport.setMouseTeleportEnabled(true));
+    assert.equal(MouseTeleport.isMouseTeleportEnabled(), true);
+    assert.ok(warnings.length > 0);
+  } finally {
+    console.warn = originalWarn;
+  }
 });

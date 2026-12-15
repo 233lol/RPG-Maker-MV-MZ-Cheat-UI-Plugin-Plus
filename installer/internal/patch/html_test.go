@@ -255,3 +255,47 @@ func TestApplyHTMLAppendsWhenNoAnchor(t *testing.T) {
 		t.Fatalf("tag was not appended cleanly:\n%s", string(patched))
 	}
 }
+
+func TestApplyHTMLDirectoryAndAlreadyPatchedWithoutBackup(t *testing.T) {
+	dir := t.TempDir()
+	if _, err := ApplyHTML(dir, "js/main.js"); err == nil {
+		t.Fatal("expected an error when the entry path is a directory")
+	}
+
+	patched := "<html>\n<body>\n" + htmlBootstrapTag + "\n</body>\n</html>"
+	path := writeHTML(t, patched)
+	result, err := ApplyHTML(path, "js/main.js")
+	if err != nil {
+		t.Fatalf("ApplyHTML: %v", err)
+	}
+
+	if !result.AlreadyPatched || result.Changed {
+		t.Fatalf("unexpected result: %+v", result)
+	}
+
+	if _, err := os.Stat(path + BackupSuffix); !os.IsNotExist(err) {
+		t.Fatal("already patched file must not create a backup")
+	}
+}
+
+func TestApplyHTMLEmptyFileAndNoScriptAnchor(t *testing.T) {
+	path := writeHTML(t, "")
+	if _, err := ApplyHTML(path, "js/main.js"); err != nil {
+		t.Fatalf("ApplyHTML empty: %v", err)
+	}
+
+	patched, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatalf("read patched: %v", err)
+	}
+
+	if string(patched) != htmlBootstrapTag+"\n" {
+		t.Fatalf("unexpected empty-file result: %q", string(patched))
+	}
+
+	path = writeHTML(t, "<html><body>\n</body></html>")
+	result, err := ApplyHTML(path, "")
+	if err != nil || !result.Changed {
+		t.Fatalf("ApplyHTML without anchor: result=%+v err=%v", result, err)
+	}
+}

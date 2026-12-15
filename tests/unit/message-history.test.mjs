@@ -448,3 +448,209 @@ test("磁盘历史：会话中开启持久化时 id 保持唯一", () => {
   assert.equal(rows[1].text, "live");
   assert.equal(rows[2].text, "after");
 });
+
+test("选项提交期间插入的新消息仍按 ID 排序", () => {
+  const { game, queue, classes } = makeGame();
+
+  classes.Game_Message.prototype.onChoice = function (index) {
+    this._chosen = index;
+    this.add("during choice");
+  };
+
+  const history = createMessageHistory(game, {
+    now: () => new Date("2020-01-01T00:00:00.000Z"),
+    setTimeout: (fn) => {
+      fn();
+      return 1;
+    },
+    clearTimeout() {},
+  });
+
+  history.install();
+  queue.add("before");
+  queue.setChoices(["Yes", "No"]);
+  queue.onChoice(0);
+
+  assert.deepEqual(
+    history.list().map((row) => row.text),
+    ["before", "Yes", "during choice"],
+  );
+});
+
+test("append：标题为空时不记录，元数据读取失败时仍记录原始文本", () => {
+  const { queue, history } = makeHistory();
+
+  queue.add("\u001b>\u001bI[3]\u001b}Bob\u001b{\u001b<");
+  assert.equal(history.size(), 0);
+
+  const broken = makeHistory({
+    game: {
+      $gameMap: {
+        mapId() {
+          throw new Error("map broken");
+        },
+      },
+    },
+  });
+  broken.queue.add("plain text");
+  const row = broken.history.list()[0];
+  assert.equal(row.text, "plain text");
+  assert.equal(row.mapId, 0);
+  assert.equal(row.mapName, "");
+});
+
+test("install：事件监听注册抛错时仍能继续安装", () => {
+  const { game } = makeGame();
+  game.addEventListener = () => {
+    throw new Error("cannot listen");
+  };
+
+  const history = createMessageHistory(game, {
+    now: () => new Date("2020-01-01T00:00:00.000Z"),
+  });
+
+  assert.equal(history.install(), true);
+  assert.equal(history.install(), false);
+});
+
+test("loadPersisted：无效行、存储不可用、读取异常都被忽略", () => {
+  const invalid = makeHistory({
+    storage: {
+      isAvailable: () => true,
+      load: () => [null, { id: "bad-1", text: 1 }],
+      save() {},
+      clear() {},
+    },
+    preferences: { persist: true },
+  });
+  assert.equal(invalid.history.size(), 0);
+
+  const unavailable = makeHistory({
+    storage: {
+      isAvailable: () => false,
+      load: () => [{ id: 1, text: "ignored" }],
+      save() {},
+      clear() {},
+    },
+  });
+  assert.equal(unavailable.history.size(), 0);
+
+  const notArray = makeHistory({
+    storage: {
+      isAvailable: () => true,
+      load: () => ({ rows: [] }),
+      save() {},
+      clear() {},
+    },
+  });
+  assert.equal(notArray.history.size(), 0);
+
+  const originalWarn = console.warn;
+  console.warn = () => {};
+  try {
+    const throwing = makeHistory({
+      storage: {
+        isAvailable: () => true,
+        load() {
+          throw new Error("load failed");
+        },
+        save() {},
+        clear() {},
+      },
+    });
+    assert.equal(throwing.history.size(), 0);
+  } finally {
+    console.warn = originalWarn;
+  }
+});
+
+test("startMessage：显示名字覆盖、隐藏名字、多行批次与状态无效分支", () => {
+  const { game, queue, history } = makeHistory();
+  const window = game.SceneManager._scene._messageWindow;
+  window.contents = window._choiceWindow.contents;
+
+  queue.add("first");
+  queue.add("second");
+  assert.equal(history.size(), 2);
+
+  window._textState.text = "Rendered line";
+  window._nameBoxWindow = {
+    _lastNameText: "Alice",
+    isOpen: () => true,
+  };
+  window._nameWindow = { _name: "Bob", isOpen: () => true };
+
+  game.Window_Message.prototype.startMessage.call(window);
+
+  const rows = history.list();
+  assert.equal(rows.length, 1);
+  assert.equal(rows[0].text, "Rendered line");
+  assert.equal(rows[0].speaker, "Alice");
+
+  // 名字窗口关闭时忽略显示名
+  window._nameBoxWindow = null;
+  window._nameWindow = { _name: "Bob", isOpen: () => false };
+  window._textState.text = "Second render";
+  game.Window_Message.prototype.startMessage.call(window);
+  assert.equal(history.list()[0].speaker, "Alice");
+
+  // 批次首行被保留条数上限裁剪后不再更新旧行
+  const trimmed = makeHistory({ preferences: { retention: 100 } });
+  const trimmedWindow = trimmed.game.SceneManager._scene._messageWindow;
+  for (let index = 0; index < 105; index += 1) {
+    trimmed.queue.add(`line-${index}`);
+  }
+  trimmedWindow._textState.text = "stale batch";
+  trimmed.game.Window_Message.prototype.startMessage.call(trimmedWindow);
+  assert.equal(trimmed.history.list().at(-1).text, "line-104");
+
+  // 状态缺失或文本不是字符串时直接返回
+  window._textState = null;
+  assert.doesNotThrow(() =>
+    game.Window_Message.prototype.startMessage.call(window),
+  );
+  window._textState = { text: 123 };
+  assert.doesNotThrow(() =>
+    game.Window_Message.prototype.startMessage.call(window),
+  );
+
+  // 清理批次后不再捕获
+  queue.clear();
+  window._textState = { text: "after clear" };
+  window._texts = ["after clear"];
+  game.Window_Message.prototype.startMessage.call(window);
+  assert.equal(history.size(), 1);
+});
+
+test("startMessage：渲染元数据异常不影响消息记录", () => {
+  const { game, queue, history } = makeHistory();
+  const window = game.SceneManager._scene._messageWindow;
+
+  queue.add("line");
+  window._textState.text = "Rendered";
+  game.$dataActors = {
+    forEach() {
+      throw new Error("actor database broken");
+    },
+  };
+
+  assert.doesNotThrow(() =>
+    game.Window_Message.prototype.startMessage.call(window),
+  );
+  assert.equal(history.list()[0].text, "line");
+});
+
+test("dispose：取消游戏数据订阅且可重复调用", () => {
+  let unsubscribed = 0;
+  const { history } = makeHistory({
+    subscribeGameData() {
+      return () => {
+        unsubscribed += 1;
+      };
+    },
+  });
+
+  history.dispose();
+  history.dispose();
+  assert.equal(unsubscribed, 1);
+});

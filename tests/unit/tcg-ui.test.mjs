@@ -1445,3 +1445,319 @@ test("TcgCardLayer：data / ariaLabel / applyState 清理定时器 / 关闭时�
     restoreDocument();
   }
 });
+
+test("GameAsset：没有 IntersectionObserver 时立即显示并绘制，watch 只在可见时重绘", () => {
+  const restore = restoreGlobals(["IntersectionObserver"]);
+  delete globalThis.IntersectionObserver;
+
+  try {
+    const calls = [];
+    const makeInstance = (overrides = {}) => ({
+      ...GameAsset.methods,
+      ready: false,
+      visible: false,
+      observer: null,
+      _request: null,
+      $el: {},
+      $refs: {},
+      descriptor: null,
+      draw() {
+        calls.push("draw");
+      },
+      ...overrides,
+    });
+
+    const instance = makeInstance();
+    GameAsset.methods.observeVisibility.call(instance);
+    assert.equal(instance.visible, true);
+    assert.equal(instance.observer, null);
+    assert.deepEqual(calls, ["draw"]);
+
+    // 已显示后再次 reveal 不重复绘制
+    GameAsset.methods.reveal.call(instance);
+    assert.deepEqual(calls, ["draw"]);
+
+    // 没有 $el 时直接 reveal
+    const noElement = makeInstance({ $el: null });
+    GameAsset.methods.observeVisibility.call(noElement);
+    assert.equal(noElement.visible, true);
+    assert.equal(calls.filter((name) => name === "draw").length, 2);
+
+    // mounted 有/没有 observeVisibility 方法都能工作
+    GameAsset.mounted.call({
+      observeVisibility() {
+        calls.push("observe");
+      },
+    });
+    GameAsset.mounted.call({
+      draw() {
+        calls.push("mounted-draw");
+      },
+    });
+    GameAsset.mounted.call({
+      ...GameAsset.methods,
+      visible: false,
+      observer: null,
+      $el: {},
+
+      draw() {
+        calls.push("mounted-observe-draw");
+      },
+    });
+    assert.ok(calls.includes("observe"));
+    assert.ok(calls.includes("mounted-draw"));
+    assert.ok(calls.includes("mounted-observe-draw"));
+
+    // watch 只在可见时重绘
+    calls.length = 0;
+    GameAsset.watch.descriptor.handler.call({
+      visible: true,
+      draw: () => calls.push("d"),
+    });
+    GameAsset.watch.descriptor.handler.call({
+      visible: false,
+      draw: () => calls.push("no"),
+    });
+    GameAsset.watch.size.call({ visible: true, draw: () => calls.push("s") });
+    GameAsset.watch.size.call({ visible: false, draw: () => calls.push("no") });
+    assert.deepEqual(calls, ["d", "s"]);
+
+    // beforeUnmount 有/没有 disconnectObserver 都能卸载
+    const unmount = {
+      _request: {},
+      disconnectObserver: () => calls.push("disconnect"),
+    };
+    GameAsset.beforeUnmount.call(unmount);
+    assert.equal(unmount._request, null);
+    assert.deepEqual(calls, ["d", "s", "disconnect"]);
+    assert.doesNotThrow(() => GameAsset.beforeUnmount.call({ _request: {} }));
+  } finally {
+    restore();
+  }
+});
+
+test("GameAsset：共享 IntersectionObserver 复用、回调、异常与降级", () => {
+  const restore = restoreGlobals(["IntersectionObserver"]);
+
+  try {
+    const instances = [];
+
+    class FakeIntersectionObserver {
+      constructor(callback, options) {
+        this.callback = callback;
+        this.options = options;
+        this.observed = [];
+        this.unobserved = [];
+        this.disconnected = 0;
+        instances.push(this);
+      }
+
+      observe(element) {
+        if (element && element.throwOnObserve) {
+          throw new Error("observe failed");
+        }
+        this.observed.push(element);
+      }
+
+      unobserve(element) {
+        this.unobserved.push(element);
+      }
+    }
+
+    globalThis.IntersectionObserver = FakeIntersectionObserver;
+
+    const calls = [];
+    const makeInstance = (element) => ({
+      ...GameAsset.methods,
+      ready: false,
+      visible: false,
+      observer: null,
+      _request: null,
+      $el: element,
+      draw() {
+        calls.push("draw");
+      },
+    });
+
+    const element1 = { id: 1 };
+    const element2 = { id: 2 };
+    const first = makeInstance(element1);
+    const second = makeInstance(element2);
+
+    GameAsset.methods.observeVisibility.call(first);
+    GameAsset.methods.observeVisibility.call(second);
+    assert.equal(instances.length, 1, "多个实例共享同一个 observer");
+    assert.deepEqual(instances[0].observed, [element1, element2]);
+    assert.equal(instances[0].options.rootMargin, "200px 0px");
+
+    // 直接调用实例上兼容的 observer.callback：只有相交项触发 reveal
+    first.observer.callback([{ isIntersecting: false }]);
+    assert.equal(first.visible, false);
+    first.observer.callback([null, { isIntersecting: true }]);
+    assert.equal(first.visible, true);
+    assert.deepEqual(calls, ["draw"]);
+    assert.deepEqual(instances[0].unobserved, [element1]);
+
+    // 共享 observer 的 entries 回调会通知对应元素
+    instances[0].callback([
+      { isIntersecting: false, target: element2 },
+      { isIntersecting: true, target: element2 },
+      { isIntersecting: true, target: { id: "missing" } },
+    ]);
+    assert.equal(second.visible, true);
+    assert.ok(calls.includes("draw"));
+
+    // observe 抛错时回退为立即 reveal
+    const failing = makeInstance({ throwOnObserve: true });
+    GameAsset.methods.observeVisibility.call(failing);
+    assert.equal(failing.visible, true);
+    assert.equal(failing.observer, null);
+    assert.equal(failing.__observerElement, null);
+
+    // 没有 unobserve 时退回 disconnect
+    let disconnectObserver = null;
+    class DisconnectOnlyObserver {
+      constructor(callback) {
+        this.callback = callback;
+        this.disconnectCount = 0;
+        disconnectObserver = this;
+      }
+
+      observe() {}
+
+      disconnect() {
+        this.disconnectCount += 1;
+      }
+    }
+    globalThis.IntersectionObserver = DisconnectOnlyObserver;
+    const disconnectInstance = makeInstance({});
+    GameAsset.methods.observeVisibility.call(disconnectInstance);
+    assert.equal(disconnectObserver.disconnectCount, 0);
+    GameAsset.methods.reveal.call(disconnectInstance);
+    assert.equal(disconnectObserver.disconnectCount, 1);
+
+    // unobserve 抛错被吞掉
+    class ThrowingUnobserveObserver {
+      constructor(callback) {
+        this.callback = callback;
+      }
+
+      observe() {}
+
+      unobserve() {
+        throw new Error("unobserve failed");
+      }
+    }
+    globalThis.IntersectionObserver = ThrowingUnobserveObserver;
+    const throwingInstance = makeInstance({});
+    GameAsset.methods.observeVisibility.call(throwingInstance);
+    assert.doesNotThrow(() => GameAsset.methods.reveal.call(throwingInstance));
+
+    // 构造函数抛错时回退为立即显示
+    globalThis.IntersectionObserver = class {
+      constructor() {
+        throw new Error("unsupported");
+      }
+    };
+    const fallback = makeInstance({});
+    GameAsset.methods.observeVisibility.call(fallback);
+    assert.equal(fallback.visible, true);
+    assert.equal(fallback.observer, null);
+  } finally {
+    restore();
+  }
+});
+
+test("GameAsset.draw：位图 / 上下文 / 绘制异常与加载拒绝降级为占位", async () => {
+  const restore = restoreGlobals(["ImageManager", "window"]);
+  const { canvas, ctx } = createCanvas(64, 64);
+
+  try {
+    globalThis.window = globalThis;
+
+    // 位图缺少 canvas 字段
+    clearOptionalAssetCache();
+    globalThis.ImageManager = {
+      loadSystem: () => ({ isReady: () => true }),
+    };
+    const noSource = {
+      descriptor: { type: "icon", name: "IconSet", index: 0 },
+      ready: false,
+      $refs: { image: canvas },
+    };
+    await GameAsset.methods.draw.call(noSource);
+    assert.equal(noSource.ready, false);
+
+    // 画布上下文不可用
+    clearOptionalAssetCache();
+    globalThis.ImageManager = {
+      loadSystem: () => ({
+        isReady: () => true,
+        canvas: { width: 32, height: 32 },
+      }),
+    };
+    const noContext = {
+      descriptor: { type: "icon", name: "IconSet", index: 0 },
+      ready: false,
+      $refs: { image: { width: 64, height: 64, getContext: () => null } },
+    };
+    await GameAsset.methods.draw.call(noContext);
+    assert.equal(noContext.ready, false);
+
+    // drawImage 抛错
+    clearOptionalAssetCache();
+    const throwingCanvas = {
+      width: 64,
+      height: 64,
+      getContext: () => ({
+        clearRect() {},
+        drawImage() {
+          throw new Error("draw failed");
+        },
+      }),
+    };
+    const throwingPanel = {
+      descriptor: { type: "icon", name: "IconSet", index: 0 },
+      ready: false,
+      $refs: { image: throwingCanvas },
+    };
+    await GameAsset.methods.draw.call(throwingPanel);
+    assert.equal(throwingPanel.ready, false);
+
+    // 可选素材加载 Promise 被拒绝（location getter 抛错）
+    clearOptionalAssetCache();
+    globalThis.window = {
+      get location() {
+        throw new Error("location broken");
+      },
+    };
+    const rejected = {
+      descriptor: { type: "face", name: "Hero" },
+      ready: false,
+      $refs: { image: canvas },
+    };
+    await assert.doesNotReject(() => GameAsset.methods.draw.call(rejected));
+    assert.equal(rejected.ready, false);
+
+    // 正常绘制路径仍然可用（含 imageSmoothingEnabled）
+    globalThis.window = globalThis;
+    clearOptionalAssetCache();
+    globalThis.ImageManager = {
+      loadSystem: () => ({
+        isReady: () => true,
+        canvas: { width: 32, height: 32 },
+      }),
+    };
+    const ok = {
+      descriptor: { type: "icon", name: "IconSet", index: 0 },
+      ready: false,
+      $refs: { image: canvas },
+    };
+    await GameAsset.methods.draw.call(ok);
+    assert.equal(ok.ready, true);
+    assert.equal(ctx.imageSmoothingEnabled, false);
+  } finally {
+    restore();
+    clearOptionalAssetCache();
+  }
+});

@@ -53,7 +53,8 @@ export function vehicleText(type: string): string {
     return t("snapshot.vehicleWalk");
   }
 
-  const key = `snapshot.vehicle_${type}` as any;
+  const suffix = type.charAt(0).toUpperCase() + type.slice(1);
+  const key = `snapshot.vehicle${suffix}` as any;
   const text = t(key);
 
   return text === key ? type : text;
