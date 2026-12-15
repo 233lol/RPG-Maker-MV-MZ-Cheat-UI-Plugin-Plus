@@ -94,6 +94,46 @@ const PANELS = [
     budgetMs: 120,
     maxDomNodes: 3000,
   },
+  {
+    id: "teleport-panel-1000",
+    key: "teleport-panel",
+    component: "TeleportPanel",
+    title: "传送面板（1000 张地图）",
+    budgetMs: 120,
+    maxDomNodes: 3000,
+  },
+  {
+    id: "save-recall-1500",
+    key: "save-recall-panel",
+    component: "SaveRecallPanel",
+    title: "存档点面板（1500 个地点）",
+    budgetMs: 120,
+    maxDomNodes: 3000,
+  },
+  {
+    id: "message-log-1500",
+    key: "message-log-panel",
+    component: "MessageLogPanel",
+    title: "消息记录（1500 条）",
+    budgetMs: 120,
+    maxDomNodes: 2500,
+  },
+  {
+    id: "map-event-500",
+    key: "map-event-panel",
+    component: "MapEventPanel",
+    title: "地图事件（500 个事件）",
+    budgetMs: 120,
+    maxDomNodes: 3500,
+  },
+  {
+    id: "event-analyzer-500",
+    key: "event-analyzer-panel",
+    component: "EventAnalyzerPanel",
+    title: "事件分析器（500 个事件 / 1000 地图）",
+    budgetMs: 120,
+    maxDomNodes: 3500,
+  },
 ];
 
 const DATASET = {
@@ -108,6 +148,10 @@ const DATASET = {
   classes: 300,
   switches: 5000,
   variables: 5000,
+  maps: 1000,
+  mapEvents: 500,
+  locations: 1500,
+  messages: 1500,
 };
 
 function parseArgs(argv) {
@@ -547,6 +591,157 @@ async function scaleMockData(chrome) {
       { length: dataset.variables + 1 },
       (_, index) => index * 10,
     );
+
+    const mapInfos = [null];
+
+    for (let id = 1; id <= dataset.maps; id++) {
+      mapInfos.push({
+        id,
+        name: `Map ${id}`,
+        parentId: 0,
+        order: id,
+        scrollX: 0,
+        scrollY: 0,
+        expanded: false,
+      });
+    }
+
+    game.$dataMapInfos.length = 0;
+    game.$dataMapInfos.push(...mapInfos);
+
+    const locations = Array.from({ length: dataset.locations }, (_, index) => ({
+      name: `Location ${index + 1}`,
+      mapId: (index % dataset.maps) + 1,
+      x: index % 20,
+      y: Math.floor(index / 20) % 15,
+      tags: index % 7 === 0 ? ["shop"] : [],
+      createdAt: "2026-01-01T00:00:00.000Z",
+    }));
+
+    for (const key of [
+      "./cheat-settings/kv-storage.json:cheat.locations",
+      "./www/cheat-settings/kv-storage.json:cheat.locations",
+    ]) {
+      localStorage.setItem(key, JSON.stringify(locations));
+    }
+
+    const mapEvents = [null];
+
+    for (let id = 1; id <= dataset.mapEvents; id++) {
+      mapEvents.push({
+        id,
+        name: `Event ${id}`,
+        x: id % 20,
+        y: Math.floor(id / 20) % 15,
+        pages: [
+          {
+            conditions: {
+              switch1Valid: id % 3 === 0,
+              switch1Id: (id % 40) + 1,
+              variableValid: false,
+            },
+            trigger: id % 4,
+            priorityType: 1,
+            moveType: 0,
+            image: {
+              characterName: id % 2 === 0 ? "Actor1" : "",
+              characterIndex: id % 4,
+              tileId: 0,
+            },
+            list: [
+              { code: 401, indent: 0, parameters: [`Hello from event ${id}`] },
+              { code: 0, indent: 0, parameters: [] },
+            ],
+          },
+        ],
+      });
+    }
+
+    game.$dataMap.events.length = 0;
+    game.$dataMap.events.push(...mapEvents);
+
+    if (Array.isArray(game.$gameMap._events)) {
+      const runtimeEvents = mapEvents.slice(1).map((dataEvent) => ({
+        _eventId: dataEvent.id,
+        _x: dataEvent.x,
+        _y: dataEvent.y,
+        _realX: dataEvent.x * 48 + 24,
+        _realY: dataEvent.y * 48 + 24,
+        _direction: 2,
+        _pageIndex: 0,
+        _erased: false,
+        _through: false,
+        eventId() {
+          return dataEvent.id;
+        },
+        page() {
+          return dataEvent.pages[0];
+        },
+        name() {
+          return dataEvent.name;
+        },
+        characterName() {
+          return dataEvent.pages[0].image.characterName;
+        },
+      }));
+
+      game.$gameMap._events.length = 0;
+      game.$gameMap._events.push(...runtimeEvents);
+    }
+
+    const messageRows = Array.from(
+      { length: dataset.messages },
+      (_, index) => ({
+        id: index + 1,
+        text: `Line ${index + 1}`,
+        rawText: `Line ${index + 1}`,
+        type: "message",
+        speaker: index % 5 === 0 ? "Guide" : "",
+        speakerDisplay: "",
+        textStyle: index % 4 === 0 ? '{"fontSize":18}' : "",
+        faceName: "",
+        faceIndex: 0,
+        actorId: 0,
+        speakerIcon: 0,
+        pictureName: "",
+        mapId: (index % 20) + 1,
+        mapName: `Map ${(index % 20) + 1}`,
+        timestamp: new Date(2026, 0, 1 + (index % 28), 12, 0, 0).toISOString(),
+      }),
+    );
+
+    window.__CHEAT_MESSAGE_HISTORY__ = {
+      version: () => 1,
+      list(query = "") {
+        const words = String(query || "")
+          .trim()
+          .toLowerCase()
+          .split(/\s+/)
+          .filter(Boolean);
+
+        if (words.length === 0) {
+          return messageRows.slice();
+        }
+
+        return messageRows
+          .filter((row) => {
+            const haystack = [row.text, row.speaker, row.mapName, row.mapId]
+              .join(" ")
+              .toLowerCase();
+
+            return words.every((word) => haystack.includes(word));
+          })
+          .map((row) => Object.assign({}, row));
+      },
+      clear() {},
+      configure() {},
+      exportText: () => "",
+      size: () => messageRows.length,
+      flush() {},
+      dispose() {},
+      install() {},
+      getPreferences: () => ({}),
+    };
 
     return true;
   }, DATASET);

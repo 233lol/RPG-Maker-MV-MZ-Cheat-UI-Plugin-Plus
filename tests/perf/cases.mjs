@@ -29,6 +29,16 @@ import {
 } from "../../cheat-engine/www/cheat/js/map-event/inspector.js";
 import { mapEventToolsMethods } from "../../cheat-engine/www/cheat/js/map-event/tools-actions.js";
 import { autoPageSizeMixin } from "../../cheat-engine/www/cheat/js/AutoPageSizeMixin.js";
+import { FavoriteService } from "../../cheat-engine/www/cheat/js/FavoriteService.js";
+import { LockService } from "../../cheat-engine/www/cheat/js/LockService.js";
+import { lockTableMixin } from "../../cheat-engine/www/cheat/js/LockTableMixin.js";
+import { WatchService } from "../../cheat-engine/www/cheat/js/WatchService.js";
+import { watchListMixin } from "../../cheat-engine/www/cheat/js/WatchListMixin.js";
+import {
+  buildEntries,
+  entriesShallowEqual,
+  filterEntries,
+} from "../../cheat-engine/www/cheat/js/GlobalVariableRows.js";
 import { MESSAGE_LOG_DEFAULTS } from "../../cheat-engine/www/cheat/js/message/MessageLogPreferences.js";
 import TroopPanel from "../../cheat-engine/www/cheat/panels/TroopPanel.js";
 import MessageLogPanel from "../../cheat-engine/www/cheat/panels/MessageLogPanel.js";
@@ -877,6 +887,205 @@ export const perfCases = [
     verify(result, { first }) {
       expect(result === first, "输入未变化时应复用分页结果数组");
       expect(result.length === 20, "当前页应有 20 个技能");
+    },
+  },
+  {
+    id: "watch-lookup-100",
+    title: "监视列表：100 个监视项中查询 100 次",
+    iterations: 120,
+    budgetMs: 2,
+    setup() {
+      WatchService.ensureLoaded();
+      const previousEntries = WatchService.entries;
+      const entries = Array.from({ length: 100 }, (_, index) => ({
+        type: "switch",
+        id: index + 1,
+      }));
+
+      WatchService.entries = entries;
+
+      const panel = {
+        watchKeys: [],
+        ...watchListMixin.methods,
+      };
+
+      panel.refreshWatchKeys();
+
+      return { panel, previousEntries };
+    },
+    run({ panel }) {
+      let matched = 0;
+
+      for (let id = 1; id <= 100; id++) {
+        if (panel.isWatched("switch", id)) matched += 1;
+      }
+
+      return matched;
+    },
+    verify(result) {
+      expect(result === 100, "100 个监视项应全部命中");
+    },
+    teardown({ previousEntries }) {
+      WatchService.entries = previousEntries;
+    },
+  },
+  {
+    id: "favorite-lookup-1000",
+    title: "收藏查询：1000 个收藏项中查询 1000 次",
+    iterations: 80,
+    budgetMs: 3,
+    setup() {
+      const previousKeys = FavoriteService.getKeys();
+      const keys = Array.from(
+        { length: 1000 },
+        (_, index) => `switch:${index + 1}`,
+      );
+
+      FavoriteService.setKeys(keys);
+
+      return { previousKeys };
+    },
+    run() {
+      let matched = 0;
+
+      for (let id = 1; id <= 1000; id++) {
+        if (FavoriteService.has("switch", id)) matched += 1;
+      }
+
+      return matched;
+    },
+    verify(result) {
+      expect(result === 1000, "1000 个收藏项应全部命中");
+    },
+    teardown({ previousKeys }) {
+      FavoriteService.setKeys(previousKeys);
+    },
+  },
+  {
+    id: "lock-sync-5k",
+    title: "锁定同步：5000 行中只有 10 行锁定",
+    iterations: 60,
+    budgetMs: 3,
+    setup() {
+      const originalHasAnyLock = LockService.hasAnyLock;
+
+      LockService.hasAnyLock = () => true;
+
+      const panel = {
+        ...lockTableMixin.methods,
+        tableItems: Array.from({ length: 5000 }, (_, index) => ({
+          id: index + 1,
+          value: 0,
+          lockEnabled: index < 10,
+        })),
+        isDataReady: () => true,
+        isVariableLock: () => false,
+        normalizeValue: (value) => value,
+        readValue: () => 1,
+      };
+
+      lockTableMixin.methods.invalidateLockedSyncCache.call(panel);
+
+      return { panel, originalHasAnyLock };
+    },
+    run({ panel }) {
+      lockTableMixin.methods.syncLockedRows.call(panel);
+      return panel.tableItems[0].value;
+    },
+    verify(result, { panel }) {
+      expect(result === 1, "已锁定行应同步为 1");
+      expect(panel.tableItems[10].value === 0, "未锁定行不应被同步");
+      expect(panel.tableItems[4999].value === 0, "未锁定行不应被同步");
+    },
+    teardown({ originalHasAnyLock }) {
+      LockService.hasAnyLock = originalHasAnyLock;
+    },
+  },
+  {
+    id: "global-variable-refresh-5k",
+    title: "全局变量刷新：5000 个属性构建、比较与过滤",
+    iterations: 15,
+    budgetMs: 40,
+    setup() {
+      const container = {};
+
+      for (let index = 0; index < 5000; index++) {
+        container[`key${index}`] = `value ${index}`;
+      }
+
+      const previous = buildEntries({ container, atRoot: false });
+
+      return { container, previous };
+    },
+    run({ container, previous }) {
+      const next = buildEntries({ container, atRoot: false });
+
+      return {
+        equal: entriesShallowEqual(previous, next),
+        filtered: filterEntries(next, "value 4999"),
+        length: next.length,
+      };
+    },
+    verify(result) {
+      expect(result.length === 5000, "应构建 5000 行");
+      expect(result.equal === true, "相同容器应判定为未变化");
+      expect(result.filtered.length === 1, "搜索应命中 1 行");
+    },
+  },
+  {
+    id: "database-draft-large-500",
+    title: "数据库草稿：500 条 actions / traits 差异比较",
+    iterations: 80,
+    budgetMs: 30,
+    setup() {
+      const makeRows = (count, prefix) =>
+        Array.from({ length: count }, (_, index) => ({
+          code: 21,
+          dataId: index,
+          value: index / 100,
+          [prefix]: index,
+        }));
+      const original = {
+        id: 1,
+        name: "Enemy",
+        description: "Large nested record",
+        params: Array.from({ length: 8 }, (_, index) => index * 10),
+        exp: 100,
+        gold: 50,
+        actions: makeRows(500, "rating").map((row) => ({
+          skillId: 1,
+          rating: 5,
+          conditionType: 0,
+          conditionParam1: 0,
+          conditionParam2: 0,
+          ...row,
+        })),
+        traits: makeRows(500, "trait"),
+        dropItems: makeRows(200, "drop"),
+      };
+      const draft = structuredClone(original);
+
+      draft.actions[250].rating = 9;
+
+      return { original, draft };
+    },
+    run({ original, draft }) {
+      return {
+        changed: hasDatabaseDraftChanges({
+          kind: "enemy",
+          draft,
+          original,
+        }),
+        patch: buildDatabasePatch("enemy", draft, original),
+      };
+    },
+    verify(result) {
+      expect(result.changed === true, "修改 action 后应检测到变化");
+      expect(
+        Object.keys(result.patch).join(",") === "actions",
+        "补丁应只包含 actions",
+      );
+      expect(result.patch.actions.length === 500, "补丁 actions 长度异常");
     },
   },
 ];
