@@ -1,5 +1,6 @@
 import test, { afterEach, beforeEach } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 
 import SnapshotPanel from "../../cheat-engine/www/cheat/panels/SnapshotPanel.js";
 import {
@@ -126,6 +127,23 @@ afterEach(() => {
 
   globalThis.window = originalWindow;
   globalThis.localStorage = originalLocalStorage;
+});
+
+test("SnapshotPanel：模板内容不被裸 <template> 包裹", () => {
+  const source = readFileSync(
+    new URL("../../cheat-engine/src/panels/SnapshotPanel.vue", import.meta.url),
+    "utf8",
+  );
+  const nestedBareTemplates = source
+    .split(/\r?\n/)
+    .slice(1)
+    .filter((line) => /^\s*<template>\s*$/.test(line));
+
+  assert.deepEqual(
+    nestedBareTemplates,
+    [],
+    "裸 <template> 会被编译成不可见的原生 template 元素",
+  );
 });
 
 test("SnapshotPanel：created / activated 刷新快照列表与当前游戏", () => {

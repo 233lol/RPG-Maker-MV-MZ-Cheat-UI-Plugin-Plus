@@ -36,252 +36,244 @@
       {{ t("snapshot.loadFailed") }}
     </v-alert>
 
-    <template>
-      <div class="cheat-toolbar">
-        <v-select
-          v-model="baseId"
-          :items="baseOptions"
-          item-title="title"
-          item-value="value"
-          :label="t('snapshot.compareBefore')"
-          hide-details
-          class="flex-grow-1"
-          @update:model-value="compare"
-        >
-        </v-select>
-        <v-select
-          v-model="targetId"
-          :items="targetOptions"
-          item-title="title"
-          item-value="value"
-          :label="t('snapshot.compareAfter')"
-          hide-details
-          class="flex-grow-1"
-          @update:model-value="compare"
-        >
-        </v-select>
-        <v-btn
-          size="small"
-          variant="tonal"
-          prepend-icon="mdi-compare"
-          @click="compare"
-        >
-          {{ t("snapshot.compare") }}
-        </v-btn>
-        <v-btn
-          size="small"
-          variant="tonal"
-          prepend-icon="mdi-swap-horizontal"
-          :disabled="!canSwap"
-          @click="swapCompare"
-        >
-          {{ t("snapshot.swap") }}
-        </v-btn>
-      </div>
-
-      <v-alert
-        v-for="(note, index) in diffNotes"
-        :key="index"
-        type="info"
+    <div class="cheat-toolbar">
+      <v-select
+        v-model="baseId"
+        :items="baseOptions"
+        item-title="title"
+        item-value="value"
+        :label="t('snapshot.compareBefore')"
+        hide-details
+        class="flex-grow-1"
+        @update:model-value="compare"
+      >
+      </v-select>
+      <v-select
+        v-model="targetId"
+        :items="targetOptions"
+        item-title="title"
+        item-value="value"
+        :label="t('snapshot.compareAfter')"
+        hide-details
+        class="flex-grow-1"
+        @update:model-value="compare"
+      >
+      </v-select>
+      <v-btn
+        size="small"
         variant="tonal"
-        density="compact"
-        class="mb-2"
+        prepend-icon="mdi-compare"
+        @click="compare"
       >
-        {{ note }}
-      </v-alert>
-
-      <empty-hint
-        v-if="snapshots.length === 0"
-        :text="t('snapshot.empty')"
-        icon="mdi-camera-off-outline"
+        {{ t("snapshot.compare") }}
+      </v-btn>
+      <v-btn
+        size="small"
+        variant="tonal"
+        prepend-icon="mdi-swap-horizontal"
+        :disabled="!canSwap"
+        @click="swapCompare"
       >
-      </empty-hint>
+        {{ t("snapshot.swap") }}
+      </v-btn>
+    </div>
 
-      <v-row v-else dense class="mt-1">
-        <v-col cols="12" md="4">
-          <v-list density="compact" class="snapshot-list py-0">
-            <v-list-item
-              v-for="snapshot in snapshots"
-              :key="snapshot.id"
-              :active="snapshot.id === baseId"
-              active-color="primary"
-              @click="selectBase(snapshot.id)"
+    <v-alert
+      v-for="(note, index) in diffNotes"
+      :key="index"
+      type="info"
+      variant="tonal"
+      density="compact"
+      class="mb-2"
+    >
+      {{ note }}
+    </v-alert>
+
+    <empty-hint
+      v-if="snapshots.length === 0"
+      :text="t('snapshot.empty')"
+      icon="mdi-camera-off-outline"
+    >
+    </empty-hint>
+
+    <v-row v-else dense class="mt-1">
+      <v-col cols="12" md="4">
+        <v-list density="compact" class="snapshot-list py-0">
+          <v-list-item
+            v-for="snapshot in snapshots"
+            :key="snapshot.id"
+            :active="snapshot.id === baseId"
+            active-color="primary"
+            @click="selectBase(snapshot.id)"
+          >
+            <v-list-item-title class="text-body-small">
+              {{ snapshot.name }}
+            </v-list-item-title>
+            <v-list-item-subtitle class="text-caption">
+              {{ formatTime(snapshot.createdAt) }} ·
+              {{ snapshot.mapName || `#${snapshot.mapId}` }} ·
+              {{ playtimeText(snapshot.playtime) }}
+            </v-list-item-subtitle>
+            <v-list-item-subtitle
+              v-if="snapshot.description"
+              class="text-caption text-truncate"
             >
-              <v-list-item-title class="text-body-small">
-                {{ snapshot.name }}
-              </v-list-item-title>
-              <v-list-item-subtitle class="text-caption">
-                {{ formatTime(snapshot.createdAt) }} ·
-                {{ snapshot.mapName || `#${snapshot.mapId}` }} ·
-                {{ playtimeText(snapshot.playtime) }}
-              </v-list-item-subtitle>
-              <v-list-item-subtitle
-                v-if="snapshot.description"
-                class="text-caption text-truncate"
+              {{ snapshot.description }}
+            </v-list-item-subtitle>
+            <template #append>
+              <v-btn
+                icon
+                size="x-small"
+                variant="text"
+                :title="t('snapshot.rename')"
+                :aria-label="t('snapshot.rename')"
+                @click.stop="renameSnapshot(snapshot)"
               >
-                {{ snapshot.description }}
-              </v-list-item-subtitle>
-              <template #append>
-                <v-btn
-                  icon
-                  size="x-small"
-                  variant="text"
-                  :title="t('snapshot.rename')"
-                  :aria-label="t('snapshot.rename')"
-                  @click.stop="renameSnapshot(snapshot)"
-                >
-                  <v-icon size="small">mdi-pencil-outline</v-icon>
-                </v-btn>
-                <v-btn
-                  v-if="available"
-                  icon
-                  size="x-small"
-                  variant="text"
-                  :title="t('snapshot.compareWithCurrent')"
-                  :aria-label="t('snapshot.compareWithCurrent')"
-                  @click.stop="compareWithCurrent(snapshot)"
-                >
-                  <v-icon size="small">mdi-compare</v-icon>
-                </v-btn>
-                <v-btn
-                  icon
-                  size="x-small"
-                  variant="text"
-                  :title="t('snapshot.delete')"
-                  :aria-label="t('snapshot.delete')"
-                  @click.stop="removeSnapshot(snapshot)"
-                >
-                  <v-icon size="small">mdi-delete-outline</v-icon>
-                </v-btn>
-              </template>
-            </v-list-item>
-          </v-list>
-        </v-col>
+                <v-icon size="small">mdi-pencil-outline</v-icon>
+              </v-btn>
+              <v-btn
+                v-if="available"
+                icon
+                size="x-small"
+                variant="text"
+                :title="t('snapshot.compareWithCurrent')"
+                :aria-label="t('snapshot.compareWithCurrent')"
+                @click.stop="compareWithCurrent(snapshot)"
+              >
+                <v-icon size="small">mdi-compare</v-icon>
+              </v-btn>
+              <v-btn
+                icon
+                size="x-small"
+                variant="text"
+                :title="t('snapshot.delete')"
+                :aria-label="t('snapshot.delete')"
+                @click.stop="removeSnapshot(snapshot)"
+              >
+                <v-icon size="small">mdi-delete-outline</v-icon>
+              </v-btn>
+            </template>
+          </v-list-item>
+        </v-list>
+      </v-col>
 
-        <v-col cols="12" md="8">
-          <div class="d-flex flex-wrap align-center ga-2 mb-2">
-            <span class="text-body-small text-medium-emphasis">
-              {{ t("snapshot.summary", { count: diff ? diff.total : 0 }) }}
-              <template v-if="breakdownText"> · {{ breakdownText }}</template>
-            </span>
-            <v-chip
-              v-for="group in summaryChips"
+      <v-col cols="12" md="8">
+        <div class="d-flex flex-wrap align-center ga-2 mb-2">
+          <span class="text-body-small text-medium-emphasis">
+            {{ t("snapshot.summary", { count: diff ? diff.total : 0 }) }}
+            <template v-if="breakdownText"> · {{ breakdownText }}</template>
+          </span>
+          <v-chip
+            v-for="group in summaryChips"
+            :key="group.key"
+            size="x-small"
+            variant="tonal"
+            :color="group.count > 0 ? 'primary' : undefined"
+          >
+            {{ group.label }} {{ group.count }}
+          </v-chip>
+        </div>
+
+        <v-tabs v-model="tab" density="compact" color="primary" show-arrows>
+          <v-tab v-for="group in tabItems" :key="group.key" :value="group.key">
+            {{ group.label }}
+            <span v-if="group.count > 0" class="ml-1">({{ group.count }})</span>
+          </v-tab>
+        </v-tabs>
+
+        <template v-if="tab === 'home'">
+          <v-row dense class="mt-1">
+            <v-col
+              v-for="group in homeGroups"
               :key="group.key"
-              size="x-small"
-              variant="tonal"
-              :color="group.count > 0 ? 'primary' : undefined"
+              cols="12"
+              sm="6"
+              md="4"
             >
-              {{ group.label }} {{ group.count }}
-            </v-chip>
-          </div>
-
-          <v-tabs v-model="tab" density="compact" color="primary" show-arrows>
-            <v-tab
-              v-for="group in tabItems"
-              :key="group.key"
-              :value="group.key"
-            >
-              {{ group.label }}
-              <span v-if="group.count > 0" class="ml-1"
-                >({{ group.count }})</span
+              <v-card
+                variant="tonal"
+                :color="group.count > 0 ? 'primary' : undefined"
+                class="pa-2 h-100 snapshot-group-card"
+                @click="openGroup(group.key)"
               >
-            </v-tab>
-          </v-tabs>
+                <div class="d-flex align-center justify-space-between mb-1">
+                  <span class="text-body-small font-weight-medium">
+                    {{ group.label }}
+                  </span>
+                  <v-chip
+                    size="x-small"
+                    variant="tonal"
+                    :color="group.count > 0 ? 'primary' : undefined"
+                  >
+                    {{ group.count }}
+                  </v-chip>
+                </div>
+                <div
+                  v-for="row in previewRows(group.key)"
+                  :key="row.key"
+                  class="text-caption text-truncate"
+                >
+                  <span class="text-medium-emphasis">{{ row.label }}</span>
+                  : {{ row.before }} → {{ row.after }}
+                </div>
+                <div
+                  v-if="group.count === 0"
+                  class="text-caption text-medium-emphasis"
+                >
+                  —
+                </div>
+              </v-card>
+            </v-col>
+          </v-row>
 
-          <template v-if="tab === 'home'">
-            <v-row dense class="mt-1">
-              <v-col
-                v-for="group in homeGroups"
-                :key="group.key"
-                cols="12"
-                sm="6"
-                md="4"
+          <empty-hint
+            v-if="diff && diff.total === 0"
+            :text="t('snapshot.noChanges')"
+            icon="mdi-check-circle-outline"
+            class="mt-2"
+          >
+          </empty-hint>
+        </template>
+
+        <template v-else>
+          <v-alert
+            v-if="omittedCount > 0"
+            type="info"
+            variant="tonal"
+            density="compact"
+            class="mt-1"
+          >
+            {{ t("snapshot.omittedChanges", { count: omittedCount }) }}
+          </v-alert>
+
+          <v-data-table
+            density="compact"
+            :headers="headers"
+            :items="rows"
+            :no-data-text="t('snapshot.noChanges')"
+            :items-per-page="25"
+            :items-per-page-options="[10, 25, 50, 100]"
+            class="mt-1"
+          >
+            <template #item.kind="{ item }">
+              <v-chip
+                size="x-small"
+                variant="tonal"
+                :color="kindColor(item.kind)"
               >
-                <v-card
-                  variant="tonal"
-                  :color="group.count > 0 ? 'primary' : undefined"
-                  class="pa-2 h-100 snapshot-group-card"
-                  @click="openGroup(group.key)"
-                >
-                  <div class="d-flex align-center justify-space-between mb-1">
-                    <span class="text-body-small font-weight-medium">
-                      {{ group.label }}
-                    </span>
-                    <v-chip
-                      size="x-small"
-                      variant="tonal"
-                      :color="group.count > 0 ? 'primary' : undefined"
-                    >
-                      {{ group.count }}
-                    </v-chip>
-                  </div>
-                  <div
-                    v-for="row in previewRows(group.key)"
-                    :key="row.key"
-                    class="text-caption text-truncate"
-                  >
-                    <span class="text-medium-emphasis">{{ row.label }}</span>
-                    : {{ row.before }} → {{ row.after }}
-                  </div>
-                  <div
-                    v-if="group.count === 0"
-                    class="text-caption text-medium-emphasis"
-                  >
-                    —
-                  </div>
-                </v-card>
-              </v-col>
-            </v-row>
-
-            <empty-hint
-              v-if="diff && diff.total === 0"
-              :text="t('snapshot.noChanges')"
-              icon="mdi-check-circle-outline"
-              class="mt-2"
-            >
-            </empty-hint>
-          </template>
-
-          <template v-else>
-            <v-alert
-              v-if="omittedCount > 0"
-              type="info"
-              variant="tonal"
-              density="compact"
-              class="mt-1"
-            >
-              {{ t("snapshot.omittedChanges", { count: omittedCount }) }}
-            </v-alert>
-
-            <v-data-table
-              density="compact"
-              :headers="headers"
-              :items="rows"
-              :no-data-text="t('snapshot.noChanges')"
-              :items-per-page="25"
-              :items-per-page-options="[10, 25, 50, 100]"
-              class="mt-1"
-            >
-              <template #item.kind="{ item }">
-                <v-chip
-                  size="x-small"
-                  variant="tonal"
-                  :color="kindColor(item.kind)"
-                >
-                  {{ kindLabel(item.kind) }}
-                </v-chip>
-              </template>
-              <template #item.before="{ item }">
-                <span class="text-body-small">{{ item.before }}</span>
-              </template>
-              <template #item.after="{ item }">
-                <span class="text-body-small">{{ item.after }}</span>
-              </template>
-            </v-data-table>
-          </template>
-        </v-col>
-      </v-row>
-    </template>
+                {{ kindLabel(item.kind) }}
+              </v-chip>
+            </template>
+            <template #item.before="{ item }">
+              <span class="text-body-small">{{ item.before }}</span>
+            </template>
+            <template #item.after="{ item }">
+              <span class="text-body-small">{{ item.after }}</span>
+            </template>
+          </v-data-table>
+        </template>
+      </v-col>
+    </v-row>
 
     <v-dialog v-model="renameOpen" max-width="460">
       <v-card>
