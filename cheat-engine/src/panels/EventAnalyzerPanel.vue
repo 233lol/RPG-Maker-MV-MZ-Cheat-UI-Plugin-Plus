@@ -420,6 +420,8 @@
 
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
+import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import SearchField from "../components/SearchField.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import PaginationFooter from "../components/PaginationFooter.vue";
@@ -545,7 +547,7 @@ type EventAnalyzerData = {
   error: string;
   db: EventDatabase | null;
   tracer: SequenceTracer | null;
-  timer: ReturnType<typeof setInterval> | null;
+  timer: PollingTimerHandle;
 };
 
 export default defineComponent({
@@ -617,7 +619,7 @@ export default defineComponent({
       error: "",
       db: null as any,
       tracer: null as any,
-      timer: null as any,
+      timer: null as PollingTimerHandle,
     };
   },
 
@@ -753,7 +755,7 @@ export default defineComponent({
       this.applyInitialSelection();
     }
 
-    this.timer = setInterval(() => this.refreshContext(), 1000);
+    this.startTimer();
   },
 
   watch: {
@@ -770,31 +772,34 @@ export default defineComponent({
   },
 
   deactivated() {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
-
+    this.stopTimer();
     this.enemyProfileOpen = false;
   },
 
   activated() {
-    if (!this.timer) {
-      this.timer = setInterval(() => this.refreshContext(), 1000);
-    }
-
+    this.startTimer();
     this.refreshContext();
   },
 
   beforeUnmount() {
-    if (this.timer) {
-      clearInterval(this.timer);
-      this.timer = null;
-    }
+    this.stopTimer();
   },
 
   methods: {
     t,
+
+    startTimer() {
+      if (this.timer) {
+        return;
+      }
+
+      this.timer = new PollingTimer(() => this.refreshContext(), 1000);
+      this.timer.start();
+    },
+
+    stopTimer() {
+      this.timer = stopPollingTimer(this.timer);
+    },
 
     createDatabase(): { game: any; db: EventDatabase } | null {
       const game = gameWindow();

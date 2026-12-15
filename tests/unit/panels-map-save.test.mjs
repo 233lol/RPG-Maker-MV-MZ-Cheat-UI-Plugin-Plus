@@ -151,7 +151,7 @@ test("MapEventPanel.onReadIntervalChange：保存合法值并重建定时器", (
 
   const panel = makeMapEventPanel(storage, {
     readInterval: 50,
-    renderIntervalId: 99,
+    renderTimer: 99,
     isCanvasVisible: false,
     needsRedraw: false,
   });

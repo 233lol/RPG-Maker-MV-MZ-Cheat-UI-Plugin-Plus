@@ -3,6 +3,7 @@ import { markRaw } from "../../libs/vue.js";
 import { GeneralCheat } from "../CheatHelper.js";
 import * as MapWindowPopout from "../MapWindowPopout.js";
 import { MapEventClassifier } from "./classifier.js";
+import { PollingTimer, stopPollingTimer } from "../PollingTimer.js";
 import { normalizeCanvasSize, normalizeReadIntervalValue } from "./settings.js";
 
 export const mapEventLifecycleMethods = {
@@ -26,9 +27,9 @@ export const mapEventLifecycleMethods = {
       return;
     }
 
-    // Update every readInterval to reflect real-time changes
-    // store interval id so we can clear it when component is hidden / destroyed
-    this.renderIntervalId = setInterval(() => {
+    // Update every readInterval to reflect real-time changes。
+    // PollingTimer 会在窗口隐藏时暂停，恢复可见后立即补一次刷新。
+    this.renderTimer = new PollingTimer(() => {
       this.checkForMapChange();
       this.updatePlayerPosition();
       this.updateEnemyPositions();
@@ -43,17 +44,15 @@ export const mapEventLifecycleMethods = {
         this.needsRedraw = false;
       }
     }, this.normalizeReadInterval(this.readInterval));
+    this.renderTimer.start();
   },
 
   stopRenderLoop() {
     try {
-      if (this.renderIntervalId) {
-        clearInterval(this.renderIntervalId);
-        this.renderIntervalId = null;
-      }
+      this.renderTimer = stopPollingTimer(this.renderTimer);
     } catch (e) {
       // 定时器已失效（例如窗口正在关闭）时忽略，不影响卸载流程
-      this.renderIntervalId = null;
+      this.renderTimer = null;
     }
   },
 

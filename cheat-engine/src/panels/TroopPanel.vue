@@ -169,6 +169,8 @@ import {
 import { compareTableValues, sortTableItems } from "../js/TableSort.js";
 import { filterByKeyword } from "../js/SearchFilter.js";
 import { t } from "../js/strings.js";
+import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import {
   battleBlockReason,
   canReinforce as canReinforceNow,
@@ -201,7 +203,7 @@ interface TroopPanelData {
   inBattle: boolean;
   blockReason: BattleBlockReason;
   canReinforceNow: boolean;
-  timer: ReturnType<typeof setInterval> | null;
+  timer: PollingTimerHandle;
   pagination: { page: number; itemsPerPage: number };
   sortBy: Array<{
     key: string;
@@ -237,7 +239,7 @@ export default defineComponent({
       inBattle: false,
       blockReason: "" as BattleBlockReason,
       canReinforceNow: false,
-      timer: null as ReturnType<typeof setInterval> | null,
+      timer: null as PollingTimerHandle,
       pagination: { page: 1, itemsPerPage: 10 },
       sortBy: [] as Array<{
         key: string;
@@ -373,14 +375,12 @@ export default defineComponent({
         return;
       }
 
-      this.timer = setInterval(() => this.refresh(), REFRESH_MS);
+      this.timer = new PollingTimer(() => this.refresh(), REFRESH_MS);
+      this.timer.start();
     },
 
     stopTimer() {
-      if (this.timer) {
-        clearInterval(this.timer);
-        this.timer = null;
-      }
+      this.timer = stopPollingTimer(this.timer);
     },
 
     mapBattleEventsSignature(game: any): string {

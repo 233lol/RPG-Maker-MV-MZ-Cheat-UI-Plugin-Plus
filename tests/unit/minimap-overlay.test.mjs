@@ -137,7 +137,7 @@ test("MinimapOverlay：启停定时器", () => {
 
     panel.restart();
     assert.equal(timers.length, 1);
-    assert.equal(panel.timer, 1);
+    assert.equal(panel.timer.active, true);
 
     panel.settings.enabled = false;
     panel.restart();

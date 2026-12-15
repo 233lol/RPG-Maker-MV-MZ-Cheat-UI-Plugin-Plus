@@ -46,7 +46,7 @@ function makePanel(overrides = {}) {
     isCanvasVisible: false,
     visibilityObserver: null,
     needsRedraw: true,
-    renderIntervalId: null,
+    renderTimer: null,
     readInterval: 500,
 
     selfSwitchKeys: SELF_SWITCH_KEYS,
@@ -198,7 +198,7 @@ test("MapEventPanel.initializeMapDisplay：缓存地图 ID、同步状态并启�
     assert.equal(panel.lastKnownMapId, 7);
     assert.equal(timers.length, 1);
     assert.equal(timers[0].ms, 500);
-    assert.equal(panel.renderIntervalId, 1);
+    assert.equal(panel.renderTimer.active, true);
 
     timers[0].fn();
 
@@ -1534,7 +1534,7 @@ test("MapEventPanel.beforeUnmount：断开观察者并清理定时器", () => {
 
   const disconnected = [];
   const panel = makePanel({
-    renderIntervalId: 5,
+    renderTimer: 5,
     visibilityObserver: {
       disconnect() {
         disconnected.push(true);
@@ -1550,7 +1550,7 @@ test("MapEventPanel.beforeUnmount：断开观察者并清理定时器", () => {
 
   assert.deepEqual(disconnected, [true]);
   assert.deepEqual(cleared, [5]);
-  assert.equal(panel.renderIntervalId, null);
+  assert.equal(panel.renderTimer, null);
 });
 
 test("MapEventPanel.beforeUnmount：清理过程抛错也不影响卸载", () => {
@@ -1560,7 +1560,7 @@ test("MapEventPanel.beforeUnmount：清理过程抛错也不影响卸载", () =>
   };
 
   const panel = makePanel({
-    renderIntervalId: 5,
+    renderTimer: 5,
     visibilityObserver: {
       disconnect() {
         throw new Error("observer unavailable");

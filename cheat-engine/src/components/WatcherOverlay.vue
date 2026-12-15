@@ -78,6 +78,8 @@
 
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
+import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import { GeneralCheat } from "../js/CheatHelper.js";
 import { t } from "../js/strings.js";
 import {
@@ -112,7 +114,7 @@ export default defineComponent({
     return {
       settings: WatchService.readOverlaySettings() as WatchOverlaySettings,
       rows: [] as WatchOverlayRow[],
-      timer: null as ReturnType<typeof setInterval> | null,
+      timer: null as PollingTimerHandle,
       unsubscribe: null as (() => void) | null,
       lastSnapshot: "",
       dragPosition: null as { x: number; y: number } | null,
@@ -188,14 +190,12 @@ export default defineComponent({
         return;
       }
 
-      this.timer = setInterval(() => this.refresh(), REFRESH_MS);
+      this.timer = new PollingTimer(() => this.refresh(), REFRESH_MS);
+      this.timer.start();
     },
 
     stopTimer() {
-      if (this.timer) {
-        clearInterval(this.timer);
-        this.timer = null;
-      }
+      this.timer = stopPollingTimer(this.timer);
     },
 
     refresh() {

@@ -370,6 +370,8 @@
 
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
+import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import EmptyHint from "../components/EmptyHint.vue";
 import PaginationFooter from "../components/PaginationFooter.vue";
 import PanelHeader from "../components/PanelHeader.vue";
@@ -454,7 +456,7 @@ export default defineComponent({
       changedTimer: null as ReturnType<typeof setTimeout> | null,
       highlightKey: "",
       highlightTimer: null as ReturnType<typeof setTimeout> | null,
-      timer: null as ReturnType<typeof setInterval> | null,
+      timer: null as PollingTimerHandle,
       overlay: WatchService.readOverlaySettings(),
       unsubscribeOverlay: null as (() => void) | null,
       unsubscribeWatchList: null as (() => void) | null,
@@ -627,14 +629,12 @@ export default defineComponent({
         return;
       }
 
-      this.timer = setInterval(() => this.refresh(), 500);
+      this.timer = new PollingTimer(() => this.refresh(), 500);
+      this.timer.start();
     },
 
     stopTimer() {
-      if (this.timer) {
-        clearInterval(this.timer);
-        this.timer = null;
-      }
+      this.timer = stopPollingTimer(this.timer);
     },
 
     isItemType(): boolean {

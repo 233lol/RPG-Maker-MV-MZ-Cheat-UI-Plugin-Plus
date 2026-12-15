@@ -226,7 +226,7 @@ test("WatcherPanel：候选 / 计算属性 / 定时器", () => {
 
   try {
     panel.startTimer();
-    assert.equal(panel.timer, 7);
+    assert.equal(panel.timer.active, true);
     panel.startTimer();
     panel.stopTimer();
     assert.deepEqual(cleared, [7]);

@@ -223,6 +223,8 @@
 
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
+import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import type { MessageLogPreferences } from "../js/message/MessageLogPreferences.js";
 import SearchField from "../components/SearchField.vue";
 import MessagePortrait from "../components/MessagePortrait.vue";
@@ -270,7 +272,7 @@ interface MessageLogPrivate {
   _newestId: any;
   _lastVersion: number | null;
   _lastSearch: string;
-  _timer: ReturnType<typeof setInterval> | null;
+  _timer: PollingTimerHandle;
   _unsubscribeSettings: (() => void) | null;
 }
 
@@ -563,14 +565,12 @@ export default defineComponent({
 
     startPolling() {
       this.stopPolling();
-      this._timer = setInterval(() => this.refresh(), 1000);
+      this._timer = new PollingTimer(() => this.refresh(), 1000);
+      this._timer.start();
     },
 
     stopPolling() {
-      if (this._timer) {
-        clearInterval(this._timer);
-        this._timer = null;
-      }
+      this._timer = stopPollingTimer(this._timer);
     },
   },
 });

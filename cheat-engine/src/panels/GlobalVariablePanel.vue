@@ -464,6 +464,8 @@
 
 <script lang="ts">
 import GlobalVariableJsonDialog from "../components/GlobalVariableJsonDialog.vue";
+import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import GlobalVariableLimitsDialog from "../components/GlobalVariableLimitsDialog.vue";
 import PaginationFooter from "../components/PaginationFooter.vue";
 import RefreshButton from "../components/RefreshButton.vue";
@@ -602,7 +604,7 @@ export default defineComponent({
       // 自动刷新
       autoRefresh: true,
       refreshIntervalMs: 2000,
-      refreshTimer: null as any,
+      refreshTimer: null as PollingTimerHandle,
 
       // 分页
       pagination: { page: 1, itemsPerPage: 50 },
@@ -1080,22 +1082,18 @@ export default defineComponent({
         return;
       }
 
-      this.refreshTimer = window.setInterval(() => {
+      this.refreshTimer = new PollingTimer(() => {
         if (this.jsonDialog.show) {
           return;
         }
 
         this.refresh(false);
       }, interval);
+      this.refreshTimer.start();
     },
 
     stopAutoRefresh() {
-      if (!this.refreshTimer) {
-        return;
-      }
-
-      window.clearInterval(this.refreshTimer);
-      this.refreshTimer = null;
+      this.refreshTimer = stopPollingTimer(this.refreshTimer);
     },
 
     // ---------- 分页 / 列表行辅助 ----------

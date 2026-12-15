@@ -261,7 +261,7 @@ test("EventAnalyzerPanel：模式切换与生命周期", () => {
     assert.equal(panel.timer, null);
 
     EventAnalyzerPanel.activated.call(panel);
-    assert.equal(panel.timer, 1);
+    assert.equal(panel.timer.active, true);
     callback();
     EventAnalyzerPanel.beforeUnmount.call(panel);
     assert.equal(panel.timer, null);
@@ -457,7 +457,7 @@ test("EventAnalyzerPanel：created / inspectFacing / 无游戏写入", () => {
 
     EventAnalyzerPanel.created.call(panel);
     assert.equal(panel.reloaded, true);
-    assert.equal(panel.timer, 7);
+    assert.equal(panel.timer.active, true);
     timerCallback();
     assert.equal(panel.refreshed, true);
 

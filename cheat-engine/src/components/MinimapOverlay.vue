@@ -52,6 +52,8 @@
 
 <script lang="ts">
 import { defineComponent, markRaw } from "../libs/vue.js";
+import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import { Alert } from "../js/AlertHelper.js";
 import { GeneralCheat } from "../js/CheatHelper.js";
 import { requireGameReady } from "../js/GameState.js";
@@ -79,7 +81,7 @@ export default defineComponent({
   data() {
     return {
       settings: readMinimapSettings(),
-      timer: null as number | null,
+      timer: null as PollingTimerHandle,
       unsubscribe: null as (() => void) | null,
       // 重绘缓存：玩家站着不动时没必要每 400ms 重画整张地图。
       drawTick: 0,
@@ -476,15 +478,13 @@ export default defineComponent({
       this.stop();
 
       if (this.settings.enabled) {
-        this.timer = setInterval(() => this.draw(), REFRESH_MS);
+        this.timer = new PollingTimer(() => this.draw(), REFRESH_MS);
+        this.timer.start();
       }
     },
 
     stop() {
-      if (this.timer) {
-        clearInterval(this.timer);
-        this.timer = null;
-      }
+      this.timer = stopPollingTimer(this.timer);
     },
 
     draw() {

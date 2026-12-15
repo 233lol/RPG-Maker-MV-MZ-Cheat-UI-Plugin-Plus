@@ -1011,6 +1011,7 @@
 
 <script lang="ts">
 import SearchField from "../components/SearchField.vue";
+import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import PanelHeader from "../components/PanelHeader.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import EmptyHint from "../components/EmptyHint.vue";
@@ -1101,7 +1102,7 @@ export default defineComponent({
       isCanvasVisible: false, // whether the canvas is currently visible in viewport
       visibilityObserver: null as any, // IntersectionObserver instance (if any)
       needsRedraw: true, // dirty flag: only redraw canvas when game state changed
-      renderIntervalId: null as any, // id returned from setInterval for periodic updates
+      renderTimer: null as PollingTimerHandle,
       // Interval in ms for reading game data
       readInterval: this.normalizeReadInterval(
         this.loadSetting("mapEventPanel_readInterval", 500),

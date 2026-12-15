@@ -164,6 +164,8 @@
 
 <script lang="ts">
 import { defineComponent, markRaw } from "../libs/vue.js";
+import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import PaginationFooter from "../components/PaginationFooter.vue";
 import MapPreview from "../components/MapPreview.vue";
 import RefreshButton from "../components/RefreshButton.vue";
@@ -243,7 +245,7 @@ export default defineComponent({
       currentX: 0,
       currentY: 0,
       currentMapName: "",
-      updateTimer: null as ReturnType<typeof setInterval> | null,
+      updateTimer: null as PollingTimerHandle,
 
       excludeFullPath: false,
 
@@ -391,16 +393,14 @@ export default defineComponent({
         return;
       }
 
-      this.updateTimer = setInterval(() => {
+      this.updateTimer = new PollingTimer(() => {
         this.updateCurrentPosition();
       }, 1000);
+      this.updateTimer.start();
     },
 
     stopUpdateTimer() {
-      if (this.updateTimer) {
-        clearInterval(this.updateTimer);
-        this.updateTimer = null;
-      }
+      this.updateTimer = stopPollingTimer(this.updateTimer);
     },
 
     initializeVariables() {

@@ -212,6 +212,8 @@
 
 <script lang="ts">
 import LockFilterButton from "../components/LockFilterButton.vue";
+import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import FavoriteFilterButton from "../components/FavoriteFilterButton.vue";
 import PaginationFooter from "../components/PaginationFooter.vue";
 import { t } from "../js/strings.js";
@@ -277,7 +279,7 @@ type ItemTableData = {
   highlightId: number;
   highlightTimer: ReturnType<typeof setTimeout> | null;
   // 由 startLockSync / stopLockSync 在运行时挂到组件实例上，不属于 data。
-  __itemLockSyncTimer?: number | null;
+  __itemLockSyncTimer?: PollingTimerHandle;
   __unsubscribeLockSettings?: (() => void) | null;
   // gameDataWatcherMixin 的运行时状态：父面板被 keep-alive 隐藏时由它转发。
   __gameDataActive?: boolean;
@@ -639,16 +641,14 @@ export default defineComponent({
 
       // LockService 每秒会把锁定数量写回游戏，但不会通知面板。
       // 只同步已锁定行，避免覆盖用户正在编辑的未锁定行。
-      this.__itemLockSyncTimer = window.setInterval(() => {
+      this.__itemLockSyncTimer = new PollingTimer(() => {
         this.syncLockedRows();
       }, 1000);
+      this.__itemLockSyncTimer.start();
     },
 
     stopLockSync() {
-      if (this.__itemLockSyncTimer) {
-        window.clearInterval(this.__itemLockSyncTimer);
-        this.__itemLockSyncTimer = null;
-      }
+      this.__itemLockSyncTimer = stopPollingTimer(this.__itemLockSyncTimer);
     },
 
     initializeVariables() {
