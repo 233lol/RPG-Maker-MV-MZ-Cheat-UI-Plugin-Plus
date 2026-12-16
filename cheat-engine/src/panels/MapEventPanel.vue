@@ -18,369 +18,409 @@
       </template>
     </panel-header>
 
-    <v-row class="mb-2 pa-0">
-      <v-col cols="12">
-        <div class="cheat-toolbar cheat-toolbar--flush">
-          <v-select
-            v-model="viewMode"
-            :items="viewModeItems"
-            item-title="title"
-            item-value="value"
-            :label="t('mapEvent.viewMode')"
-            hide-details
-            class="map-event__view-mode"
-          >
-          </v-select>
-          <v-select
-            v-model="canvasSize"
-            :items="canvasSizeItems"
-            :label="t('mapEvent.mapSize')"
-            hide-details
-            class="map-event__canvas-size"
-          >
-          </v-select>
-          <template v-if="viewMode === 'realistic'">
-            <v-btn
-              icon
-              size="small"
-              variant="text"
-              :title="t('mapEvent.zoomOut')"
-              :aria-label="t('mapEvent.zoomOut')"
-              @click="zoomMap(1 / 1.15)"
-            >
-              <v-icon size="small">mdi-magnify-minus</v-icon>
-            </v-btn>
-            <v-btn
-              icon
-              size="small"
-              variant="text"
-              :title="t('mapEvent.zoomIn')"
-              :aria-label="t('mapEvent.zoomIn')"
-              @click="zoomMap(1.15)"
-            >
-              <v-icon size="small">mdi-magnify-plus</v-icon>
-            </v-btn>
-            <v-btn
-              icon
-              size="small"
-              variant="text"
-              :title="t('mapEvent.fit')"
-              :aria-label="t('mapEvent.fit')"
-              @click="fitMap"
-            >
-              <v-icon size="small">mdi-fit-to-page-outline</v-icon>
-            </v-btn>
-            <v-btn
-              icon
-              size="small"
-              variant="text"
-              :color="followPlayer ? 'primary' : undefined"
-              :title="t('mapEvent.follow')"
-              :aria-label="t('mapEvent.follow')"
-              @click="toggleFollow"
-            >
-              <v-icon size="small">mdi-crosshairs-gps</v-icon>
-            </v-btn>
-            <v-menu location="bottom">
-              <template #activator="{ props }">
+    <v-tabs v-model="activeTab" density="compact" color="primary" class="mb-2">
+      <v-tab value="map">{{ t("mapEvent.tabMap") }}</v-tab>
+      <v-tab value="settings">{{ t("mapEvent.tabSettings") }}</v-tab>
+    </v-tabs>
+
+    <v-window v-model="activeTab">
+      <v-window-item value="map">
+        <v-row class="mb-2 pa-0">
+          <v-col cols="12">
+            <div class="cheat-toolbar cheat-toolbar--flush">
+              <v-select
+                v-model="viewMode"
+                :items="viewModeItems"
+                item-title="title"
+                item-value="value"
+                :label="t('mapEvent.viewMode')"
+                hide-details
+                class="map-event__view-mode"
+              >
+              </v-select>
+              <v-select
+                v-model="canvasSize"
+                :items="canvasSizeItems"
+                :label="t('mapEvent.mapSize')"
+                hide-details
+                class="map-event__canvas-size"
+              >
+              </v-select>
+              <template v-if="viewMode === 'realistic'">
                 <v-btn
-                  v-bind="props"
                   icon
                   size="small"
                   variant="text"
-                  :title="t('mapEvent.layers')"
-                  :aria-label="t('mapEvent.layers')"
+                  :title="t('mapEvent.zoomOut')"
+                  :aria-label="t('mapEvent.zoomOut')"
+                  @click="zoomMap(1 / 1.15)"
                 >
-                  <v-icon size="small">mdi-layers-outline</v-icon>
+                  <v-icon size="small">mdi-magnify-minus</v-icon>
                 </v-btn>
+                <v-btn
+                  icon
+                  size="small"
+                  variant="text"
+                  :title="t('mapEvent.zoomIn')"
+                  :aria-label="t('mapEvent.zoomIn')"
+                  @click="zoomMap(1.15)"
+                >
+                  <v-icon size="small">mdi-magnify-plus</v-icon>
+                </v-btn>
+                <v-btn
+                  icon
+                  size="small"
+                  variant="text"
+                  :title="t('mapEvent.fit')"
+                  :aria-label="t('mapEvent.fit')"
+                  @click="fitMap"
+                >
+                  <v-icon size="small">mdi-fit-to-page-outline</v-icon>
+                </v-btn>
+                <v-btn
+                  icon
+                  size="small"
+                  variant="text"
+                  :color="followPlayer ? 'primary' : undefined"
+                  :title="t('mapEvent.follow')"
+                  :aria-label="t('mapEvent.follow')"
+                  @click="toggleFollow"
+                >
+                  <v-icon size="small">mdi-crosshairs-gps</v-icon>
+                </v-btn>
+                <v-menu location="bottom">
+                  <template #activator="{ props }">
+                    <v-btn
+                      v-bind="props"
+                      icon
+                      size="small"
+                      variant="text"
+                      :title="t('mapEvent.layers')"
+                      :aria-label="t('mapEvent.layers')"
+                    >
+                      <v-icon size="small">mdi-layers-outline</v-icon>
+                    </v-btn>
+                  </template>
+                  <v-list density="compact">
+                    <v-list-item v-for="item in layerItems" :key="item.key">
+                      <v-checkbox
+                        :model-value="mapLayers[item.key]"
+                        :label="t(item.labelKey)"
+                        density="compact"
+                        hide-details
+                        @update:model-value="onLayerToggle(item.key, $event)"
+                      >
+                      </v-checkbox>
+                    </v-list-item>
+                    <v-divider></v-divider>
+                    <v-list-item>
+                      <v-select
+                        :model-value="mapLayers.markerScale"
+                        :items="markerScaleItems"
+                        :label="t('mapEvent.markerScale')"
+                        density="compact"
+                        hide-details
+                        @update:model-value="onMarkerScaleChange"
+                      >
+                      </v-select>
+                    </v-list-item>
+                  </v-list>
+                </v-menu>
+                <search-field
+                  v-model="mapSearch"
+                  :label="t('mapEvent.searchMarkers')"
+                  class="map-event__search"
+                  clearable
+                >
+                </search-field>
+                <v-select
+                  v-if="markerOptions.length"
+                  :model-value="selectedMarker ? selectedMarker.id : null"
+                  :items="markerOptions"
+                  item-title="title"
+                  item-value="value"
+                  :label="t('mapEvent.markerJump')"
+                  hide-details
+                  class="map-event__marker-jump"
+                  @update:model-value="focusMarker"
+                >
+                </v-select>
               </template>
-              <v-list density="compact">
-                <v-list-item v-for="item in layerItems" :key="item.key">
-                  <v-checkbox
-                    :model-value="mapLayers[item.key]"
-                    :label="t(item.labelKey)"
-                    density="compact"
-                    hide-details
-                    @update:model-value="onLayerToggle(item.key, $event)"
-                  >
-                  </v-checkbox>
-                </v-list-item>
-                <v-divider></v-divider>
-                <v-list-item>
-                  <v-select
-                    :model-value="mapLayers.markerScale"
-                    :items="markerScaleItems"
-                    :label="t('mapEvent.markerScale')"
-                    density="compact"
-                    hide-details
-                    @update:model-value="onMarkerScaleChange"
-                  >
-                  </v-select>
-                </v-list-item>
-              </v-list>
-            </v-menu>
-            <search-field
-              v-model="mapSearch"
-              :label="t('mapEvent.searchMarkers')"
-              class="map-event__search"
-              clearable
-            >
-            </search-field>
-            <v-select
-              v-if="markerOptions.length"
-              :model-value="selectedMarker ? selectedMarker.id : null"
-              :items="markerOptions"
-              item-title="title"
-              item-value="value"
-              :label="t('mapEvent.markerJump')"
-              hide-details
-              class="map-event__marker-jump"
-              @update:model-value="focusMarker"
-            >
-            </v-select>
-          </template>
-        </div>
-      </v-col>
-    </v-row>
-
-    <div class="map-event__controls">
-      <section class="map-event__control-card map-event__control-card--minimap">
-        <div class="map-event__minimap-grid">
-          <v-checkbox
-            v-model="minimap.enabled"
-            :label="t('mapEvent.minimapEnabled')"
-            density="compact"
-            hide-details
-            class="map-event__minimap-switch"
-            @update:model-value="onMinimapChange('enabled', $event)"
-          >
-          </v-checkbox>
-          <v-select
-            v-model="minimap.corner"
-            :items="minimapCornerItems"
-            item-title="title"
-            item-value="value"
-            :label="t('mapEvent.minimapCornerLabel')"
-            hide-details
-            class="map-event__minimap-field map-event__minimap-corner"
-            @update:model-value="onMinimapChange('corner', $event)"
-          >
-          </v-select>
-          <v-checkbox
-            v-model="minimap.moveMode"
-            :label="t('mapEvent.minimapMoveMode')"
-            density="compact"
-            hide-details
-            class="map-event__minimap-switch"
-            @update:model-value="onMinimapChange('moveMode', $event)"
-          >
-          </v-checkbox>
-          <v-btn
-            v-if="minimap.x != null && minimap.y != null"
-            size="x-small"
-            variant="text"
-            class="map-event__minimap-reset"
-            @click="resetMinimapPosition"
-          >
-            {{ t("mapEvent.minimapResetPosition") }}
-          </v-btn>
-          <v-text-field
-            v-model.number="minimap.width"
-            type="number"
-            min="160"
-            max="480"
-            :label="t('mapEvent.minimapWidth')"
-            hide-details
-            class="map-event__minimap-field map-event__minimap-number"
-            @keydown.stop
-            @change="saveMinimap({ width: minimap.width })"
-          >
-          </v-text-field>
-          <v-text-field
-            v-model.number="minimap.height"
-            type="number"
-            min="120"
-            max="360"
-            :label="t('mapEvent.minimapHeight')"
-            hide-details
-            class="map-event__minimap-field map-event__minimap-number"
-            @keydown.stop
-            @change="saveMinimap({ height: minimap.height })"
-          >
-          </v-text-field>
-          <v-select
-            v-model="minimap.mode"
-            :items="minimapModeItems"
-            item-title="title"
-            item-value="value"
-            :label="t('mapEvent.minimapMode')"
-            hide-details
-            class="map-event__minimap-field"
-            @update:model-value="onMinimapChange('mode', $event)"
-          >
-          </v-select>
-          <v-checkbox
-            v-model="minimap.showMarkers"
-            :label="t('mapEvent.minimapMarkers')"
-            density="compact"
-            hide-details
-            class="map-event__minimap-switch"
-            @update:model-value="onMinimapChange('showMarkers', $event)"
-          >
-          </v-checkbox>
-          <v-slider
-            v-model.number="minimap.opacity"
-            :min="0.2"
-            :max="1"
-            :step="0.05"
-            :label="t('mapEvent.minimapOpacity')"
-            density="compact"
-            hide-details
-            class="map-event__minimap-opacity"
-            @end="saveMinimap({ opacity: minimap.opacity })"
-          >
-          </v-slider>
-        </div>
-      </section>
-
-      <section class="map-event__control-card map-event__control-card--tools">
-        <div class="map-event__map-grid">
-          <v-checkbox
-            v-if="viewMode === 'radar'"
-            v-model="limitedView"
-            :label="t('mapEvent.limitedView')"
-            color="primary"
-            density="compact"
-            hide-details
-            class="map-event__limited-view"
-          >
-          </v-checkbox>
-          <v-text-field
-            v-model="currentMapId"
-            :label="t('mapEvent.currentMapId')"
-            readonly
-            hide-details
-            class="map-event__map-field"
-          >
-          </v-text-field>
-          <v-text-field
-            v-model="readInterval"
-            :label="t('mapEvent.readInterval')"
-            hide-details
-            class="map-event__map-field"
-            @change="onReadIntervalChange"
-            @keydown.stop
-          >
-          </v-text-field>
-          <v-tooltip location="top">
-            <template #activator="{ props }">
-              <v-btn
-                v-bind="props"
-                size="small"
-                color="primary"
-                variant="tonal"
-                prepend-icon="mdi-wrench"
-                class="map-event__event-tools-btn"
-                @click="openEventTools"
+            </div>
+          </v-col>
+        </v-row>
+        <v-row class="mb-0 pa-0">
+          <v-col cols="12">
+            <div ref="mapCanvasHost" class="map-event__canvas-host">
+              <canvas
+                ref="mapCanvas"
+                :width="canvasWidth"
+                :height="canvasHeight"
+                :style="canvasStyle"
+                @click="onCanvasClick"
+                @dblclick="onCanvasDoubleClick"
+                @wheel="onMapWheel"
+                @pointerdown="onMapPointerDown"
+                @pointermove="onMapPointerMove"
+                @pointerup="onMapPointerUp"
+                @pointerleave="onMapPointerUp"
+                @pointercancel="onMapPointerCancel"
               >
-                {{ t("mapEvent.eventTools") }}
-              </v-btn>
-            </template>
-            <span>{{ t("mapEvent.eventToolsHint") }}</span>
-          </v-tooltip>
-        </div>
-      </section>
-    </div>
+              </canvas>
+            </div>
+          </v-col>
+        </v-row>
+        <v-card
+          v-if="viewMode === 'realistic' && selectedMarker"
+          variant="tonal"
+          class="panel-section mt-2 mb-2"
+        >
+          <div class="d-flex align-center flex-wrap ga-2 pa-2">
+            <v-icon size="small" color="primary">{{
+              eventKindIcon(selectedMarker.kind)
+            }}</v-icon>
+            <span class="text-body-medium">{{ selectedMarkerTitle }}</span>
+            <v-chip size="x-small" variant="tonal">
+              {{ selectedMarkerKindLabel }}
+            </v-chip>
+            <span
+              v-if="selectedMarker.eventId"
+              class="text-caption text-medium-emphasis"
+            >
+              #{{ selectedMarker.eventId }}
+            </span>
+            <span class="text-caption text-medium-emphasis">
+              {{ selectedMarkerCoords }}
+            </span>
+            <span class="text-caption text-medium-emphasis">
+              {{ t("mapEvent.selectedHint") }}
+            </span>
+            <v-spacer></v-spacer>
+            <v-btn
+              v-if="selectedMarker.eventId"
+              size="small"
+              variant="tonal"
+              color="primary"
+              prepend-icon="mdi-text-box-search-outline"
+              @click="openMarkerEventEditor"
+            >
+              {{ t("mapEvent.openEventEditor") }}
+            </v-btn>
+            <v-btn
+              v-if="selectedMarkerActorId > 0"
+              size="small"
+              variant="tonal"
+              prepend-icon="mdi-account-edit-outline"
+              @click="openSelectedActor"
+            >
+              {{ t("mapEvent.openActor") }}
+            </v-btn>
+            <v-btn
+              v-else-if="markerCanPickActor"
+              size="small"
+              variant="tonal"
+              prepend-icon="mdi-account-search-outline"
+              @click="openActorPicker"
+            >
+              {{ t("mapEvent.chooseActor") }}
+            </v-btn>
+            <v-btn
+              size="small"
+              variant="text"
+              prepend-icon="mdi-content-copy"
+              @click="copySelectedMarkerCoords"
+            >
+              {{ t("mapEvent.copyCoords") }}
+            </v-btn>
+            <v-btn size="small" color="primary" @click="teleportSelectedMarker">
+              {{ t("mapEvent.teleportHere") }}
+            </v-btn>
+          </div>
+        </v-card>
+        <v-row v-if="viewMode === 'radar'" class="mb-0 pa-0">
+          <v-col cols="12">
+            <div class="text-body-small">
+              <v-chip size="x-small" color="grey">{{
+                t("mapEvent.walkable")
+              }}</v-chip>
+              <v-chip size="x-small" color="grey-darken-3" class="ml-2">{{
+                t("mapEvent.blocked")
+              }}</v-chip>
+              <v-chip size="x-small" color="red" class="ml-2">{{
+                t("mapEvent.player")
+              }}</v-chip>
+              <v-chip size="x-small" color="yellow" class="ml-2 text-black">{{
+                t("mapEvent.event")
+              }}</v-chip>
+              <v-chip size="x-small" color="white" class="ml-2 text-black">{{
+                t("mapEvent.border")
+              }}</v-chip>
+              <v-chip size="x-small" color="orange" class="ml-2">{{
+                t("mapEvent.enemy")
+              }}</v-chip>
+              <v-chip size="x-small" color="blue" class="ml-2">{{
+                t("mapEvent.treasure")
+              }}</v-chip>
+            </div>
+          </v-col>
+        </v-row>
+      </v-window-item>
 
-    <v-row class="mb-0 pa-0">
-      <v-col cols="12">
-        <div ref="mapCanvasHost" class="map-event__canvas-host">
-          <canvas
-            ref="mapCanvas"
-            :width="canvasWidth"
-            :height="canvasHeight"
-            :style="canvasStyle"
-            @click="onCanvasClick"
-            @dblclick="onCanvasDoubleClick"
-            @wheel="onMapWheel"
-            @pointerdown="onMapPointerDown"
-            @pointermove="onMapPointerMove"
-            @pointerup="onMapPointerUp"
-            @pointerleave="onMapPointerUp"
-            @pointercancel="onMapPointerCancel"
+      <v-window-item value="settings">
+        <div class="map-event__controls">
+          <section
+            class="map-event__control-card map-event__control-card--minimap"
           >
-          </canvas>
-        </div>
-      </v-col>
-    </v-row>
+            <div class="map-event__minimap-grid">
+              <v-checkbox
+                v-model="minimap.enabled"
+                :label="t('mapEvent.minimapEnabled')"
+                density="compact"
+                hide-details
+                class="map-event__minimap-switch"
+                @update:model-value="onMinimapChange('enabled', $event)"
+              >
+              </v-checkbox>
+              <v-select
+                v-model="minimap.corner"
+                :items="minimapCornerItems"
+                item-title="title"
+                item-value="value"
+                :label="t('mapEvent.minimapCornerLabel')"
+                hide-details
+                class="map-event__minimap-field map-event__minimap-corner"
+                @update:model-value="onMinimapChange('corner', $event)"
+              >
+              </v-select>
+              <v-checkbox
+                v-model="minimap.moveMode"
+                :label="t('mapEvent.minimapMoveMode')"
+                density="compact"
+                hide-details
+                class="map-event__minimap-switch"
+                @update:model-value="onMinimapChange('moveMode', $event)"
+              >
+              </v-checkbox>
+              <v-btn
+                v-if="minimap.x != null && minimap.y != null"
+                size="x-small"
+                variant="text"
+                class="map-event__minimap-reset"
+                @click="resetMinimapPosition"
+              >
+                {{ t("mapEvent.minimapResetPosition") }}
+              </v-btn>
+              <v-text-field
+                v-model.number="minimap.width"
+                type="number"
+                min="160"
+                max="480"
+                :label="t('mapEvent.minimapWidth')"
+                hide-details
+                class="map-event__minimap-field map-event__minimap-number"
+                @keydown.stop
+                @change="saveMinimap({ width: minimap.width })"
+              >
+              </v-text-field>
+              <v-text-field
+                v-model.number="minimap.height"
+                type="number"
+                min="120"
+                max="360"
+                :label="t('mapEvent.minimapHeight')"
+                hide-details
+                class="map-event__minimap-field map-event__minimap-number"
+                @keydown.stop
+                @change="saveMinimap({ height: minimap.height })"
+              >
+              </v-text-field>
+              <v-select
+                v-model="minimap.mode"
+                :items="minimapModeItems"
+                item-title="title"
+                item-value="value"
+                :label="t('mapEvent.minimapMode')"
+                hide-details
+                class="map-event__minimap-field"
+                @update:model-value="onMinimapChange('mode', $event)"
+              >
+              </v-select>
+              <v-checkbox
+                v-model="minimap.showMarkers"
+                :label="t('mapEvent.minimapMarkers')"
+                density="compact"
+                hide-details
+                class="map-event__minimap-switch"
+                @update:model-value="onMinimapChange('showMarkers', $event)"
+              >
+              </v-checkbox>
+              <v-slider
+                v-model.number="minimap.opacity"
+                :min="0.2"
+                :max="1"
+                :step="0.05"
+                :label="t('mapEvent.minimapOpacity')"
+                density="compact"
+                hide-details
+                class="map-event__minimap-opacity"
+                @end="saveMinimap({ opacity: minimap.opacity })"
+              >
+              </v-slider>
+            </div>
+          </section>
 
-    <v-card
-      v-if="viewMode === 'realistic' && selectedMarker"
-      variant="tonal"
-      class="panel-section mt-2 mb-2"
-    >
-      <div class="d-flex align-center flex-wrap ga-2 pa-2">
-        <v-icon size="small" color="primary">{{
-          eventKindIcon(selectedMarker.kind)
-        }}</v-icon>
-        <span class="text-body-medium">{{ selectedMarkerTitle }}</span>
-        <v-chip size="x-small" variant="tonal">
-          {{ selectedMarkerKindLabel }}
-        </v-chip>
-        <span
-          v-if="selectedMarker.eventId"
-          class="text-caption text-medium-emphasis"
-        >
-          #{{ selectedMarker.eventId }}
-        </span>
-        <span class="text-caption text-medium-emphasis">
-          {{ selectedMarkerCoords }}
-        </span>
-        <span class="text-caption text-medium-emphasis">
-          {{ t("mapEvent.selectedHint") }}
-        </span>
-        <v-spacer></v-spacer>
-        <v-btn
-          v-if="selectedMarker.eventId"
-          size="small"
-          variant="tonal"
-          color="primary"
-          prepend-icon="mdi-text-box-search-outline"
-          @click="openMarkerEventEditor"
-        >
-          {{ t("mapEvent.openEventEditor") }}
-        </v-btn>
-        <v-btn
-          v-if="selectedMarkerActorId > 0"
-          size="small"
-          variant="tonal"
-          prepend-icon="mdi-account-edit-outline"
-          @click="openSelectedActor"
-        >
-          {{ t("mapEvent.openActor") }}
-        </v-btn>
-        <v-btn
-          v-else-if="markerCanPickActor"
-          size="small"
-          variant="tonal"
-          prepend-icon="mdi-account-search-outline"
-          @click="openActorPicker"
-        >
-          {{ t("mapEvent.chooseActor") }}
-        </v-btn>
-        <v-btn
-          size="small"
-          variant="text"
-          prepend-icon="mdi-content-copy"
-          @click="copySelectedMarkerCoords"
-        >
-          {{ t("mapEvent.copyCoords") }}
-        </v-btn>
-        <v-btn size="small" color="primary" @click="teleportSelectedMarker">
-          {{ t("mapEvent.teleportHere") }}
-        </v-btn>
-      </div>
-    </v-card>
+          <section
+            class="map-event__control-card map-event__control-card--tools"
+          >
+            <div class="map-event__map-grid">
+              <v-checkbox
+                v-if="viewMode === 'radar'"
+                v-model="limitedView"
+                :label="t('mapEvent.limitedView')"
+                color="primary"
+                density="compact"
+                hide-details
+                class="map-event__limited-view"
+              >
+              </v-checkbox>
+              <v-text-field
+                v-model="currentMapId"
+                :label="t('mapEvent.currentMapId')"
+                readonly
+                hide-details
+                class="map-event__map-field"
+              >
+              </v-text-field>
+              <v-text-field
+                v-model="readInterval"
+                :label="t('mapEvent.readInterval')"
+                hide-details
+                class="map-event__map-field"
+                @change="onReadIntervalChange"
+                @keydown.stop
+              >
+              </v-text-field>
+              <v-tooltip location="top">
+                <template #activator="{ props }">
+                  <v-btn
+                    v-bind="props"
+                    size="small"
+                    color="primary"
+                    variant="tonal"
+                    prepend-icon="mdi-wrench"
+                    class="map-event__event-tools-btn"
+                    @click="openEventTools"
+                  >
+                    {{ t("mapEvent.eventTools") }}
+                  </v-btn>
+                </template>
+                <span>{{ t("mapEvent.eventToolsHint") }}</span>
+              </v-tooltip>
+            </div>
+          </section>
+        </div>
+      </v-window-item>
+    </v-window>
 
     <v-dialog v-model="actorPickerOpen" max-width="560" scrollable>
       <v-card>
@@ -431,34 +471,6 @@
         </v-card-actions>
       </v-card>
     </v-dialog>
-
-    <v-row v-if="viewMode === 'radar'" class="mb-0 pa-0">
-      <v-col cols="12">
-        <div class="text-body-small">
-          <v-chip size="x-small" color="grey">{{
-            t("mapEvent.walkable")
-          }}</v-chip>
-          <v-chip size="x-small" color="grey-darken-3" class="ml-2">{{
-            t("mapEvent.blocked")
-          }}</v-chip>
-          <v-chip size="x-small" color="red" class="ml-2">{{
-            t("mapEvent.player")
-          }}</v-chip>
-          <v-chip size="x-small" color="yellow" class="ml-2 text-black">{{
-            t("mapEvent.event")
-          }}</v-chip>
-          <v-chip size="x-small" color="white" class="ml-2 text-black">{{
-            t("mapEvent.border")
-          }}</v-chip>
-          <v-chip size="x-small" color="orange" class="ml-2">{{
-            t("mapEvent.enemy")
-          }}</v-chip>
-          <v-chip size="x-small" color="blue" class="ml-2">{{
-            t("mapEvent.treasure")
-          }}</v-chip>
-        </div>
-      </v-col>
-    </v-row>
 
     <v-dialog v-model="eventTools.show" max-width="1040">
       <v-card @keydown.stop @keyup.stop @keypress.stop>
@@ -1063,6 +1075,7 @@ export default defineComponent({
 
   data(this: any) {
     return {
+      activeTab: "map",
       limitedView: normalizeBooleanSetting(
         this.loadSetting("mapEventPanel_limitedView", true),
         true,

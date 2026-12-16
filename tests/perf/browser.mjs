@@ -1702,8 +1702,34 @@ function measureCases(chrome, cases, samples) {
         );
       }
 
+      async function ensureMapEventSettingsTab() {
+        const panel = findComponent("MapEventPanel");
+
+        if (!panel || !panel.proxy) {
+          throw new Error("找不到地图事件面板");
+        }
+
+        if (panel.proxy.activeTab === "settings") return;
+
+        const tabs = activeRoot().querySelectorAll(".v-tab");
+
+        if (!tabs.length) throw new Error("找不到地图事件标签页");
+
+        tabs[tabs.length - 1].click();
+        await flushMicrotasks();
+        await waitUntil(() => {
+          const current = findComponent("MapEventPanel");
+
+          return Boolean(
+            current && current.proxy && current.proxy.activeTab === "settings",
+          );
+        }, "切换到地图事件设置页超时");
+      }
+
       async function ensureMapEventBrowserOpen() {
         if (mapEventBrowserIsOpen()) return;
+
+        await ensureMapEventSettingsTab();
 
         const button = activeRoot()
           .querySelector(".mdi-wrench")
@@ -2405,6 +2431,8 @@ function measureCases(chrome, cases, samples) {
             await closeMapEventBrowser();
           },
           async perform() {
+            await ensureMapEventSettingsTab();
+
             const button = activeRoot()
               .querySelector(".mdi-wrench")
               ?.closest("button");

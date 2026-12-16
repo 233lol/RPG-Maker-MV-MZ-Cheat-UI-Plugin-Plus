@@ -1152,6 +1152,8 @@ export default {
   },
 
   mapEvent: {
+    tabMap: "Map",
+    tabSettings: "Settings",
     walkable: "Grey: walkable",
     blocked: "Dark grey: blocked",
     player: "Red: player position",

@@ -1146,6 +1146,8 @@ export default {
   },
 
   mapEvent: {
+    tabMap: "맵",
+    tabSettings: "설정",
     walkable: "회색: 걸을 수 있음",
     blocked: "진회색: 막힘",
     player: "빨강: 플레이어 위치",

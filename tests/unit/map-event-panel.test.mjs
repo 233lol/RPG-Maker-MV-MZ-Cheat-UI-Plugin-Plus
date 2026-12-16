@@ -1542,6 +1542,7 @@ test("MapEventPanel.data / created / mounted / watch 生命周期", () => {
     },
   });
 
+  assert.equal(data.activeTab, "map");
   assert.equal(data.limitedView, false);
   assert.equal(data.clickToTeleportEnabled, false);
   assert.equal(data.readInterval, 750);

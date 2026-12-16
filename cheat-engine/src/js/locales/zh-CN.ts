@@ -1126,6 +1126,8 @@ export default {
   },
 
   mapEvent: {
+    tabMap: "地图",
+    tabSettings: "设置",
     walkable: "灰色: 可行走",
     blocked: "深灰: 不可行走",
     player: "红点: 角色位置",

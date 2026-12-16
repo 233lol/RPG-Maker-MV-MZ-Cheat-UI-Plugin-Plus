@@ -1160,6 +1160,8 @@ export default {
   },
 
   mapEvent: {
+    tabMap: "マップ",
+    tabSettings: "設定",
     walkable: "グレー: 通行可能",
     blocked: "濃いグレー: 通行不可",
     player: "赤: プレイヤー位置",
