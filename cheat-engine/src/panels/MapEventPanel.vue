@@ -149,27 +149,6 @@
             </div>
           </v-col>
         </v-row>
-        <v-row class="mb-0 pa-0">
-          <v-col cols="12">
-            <div ref="mapCanvasHost" class="map-event__canvas-host">
-              <canvas
-                ref="mapCanvas"
-                :width="canvasWidth"
-                :height="canvasHeight"
-                :style="canvasStyle"
-                @click="onCanvasClick"
-                @dblclick="onCanvasDoubleClick"
-                @wheel="onMapWheel"
-                @pointerdown="onMapPointerDown"
-                @pointermove="onMapPointerMove"
-                @pointerup="onMapPointerUp"
-                @pointerleave="onMapPointerUp"
-                @pointercancel="onMapPointerCancel"
-              >
-              </canvas>
-            </div>
-          </v-col>
-        </v-row>
         <v-card
           v-if="viewMode === 'realistic' && selectedMarker"
           variant="tonal"
@@ -237,7 +216,8 @@
             </v-btn>
           </div>
         </v-card>
-        <v-row v-if="viewMode === 'radar'" class="mb-0 pa-0">
+
+        <v-row v-if="viewMode === 'radar'" class="mb-2 pa-0">
           <v-col cols="12">
             <div class="text-body-small">
               <v-chip size="x-small" color="grey">{{
@@ -261,6 +241,27 @@
               <v-chip size="x-small" color="blue" class="ml-2">{{
                 t("mapEvent.treasure")
               }}</v-chip>
+            </div>
+          </v-col>
+        </v-row>
+        <v-row class="mb-0 pa-0">
+          <v-col cols="12">
+            <div ref="mapCanvasHost" class="map-event__canvas-host">
+              <canvas
+                ref="mapCanvas"
+                :width="canvasWidth"
+                :height="canvasHeight"
+                :style="canvasStyle"
+                @click="onCanvasClick"
+                @dblclick="onCanvasDoubleClick"
+                @wheel="onMapWheel"
+                @pointerdown="onMapPointerDown"
+                @pointermove="onMapPointerMove"
+                @pointerup="onMapPointerUp"
+                @pointerleave="onMapPointerUp"
+                @pointercancel="onMapPointerCancel"
+              >
+              </canvas>
             </div>
           </v-col>
         </v-row>
@@ -1217,6 +1218,23 @@ export default defineComponent({
 
     clickToTeleportEnabled(newValue) {
       this.saveSetting("mapEventPanel_clickToTeleport", newValue);
+    },
+
+    selectedMarker() {
+      // 选中标记卡片位于画布上方；出现 / 消失后重新按剩余空间计算画布尺寸。
+      this.$nextTick(() => {
+        if (!this.mapData) {
+          return;
+        }
+
+        this.updateCanvasSize();
+        this.updateRealisticUnit();
+        this.needsRedraw = true;
+
+        if (this.isCanvasVisible) {
+          this.renderMap();
+        }
+      });
     },
 
     viewMode(newValue) {
