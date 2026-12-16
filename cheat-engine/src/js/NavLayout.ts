@@ -7,8 +7,8 @@
 export type NavLayoutMode = "full" | "rail" | "drawer";
 
 export const NAV_RAIL_MIN_WIDTH = 560;
-export const NAV_FULL_MIN_WIDTH = 700;
-export const NAV_EXPANDED_WIDTH = 160;
+export const NAV_FULL_MIN_WIDTH = 720;
+export const NAV_EXPANDED_WIDTH = 200;
 export const NAV_RAIL_WIDTH = 56;
 
 export interface NavLayoutInput {

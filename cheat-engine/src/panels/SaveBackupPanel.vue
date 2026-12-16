@@ -192,7 +192,7 @@
             v-model="slotFilter"
             :items="slotOptions"
             hide-details
-            style="max-width: 120px"
+            style="min-width: 146px; max-width: 164px"
           >
           </v-select>
         </div>
@@ -433,18 +433,18 @@ export default defineComponent({
           title: t("saveBackup.progressHeader"),
           key: "progress",
           sortable: false,
-          width: "47%",
+          width: "45%",
         },
         {
           title: t("saveBackup.createdHeader"),
           key: "createdText",
-          width: "34%",
+          width: "36%",
         },
         {
           title: t("saveBackup.actionsHeader"),
           key: "actions",
           sortable: false,
-          width: 60,
+          width: 64,
           align: "center",
         },
       ];

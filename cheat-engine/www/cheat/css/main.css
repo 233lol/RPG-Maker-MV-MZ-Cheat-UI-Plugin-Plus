@@ -428,7 +428,7 @@
 
 .cheat-nav .v-list-group__items .v-list-item {
   min-height: 28px !important;
-  padding-inline-start: 24px !important;
+  padding-inline-start: 16px !important;
 }
 
 .cheat-nav .v-list-group__items .v-list-item-title {
@@ -539,10 +539,6 @@
   margin-bottom: 8px;
 }
 
-.cheat-toolbar > .v-input {
-  min-width: 0;
-}
-
 /* 工具栏统一压到 30px，和字段 / 复选框同一档。 */
 .cheat-toolbar .v-btn {
   height: 30px;
@@ -594,8 +590,8 @@
 .global-var-refresh-select {
   --v-input-control-height: 28px;
   flex: 0 0 auto;
-  width: 88px !important;
-  min-width: 88px !important;
+  width: 120px !important;
+  min-width: 120px !important;
 }
 
 .global-var-refresh-select .v-field {
@@ -1158,6 +1154,8 @@
    并让单元格用省略号兜住超长备注，避免撑出横向滚动条。 */
 .cheat-save-backup-table table {
   table-layout: fixed;
+  /* 英文 / 日文表头更长；窄面板下宁可横向滚动，也不要截断列名。 */
+  min-width: 544px;
 }
 
 .cheat-save-backup-table th,
@@ -1286,9 +1284,17 @@
   margin-bottom: 2px;
 }
 
+.message-log__toolbar {
+  column-gap: 6px;
+}
+
+.message-log__search {
+  flex: 1 1 190px;
+}
+
 .message-log__size-mode {
-  max-width: 144px;
-  min-width: 126px;
+  max-width: 164px;
+  min-width: 158px;
 }
 
 .skill-filter-select {
@@ -1298,9 +1304,9 @@
 }
 
 .actor-group-select {
-  max-width: 154px;
-  min-width: 136px;
-  flex: 0 0 154px;
+  max-width: 172px;
+  min-width: 150px;
+  flex: 0 0 168px;
 }
 
 .map-event__browser {
@@ -1373,8 +1379,8 @@
 
 .message-log__font-size,
 .message-log__retention {
-  max-width: 96px;
-  min-width: 84px;
+  max-width: 130px;
+  min-width: 112px;
 }
 
 .message-log__switch {
@@ -1413,13 +1419,13 @@
    地图 / 小地图
    ========================================================================== */
 .map-event__view-mode {
-  max-width: 136px;
-  min-width: 112px;
+  max-width: 156px;
+  min-width: 132px;
 }
 
 .map-event__canvas-size {
-  max-width: 128px;
-  min-width: 104px;
+  max-width: 150px;
+  min-width: 132px;
 }
 
 .map-event__canvas-host {
@@ -3790,13 +3796,16 @@
 }
 
 .global-var-col--name {
-  flex: 0 0 38%;
-  width: 38%;
+  flex: 0 0 36%;
+  width: 36%;
 }
 
 .global-var-col--type {
-  flex: 0 0 13%;
-  width: 13%;
+  flex: 0 0 82px;
+  width: 82px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .global-var-col--value {
@@ -3814,6 +3823,16 @@
   width: 160px;
 }
 
+.global-var-col--name > .v-chip {
+  flex: 0 0 auto;
+}
+
+.troop-reinforce__select {
+  flex: 0 1 240px;
+  min-width: 200px;
+  max-width: 240px;
+}
+
 @container panel (max-width: 560px) {
   .event-analyzer__layout {
     flex-direction: column;
@@ -3822,6 +3841,43 @@
   .event-analyzer__rail {
     width: 100%;
     flex: 1 1 auto;
+  }
+}
+
+@container panel (max-width: 540px) {
+  /* 消息记录：搜索占整行，字体 / 字号下拉与重置按钮在第二行。 */
+  .message-log__search {
+    flex: 1 1 100% !important;
+  }
+
+  .message-log__toolbar .message-log__size-mode {
+    flex: 1 1 110px;
+    width: auto;
+    max-width: none;
+  }
+}
+
+@container panel (max-width: 520px) {
+  .global-var-col--type {
+    display: none;
+  }
+
+  .global-var-col--name {
+    flex: 1 1 42%;
+    width: auto;
+  }
+
+  .global-var-col--value {
+    flex: 1 1 90px;
+  }
+
+  .global-var-col--actions {
+    flex-basis: 138px;
+    width: 138px;
+  }
+
+  .global-var-toolbar-filters .v-spacer {
+    display: none;
   }
 }
 
@@ -3866,30 +3922,6 @@
   /* 列多的物品表宁可横向滚动，也不要把名称 / 编号 / 描述挤成多行。 */
   .items-table table {
     min-width: 560px;
-  }
-}
-
-@container panel (max-width: 470px) {
-  .global-var-col--type {
-    display: none;
-  }
-
-  .global-var-col--name {
-    flex: 1 1 42%;
-    width: auto;
-  }
-
-  .global-var-col--value {
-    flex: 1 1 90px;
-  }
-
-  .global-var-col--actions {
-    flex-basis: 138px;
-    width: 138px;
-  }
-
-  .global-var-toolbar-filters .v-spacer {
-    display: none;
   }
 }
 
@@ -3948,17 +3980,6 @@
     flex: 1 1 100% !important;
     width: 100%;
     min-width: 0;
-    max-width: none;
-  }
-
-  /* 消息记录：搜索占整行，字体 / 字号下拉与重置按钮在第二行。 */
-  .message-log__search {
-    flex: 1 1 100% !important;
-  }
-
-  .message-log__toolbar .message-log__size-mode {
-    flex: 1 1 110px;
-    width: auto;
     max-width: none;
   }
 

@@ -10,8 +10,8 @@ import {
 
 test("getNavLayoutMode：按窗口宽度切换完整侧栏 / 图标栏 / 抽屉", () => {
   assert.equal(getNavLayoutMode(1024), "full");
-  assert.equal(getNavLayoutMode(700), "full");
-  assert.equal(getNavLayoutMode(699), "rail");
+  assert.equal(getNavLayoutMode(720), "full");
+  assert.equal(getNavLayoutMode(719), "rail");
   assert.equal(getNavLayoutMode(560), "rail");
   assert.equal(getNavLayoutMode(559), "drawer");
   assert.equal(getNavLayoutMode(480), "drawer");

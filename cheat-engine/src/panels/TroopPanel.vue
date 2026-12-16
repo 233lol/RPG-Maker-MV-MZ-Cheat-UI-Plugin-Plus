@@ -129,7 +129,7 @@
           item-value="id"
           :label="t('troop.selectEnemy')"
           hide-details
-          style="max-width: 240px"
+          class="troop-reinforce__select"
         ></v-select>
         <v-btn
           size="small"
