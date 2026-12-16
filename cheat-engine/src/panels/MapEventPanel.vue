@@ -143,6 +143,155 @@
       </v-col>
     </v-row>
 
+    <div class="map-event__controls">
+      <section class="map-event__control-card map-event__control-card--minimap">
+        <div class="map-event__minimap-grid">
+          <v-checkbox
+            v-model="minimap.enabled"
+            :label="t('mapEvent.minimapEnabled')"
+            density="compact"
+            hide-details
+            class="map-event__minimap-switch"
+            @update:model-value="onMinimapChange('enabled', $event)"
+          >
+          </v-checkbox>
+          <v-select
+            v-model="minimap.corner"
+            :items="minimapCornerItems"
+            item-title="title"
+            item-value="value"
+            :label="t('mapEvent.minimapCornerLabel')"
+            hide-details
+            class="map-event__minimap-field map-event__minimap-corner"
+            @update:model-value="onMinimapChange('corner', $event)"
+          >
+          </v-select>
+          <v-checkbox
+            v-model="minimap.moveMode"
+            :label="t('mapEvent.minimapMoveMode')"
+            density="compact"
+            hide-details
+            class="map-event__minimap-switch"
+            @update:model-value="onMinimapChange('moveMode', $event)"
+          >
+          </v-checkbox>
+          <v-btn
+            v-if="minimap.x != null && minimap.y != null"
+            size="x-small"
+            variant="text"
+            class="map-event__minimap-reset"
+            @click="resetMinimapPosition"
+          >
+            {{ t("mapEvent.minimapResetPosition") }}
+          </v-btn>
+          <v-text-field
+            v-model.number="minimap.width"
+            type="number"
+            min="160"
+            max="480"
+            :label="t('mapEvent.minimapWidth')"
+            hide-details
+            class="map-event__minimap-field map-event__minimap-number"
+            @keydown.stop
+            @change="saveMinimap({ width: minimap.width })"
+          >
+          </v-text-field>
+          <v-text-field
+            v-model.number="minimap.height"
+            type="number"
+            min="120"
+            max="360"
+            :label="t('mapEvent.minimapHeight')"
+            hide-details
+            class="map-event__minimap-field map-event__minimap-number"
+            @keydown.stop
+            @change="saveMinimap({ height: minimap.height })"
+          >
+          </v-text-field>
+          <v-select
+            v-model="minimap.mode"
+            :items="minimapModeItems"
+            item-title="title"
+            item-value="value"
+            :label="t('mapEvent.minimapMode')"
+            hide-details
+            class="map-event__minimap-field"
+            @update:model-value="onMinimapChange('mode', $event)"
+          >
+          </v-select>
+          <v-checkbox
+            v-model="minimap.showMarkers"
+            :label="t('mapEvent.minimapMarkers')"
+            density="compact"
+            hide-details
+            class="map-event__minimap-switch"
+            @update:model-value="onMinimapChange('showMarkers', $event)"
+          >
+          </v-checkbox>
+          <v-slider
+            v-model.number="minimap.opacity"
+            :min="0.2"
+            :max="1"
+            :step="0.05"
+            :label="t('mapEvent.minimapOpacity')"
+            density="compact"
+            hide-details
+            class="map-event__minimap-opacity"
+            @end="saveMinimap({ opacity: minimap.opacity })"
+          >
+          </v-slider>
+        </div>
+      </section>
+
+      <section class="map-event__control-card map-event__control-card--tools">
+        <div class="map-event__map-grid">
+          <v-checkbox
+            v-if="viewMode === 'radar'"
+            v-model="limitedView"
+            :label="t('mapEvent.limitedView')"
+            color="primary"
+            density="compact"
+            hide-details
+            class="map-event__limited-view"
+          >
+          </v-checkbox>
+          <v-text-field
+            v-model="currentMapId"
+            :label="t('mapEvent.currentMapId')"
+            readonly
+            hide-details
+            class="map-event__map-field"
+          >
+          </v-text-field>
+          <v-text-field
+            v-model="readInterval"
+            :label="t('mapEvent.readInterval')"
+            hide-details
+            class="map-event__map-field"
+            @change="onReadIntervalChange"
+            @keydown.stop
+          >
+          </v-text-field>
+          <v-tooltip location="top">
+            <template #activator="{ props }">
+              <v-btn
+                v-bind="props"
+                size="small"
+                color="primary"
+                variant="tonal"
+                prepend-icon="mdi-wrench"
+                class="map-event__event-tools-btn"
+                @click="openEventTools"
+              >
+                {{ t("mapEvent.eventTools") }}
+              </v-btn>
+            </template>
+            <span>{{ t("mapEvent.eventToolsHint") }}</span>
+          </v-tooltip>
+        </div>
+      </section>
+    </div>
+
     <v-row class="mb-0 pa-0">
       <v-col cols="12">
         <div ref="mapCanvasHost" class="map-event__canvas-host">
@@ -283,104 +432,6 @@
       </v-card>
     </v-dialog>
 
-    <v-card variant="tonal" class="panel-section mb-2">
-      <div class="d-flex align-center flex-wrap ga-3 pa-2">
-        <v-checkbox
-          v-model="minimap.enabled"
-          :label="t('mapEvent.minimapEnabled')"
-          density="compact"
-          hide-details
-          class="map-event__minimap-switch"
-          @update:model-value="onMinimapChange('enabled', $event)"
-        >
-        </v-checkbox>
-        <v-select
-          v-model="minimap.corner"
-          :items="minimapCornerItems"
-          item-title="title"
-          item-value="value"
-          :label="t('mapEvent.minimapCornerLabel')"
-          hide-details
-          class="map-event__minimap-field map-event__minimap-corner"
-          @update:model-value="onMinimapChange('corner', $event)"
-        >
-        </v-select>
-        <v-checkbox
-          v-model="minimap.moveMode"
-          :label="t('mapEvent.minimapMoveMode')"
-          density="compact"
-          hide-details
-          class="map-event__minimap-switch"
-          @update:model-value="onMinimapChange('moveMode', $event)"
-        >
-        </v-checkbox>
-        <v-btn
-          v-if="minimap.x != null && minimap.y != null"
-          size="x-small"
-          variant="text"
-          @click="resetMinimapPosition"
-        >
-          {{ t("mapEvent.minimapResetPosition") }}
-        </v-btn>
-        <v-text-field
-          v-model.number="minimap.width"
-          type="number"
-          min="160"
-          max="480"
-          :label="t('mapEvent.minimapWidth')"
-          hide-details
-          class="map-event__minimap-number"
-          @keydown.stop
-          @change="saveMinimap({ width: minimap.width })"
-        >
-        </v-text-field>
-        <v-text-field
-          v-model.number="minimap.height"
-          type="number"
-          min="120"
-          max="360"
-          :label="t('mapEvent.minimapHeight')"
-          hide-details
-          class="map-event__minimap-number"
-          @keydown.stop
-          @change="saveMinimap({ height: minimap.height })"
-        >
-        </v-text-field>
-        <v-select
-          v-model="minimap.mode"
-          :items="minimapModeItems"
-          item-title="title"
-          item-value="value"
-          :label="t('mapEvent.minimapMode')"
-          hide-details
-          class="map-event__minimap-field"
-          @update:model-value="onMinimapChange('mode', $event)"
-        >
-        </v-select>
-        <v-checkbox
-          v-model="minimap.showMarkers"
-          :label="t('mapEvent.minimapMarkers')"
-          density="compact"
-          hide-details
-          class="map-event__minimap-switch"
-          @update:model-value="onMinimapChange('showMarkers', $event)"
-        >
-        </v-checkbox>
-        <v-slider
-          v-model.number="minimap.opacity"
-          :min="0.2"
-          :max="1"
-          :step="0.05"
-          :label="t('mapEvent.minimapOpacity')"
-          density="compact"
-          hide-details
-          class="map-event__minimap-opacity"
-          @end="saveMinimap({ opacity: minimap.opacity })"
-        >
-        </v-slider>
-      </div>
-    </v-card>
-
     <v-row v-if="viewMode === 'radar'" class="mb-0 pa-0">
       <v-col cols="12">
         <div class="text-body-small">
@@ -408,47 +459,6 @@
         </div>
       </v-col>
     </v-row>
-
-    <div class="cheat-toolbar cheat-toolbar--flush mb-1">
-      <v-checkbox
-        v-if="viewMode === 'radar'"
-        v-model="limitedView"
-        :label="t('mapEvent.limitedView')"
-        color="primary"
-        hide-details
-      >
-      </v-checkbox>
-      <v-text-field
-        v-model="currentMapId"
-        :label="t('mapEvent.currentMapId')"
-        readonly
-        hide-details
-        style="max-width: 168px"
-      >
-      </v-text-field>
-      <v-text-field
-        v-model="readInterval"
-        :label="t('mapEvent.readInterval')"
-        hide-details
-        style="max-width: 168px"
-        @change="onReadIntervalChange"
-        @keydown.stop
-      >
-      </v-text-field>
-      <v-spacer></v-spacer>
-      <v-btn
-        size="small"
-        color="primary"
-        variant="tonal"
-        prepend-icon="mdi-wrench"
-        @click="openEventTools"
-      >
-        {{ t("mapEvent.eventTools") }}
-      </v-btn>
-    </div>
-    <div class="text-body-small text-medium-emphasis mb-2">
-      {{ t("mapEvent.eventToolsHint") }}
-    </div>
 
     <v-dialog v-model="eventTools.show" max-width="1040">
       <v-card @keydown.stop @keyup.stop @keypress.stop>
