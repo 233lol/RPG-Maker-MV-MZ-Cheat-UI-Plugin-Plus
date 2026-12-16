@@ -8,14 +8,33 @@ export type NavLayoutMode = "full" | "rail" | "drawer";
 
 export const NAV_RAIL_MIN_WIDTH = 560;
 export const NAV_FULL_MIN_WIDTH = 720;
-export const NAV_EXPANDED_WIDTH = 200;
+// 中文等短标签语言的默认展开宽度；英文 / 日文按最长导航项加宽。
+export const NAV_EXPANDED_WIDTH = 160;
 export const NAV_RAIL_WIDTH = 56;
+
+// 各语言完整侧栏的展开宽度。按最长一级 / 分组子项实测（含图标与缩进）
+// 留出余量：中文 160、英文 180、日文 200、韩文 176。
+export const NAV_EXPANDED_WIDTHS: Record<string, number> = {
+  "zh-CN": 160,
+  en: 180,
+  ja: 200,
+  ko: 176,
+};
+
+export function getNavExpandedWidth(locale: string): number {
+  const width = NAV_EXPANDED_WIDTHS[String(locale || "").trim()];
+
+  return typeof width === "number" && Number.isFinite(width) && width > 0
+    ? width
+    : NAV_EXPANDED_WIDTH;
+}
 
 export interface NavLayoutInput {
   windowWidth: number;
   sidebarVisible: boolean;
   navCollapsed: boolean;
   drawerOpen: boolean;
+  expandedWidth?: number;
 }
 
 export interface NavLayoutState {
@@ -57,6 +76,11 @@ export function resolveNavLayout(input: NavLayoutInput): NavLayoutState {
   const inline = !!input.sidebarVisible;
   const collapsed =
     mode === "rail" || (mode === "full" && !!input.navCollapsed);
+  const requestedWidth = Number(input.expandedWidth);
+  const expandedWidth =
+    Number.isFinite(requestedWidth) && requestedWidth > 0
+      ? requestedWidth
+      : NAV_EXPANDED_WIDTH;
 
   return {
     mode,
@@ -64,6 +88,6 @@ export function resolveNavLayout(input: NavLayoutInput): NavLayoutState {
     overlay: false,
     visible: inline,
     collapsed,
-    width: inline ? (collapsed ? NAV_RAIL_WIDTH : NAV_EXPANDED_WIDTH) : 0,
+    width: inline ? (collapsed ? NAV_RAIL_WIDTH : expandedWidth) : 0,
   };
 }

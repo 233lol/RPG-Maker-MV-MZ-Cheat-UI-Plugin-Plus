@@ -1496,7 +1496,7 @@ test("CheatModal：外观订阅 / 计算属性 / 卸载清理", () => {
     panel.navCollapsed = true;
     assert.equal(panel.navWidth, 56);
     panel.navCollapsed = false;
-    assert.equal(panel.navWidth, 200);
+    assert.equal(panel.navWidth, 160);
 
     globalThis.window.__CHEAT_STANDALONE__ = true;
     assert.equal(panel.standaloneWindow, true);
@@ -1757,6 +1757,6 @@ test("CheatModal：中等宽度自动收成图标栏，完整窗口才显示折�
 
   assert.equal(full.navLayoutMode, "full");
   assert.equal(full.navCollapsedEffective, false);
-  assert.equal(full.navWidth, 200);
+  assert.equal(full.navWidth, 160);
   assert.equal(full.showCollapseToggle, true);
 });

@@ -212,7 +212,7 @@
 
 <script lang="ts">
 import { defineAsyncComponent, defineComponent } from "./libs/vue.js";
-import { t } from "./js/strings.js";
+import { getLocale, t } from "./js/strings.js";
 import {
   getAppearance,
   setAppearance,
@@ -222,7 +222,7 @@ import {
   clampGeometry as clampWindowGeometry,
   getDefaultGeometry,
 } from "./js/CheatWindowGeometry.js";
-import { NAV_EXPANDED_WIDTH, resolveNavLayout } from "./js/NavLayout.js";
+import { getNavExpandedWidth, resolveNavLayout } from "./js/NavLayout.js";
 import { panelStateMixin } from "./js/PanelState.js";
 import PanelErrorBoundary from "./components/PanelErrorBoundary.vue";
 import { buildNavTreeItems } from "./js/nav-items.js";
@@ -412,6 +412,8 @@ export default defineComponent({
         sidebarVisible: this.sidebarVisible,
         navCollapsed: this.navCollapsed,
         drawerOpen: this.drawerOpen,
+        // 读取当前界面语言：中文保持紧凑侧栏，英文 / 日文按文案长度放宽。
+        expandedWidth: getNavExpandedWidth(getLocale()),
       });
     },
 
@@ -428,7 +430,7 @@ export default defineComponent({
     },
 
     navWidth(): number {
-      return this.navLayout.width || NAV_EXPANDED_WIDTH;
+      return this.navLayout.width || getNavExpandedWidth(getLocale());
     },
 
     navStyle(): Record<string, string> {
