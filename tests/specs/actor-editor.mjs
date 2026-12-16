@@ -199,11 +199,11 @@ export function registerActorEditor({ test, page }) {
     );
   });
 
-  test("属性面板：角色信息 / 职业 / 等级 / 参数 / 装备 / 状态写回游戏", async () => {
+  test("角色面板：角色信息 / 职业 / 等级 / 参数 / 装备 / 状态写回游戏", async () => {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;
       const panel = await api.openPanel(
-        "stats-setting-panel",
+        "actor-setting-panel",
         "StatsSettingPanel",
       );
       await api.waitFor(() => panel.actors.length > 0, 5000, 50);
@@ -402,5 +402,35 @@ export function registerActorEditor({ test, page }) {
       "职业没有还原",
     );
     assert.equal(result.restored.level, result.original.level, "等级没有还原");
+  });
+
+  test("等级/属性面板隐藏身份区，角色面板保留身份区", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const stats = await api.openPanel(
+        "stats-setting-panel",
+        "StatsSettingPanel",
+      );
+      await api.waitFor(() => stats.actors.length > 0, 5000, 50);
+
+      const statsTextareas = stats.$el.querySelectorAll("textarea").length;
+      const statsInputs = stats.$el.querySelectorAll("input").length;
+
+      const actors = await api.openPanel(
+        "actor-setting-panel",
+        "StatsSettingPanel",
+      );
+      await api.waitFor(() => actors.actors.length > 0, 5000, 50);
+
+      return {
+        statsTextareas,
+        statsInputs,
+        actorsTextareas: actors.$el.querySelectorAll("textarea").length,
+      };
+    });
+
+    assert.equal(result.statsTextareas, 0, "等级/属性面板不应渲染身份区简介");
+    assert.ok(result.statsInputs > 0, "等级/属性面板应保留数值编辑字段");
+    assert.ok(result.actorsTextareas >= 1, "角色面板应保留身份区简介");
   });
 }

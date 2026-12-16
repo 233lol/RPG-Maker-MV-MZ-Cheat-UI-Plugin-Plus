@@ -115,6 +115,7 @@
             </div>
 
             <section-card
+              v-if="isAllActors"
               :title="t('stats.identity')"
               icon="mdi-card-account-details-outline"
             >
