@@ -249,10 +249,10 @@
           <v-data-table
             density="compact"
             :headers="headers"
-            :items="rows"
+            :items="pagedRows"
+            :items-per-page="-1"
+            hide-default-footer
             :no-data-text="t('snapshot.noChanges')"
-            :items-per-page="25"
-            :items-per-page-options="[10, 25, 50, 100]"
             class="mt-1"
           >
             <template #item.kind="{ item }">
@@ -269,6 +269,20 @@
             </template>
             <template #item.after="{ item }">
               <span class="text-body-small">{{ item.after }}</span>
+            </template>
+            <template #bottom>
+              <pagination-footer
+                v-model:page="pagination.page"
+                :items-per-page="pagination.itemsPerPage"
+                :total="rows.length"
+                :page-count="pageCount"
+                :items-per-page-options="itemsPerPageOptions"
+                select-width="84px"
+                wrapper-class="pt-1"
+                @update:items-per-page="setItemsPerPage"
+                @jump="jumpToPage"
+              >
+              </pagination-footer>
             </template>
           </v-data-table>
         </template>
@@ -320,6 +334,7 @@ import { defineComponent } from "../libs/vue.js";
 import PanelHeader from "../components/PanelHeader.vue";
 import RefreshButton from "../components/RefreshButton.vue";
 import EmptyHint from "../components/EmptyHint.vue";
+import PaginationFooter from "../components/PaginationFooter.vue";
 import { Alert } from "../js/AlertHelper.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
 import {
@@ -341,6 +356,7 @@ import type {
   SnapshotDiff,
 } from "../js/snapshot/SnapshotService.js";
 import { t } from "../js/strings.js";
+import { clampPage, getPageCount, paginate } from "../js/PaginationHelper.js";
 
 type TabKey = "home" | DiffGroupKey;
 
@@ -353,6 +369,7 @@ interface SnapshotPanelData {
   currentSnapshot: Snapshot | null;
   diff: SnapshotDiff | null;
   tab: TabKey;
+  pagination: { page: number; itemsPerPage: number };
   renameOpen: boolean;
   editingId: string;
   editName: string;
@@ -379,7 +396,7 @@ const TABS: TabKey[] = [
 export default defineComponent({
   name: "SnapshotPanel",
 
-  components: { PanelHeader, RefreshButton, EmptyHint },
+  components: { PanelHeader, RefreshButton, EmptyHint, PaginationFooter },
 
   data(): SnapshotPanelData {
     return {
@@ -391,6 +408,7 @@ export default defineComponent({
       currentSnapshot: null as Snapshot | null,
       diff: null as SnapshotDiff | null,
       tab: "home" as TabKey,
+      pagination: { page: 1, itemsPerPage: 25 },
       renameOpen: false,
       editingId: "",
       editName: "",
@@ -413,6 +431,18 @@ export default defineComponent({
 
   beforeUnmount() {
     this.cancelScheduledCompare();
+  },
+
+  watch: {
+    tab() {
+      this.pagination.page = 1;
+    },
+
+    pageCount(value: number) {
+      if (this.pagination.page > value) {
+        this.pagination.page = value;
+      }
+    },
   },
 
   computed: {
@@ -501,6 +531,22 @@ export default defineComponent({
       return this.diff[this.tab];
     },
 
+    itemsPerPageOptions(): number[] {
+      return [10, 25, 50, 100];
+    },
+
+    pageCount(): number {
+      return getPageCount(this.rows.length, this.pagination.itemsPerPage);
+    },
+
+    pagedRows(): DiffRow[] {
+      return paginate(
+        this.rows,
+        this.pagination.page,
+        this.pagination.itemsPerPage,
+      );
+    },
+
     headers() {
       return [
         { title: t("snapshot.kind"), key: "kind", width: 90 },
@@ -517,6 +563,18 @@ export default defineComponent({
 
   methods: {
     t,
+
+    jumpToPage(page: number) {
+      this.pagination.page = clampPage(page, this.pageCount);
+    },
+
+    setItemsPerPage(itemsPerPage: number) {
+      const value = Number(itemsPerPage);
+
+      this.pagination.itemsPerPage =
+        Number.isFinite(value) && value > 0 ? Math.floor(value) : 25;
+      this.pagination.page = 1;
+    },
 
     refresh(deferCompare = false) {
       this.available = isSnapshotAvailable();

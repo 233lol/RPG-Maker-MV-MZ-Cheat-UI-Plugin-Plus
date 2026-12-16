@@ -453,6 +453,52 @@ test("SnapshotPanel：选择、对比、交换与按组预览", () => {
   assert.equal(panel.kindLabel("added"), t("snapshot.kind_added"));
 });
 
+test("SnapshotPanel：差异表格使用统一分页并按标签页重置页码", () => {
+  const panel = makePanel({
+    tab: "variables",
+    diff: {
+      variables: Array.from({ length: 60 }, (_, index) => ({
+        key: String(index),
+        label: `var${index}`,
+        before: "0",
+        after: "1",
+        kind: "changed",
+      })),
+    },
+  });
+
+  assert.deepEqual(panel.pagination, { page: 1, itemsPerPage: 25 });
+  assert.deepEqual(panel.itemsPerPageOptions, [10, 25, 50, 100]);
+  assert.equal(panel.pageCount, 3);
+  assert.equal(panel.pagedRows.length, 25);
+  assert.equal(panel.pagedRows[0].key, "0");
+
+  panel.jumpToPage(3);
+  assert.equal(panel.pagination.page, 3);
+  assert.equal(panel.pagedRows.length, 10);
+  assert.equal(panel.pagedRows[0].key, "50");
+  panel.jumpToPage(99);
+  assert.equal(panel.pagination.page, 3);
+  panel.jumpToPage(0);
+  assert.equal(panel.pagination.page, 1);
+
+  panel.setItemsPerPage(10);
+  assert.equal(panel.pagination.itemsPerPage, 10);
+  assert.equal(panel.pagination.page, 1);
+  assert.equal(panel.pageCount, 6);
+  assert.equal(panel.pagedRows.length, 10);
+  panel.setItemsPerPage("bad");
+  assert.equal(panel.pagination.itemsPerPage, 25);
+
+  panel.pagination.page = 3;
+  SnapshotPanel.watch.tab.call(panel, "actors");
+  assert.equal(panel.pagination.page, 1);
+
+  panel.pagination.page = 3;
+  SnapshotPanel.watch.pageCount.call(panel, 2);
+  assert.equal(panel.pagination.page, 2);
+});
+
 test("SnapshotPanel：没有基准时 compare 不读取当前游戏", () => {
   let built = 0;
   const panel = makePanel({
