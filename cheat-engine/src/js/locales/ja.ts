@@ -2,6 +2,7 @@
 export default {
   common: {
     search: "検索...",
+    filters: "絞り込み",
     perPage: "1ページ",
     all: "すべて",
     lockFilterValue: "ロック状態：{value}",

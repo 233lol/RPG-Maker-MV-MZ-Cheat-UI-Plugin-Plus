@@ -40,10 +40,10 @@
       </template>
     </panel-header>
 
-    <div class="cheat-toolbar">
+    <div class="cheat-toolbar message-log__toolbar">
       <search-field
         v-model="search"
-        class="flex-grow-1"
+        class="flex-grow-1 message-log__search"
         :label="t('messageLog.search')"
         clearable
       >

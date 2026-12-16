@@ -34,9 +34,37 @@
         v-model="favoriteFilter"
         size="small"
       ></favorite-filter-button>
+      <v-btn
+        class="items-filter-toggle"
+        size="small"
+        variant="text"
+        :color="filtersOpen || activeFilterCount > 0 ? 'primary' : undefined"
+        prepend-icon="mdi-tune-variant"
+        :aria-expanded="filtersOpen ? 'true' : 'false'"
+        @click="filtersOpen = !filtersOpen"
+      >
+        {{ t("common.filters") }}
+        <span v-if="activeFilterCount > 0" class="cheat-filter-toggle__count">
+          {{ activeFilterCount }}
+        </span>
+      </v-btn>
+      <v-select
+        v-model="sortMode"
+        :items="sortOptions"
+        item-title="title"
+        item-value="value"
+        :label="t('items.sortBy')"
+        hide-details
+        class="items-sort-select"
+        @keydown.stop
+      >
+      </v-select>
     </div>
 
-    <div class="cheat-filter-row">
+    <div
+      class="cheat-filter-row cheat-filter-row--items"
+      :class="{ 'is-open': filtersOpen }"
+    >
       <v-checkbox
         v-model="excludeNameless"
         density="compact"
@@ -62,6 +90,7 @@
         item-value="value"
         :label="t('items.filterType')"
         hide-details
+        class="items-filter-select"
         @keydown.stop
       >
       </v-select>
@@ -107,21 +136,11 @@
         :label="t('items.favoriteFirst')"
       >
       </v-checkbox>
-      <v-select
-        v-model="sortMode"
-        :items="sortOptions"
-        item-title="title"
-        item-value="value"
-        :label="t('items.sortBy')"
-        hide-details
-        class="items-sort-select"
-        @keydown.stop
-      >
-      </v-select>
     </div>
 
     <v-data-table
       v-if="tableHeaders"
+      class="items-table"
       density="compact"
       :no-data-text="t('common.noData')"
       :headers="tableHeaders"
@@ -269,6 +288,7 @@ type ItemTableData = {
   showIcons: boolean;
   showNumbers: boolean;
   favoriteFirst: boolean;
+  filtersOpen: boolean;
   sortMode: string;
   lockFilter: string;
   favoriteFilter: string;
@@ -318,6 +338,7 @@ export default defineComponent({
       showIcons: true,
       showNumbers: true,
       favoriteFirst: false,
+      filtersOpen: false,
       sortMode: "id",
       lockFilter: LOCK_FILTER_ALL,
       favoriteFilter: FAVORITE_FILTER_ALL,
@@ -479,6 +500,25 @@ export default defineComponent({
 
     allFilteredLocked() {
       return this.areAllFilteredLocked();
+    },
+
+    // 窄窗口下筛选区会被收进按钮，用角标提示有多少项偏离默认值，
+    // 避免用户忘了还有隐藏的筛选 / 显示选项在生效。
+    activeFilterCount() {
+      let count = 0;
+
+      if (!this.excludeNameless) count += 1;
+      if (this.onlyOwnedItems) count += 1;
+      if (this.typeFilter !== ITEM_TYPE_ALL) count += 1;
+      if (this.showPrice) count += 1;
+      if (this.showEffects) count += 1;
+      if (this.showParams) count += 1;
+      if (!this.showIcons) count += 1;
+      if (!this.showNumbers) count += 1;
+      if (this.favoriteFirst) count += 1;
+      if (this.hideIds) count += 1;
+
+      return count;
     },
 
     typeOptions() {

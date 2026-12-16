@@ -42,15 +42,23 @@
   --cheat-text: rgb(var(--v-theme-on-surface, 230, 237, 245));
   --cheat-text-secondary: rgba(
     var(--v-theme-on-surface, 230, 237, 245),
-    0.66
+    0.7
   );
   --cheat-text-muted: var(--cheat-text-secondary);
   --cheat-text-tertiary: rgba(
     var(--v-theme-on-surface, 230, 237, 245),
-    0.5
+    0.56
   );
   --cheat-text-faint: var(--cheat-text-tertiary);
   --cheat-surface-1: rgb(var(--v-theme-surface, 19, 26, 35));
+  --cheat-surface-sidebar: rgba(
+    var(--v-theme-surface-bright, 25, 34, 45),
+    0.34
+  );
+  --cheat-surface-card: rgba(
+    var(--v-theme-surface-bright, 25, 34, 45),
+    0.46
+  );
   --cheat-surface-soft: rgba(
     var(--v-theme-surface-bright, 25, 34, 45),
     0.52
@@ -77,15 +85,15 @@
   --cheat-scrollbar-size-compact: 4px;
   --cheat-scrollbar-thumb: rgba(
     var(--v-theme-on-surface, 230, 237, 245),
-    0.16
+    0.22
   );
   --cheat-scrollbar-thumb-hover: rgba(
     var(--v-theme-on-surface, 230, 237, 245),
-    0.3
+    0.42
   );
   --cheat-scrollbar-thumb-active: rgba(
     var(--v-theme-on-surface, 230, 237, 245),
-    0.2
+    0.32
   );
 
   /* 阴影 */
@@ -96,6 +104,8 @@
 
 .v-theme--light {
   --cheat-shadow: 0 18px 48px rgba(15, 23, 42, 0.16);
+  --cheat-shadow-popover: 0 10px 26px rgba(15, 23, 42, 0.14);
+  --cheat-shadow-overlay: 0 6px 18px rgba(15, 23, 42, 0.16);
 }
 
 /* 细滚动条：默认几乎不可见，悬停时才浮现，兼顾紧凑与可发现性。
@@ -185,6 +195,7 @@
 }
 
 .cheat-window-content {
+  position: relative;
   min-height: 0;
   overflow: hidden;
   background: var(--cheat-surface-1);
@@ -198,29 +209,49 @@
   flex: 0 0 auto;
   height: 32px;
   padding: 0 6px 0 10px;
-  gap: var(--cheat-space-2);
+  gap: 2px;
   cursor: move;
   user-select: none;
   touch-action: none;
   border-bottom: 1px solid var(--cheat-divider);
   background: linear-gradient(
     180deg,
-    rgba(var(--v-theme-surface-bright, 25, 34, 45), 0.9),
-    rgba(var(--v-theme-surface, 19, 26, 35), 0.9)
+    rgba(var(--v-theme-surface-bright, 25, 34, 45), 0.82),
+    rgba(var(--v-theme-surface, 19, 26, 35), 0.82)
   );
 }
 
 .cheat-window-drag > .v-icon {
+  margin-right: 4px;
   color: var(--cheat-text-tertiary) !important;
 }
 
 .cheat-window-title {
+  margin-right: 6px;
   font-size: var(--cheat-font-size-sm);
   font-weight: 600;
   line-height: 1;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--cheat-text-secondary);
+}
+
+.cheat-window-action.v-btn {
+  width: 26px;
+  height: 26px;
+  opacity: 0.74;
+  transition:
+    opacity var(--cheat-speed) var(--cheat-ease),
+    color var(--cheat-speed) var(--cheat-ease);
+}
+
+.cheat-window-action.v-btn:hover,
+.cheat-window-action.v-btn:focus-visible {
+  opacity: 1;
+}
+
+.cheat-window-action--close.v-btn:hover {
+  color: rgb(var(--v-theme-error)) !important;
 }
 
 .opaque-on-mouseover {
@@ -268,21 +299,58 @@
    导航栏
    ========================================================================== */
 .cheat-nav-shell {
-  /* 和内容区使用同一个 surface，避免列表下方留出一块颜色不同的黑框。 */
-  background: var(--cheat-surface-1);
+  position: relative;
+  z-index: 1;
+  flex: 0 0 auto;
+  /* 与内容区拉开很轻的一层明度差，比整块纯色更像侧栏而不是黑框。 */
+  background: var(--cheat-surface-sidebar);
   border-right: 1px solid var(--cheat-divider);
 }
 
+.cheat-nav-shell--overlay {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  z-index: 30;
+  max-width: calc(100% - 32px);
+  border-right-color: var(--cheat-divider-strong);
+  border-radius: 0 var(--cheat-radius) var(--cheat-radius) 0;
+  background: rgb(var(--v-theme-surface, 19, 26, 35));
+  box-shadow: var(--cheat-shadow-popover);
+  animation: cheat-nav-drawer-in var(--cheat-speed) var(--cheat-ease);
+}
+
+@keyframes cheat-nav-drawer-in {
+  from {
+    opacity: 0;
+    transform: translateX(-10px);
+  }
+}
+
+.cheat-nav-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 29;
+  background: rgba(2, 6, 12, 0.46);
+}
+
 .cheat-panel-scroll {
+  flex: 1 1 auto;
+  width: auto;
+  min-width: 0;
   /* 顶部留白只给面板标题一条细缝，把高度留给内容。 */
-  padding: 6px 12px 10px;
+  padding: 8px 12px 12px;
+  /* 面板按自身可用宽度做响应式适配（而不是游戏视口宽度）。 */
+  container-type: inline-size;
+  container-name: panel;
   /* 始终给滚动条留位置，避免出现滚动条时内容宽度变化导致表格行换行，
      进而让「自动」分页在两个行数之间反复跳动。旧版 Chromium 会忽略。 */
   scrollbar-gutter: stable;
 }
 
 .cheat-nav {
-  padding: 4px !important;
+  padding: 6px 5px !important;
 }
 
 .cheat-nav .v-list-item {
@@ -307,11 +375,11 @@
 .cheat-nav .v-list-item__prepend > .v-icon {
   margin-inline-end: 0 !important;
   font-size: 18px;
-  opacity: 0.78;
+  opacity: 0.82;
 }
 
 .cheat-nav .v-list-item:hover {
-  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.05) !important;
+  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.055) !important;
 }
 
 .cheat-nav .v-list-item--active {
@@ -380,19 +448,19 @@
   display: flex;
   align-items: center;
   gap: var(--cheat-space-3);
-  min-height: 24px;
-  margin-bottom: 6px;
-  padding-bottom: 4px;
+  min-height: 26px;
+  margin-bottom: 8px;
+  padding-bottom: 6px;
   border-bottom: 1px solid var(--cheat-divider);
 }
 
 .panel-header__icon {
   color: rgb(var(--v-theme-primary, 33, 150, 243)) !important;
-  opacity: 0.9;
+  opacity: 0.92;
 }
 
 .panel-header__title {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 600;
   line-height: 1.2;
   letter-spacing: 0.01em;
@@ -401,7 +469,7 @@
 .panel-header__subtitle {
   min-width: 0;
   overflow: hidden;
-  font-size: 11px;
+  font-size: 11.5px;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--cheat-text-secondary);
@@ -410,17 +478,17 @@
 .panel-header__actions {
   display: flex;
   align-items: center;
-  gap: var(--cheat-space-1);
+  gap: 2px;
   margin-left: auto;
 }
 
 .panel-section,
 .panel-section.v-card {
-  margin-bottom: 8px;
+  margin-bottom: 10px;
   overflow: hidden;
   border: 1px solid var(--cheat-divider) !important;
   border-radius: var(--cheat-radius) !important;
-  background: var(--cheat-surface-soft) !important;
+  background: var(--cheat-surface-card) !important;
   box-shadow: none !important;
 }
 
@@ -428,33 +496,33 @@
   display: flex;
   align-items: center;
   gap: var(--cheat-space-2);
-  min-height: 28px;
-  padding: 5px 10px;
+  min-height: 30px;
+  padding: 6px 10px;
   border-bottom: 1px solid var(--cheat-divider);
 }
 
 .panel-section__title {
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 600;
   line-height: 1.2;
-  letter-spacing: 0.06em;
+  letter-spacing: 0.05em;
   text-transform: uppercase;
   color: var(--cheat-text-secondary);
 }
 
 .panel-section__icon {
-  opacity: 0.7;
+  opacity: 0.75;
 }
 
 .panel-section__actions {
   display: flex;
   align-items: center;
-  gap: var(--cheat-space-1);
+  gap: 2px;
   margin-left: auto;
 }
 
 .panel-section__body {
-  padding: 6px 10px 8px;
+  padding: 8px 10px 10px;
 }
 
 .panel-section__body--flush {
@@ -466,8 +534,13 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 4px 8px;
+  gap: 6px 8px;
+  min-width: 0;
   margin-bottom: 8px;
+}
+
+.cheat-toolbar > .v-input {
+  min-width: 0;
 }
 
 /* 工具栏统一压到 30px，和字段 / 复选框同一档。 */
@@ -546,13 +619,15 @@
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 2px 12px;
+  gap: 4px 12px;
+  min-width: 0;
   margin-top: 2px;
-  margin-bottom: 6px;
+  margin-bottom: 8px;
 }
 
 .cheat-filter-row .v-input {
   flex: 0 0 auto;
+  min-width: 0;
 }
 
 .cheat-filter-row .v-select {
@@ -560,10 +635,39 @@
   max-width: 190px;
 }
 
+.cheat-filter-row .v-checkbox .v-label {
+  line-height: 1.25;
+}
+
+/* 物品 / 武器 / 防具：宽窗口直接展示筛选行；窄窗口收进工具栏按钮。 */
+.items-filter-toggle {
+  display: none !important;
+}
+
+.cheat-filter-toggle__count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  margin-left: 5px;
+  padding: 0 4px;
+  border-radius: var(--cheat-radius-pill);
+  background: rgba(var(--v-theme-primary, 33, 150, 243), 0.22);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.items-filter-select {
+  min-width: 132px;
+  max-width: 190px;
+}
+
 .cheat-action-grid {
   display: flex;
   flex-wrap: wrap;
-  gap: var(--cheat-space-2);
+  gap: 6px;
 }
 
 .cheat-action-grid .v-btn {
@@ -645,10 +749,13 @@
 
 .v-field {
   border-radius: var(--cheat-radius-sm) !important;
+  transition: box-shadow var(--cheat-speed-fast) var(--cheat-ease);
 }
 
 .v-field--focused {
-  box-shadow: inset 0 0 0 1px rgba(var(--v-theme-primary, 33, 150, 243), 0.6);
+  box-shadow:
+    inset 0 0 0 1px rgba(var(--v-theme-primary, 33, 150, 243), 0.72),
+    0 0 0 2px rgba(var(--v-theme-primary, 33, 150, 243), 0.12);
 }
 
 .v-field__input {
@@ -658,7 +765,8 @@
 }
 
 .v-field-label {
-  font-size: 10px !important;
+  font-size: 10.5px !important;
+  letter-spacing: 0.01em;
 }
 
 .v-select__selection {
@@ -701,7 +809,7 @@
 }
 
 .v-btn {
-  font-size: 11.5px;
+  font-size: 12px;
   font-weight: 500;
   letter-spacing: 0.01em;
   text-transform: none !important;
@@ -709,11 +817,19 @@
 }
 
 .v-btn--size-x-small {
-  font-size: 10.5px;
+  font-size: 11px;
+}
+
+.v-btn:focus-visible,
+.v-list-item:focus-visible,
+.v-tab:focus-visible {
+  outline: 2px solid rgba(var(--v-theme-primary, 33, 150, 243), 0.72);
+  outline-offset: 1px;
 }
 
 .v-chip {
   font-size: 11px;
+  font-weight: 500;
 }
 
 .v-alert {
@@ -726,9 +842,16 @@
 
 .v-tab {
   min-width: 0;
+  min-height: 34px;
   font-size: 12px !important;
+  font-weight: 500;
   letter-spacing: 0 !important;
   text-transform: none !important;
+}
+
+.v-tab.v-btn--active,
+.v-tab--selected {
+  font-weight: 600;
 }
 
 .v-slider .v-slider-track__background {
@@ -743,11 +866,19 @@
   background: transparent !important;
 }
 
+/* 直接放在面板里的表格当作一张浅色卡片，和区块卡片保持同一套边界。 */
+.panel-root > .v-data-table {
+  overflow: hidden;
+  border: 1px solid var(--cheat-divider);
+  border-radius: var(--cheat-radius);
+  background: var(--cheat-surface-card) !important;
+}
+
 .v-table th {
   height: 30px !important;
   padding-inline: 8px !important;
   border-bottom: 1px solid var(--cheat-divider) !important;
-  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.035) !important;
+  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.04) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   letter-spacing: 0.03em;
@@ -791,7 +922,7 @@
   height: 30px !important;
   padding-inline: 8px !important;
   border-bottom: 1px solid var(--cheat-divider) !important;
-  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.035) !important;
+  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.04) !important;
   font-size: 11px !important;
   font-weight: 600 !important;
   letter-spacing: 0.03em;
@@ -821,7 +952,9 @@
 
 .v-data-table-footer {
   flex-wrap: nowrap !important;
-  padding: 4px 2px !important;
+  padding: 4px 4px !important;
+  border-top: 1px solid var(--cheat-divider);
+  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.015);
 }
 
 .v-data-table-footer__info {
@@ -834,6 +967,20 @@
 }
 
 /* 分页栏：每页条数与跳转输入框统一压到 28px，和分页按钮同一档。 */
+.pagination-footer {
+  min-width: 0;
+  row-gap: 4px;
+}
+
+.pagination-footer__nav {
+  min-width: 0;
+}
+
+.pagination-footer__jump {
+  display: inline-flex;
+  align-items: center;
+}
+
 .page-size-select {
   --v-input-control-height: 28px;
 }
@@ -877,6 +1024,7 @@
   padding: 8px 12px;
   border-bottom: 1px solid var(--cheat-divider);
   font-size: var(--cheat-font-size-lg);
+  font-weight: 600;
 }
 
 .v-dialog .v-card-text {
@@ -884,6 +1032,7 @@
 }
 
 .v-dialog .v-card-actions {
+  gap: 6px;
   padding: 6px 12px 10px;
 }
 
@@ -892,7 +1041,7 @@
 }
 
 .v-menu .v-list {
-  padding: 4px !important;
+  padding: 5px !important;
   border: 1px solid var(--cheat-divider);
   border-radius: var(--cheat-radius) !important;
   background: rgb(var(--v-theme-surface-bright, 25, 34, 45)) !important;
@@ -900,7 +1049,7 @@
 }
 
 .v-menu .v-list-item {
-  min-height: 28px !important;
+  min-height: 30px !important;
   border-radius: var(--cheat-radius-sm);
 }
 
@@ -3586,26 +3735,260 @@
   cursor: nesw-resize;
 }
 
-/* 折叠导航：只留图标 */
+/* 折叠导航：只留图标（自动图标栏和手动折叠共用） */
 .cheat-nav--collapsed .v-list-item-title,
 .cheat-nav--collapsed .v-list-item__spacer {
   display: none;
 }
 
 .cheat-nav--collapsed .v-list-item {
+  grid-template-columns: 24px !important;
   justify-content: center;
-  padding-inline: 0;
+  min-height: 32px !important;
+  padding-inline: 0 !important;
+}
+
+/* Vuetify 4 的列表项是 grid：标题隐藏后 content 列仍有 40px 最小宽度，
+   会把图标整体往左挤出导航栏，所以这里直接移除该列。 */
+.cheat-nav--collapsed .v-list-item__content {
+  display: none !important;
 }
 
 .cheat-nav--collapsed .v-list-item__prepend {
-  margin-inline-end: 0;
+  width: 24px !important;
+  min-width: 24px !important;
+  margin-inline-end: 0 !important;
 }
 
-.cheat-nav--collapsed .v-list-group__header__append-icon {
+.cheat-nav--collapsed .v-list-group__header__append-icon,
+.cheat-nav--collapsed .v-list-group__items::before {
   display: none;
+}
+
+.cheat-nav--collapsed .v-list-group__items .v-list-item {
+  justify-content: center;
+  padding-inline: 0 !important;
 }
 
 .list-sort-select {
   max-width: 170px;
   min-width: 130px;
+}
+
+/* ============================================================================
+   面板按自身宽度响应（container: panel）
+   ========================================================================== */
+.game-system-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 8px 10px;
+}
+
+.global-var-col {
+  min-width: 0;
+}
+
+.global-var-col--name {
+  flex: 0 0 38%;
+  width: 38%;
+}
+
+.global-var-col--type {
+  flex: 0 0 13%;
+  width: 13%;
+}
+
+.global-var-col--value {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  min-width: 0;
+}
+
+.global-var-col--actions {
+  display: flex;
+  flex: 0 0 160px;
+  align-items: center;
+  justify-content: flex-end;
+  width: 160px;
+}
+
+@container panel (max-width: 560px) {
+  .event-analyzer__layout {
+    flex-direction: column;
+  }
+
+  .event-analyzer__rail {
+    width: 100%;
+    flex: 1 1 auto;
+  }
+}
+
+@container panel (max-width: 480px) {
+  .items-filter-toggle {
+    display: inline-flex !important;
+  }
+
+  .cheat-filter-row--items {
+    display: none;
+    margin: 0 0 8px;
+    padding: 8px 10px;
+    border: 1px solid var(--cheat-divider);
+    border-radius: var(--cheat-radius);
+    background: var(--cheat-surface-card);
+  }
+
+  .cheat-filter-row--items.is-open {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: center;
+    gap: 2px 10px;
+  }
+
+  .cheat-filter-row--items .v-select {
+    grid-column: 1 / -1;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .cheat-filter-row--items .v-checkbox .v-label {
+    white-space: normal;
+  }
+
+  .items-sort-select {
+    flex: 0 1 140px;
+    min-width: 112px;
+    max-width: none;
+  }
+
+  /* 列多的物品表宁可横向滚动，也不要把名称 / 编号 / 描述挤成多行。 */
+  .items-table table {
+    min-width: 560px;
+  }
+}
+
+@container panel (max-width: 470px) {
+  .global-var-col--type {
+    display: none;
+  }
+
+  .global-var-col--name {
+    flex: 1 1 42%;
+    width: auto;
+  }
+
+  .global-var-col--value {
+    flex: 1 1 90px;
+  }
+
+  .global-var-col--actions {
+    flex-basis: 138px;
+    width: 138px;
+  }
+
+  .global-var-toolbar-filters .v-spacer {
+    display: none;
+  }
+}
+
+@container panel (max-width: 460px) {
+  .cheat-toolbar {
+    gap: 4px 6px;
+  }
+
+  .cheat-filter-row {
+    gap: 2px 10px;
+  }
+
+  .cheat-filter-row .v-select {
+    flex: 1 1 132px;
+    min-width: 0;
+    max-width: 190px;
+  }
+
+  .panel-section__head {
+    padding-inline: 8px;
+  }
+
+  .panel-section__body {
+    padding: 8px 8px 9px;
+  }
+
+  .pagination-footer {
+    flex-wrap: wrap !important;
+    padding-inline: 4px !important;
+  }
+
+  .pagination-footer__nav {
+    flex: 0 1 auto;
+    max-width: 100%;
+  }
+
+  .pagination-footer__jump {
+    display: none;
+  }
+
+  .v-data-table-footer {
+    padding: 4px 2px !important;
+  }
+
+  /* 地图事件工具栏：下拉和缩放按钮留在第一行，搜索 / 跳转各占整行。 */
+  .map-event__view-mode,
+  .map-event__canvas-size {
+    flex: 1 1 104px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .map-event__search,
+  .map-event__marker-jump {
+    flex: 1 1 100% !important;
+    width: 100%;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* 消息记录：搜索占整行，字体 / 字号下拉与重置按钮在第二行。 */
+  .message-log__search {
+    flex: 1 1 100% !important;
+  }
+
+  .message-log__toolbar .message-log__size-mode {
+    flex: 1 1 110px;
+    width: auto;
+    max-width: none;
+  }
+
+  /* 窄表格里首列通常是名字：宁可横向滚动，也不要逐字竖排。 */
+  .panel-root .v-table th:first-child,
+  .panel-root .v-table td:first-child {
+    white-space: nowrap;
+  }
+}
+
+@container panel (max-width: 380px) {
+  .game-system-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .v-table th,
+  .v-table td {
+    padding-inline: 6px !important;
+  }
+}
+
+@container panel (max-width: 340px) {
+  .cheat-filter-row--items.is-open {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cheat-nav-shell--overlay,
+  .cheat-nav-backdrop {
+    animation: none;
+  }
 }

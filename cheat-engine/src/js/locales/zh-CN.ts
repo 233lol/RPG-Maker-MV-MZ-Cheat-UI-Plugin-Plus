@@ -2,6 +2,7 @@
 export default {
   common: {
     search: "搜索...",
+    filters: "筛选",
     perPage: "每页",
     all: "全部",
     lockFilterValue: "锁定状态：{value}",

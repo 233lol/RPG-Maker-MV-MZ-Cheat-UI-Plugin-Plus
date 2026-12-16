@@ -260,6 +260,19 @@ export default defineComponent({
         );
 
         if (!inOverlay) {
+          const modal = this.$refs.cheatModal;
+
+          // 窄窗口的导航抽屉打开时，Esc 只收起抽屉。
+          if (
+            modal &&
+            typeof modal.handleEscape === "function" &&
+            modal.handleEscape()
+          ) {
+            e.preventDefault();
+            e.stopPropagation();
+            return;
+          }
+
           this.closeCheatModal();
           e.preventDefault();
           e.stopPropagation();

@@ -8,7 +8,10 @@
       wrapperClass,
     ]"
   >
-    <div v-if="showPageSize" class="d-flex align-center">
+    <div
+      v-if="showPageSize"
+      class="pagination-footer__size d-flex align-center"
+    >
       <span class="text-body-small text-no-wrap flex-shrink-0 mr-2">{{
         perPageLabel
       }}</span>
@@ -26,10 +29,10 @@
       {{ rangeText }}
     </div>
 
-    <div class="d-flex align-center ga-2">
+    <div class="pagination-footer__nav d-flex align-center ga-2">
       <span
         v-if="showPageSize && showRange"
-        class="text-body-small text-no-wrap"
+        class="pagination-footer__range text-body-small text-no-wrap"
       >
         {{ rangeText }}
       </span>
@@ -43,13 +46,14 @@
         @update:model-value="$emit('update:page', $event)"
       >
       </v-pagination>
-      <page-jump
-        v-if="showPagination"
-        :page="page"
-        :page-count="resolvedPageCount"
-        @jump="$emit('jump', $event)"
-      >
-      </page-jump>
+      <span v-if="showPagination" class="pagination-footer__jump">
+        <page-jump
+          :page="page"
+          :page-count="resolvedPageCount"
+          @jump="$emit('jump', $event)"
+        >
+        </page-jump>
+      </span>
     </div>
   </div>
 </template>

@@ -2,6 +2,7 @@
 export default {
   common: {
     search: "검색...",
+    filters: "필터",
     perPage: "페이지당",
     all: "전체",
     lockFilterValue: "고정 상태: {value}",

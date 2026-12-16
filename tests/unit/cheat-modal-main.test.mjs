@@ -1705,3 +1705,58 @@ test("CheatModal：侧栏 / 折叠导航 / 淡出开关写回外观设置", () =
     globalThis.localStorage = originalLocalStorage;
   }
 });
+
+test("CheatModal：窄窗口把侧栏切换为临时抽屉，Esc 只收起抽屉", () => {
+  const panel = makeModal({
+    geometry: { x: 0, y: 0, width: 480, height: 340 },
+    sidebarVisible: true,
+    drawerOpen: false,
+  });
+
+  assert.equal(panel.navLayoutMode, "drawer");
+  assert.equal(panel.navVisible, false);
+  assert.equal(panel.navOverlay, false);
+  assert.equal(panel.showCollapseToggle, false);
+
+  panel.toggleSidebar();
+  assert.equal(panel.drawerOpen, true);
+  assert.equal(panel.navVisible, true);
+  assert.equal(panel.navOverlay, true);
+  assert.equal(panel.navToggleActive, true);
+  assert.equal(panel.handleEscape(), true);
+  assert.equal(panel.drawerOpen, false);
+  assert.equal(panel.handleEscape(), false);
+
+  // 即使外观里保存为「隐藏侧栏」，窄窗口下仍可临时打开抽屉。
+  panel.sidebarVisible = false;
+  panel.toggleSidebar();
+  assert.equal(panel.navVisible, true);
+  panel.handleEscape();
+  assert.equal(panel.drawerOpen, false);
+});
+
+test("CheatModal：中等宽度自动收成图标栏，完整窗口才显示折叠按钮", () => {
+  const rail = makeModal({
+    geometry: { x: 0, y: 0, width: 600, height: 400 },
+    sidebarVisible: true,
+    navCollapsed: false,
+  });
+
+  assert.equal(rail.navLayoutMode, "rail");
+  assert.equal(rail.navVisible, true);
+  assert.equal(rail.navOverlay, false);
+  assert.equal(rail.navCollapsedEffective, true);
+  assert.equal(rail.navWidth, 56);
+  assert.equal(rail.showCollapseToggle, false);
+
+  const full = makeModal({
+    geometry: { x: 0, y: 0, width: 775, height: 550 },
+    sidebarVisible: true,
+    navCollapsed: false,
+  });
+
+  assert.equal(full.navLayoutMode, "full");
+  assert.equal(full.navCollapsedEffective, false);
+  assert.equal(full.navWidth, 160);
+  assert.equal(full.showCollapseToggle, true);
+});

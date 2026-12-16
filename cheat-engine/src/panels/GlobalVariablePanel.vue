@@ -124,7 +124,7 @@
       </template>
     </div>
 
-    <div class="cheat-toolbar cheat-toolbar--flush">
+    <div class="cheat-toolbar cheat-toolbar--flush global-var-toolbar-filters">
       <v-btn-toggle
         v-if="isRoot"
         v-model="rootFilter"
@@ -177,19 +177,23 @@
       </v-tooltip>
     </div>
     <div
-      class="d-flex px-1 py-1 text-body-small text-medium-emphasis font-weight-bold"
+      class="d-flex px-1 py-1 text-body-small text-medium-emphasis font-weight-bold global-var-header"
       v-if="!searchActive"
     >
-      <div style="width: 40%">
+      <div class="global-var-col global-var-col--name">
         {{
           favoritesActive
             ? t("globalVariable.pathHeader")
             : t("globalVariable.nameHeader")
         }}
       </div>
-      <div style="width: 14%">{{ t("globalVariable.typeHeader") }}</div>
-      <div class="flex-grow-1">{{ t("globalVariable.valueHeader") }}</div>
-      <div style="width: 122px; text-align: right">
+      <div class="global-var-col global-var-col--type">
+        {{ t("globalVariable.typeHeader") }}
+      </div>
+      <div class="global-var-col global-var-col--value">
+        {{ t("globalVariable.valueHeader") }}
+      </div>
+      <div class="global-var-col global-var-col--actions">
         {{ t("globalVariable.actionsHeader") }}
       </div>
     </div>
@@ -202,7 +206,7 @@
         class="d-flex align-center px-1 py-1 global-var-row"
         :class="{ 'global-var-row-highlight': isHighlighted(item) }"
       >
-        <div class="d-flex align-center" style="width: 40%; min-width: 0">
+        <div class="d-flex align-center global-var-col global-var-col--name">
           <v-icon
             size="small"
             class="mr-1"
@@ -230,12 +234,12 @@
             {{ t("common.plugin") }}
           </v-chip>
         </div>
-        <div style="width: 14%">
+        <div class="global-var-col global-var-col--type">
           <span class="text-body-small text-medium-emphasis">{{
             item.typeText
           }}</span>
         </div>
-        <div class="flex-grow-1 d-flex align-center" style="min-width: 0">
+        <div class="global-var-col global-var-col--value">
           <template v-if="item.kind === 'boolean' && !item.fullPath">
             <v-checkbox
               :model-value="item.boolValue"
@@ -267,7 +271,7 @@
             }}</span>
           </template>
         </div>
-        <div class="d-flex align-center justify-end" style="width: 176px">
+        <div class="global-var-col global-var-col--actions">
           <v-btn
             v-if="item.fullPath"
             :title="t('globalVariable.jumpToEntry')"

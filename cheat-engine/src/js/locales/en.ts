@@ -2,6 +2,7 @@
 export default {
   common: {
     search: "Search...",
+    filters: "Filters",
     perPage: "Per page",
     all: "All",
     lockFilterValue: "Lock status: {value}",

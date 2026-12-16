@@ -17,6 +17,7 @@
         icon
         size="x-small"
         variant="text"
+        class="cheat-window-action"
         :title="t('featureFinder.title')"
         :aria-label="t('featureFinder.title')"
         @click="$emit('open-feature-finder')"
@@ -27,6 +28,7 @@
         icon
         size="x-small"
         variant="text"
+        class="cheat-window-action"
         :title="
           fadeWhenIdle
             ? t('appearance.fadeDisable')
@@ -47,27 +49,22 @@
         icon
         size="x-small"
         variant="text"
-        :title="
-          sidebarVisible
-            ? t('appearance.hideSidebar')
-            : t('appearance.showSidebar')
-        "
-        :aria-label="
-          sidebarVisible
-            ? t('appearance.hideSidebar')
-            : t('appearance.showSidebar')
-        "
+        class="cheat-window-action"
+        :title="navToggleTitle"
+        :aria-label="navToggleTitle"
+        :aria-expanded="navToggleActive ? 'true' : 'false'"
         @click="toggleSidebar"
       >
         <v-icon size="small" aria-hidden="true">{{
-          sidebarVisible ? "mdi-menu-open" : "mdi-menu"
+          navToggleActive ? "mdi-menu-open" : "mdi-menu"
         }}</v-icon>
       </v-btn>
       <v-btn
-        v-if="sidebarVisible"
+        v-if="showCollapseToggle"
         icon
         size="x-small"
         variant="text"
+        class="cheat-window-action"
         :title="
           navCollapsed
             ? t('appearance.expandNavigation')
@@ -88,6 +85,7 @@
         icon
         size="x-small"
         variant="text"
+        class="cheat-window-action cheat-window-action--close"
         :title="t('common.close')"
         :aria-label="t('common.close')"
         @click="$emit('close')"
@@ -107,15 +105,22 @@
     </template>
     <div class="d-flex flex-grow-1 ma-0 pa-0 cheat-window-content">
       <div
-        v-if="sidebarVisible"
-        :style="'width: ' + navWidth + 'px;'"
-        class="cheat-nav-shell fill-height d-inline overflow-y-auto hide-scrollbar"
+        v-if="navOverlay"
+        class="cheat-nav-backdrop"
+        aria-hidden="true"
+        @click="closeDrawer"
+      ></div>
+      <div
+        v-if="navVisible"
+        :style="navStyle"
+        class="cheat-nav-shell fill-height overflow-y-auto hide-scrollbar"
+        :class="{ 'cheat-nav-shell--overlay': navOverlay }"
       >
         <v-list
           density="compact"
           nav
           class="text-body-small cheat-nav"
-          :class="{ 'cheat-nav--collapsed': navCollapsed }"
+          :class="{ 'cheat-nav--collapsed': navCollapsedEffective }"
           v-model:opened="openedGroups"
         >
           <template
@@ -123,48 +128,69 @@
             :key="item.id || item.component"
           >
             <v-list-group v-if="item.children" :value="item.id">
-              <template v-slot:activator="{ props }">
-                <v-list-item
-                  v-bind="props"
-                  :prepend-icon="item.icon"
-                  :title="item.name"
-                  density="compact"
-                  class="cheat-nav-group"
-                ></v-list-item>
+              <template v-slot:activator="{ props: groupProps }">
+                <v-tooltip location="end" :disabled="!navCollapsedEffective">
+                  <template #activator="{ props: tipProps }">
+                    <v-list-item
+                      v-bind="{ ...groupProps, ...tipProps }"
+                      :prepend-icon="item.icon"
+                      :title="item.name"
+                      :aria-label="
+                        navCollapsedEffective ? item.name : undefined
+                      "
+                      density="compact"
+                      class="cheat-nav-group"
+                    ></v-list-item>
+                  </template>
+                  <span>{{ item.name }}</span>
+                </v-tooltip>
               </template>
-              <v-list-item
+              <v-tooltip
                 v-for="child in item.children"
                 :key="child.name"
-                :prepend-icon="child.icon"
-                :title="child.name"
-                :active="modelValue === child.component"
-                :aria-current="
-                  modelValue === child.component ? 'page' : undefined
-                "
-                density="compact"
-                class="pl-4"
-                @click="onNavItemClick(child)"
-              ></v-list-item>
+                location="end"
+                :disabled="!navCollapsedEffective"
+              >
+                <template #activator="{ props: tipProps }">
+                  <v-list-item
+                    v-bind="tipProps"
+                    :prepend-icon="child.icon"
+                    :title="child.name"
+                    :aria-label="navCollapsedEffective ? child.name : undefined"
+                    :active="modelValue === child.component"
+                    :aria-current="
+                      modelValue === child.component ? 'page' : undefined
+                    "
+                    density="compact"
+                    class="pl-4"
+                    @click="onNavItemClick(child)"
+                  ></v-list-item>
+                </template>
+                <span>{{ child.name }}</span>
+              </v-tooltip>
             </v-list-group>
-            <v-list-item
-              v-else
-              :prepend-icon="item.icon"
-              :title="item.name"
-              :active="modelValue === item.component"
-              :aria-current="modelValue === item.component ? 'page' : undefined"
-              density="compact"
-              @click="onNavItemClick(item)"
-            ></v-list-item>
+            <v-tooltip v-else location="end" :disabled="!navCollapsedEffective">
+              <template #activator="{ props: tipProps }">
+                <v-list-item
+                  v-bind="tipProps"
+                  :prepend-icon="item.icon"
+                  :title="item.name"
+                  :aria-label="navCollapsedEffective ? item.name : undefined"
+                  :active="modelValue === item.component"
+                  :aria-current="
+                    modelValue === item.component ? 'page' : undefined
+                  "
+                  density="compact"
+                  @click="onNavItemClick(item)"
+                ></v-list-item>
+              </template>
+              <span>{{ item.name }}</span>
+            </v-tooltip>
           </template>
         </v-list>
       </div>
       <div
-        :style="
-          'width: ' +
-          (sidebarVisible ? 'calc(100% - ' + navWidth + 'px)' : '100%') +
-          ';'
-        "
-        class="cheat-panel-scroll fill-height d-inline overflow-y-auto hide-scrollbar"
+        class="cheat-panel-scroll fill-height overflow-y-auto hide-scrollbar"
       >
         <!-- 缓存最近 8 个面板：切走再切回保留滚动位置与画布状态；被淘汰的
                  旧面板重新打开时从 panel-state.json 恢复搜索词 / 分页。
@@ -196,6 +222,7 @@ import {
   clampGeometry as clampWindowGeometry,
   getDefaultGeometry,
 } from "./js/CheatWindowGeometry.js";
+import { NAV_EXPANDED_WIDTH, resolveNavLayout } from "./js/NavLayout.js";
 import { panelStateMixin } from "./js/PanelState.js";
 import PanelErrorBoundary from "./components/PanelErrorBoundary.vue";
 import { buildNavTreeItems } from "./js/nav-items.js";
@@ -284,6 +311,7 @@ interface CheatModalData {
   sidebarVisible: boolean;
   navCollapsed: boolean;
   fadeWhenIdle: boolean;
+  drawerOpen: boolean;
   __unsubscribeAppearance?: (() => void) | null;
   __sizeSyncTimer?: number | null;
   __pendingSize?: { width: number; height: number } | null;
@@ -325,6 +353,7 @@ export default defineComponent({
       sidebarVisible: getAppearance().sidebarVisible,
       navCollapsed: getAppearance().navCollapsed,
       fadeWhenIdle: getAppearance().fadeWhenIdle,
+      drawerOpen: false,
     };
   },
 
@@ -342,7 +371,15 @@ export default defineComponent({
     modelValue: {
       handler(name) {
         this.ensureActiveGroupOpen(name);
+        this.closeDrawer();
       },
+    },
+
+    // 离开窄窗口布局后，临时抽屉不应在下次缩窄时自己冒出来。
+    navLayoutMode(mode) {
+      if (mode !== "drawer") {
+        this.drawerOpen = false;
+      }
     },
   },
 
@@ -355,8 +392,68 @@ export default defineComponent({
       return buildNavTreeItems();
     },
 
+    navLayoutMode() {
+      const width =
+        this.geometry && Number.isFinite(Number(this.geometry.width))
+          ? Number(this.geometry.width)
+          : 775;
+
+      return resolveNavLayout({
+        windowWidth: width,
+        sidebarVisible: this.sidebarVisible,
+        navCollapsed: this.navCollapsed,
+        drawerOpen: this.drawerOpen,
+      }).mode;
+    },
+
+    navLayout() {
+      return resolveNavLayout({
+        windowWidth: this.geometry ? this.geometry.width : 775,
+        sidebarVisible: this.sidebarVisible,
+        navCollapsed: this.navCollapsed,
+        drawerOpen: this.drawerOpen,
+      });
+    },
+
+    navVisible(): boolean {
+      return this.navLayout.visible;
+    },
+
+    navOverlay(): boolean {
+      return this.navLayout.overlay;
+    },
+
+    navCollapsedEffective(): boolean {
+      return this.navLayout.collapsed;
+    },
+
     navWidth(): number {
-      return this.navCollapsed ? 56 : 160;
+      return this.navLayout.width || NAV_EXPANDED_WIDTH;
+    },
+
+    navStyle(): Record<string, string> {
+      if (this.navOverlay) {
+        return { width: "min(224px, calc(100% - 32px))" };
+      }
+
+      return { width: `${this.navWidth}px` };
+    },
+
+    // 顶栏导航按钮：宽 / 中等窗口切换持久化的侧栏偏好，窄窗口只开关临时抽屉。
+    navToggleActive(): boolean {
+      return this.navLayoutMode === "drawer"
+        ? this.drawerOpen
+        : this.sidebarVisible;
+    },
+
+    navToggleTitle(): string {
+      return this.navToggleActive
+        ? t("appearance.hideSidebar")
+        : t("appearance.showSidebar");
+    },
+
+    showCollapseToggle(): boolean {
+      return this.navLayoutMode === "full" && this.sidebarVisible;
     },
 
     standaloneWindow(): boolean {
@@ -465,11 +562,37 @@ export default defineComponent({
     t,
 
     toggleSidebar() {
+      if (this.navLayoutMode === "drawer") {
+        this.drawerOpen = !this.drawerOpen;
+        return;
+      }
+
       setAppearance({ sidebarVisible: !this.sidebarVisible });
       this.sidebarVisible = getAppearance().sidebarVisible;
     },
 
+    closeDrawer() {
+      if (this.drawerOpen) {
+        this.drawerOpen = false;
+      }
+    },
+
+    // MainComponent 的 Esc 处理会先询问这里：抽屉打开时只关抽屉，
+    // 不要顺手把整个作弊窗口关掉。
+    handleEscape(): boolean {
+      if (!this.navOverlay) {
+        return false;
+      }
+
+      this.closeDrawer();
+      return true;
+    },
+
     toggleNavCollapsed() {
+      if (this.navLayoutMode !== "full") {
+        return;
+      }
+
       setAppearance({ navCollapsed: !this.navCollapsed });
       this.navCollapsed = getAppearance().navCollapsed;
     },
@@ -869,6 +992,7 @@ export default defineComponent({
     },
 
     onNavItemClick(item: any) {
+      this.closeDrawer();
       this.$emit("update:modelValue", item.component);
     },
 
