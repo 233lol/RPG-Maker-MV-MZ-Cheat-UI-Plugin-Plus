@@ -42,37 +42,44 @@
         <v-virtual-scroll
           v-if="filteredRows.length"
           class="database-editor__list hide-scrollbar"
-          :items="filteredRows"
-          item-key="id"
-          item-height="48"
+          :style="choiceListStyle"
+          :items="choiceRowChunks"
+          item-key="key"
+          :item-height="choiceRowHeight"
           :overscan="4"
         >
-          <template #default="{ item: row }">
-            <button
-              type="button"
-              class="database-editor__choice"
-              :class="{ 'is-selected': state.selectedId === row.id }"
-              :aria-pressed="state.selectedId === row.id"
-              @click="choose(row)"
-            >
-              <span class="database-editor__choice-main">
-                <game-asset
-                  v-if="kind !== 'class' && !hideImages"
-                  :kind="kind"
-                  :record-id="row.id"
-                  :label="row.name"
-                  :size="20"
-                >
-                </game-asset>
-                <span class="database-editor__choice-name">{{ row.name }}</span>
-              </span>
-              <small>
-                <template v-if="!hideIds">#{{ row.id }}</template>
-                <span v-if="row.edited" class="database-editor__edited">{{
-                  t("databaseEditor.edited")
-                }}</span>
-              </small>
-            </button>
+          <template #default="{ item: chunk }">
+            <div class="database-editor__choice-row">
+              <button
+                v-for="row in chunk.rows"
+                :key="row.id"
+                type="button"
+                class="database-editor__choice"
+                :class="{ 'is-selected': state.selectedId === row.id }"
+                :aria-pressed="state.selectedId === row.id"
+                @click="choose(row)"
+              >
+                <span class="database-editor__choice-main">
+                  <game-asset
+                    v-if="kind !== 'class' && !hideImages"
+                    :kind="kind"
+                    :record-id="row.id"
+                    :label="row.name"
+                    :size="20"
+                  >
+                  </game-asset>
+                  <span class="database-editor__choice-name">{{
+                    row.name
+                  }}</span>
+                </span>
+                <small>
+                  <template v-if="!hideIds">#{{ row.id }}</template>
+                  <span v-if="row.edited" class="database-editor__edited">{{
+                    t("databaseEditor.edited")
+                  }}</span>
+                </small>
+              </button>
+            </div>
           </template>
         </v-virtual-scroll>
         <p
@@ -682,6 +689,14 @@ const ICONS: Record<DatabaseKind, string> = {
 
 // 低于该宽度时改成上下布局，避免右侧详情被左侧列表挤得过窄。
 const STACKED_MAX_WIDTH = 780;
+// 窄布局下把列表改成多列网格，利用横向空间并缩短纵向占用。
+const CHOICE_MIN_WIDTH = 148;
+const CHOICE_GAP = 4;
+const MAX_CHOICE_COLUMNS = 4;
+const WIDE_ROW_HEIGHT = 48;
+const STACKED_ROW_HEIGHT = 36;
+// 窄布局最多直接展示 4 行选项，其余继续在列表内部滚动（虚拟滚动）。
+const MAX_STACKED_ROWS = 4;
 
 type DatabaseTab = { title: string; value: string };
 
@@ -697,6 +712,7 @@ type DatabaseEditorData = {
   profileOpen: boolean;
   profile: any;
   narrowLayout: boolean;
+  layoutWidth: number;
   hideIds: boolean;
   hideImages: boolean;
   __unsubscribe: (() => void) | null;
@@ -741,6 +757,7 @@ export default defineComponent({
       profileOpen: false,
       profile: null as any,
       narrowLayout: false,
+      layoutWidth: 0,
       hideIds: false,
       hideImages: false,
       __unsubscribe: null,
@@ -786,6 +803,68 @@ export default defineComponent({
       return this.rows.filter((row: any) =>
         `${row.id} ${row.name}`.toLowerCase().includes(term),
       );
+    },
+
+    // 窄布局按面板宽度决定网格列数；宽布局的左侧轨道固定 230px，保持单列。
+    choiceColumns(): number {
+      if (!this.narrowLayout) {
+        return 1;
+      }
+
+      const width = Number(this.layoutWidth) || 0;
+
+      if (width <= 0) {
+        return 1;
+      }
+
+      const columns = Math.floor(
+        (width + CHOICE_GAP) / (CHOICE_MIN_WIDTH + CHOICE_GAP),
+      );
+
+      return Math.max(1, Math.min(MAX_CHOICE_COLUMNS, columns));
+    },
+
+    // v-virtual-scroll 以「行」为单位：每行放 choiceColumns 个选项，
+    // 这样多列网格仍然只渲染可见区域，不会一次创建全部条目按钮。
+    choiceRowChunks(): Array<{ key: string; rows: any[] }> {
+      const rows = this.filteredRows;
+      const columns = this.choiceColumns;
+
+      if (columns <= 1) {
+        return rows.map((row: any) => ({ key: `row-${row.id}`, rows: [row] }));
+      }
+
+      const chunks: Array<{ key: string; rows: any[] }> = [];
+
+      for (let index = 0; index < rows.length; index += columns) {
+        const slice = rows.slice(index, index + columns);
+
+        chunks.push({ key: `row-${slice[0].id}`, rows: slice });
+      }
+
+      return chunks;
+    },
+
+    choiceRowHeight(): number {
+      return this.narrowLayout ? STACKED_ROW_HEIGHT : WIDE_ROW_HEIGHT;
+    },
+
+    choiceListStyle(): Record<string, string> {
+      const style: Record<string, string> = {
+        "--database-editor-columns": String(this.choiceColumns),
+      };
+
+      if (this.narrowLayout) {
+        // 条目少时按实际行数收缩，避免列表下方留出大片空白。
+        const rows = Math.max(
+          1,
+          Math.min(this.choiceRowChunks.length, MAX_STACKED_ROWS),
+        );
+
+        style.height = `${rows * this.choiceRowHeight}px`;
+      }
+
+      return style;
     },
 
     draft(): any {
@@ -913,6 +992,7 @@ export default defineComponent({
       return;
     }
 
+    this.layoutWidth = element.clientWidth > 0 ? element.clientWidth : 0;
     this.narrowLayout =
       element.clientWidth > 0 && element.clientWidth < STACKED_MAX_WIDTH;
 
@@ -928,6 +1008,7 @@ export default defineComponent({
           ? entries[0].contentRect.width
           : element.clientWidth;
 
+      this.layoutWidth = width > 0 ? width : 0;
       this.narrowLayout = width > 0 && width < STACKED_MAX_WIDTH;
     });
     this.__layoutObserver.observe(element);

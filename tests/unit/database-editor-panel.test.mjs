@@ -143,6 +143,7 @@ test("DatabaseEditorPanel：data 默认值与 kind 计算属性", () => {
     profileOpen: false,
     profile: null,
     narrowLayout: false,
+    layoutWidth: 0,
     hideIds: false,
     hideImages: false,
     __unsubscribe: null,
@@ -383,13 +384,19 @@ test("DatabaseEditorPanel.mounted：按面板自身宽度切换上下布局", ()
     panel.$el = { clientWidth: 520 };
     DatabaseEditorPanel.mounted.call(panel);
     assert.equal(panel.narrowLayout, true);
+    assert.equal(panel.layoutWidth, 520);
+    assert.equal(panel.choiceColumns, 3);
     assert.equal(observers.length, 1);
 
     observers[0].callback([{ contentRect: { width: 960 } }]);
     assert.equal(panel.narrowLayout, false);
+    assert.equal(panel.layoutWidth, 960);
+    assert.equal(panel.choiceColumns, 1);
 
     observers[0].callback([{ contentRect: { width: 0 } }]);
     assert.equal(panel.narrowLayout, false);
+    assert.equal(panel.layoutWidth, 0);
+    assert.equal(panel.choiceColumns, 1);
 
     DatabaseEditorPanel.beforeUnmount.call(panel);
     assert.equal(observers[0].disconnected, true);
@@ -401,6 +408,72 @@ test("DatabaseEditorPanel.mounted：按面板自身宽度切换上下布局", ()
       globalThis.ResizeObserver = original;
     }
   }
+});
+
+test("DatabaseEditorPanel：窄布局多列网格按宽度分列并分行虚拟滚动", () => {
+  withGame(() => {
+    const panel = makePanel("enemy");
+    const rows = Array.from({ length: 8 }, (_, index) => ({
+      id: index + 1,
+      name: `E${index + 1}`,
+    }));
+
+    panel.rowsOverride = rows;
+    Object.defineProperty(panel, "rows", {
+      configurable: true,
+      get: () => rows,
+    });
+    Object.defineProperty(panel, "search", {
+      configurable: true,
+      writable: true,
+      value: "",
+    });
+
+    // 宽布局固定单列，行高 48，不写死列表高度。
+    assert.equal(panel.choiceColumns, 1);
+    assert.equal(panel.choiceRowChunks.length, 8);
+    assert.equal(panel.choiceRowChunks[0].rows.length, 1);
+    assert.equal(panel.choiceRowHeight, 48);
+    assert.deepEqual(panel.choiceListStyle, {
+      "--database-editor-columns": "1",
+    });
+
+    // 520px 窄布局：3 列，8 条数据分成 3 行。
+    panel.narrowLayout = true;
+    panel.layoutWidth = 520;
+    assert.equal(panel.choiceColumns, 3);
+    assert.equal(panel.choiceRowChunks.length, 3);
+    assert.equal(panel.choiceRowChunks[0].rows.length, 3);
+    assert.equal(panel.choiceRowChunks[2].rows.length, 2);
+    assert.equal(panel.choiceRowChunks[1].key, "row-4");
+    assert.equal(panel.choiceRowHeight, 36);
+    assert.deepEqual(panel.choiceListStyle, {
+      "--database-editor-columns": "3",
+      height: "108px",
+    });
+
+    // 超过 4 行时列表高度封顶，剩余条目在内部滚动。
+    panel.layoutWidth = 300; // 2 列
+    assert.equal(panel.choiceColumns, 2);
+    assert.equal(panel.choiceListStyle.height, "144px");
+
+    // 列数上限 4，极窄时退化为 1 列。
+    panel.layoutWidth = 780;
+    assert.equal(panel.choiceColumns, 4);
+    panel.layoutWidth = 120;
+    assert.equal(panel.choiceColumns, 1);
+    panel.layoutWidth = 0;
+    assert.equal(panel.choiceColumns, 1);
+
+    // 筛选后仍然按行分块。
+    panel.layoutWidth = 520;
+    panel.search = "E7";
+    assert.equal(panel.choiceRowChunks.length, 1);
+    assert.equal(panel.choiceRowChunks[0].rows.length, 1);
+    panel.search = "missing";
+    assert.equal(panel.choiceRowChunks.length, 0);
+    assert.equal(panel.choiceListStyle.height, "36px");
+  });
 });
 
 test("CheatModal：数据库编辑器导航与动态面板映射", () => {

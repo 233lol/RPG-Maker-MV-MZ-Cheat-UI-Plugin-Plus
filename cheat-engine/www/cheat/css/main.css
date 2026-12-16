@@ -3194,10 +3194,20 @@
   overflow-y: auto;
 }
 
+.database-editor__choice-row {
+  display: grid;
+  grid-template-columns: repeat(
+    var(--database-editor-columns, 1),
+    minmax(0, 1fr)
+  );
+  column-gap: 4px;
+}
+
 .database-editor__choice {
   display: flex;
   flex-direction: column;
   width: 100%;
+  min-width: 0;
   margin: 0 0 3px;
   padding: 6px 8px;
   border: 1px solid transparent;
@@ -3319,7 +3329,6 @@
 
 .database-editor__layout.is-stacked .database-editor__rail {
   flex-basis: auto;
-  max-height: 250px;
   padding-right: 0;
   padding-bottom: 8px;
   border-right: 0;
@@ -3327,15 +3336,28 @@
 }
 
 .database-editor__layout.is-stacked .database-editor__list {
-  max-height: 190px;
+  flex: 0 0 auto;
+  max-height: none;
+}
+
+.database-editor__layout.is-stacked .database-editor__choice-row {
+  align-items: center;
+  height: 36px;
 }
 
 .database-editor__layout.is-stacked .database-editor__choice {
   flex-direction: row;
-  align-items: baseline;
+  align-items: center;
   gap: var(--cheat-space-2);
+  height: 32px;
   margin: 0;
   padding: 4px 8px;
+  overflow: hidden;
+}
+
+.database-editor__layout.is-stacked .database-editor__choice-main {
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .database-editor__layout.is-stacked .database-editor__choice-name {
