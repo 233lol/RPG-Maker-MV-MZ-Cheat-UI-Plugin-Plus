@@ -700,6 +700,66 @@
   min-height: 24px !important;
 }
 
+.inline-field-input {
+  box-sizing: border-box;
+  width: 60px;
+  height: 26px;
+  padding: 0 6px;
+  border: 1px solid var(--cheat-divider);
+  border-radius: var(--cheat-radius-sm);
+  background: var(--cheat-surface-soft);
+  color: var(--cheat-text);
+  font: inherit;
+  font-size: 12px;
+  line-height: 24px;
+  text-align: start;
+}
+
+.inline-field-input:focus {
+  border-color: rgba(var(--v-theme-primary, 33, 150, 243), 0.72);
+  outline: none;
+  box-shadow: 0 0 0 2px rgba(var(--v-theme-primary, 33, 150, 243), 0.12);
+}
+
+/* 表格行内的轻量图标按钮：避免每行挂载多个 Vuetify 按钮 / 图标组件。 */
+.cheat-row-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: none;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--cheat-text-tertiary);
+  cursor: pointer;
+  vertical-align: middle;
+  transition:
+    color var(--cheat-speed-fast) var(--cheat-ease),
+    background-color var(--cheat-speed-fast) var(--cheat-ease);
+}
+
+.cheat-row-action:hover,
+.cheat-row-action:focus-visible {
+  background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.08);
+  color: var(--cheat-text);
+}
+
+.cheat-row-action:focus-visible {
+  outline: 2px solid rgba(var(--v-theme-primary, 33, 150, 243), 0.72);
+  outline-offset: 1px;
+}
+
+.cheat-row-action.is-active {
+  color: rgb(var(--v-theme-warning));
+}
+
+.cheat-row-action__icon {
+  font-size: 18px;
+  line-height: 1;
+}
+
 /* 快捷键表格里的按键输入：去掉浮动标签占位，行高收到 28px。 */
 .inline-key-field .v-field__input {
   min-height: 28px !important;

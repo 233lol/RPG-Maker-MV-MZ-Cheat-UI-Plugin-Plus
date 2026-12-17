@@ -139,7 +139,7 @@
     </div>
 
     <v-data-table
-      v-if="tableHeaders"
+      v-if="tableHeaders && autoItemsPerPage > 0"
       class="items-table"
       density="compact"
       :no-data-text="t('common.noData')"
@@ -166,52 +166,78 @@
         >
       </template>
       <template #item.amount="{ item }">
-        <v-text-field
-          style="width: 60px"
-          class="inline-field"
-          hide-details
-          v-model="item.amount"
+        <input
+          class="inline-field inline-field-input"
+          type="text"
+          inputmode="numeric"
+          :value="item.amount"
+          @input="onAmountInput(item, $event)"
           @change="onItemChange(item)"
-          @focus="$event.target.select()"
+          @focus="onAmountFocus($event)"
           @keydown.stop
-        >
-        </v-text-field>
-      </template>
-      <template #item.lock="{ item }">
-        <v-btn
-          icon
-          size="x-small"
-          variant="text"
-          :title="item.lockEnabled ? t('items.unlock') : t('items.lock')"
-          :color="item.lockEnabled ? 'warning' : 'grey'"
-          @click.stop="toggleItemLock(item)"
-        >
-          <v-icon size="small">{{
-            item.lockEnabled ? "mdi-lock" : "mdi-lock-open-variant"
-          }}</v-icon>
-        </v-btn>
-      </template>
-      <template #item.watch="{ item }">
-        <watch-toggle-button
-          :watched="isWatched(item.kind, item.id)"
-          @toggle="toggleWatch(item.kind, item.id)"
         />
       </template>
+      <template #item.lock="{ item }">
+        <button
+          type="button"
+          class="cheat-row-action"
+          :class="{ 'is-active': item.lockEnabled }"
+          :title="item.lockEnabled ? t('items.unlock') : t('items.lock')"
+          :aria-label="item.lockEnabled ? t('items.unlock') : t('items.lock')"
+          @click.stop="toggleItemLock(item)"
+        >
+          <i
+            class="mdi cheat-row-action__icon"
+            :class="item.lockEnabled ? 'mdi-lock' : 'mdi-lock-open-variant'"
+            aria-hidden="true"
+          ></i>
+        </button>
+      </template>
+      <template #item.watch="{ item }">
+        <button
+          type="button"
+          class="cheat-row-action"
+          :class="{ 'is-active': isWatched(item.kind, item.id) }"
+          :title="
+            isWatched(item.kind, item.id)
+              ? t('watch.toggleOff')
+              : t('watch.toggleOn')
+          "
+          :aria-label="
+            isWatched(item.kind, item.id)
+              ? t('watch.toggleOff')
+              : t('watch.toggleOn')
+          "
+          @click.stop="toggleWatch(item.kind, item.id)"
+        >
+          <i
+            class="mdi cheat-row-action__icon"
+            :class="
+              isWatched(item.kind, item.id) ? 'mdi-eye' : 'mdi-eye-outline'
+            "
+            aria-hidden="true"
+          ></i>
+        </button>
+      </template>
       <template #item.favorite="{ item }">
-        <v-btn
-          icon
-          size="x-small"
-          variant="text"
+        <button
+          type="button"
+          class="cheat-row-action"
+          :class="{ 'is-active': item.favorite }"
           :title="
             item.favorite ? t('common.favoriteRemove') : t('common.favoriteAdd')
           "
-          :color="item.favorite ? 'warning' : 'grey'"
+          :aria-label="
+            item.favorite ? t('common.favoriteRemove') : t('common.favoriteAdd')
+          "
           @click.stop="toggleFavorite(item)"
         >
-          <v-icon size="small">{{
-            item.favorite ? "mdi-star" : "mdi-star-outline"
-          }}</v-icon>
-        </v-btn>
+          <i
+            class="mdi cheat-row-action__icon"
+            :class="item.favorite ? 'mdi-star' : 'mdi-star-outline'"
+            aria-hidden="true"
+          ></i>
+        </button>
       </template>
       <template #bottom>
         <pagination-footer
@@ -241,7 +267,6 @@ import PanelHeader from "../components/PanelHeader.vue";
 import SearchField from "../components/SearchField.vue";
 import TableDisplayToggles from "../components/TableDisplayToggles.vue";
 import TcgCardTooltip from "../components/TcgCardTooltip.vue";
-import WatchToggleButton from "../components/WatchToggleButton.vue";
 import { defineComponent, markRaw, toRaw } from "../libs/vue.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
@@ -256,6 +281,10 @@ import {
   buildItemTypeOptions,
   matchesItemType,
 } from "../js/ItemTypeFilter.js";
+import {
+  AUTO_PAGE_MIN_ROWS,
+  computeAutoItemsPerPage,
+} from "../js/AutoPageSize.js";
 import { LOCK_FILTER_ALL, matchesLockFilter } from "../js/LockFilter.js";
 import {
   FAVORITE_FILTER_ALL,
@@ -295,6 +324,7 @@ type ItemTableData = {
   typeFilter: string;
   tableItems: any[];
   allItemsPerPageOption: boolean;
+  autoItemsPerPage: number;
   panelStateExtraKeys: string[];
   highlightId: number;
   highlightTimer: ReturnType<typeof setTimeout> | null;
@@ -325,7 +355,6 @@ export default defineComponent({
     SearchField,
     TableDisplayToggles,
     TcgCardTooltip,
-    WatchToggleButton,
   },
 
   data(): ItemTableData {
@@ -344,6 +373,9 @@ export default defineComponent({
       favoriteFilter: FAVORITE_FILTER_ALL,
       typeFilter: ITEM_TYPE_ALL,
       tableItems: [] as any[],
+      // 首屏先只渲染工具栏，挂载时按面板高度估算行数后再渲染表格，
+      // 避免先按最小行数建一次表格、下一帧再整表重渲染。
+      autoItemsPerPage: 0,
       highlightId: 0,
       highlightTimer: null as ReturnType<typeof setTimeout> | null,
       // 物品数据库可以有上千条，去掉「全部」避免一次渲染全部行。
@@ -412,6 +444,7 @@ export default defineComponent({
   },
 
   mounted() {
+    this.primeAutoPageSize();
     this.startLockSync();
     // 面板状态在 mixin 的 mounted 里恢复；这里再校验一次类型筛选是否还存在于
     // 当前数据（例如换了游戏 / 数据被插件改写）。
@@ -581,6 +614,70 @@ export default defineComponent({
 
   methods: {
     t,
+
+    // 首次挂载时表格还没渲染，无法用 measureAutoPageLayout 量 tbody 行高。
+    // 用紧凑表格的固定行高估算每页行数，让首帧直接渲染最终行数的一页；
+    // 之后 autoPageSizeMixin 的 rAF 测量仍会用真实行高校正（例如换主题 / 字体）。
+    primeAutoPageSize() {
+      const root = this.$el;
+      const pane =
+        root && typeof root.closest === "function"
+          ? root.closest(".cheat-panel-scroll")
+          : null;
+
+      if (
+        !pane ||
+        typeof window === "undefined" ||
+        typeof Element === "undefined"
+      ) {
+        this.autoItemsPerPage = AUTO_PAGE_MIN_ROWS;
+        return;
+      }
+
+      const style = window.getComputedStyle(pane);
+      const paddingTop = Number.parseFloat(style.paddingTop) || 0;
+      const paddingBottom = Number.parseFloat(style.paddingBottom) || 0;
+      const paneRect = pane.getBoundingClientRect();
+      let lastBottom = paneRect.top + paddingTop;
+
+      for (const child of Array.from(root.children || [])) {
+        if (!(child instanceof Element)) {
+          continue;
+        }
+
+        const childStyle = window.getComputedStyle(child);
+
+        if (
+          childStyle.display === "none" ||
+          childStyle.visibility === "hidden"
+        ) {
+          continue;
+        }
+
+        const rect = child.getBoundingClientRect();
+
+        if (!rect || rect.height <= 0) {
+          continue;
+        }
+
+        const marginBottom = Number.parseFloat(childStyle.marginBottom) || 0;
+
+        lastBottom = Math.max(lastBottom, rect.bottom + marginBottom);
+      }
+
+      const tableTop =
+        lastBottom - paneRect.top - paddingTop + (pane.scrollTop || 0);
+      const availableHeight =
+        pane.clientHeight - paddingTop - paddingBottom - tableTop;
+      const rows = computeAutoItemsPerPage({
+        availableHeight,
+        headerHeight: 30,
+        footerHeight: 48,
+        rowHeight: 30,
+      });
+
+      this.autoItemsPerPage = rows > 0 ? rows : AUTO_PAGE_MIN_ROWS;
+    },
 
     sortTableItems(items: any[]): any[] {
       const mode = this.sortMode || "id";
@@ -907,6 +1004,22 @@ export default defineComponent({
         if (item.amount !== amount) {
           item.amount = amount;
         }
+      }
+    },
+
+    onAmountInput(item: any, event: Event) {
+      const target = event && event.target;
+
+      if (target && "value" in target) {
+        item.amount = (target as HTMLInputElement).value;
+      }
+    },
+
+    onAmountFocus(event: Event) {
+      const target = event && event.target;
+
+      if (target && "select" in target) {
+        (target as HTMLInputElement).select();
       }
     },
 
