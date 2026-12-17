@@ -1,11 +1,8 @@
 name: Browser Performance
 
 # 真实浏览器面板点击性能依赖 Chromium，耗时也比纯 JS 基准长；
-# 放到每天定时任务和手动触发，不阻塞普通 PR。
+# 仅保留手动触发，不阻塞普通 PR，也不定时运行。
 on:
-  schedule:
-    # 每天 UTC 04:17（避开整点的高峰）。
-    - cron: "17 4 * * *"
   workflow_dispatch:
 
 permissions:
@@ -27,5 +24,5 @@ jobs:
       - name: browser panel performance
         run: pnpm run test:perf:browser
         env:
-          # 定时任务允许更多采样，减少共享 Runner 的抖动。
+          # 手动触发时允许更多采样，减少共享 Runner 的抖动。
           PERF_SAMPLES: "5"

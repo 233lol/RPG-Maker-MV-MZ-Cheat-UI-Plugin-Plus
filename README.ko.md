@@ -575,8 +575,8 @@ pnpm run test:perf:compare:js   # 순수 JS 벤치마크 최적화 전후 비교
   `v<버전> · <커밋>`으로 표시됩니다.
 - 릴리스마다 `package.json`과 `CHANGELOG.md`를 함께 갱신하고 `vX.Y.Z` 태그를 붙입니다. 아카이브 이름은 계속 짧은 커밋 해시입니다.
 - GitHub Actions는 `main` / `vue-3` 푸시와 관련 `pull_request`에서 `lint`, `format:check`, `test:coverage:check`(단위 테스트 포함),
-  `typecheck`, `make`, `test:packaging`을 실행하고 MV / MZ `.zip` 산출물을 업로드합니다. 브라우저 성능 예산 스위트도 CI와 nightly에서
-  실행됩니다. 전체 NW.js 헤드리스 E2E 테스트는 로컬에 `mv/`, `mz/` 테스트 게임이 필요합니다.
+  `typecheck`, `make`, `test:packaging`을 실행하고 MV / MZ `.zip` 산출물을 업로드합니다. 브라우저 성능 예산 스위트도 CI에서
+  실행됩니다. 별도의 브라우저 성능 워크플로는 수동 실행만 지원합니다. 전체 NW.js 헤드리스 E2E 테스트는 로컬에 `mv/`, `mz/` 테스트 게임이 필요합니다.
 
 ## 라이선스 및 크레딧
 

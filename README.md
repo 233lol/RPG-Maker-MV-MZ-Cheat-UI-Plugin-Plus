@@ -549,7 +549,8 @@ DOM / JS Heap 增长。`CHROME_PATH` 指定浏览器，`PERF_SAMPLES` 调整采�
   面板右下角显示 `v<版本> · <commit>`。
 - 每次发版请同时更新 `package.json`、`CHANGELOG.md`，并打 `vX.Y.Z` 标签；压缩包仍按 commit 短哈希命名。
 - GitHub Actions 在推送到 `main`、`vue-3` 及相关 `pull_request` 时运行 `lint`、`format:check`、`test:coverage:check`（含单测）、
-  `typecheck`、`make` 与 `test:packaging`，并上传 MV / MZ `.zip` 产物；浏览器性能预算套件也在 CI 与 nightly 中运行。
+  `typecheck`、`make` 与 `test:packaging`，并上传 MV / MZ `.zip` 产物；浏览器性能预算套件也在 CI 中运行，
+  单独的浏览器性能工作流仅支持手动触发。
   完整的 NW.js 无头端到端测试仍需本地准备 `mv/`、`mz/` 测试游戏。
 
 ## 许可证与致谢

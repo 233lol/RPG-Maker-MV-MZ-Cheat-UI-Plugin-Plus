@@ -598,8 +598,8 @@ through `EngineBridge`, and broadcast settings changes through `CrossWindowState
   short commit hash.
 - GitHub Actions runs on pushes to `main` / `vue-3` and related `pull_request`s: `lint`, `format:check`,
   `test:coverage:check` (including unit tests), `typecheck`, `make`, and `test:packaging`, then uploads MV / MZ `.zip`
-  artifacts. The browser performance budget suite also runs in CI and nightly. Full NW.js headless e2e tests still require
-  local `mv/` and `mz/` test games.
+  artifacts. The browser performance budget suite also runs in CI; its standalone workflow is manual-only. Full NW.js
+  headless e2e tests still require local `mv/` and `mz/` test games.
 
 ## License & Credits
 

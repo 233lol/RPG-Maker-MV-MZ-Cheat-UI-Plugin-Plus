@@ -586,7 +586,7 @@ pnpm run test:perf:compare:js   # 純粋 JS ベンチマークの最適化前後
 - リリース時は `package.json` と `CHANGELOG.md` を同時に更新し `vX.Y.Z` タグを付けます。アーカイブ名は引き続き短いコミットハッシュです。
 - GitHub Actions は `main` / `vue-3` への push と関連 `pull_request` で `lint`、`format:check`、`test:coverage:check`（単体テスト含む）、
   `typecheck`、`make`、`test:packaging` を実行し、MV / MZ の `.zip` 成果物をアップロードします。ブラウザパフォーマンス予算テストは
-  CI と nightly でも実行されます。完全な NW.js ヘッドレス E2E テストはローカルに `mv/`、`mz/` のテストゲームが必要です。
+  CI でも実行されます。独立したブラウザパフォーマンスワークフローは手動実行のみです。完全な NW.js ヘッドレス E2E テストはローカルに `mv/`、`mz/` のテストゲームが必要です。
 
 ## ライセンスとクレジット
 
