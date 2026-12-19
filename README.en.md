@@ -164,6 +164,18 @@ To restore the original entry files, copy the matching `.cheat-backup` back to i
 Upgrading from 1.4 or 2.0 works by overwriting / re-running the installer: existing settings, shortcuts, and save
 snapshots remain compatible, and legacy settings directories are migrated automatically on first load.
 
+### Using with RPG Maker Online (RMO)
+
+This plugin also works with the browser-based manager [RPG-Maker-Online](https://github.com/233lol/RPG-Maker-Online):
+
+- Start RMO with `-cheat-dir <this repo's cheat-engine/www/cheat folder>` (or set `RMO_CHEAT_DIR`) to serve `/cheat/`
+  for every game without touching game directories. Alternatively, copy only the `cheat/` folder into the game's web
+  root: RMO detects `cheat/init/import.js` and injects the loader automatically (no `main.js` patch needed).
+- RMO's runtime provides the NW.js compatibility layer and virtual file system. Plugin settings, the save time
+  machine, and snapshots live under `<webroot>/cheat-settings/`, which RMO mirrors into the game subdomain's browser
+  `localStorage` (persists across reloads, but is local to the browser and subject to storage quota).
+- Separate cheat/map windows work too; features requiring real NW.js (such as DevTools) degrade gracefully in the browser.
+
 ## Getting Started & Shortcuts
 
 Press <kbd>Ctrl</kbd>+<kbd>C</kbd> in-game to open or close the cheat window. Drag the title bar to move, drag edges to

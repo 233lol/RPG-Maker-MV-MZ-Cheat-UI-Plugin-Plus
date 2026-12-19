@@ -154,7 +154,7 @@ function applyCheat(): void {
     appDiv = document.createElement("div");
     appDiv.id = "app";
     appDiv.style.cssText =
-      "position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 9999;";
+      "position: fixed; top: 0; left: 0; width: 100%; height: 100%; z-index: 2147483647;";
 
     document.body.appendChild(appDiv);
   }

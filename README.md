@@ -153,6 +153,17 @@
 从 1.4 或 2.0 升级可直接覆盖安装 / 重复运行安装器：既有设置、快捷键与存档快照保持兼容，
 旧版设置目录会在首次加载时自动迁移。
 
+### 在 RPG Maker Online（RMO）中使用
+
+本插件也适配浏览器版管理器 [RPG-Maker-Online](https://github.com/233lol/RPG-Maker-Online)：
+
+- 启动 RMO 时传 `-cheat-dir <本仓库的 cheat-engine/www/cheat 目录>`（或设置环境变量 `RMO_CHEAT_DIR`），
+  所有游戏都会通过 `/cheat/` 加载作弊插件，无需修改游戏目录；也可以只把 `cheat/` 目录放进游戏 web 根目录，
+  RMO 检测到 `cheat/init/import.js` 后会自动注入加载器（无需替换或修改 `main.js`）。
+- RMO 运行时提供虚拟文件系统与 NW.js 兼容层；插件设置、存档时间机器和快照保存在
+  `<webroot>/cheat-settings/`，在 RMO 中会镜像到该游戏子域的浏览器 `localStorage`（刷新保留，但不在设备间同步，且受浏览器存储配额限制）。
+- 独立作弊窗口和地图窗口同样可用；开发者工具等依赖真实 NW.js 的功能在浏览器环境中会退化。
+
 ## 开始使用与快捷键
 
 进入游戏后按 <kbd>Ctrl</kbd>+<kbd>C</kbd> 打开或关闭作弊窗口。窗口可拖动标题栏移动、拖动边缘缩放并记住尺寸与位置；
