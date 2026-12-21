@@ -158,6 +158,18 @@ UI를 **Vue 3 + Vuetify 4**로 마이그레이션했고, 소스 코드 전체를
 1.4 또는 2.0에서 덮어쓰기 설치 / 설치 프로그램 재실행으로 업그레이드할 수 있습니다. 기존 설정, 단축키, 세이브 스냅샷과
 호환되며 구버전 설정 디렉터리는 첫 로드 시 자동 마이그레이션됩니다.
 
+### RPG Maker Online(RMO)에서 사용
+
+이 플러그인은 브라우저 기반 관리자 [RPG-Maker-Online](https://github.com/233lol/RPG-Maker-Online)도 지원합니다:
+
+- RMO를 `-cheat-dir <이 저장소의 cheat-engine/www/cheat 폴더>`(또는 `RMO_CHEAT_DIR` 환경 변수)로 시작하면 게임 디렉터리를
+  수정하지 않고 모든 게임에 `/cheat/`를 제공합니다. 게임 web 루트에 `cheat/` 폴더만 복사한 경우에도 RMO가
+  `cheat/init/import.js`를 감지해 로더를 자동 주입합니다(`main.js` 수정 불필요).
+- RMO 런타임은 NW.js 호환 계층과 가상 파일 시스템을 제공합니다. 설정, 세이브 타임머신, 스냅샷은 `<webroot>/cheat-settings/`에
+  저장되며 RMO에서는 게임 서브도메인의 브라우저 `localStorage`에 미러링됩니다(새로고침 후에도 유지되지만 브라우저별 저장이며
+  용량 제한이 있습니다).
+- 독립 치트 창과 지도 창도 사용할 수 있습니다. DevTools처럼 실제 NW.js가 필요한 기능은 브라우저 환경에서 제한됩니다.
+
 ## 시작하기 및 단축키
 
 게임 안에서 <kbd>Ctrl</kbd>+<kbd>C</kbd>를 누르면 치트 창을 열고 닫을 수 있습니다. 제목 표시줄을 드래그해 이동하고 가장자리를
