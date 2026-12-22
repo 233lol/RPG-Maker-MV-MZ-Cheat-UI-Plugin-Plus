@@ -47,6 +47,17 @@
   `FOSSILindex.html` 注入 `cheat/init/import.js`（FOSSIL 重建入口时会继承
   `index.html` 中的标签），并对每个被修改的入口文件生成 `.cheat-backup`；
   重复运行仍保持幂等。
+- Go 安装器新增 `status` / `restore` / `uninstall` 命令与版本化备份：
+  - 备份放在 `<WebRoot>/cheat-installer-backups/`，区分 `original-game` 与
+    `plugin-version-<时间>-v<版本>`，默认保留最近 5 份插件版本备份，带清单与
+    SHA-256 校验；升级前自动备份当前 `cheat/`，首次修改入口前备份原版文件。
+  - `status` 显示引擎、WebRoot、当前插件版本、入口补丁状态与可用备份；
+    `restore` 可恢复指定或最近一个插件版本（只替换 `cheat/`，恢复前再备份当前版本）；
+    `uninstall` 恢复原版 `main.js` / `index.html` / `FOSSILindex.html` 并删除 `cheat/`，
+    默认保留 `cheat-settings/`，`-clean-settings` 可一并删除。
+  - 兼容旧版 `.cheat-backup` 迁移；旧版压缩包替换过入口且无原版备份时，卸载保留
+    入口文件并写入禁用的 `cheat/init/import.js` 占位，避免游戏启动报错。
+  - `restore` / `uninstall` 需要交互确认，非交互环境必须显式传入 `-yes`。
 - 可选素材（消息头像、角色 / 敌人档案、数据库图标与战斗图）改用统一加载器：
   优先使用 KCDev 等插件的合成素材缓存，缺少缓存时按图层现场合成脸图；
   `ImageManager` 加载失败后再按 MV / MZ 的解密接口尝试加密图片，且不会把

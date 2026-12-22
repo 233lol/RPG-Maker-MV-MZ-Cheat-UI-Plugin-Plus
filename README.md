@@ -133,7 +133,37 @@
 - MZ 同时为 `index.html` 和已存在的 `FOSSILindex.html` 插入入口标签，兼容 FOSSIL 重建入口。
 - 首次修改前将原文件备份为 `<文件>.cheat-backup`（`js/main.js`、`index.html`、`FOSSILindex.html` 各自备份，已有备份不覆盖）。
 - 入口文件已包含作弊入口（包括旧版压缩包整份替换的文件）时跳过修改，只更新 `cheat/` 文件，因此可以直接重复运行升级。
+- 首次修改入口前会保存在 `<WebRoot>/cheat-installer-backups/original-game/`（与 `cheat-settings/` 同级的
+  版本化原版入口备份）；每次在已安装插件上运行升级前会保存 `<WebRoot>/cheat-installer-backups/plugin-version-<时间>-v<版本>/`，
+  默认保留最近 5 份，用于恢复到旧插件版本。
 - 默认使用程序所在目录，也支持 `-path <目录>`、`-engine mv|mz`、`-no-pause`、`--version` 等参数。
+
+安装器还提供恢复与卸载命令：
+
+```shell
+# 查看检测到的游戏、当前插件版本、入口补丁状态与可用备份
+cheat-installer status -path "C:/Games/MyGame"
+
+# 恢复最近一个旧插件版本（只替换 cheat/，保留入口补丁和 cheat-settings/）
+cheat-installer restore -path "C:/Games/MyGame"
+
+# 指定备份名称恢复；非交互环境必须加 -yes
+cheat-installer restore -path "C:/Games/MyGame" -backup plugin-version-20261222-113000-v2.1.0-abc123 -yes
+
+# 卸载：恢复原版 main.js / index.html / FOSSILindex.html，并删除 cheat/
+cheat-installer uninstall -path "C:/Games/MyGame"
+
+# 卸载时同时删除 cheat-settings/（默认保留）
+cheat-installer uninstall -path "C:/Games/MyGame" -yes -clean-settings
+```
+
+- `restore` / `uninstall` 会先校验备份清单与 SHA-256，损坏或缺失时不会写入任何文件。
+- `uninstall` 默认保留 `cheat-settings/`；只有显式传入 `-clean-settings` 才会删除设置、存档快照等数据。
+- 卸载会恢复 `cheat-installer-backups/original-game/` 中的原版入口，并兼容迁移已有的
+  `<文件>.cheat-backup`；恢复后会清理已消费的备份，下次重新安装会重新捕获当时的原版文件。
+- 如果是旧版压缩包整份替换过 `main.js` 且没有任何原版备份，卸载不会破坏入口文件，而是删除其余
+  `cheat/` 文件并保留一个禁用的 `cheat/init/import.js` 占位文件，避免游戏启动报错。
+- 旧版手动恢复方式仍然有效：将对应的 `.cheat-backup` 复制回原文件名即可。
 
 `make installer-all` 一次生成以下产物：
 
@@ -146,7 +176,7 @@
 安装器使用 `CGO_ENABLED=0` 静态二进制，交叉编译不需要目标平台工具链。macOS 首次运行未签名程序时，
 可能需要在「系统设置 > 隐私与安全性」中允许，或执行 `xattr -d com.apple.quarantine ./cheat-installer-darwin-arm64`。
 
-需要还原原版入口时，将对应的 `.cheat-backup` 复制回原文件名即可。
+需要还原原版入口时，可使用 `cheat-installer uninstall`，或将对应的 `.cheat-backup` 复制回原文件名。
 
 ### 升级说明
 
@@ -485,7 +515,7 @@ DOM / JS Heap 增长。`CHROME_PATH` 指定浏览器，`PERF_SAMPLES` 调整采�
 | `cheat-engine/src/init/` | 插件入口与初始化 |
 | `cheat-engine/www/cheat/` | 构建产物（由 `tools/build-cheat.mjs` 生成，已 gitignore）+ 静态资源 |
 | `cheat-engine/www/_cheat_initialize/mv|mz/` | 压缩包方式替换用的 `main.js` |
-| `installer/` | Go 一键安装器：游戏识别、幂等注入、内置 payload 解压 |
+| `installer/` | Go 一键安装器：游戏识别、幂等注入、版本化备份、恢复与卸载、内置 payload 解压 |
 | `tools/` | Vendor 脚本、`build-cheat.mjs`、`pack.mjs`、`build-installer.mjs`、`preview.mjs` 等 |
 | `tools/vue-typecheck/` | 隔离的 `vue-tsc` + TypeScript 6 API 工作区 |
 | `preview/` | 浏览器 UI 预览页与 mock 游戏数据（不打包进压缩包） |

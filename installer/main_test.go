@@ -281,6 +281,305 @@ func buildZip(t *testing.T, names ...string) []byte {
 	return buffer.Bytes()
 }
 
+func TestUninstallRestoresOriginalMV(t *testing.T) {
+	root := mvFixture(t)
+
+	if code, _ := run([]string{"-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("install failed with code %d", code)
+	}
+
+	settingsDir := filepath.Join(root, "www", "cheat-settings")
+	if err := os.MkdirAll(settingsDir, 0o755); err != nil {
+		t.Fatalf("mkdir settings: %v", err)
+	}
+
+	settingsFile := filepath.Join(settingsDir, "locale.json")
+	if err := os.WriteFile(settingsFile, []byte(`{"locale":"en"}`), 0o644); err != nil {
+		t.Fatalf("write settings: %v", err)
+	}
+
+	if code, _ := run([]string{"uninstall", "-path", root, "-no-pause", "-yes"}); code != 0 {
+		t.Fatalf("uninstall failed with code %d", code)
+	}
+
+	mainJS := filepath.Join(root, "www", "js", "main.js")
+	restored, err := os.ReadFile(mainJS)
+	if err != nil {
+		t.Fatalf("read main.js: %v", err)
+	}
+
+	if string(restored) != testMVMain {
+		t.Fatalf("main.js was not restored:\n%s", restored)
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "www", "cheat")); !os.IsNotExist(err) {
+		t.Fatalf("cheat directory still exists: %v", err)
+	}
+
+	if _, err := os.Stat(mainJS + ".cheat-backup"); !os.IsNotExist(err) {
+		t.Fatalf("legacy backup should be removed: %v", err)
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "www", "cheat-installer-backups", "original-game")); !os.IsNotExist(err) {
+		t.Fatalf("consumed original backup should be removed: %v", err)
+	}
+
+	if data, err := os.ReadFile(settingsFile); err != nil || string(data) != `{"locale":"en"}` {
+		t.Fatalf("cheat-settings should be preserved: data=%q err=%v", string(data), err)
+	}
+
+	// Repeating uninstall is harmless.
+	if code, _ := run([]string{"uninstall", "-path", root, "-no-pause", "-yes"}); code != 0 {
+		t.Fatalf("repeated uninstall failed with code %d", code)
+	}
+
+	// A fresh install after uninstall captures the new original again.
+	if code, _ := run([]string{"-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("reinstall failed")
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "www", "cheat-installer-backups", "original-game", "manifest.json")); err != nil {
+		t.Fatalf("reinstall did not recreate original backup: %v", err)
+	}
+}
+
+func TestUninstallRestoresMZFossilAndCleanSettings(t *testing.T) {
+	root := mzFixture(t)
+
+	fossilHTML := `<script type="text/javascript" src="js/plugins/FOSSIL.js"></script>` + "\n"
+	writeFixtureFile(t, root, "FOSSILindex.html", fossilHTML)
+
+	if code, _ := run([]string{"-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("install failed with code %d", code)
+	}
+
+	settingsDir := filepath.Join(root, "cheat-settings")
+	writeFixtureFile(t, root, "cheat-settings/locale.json", `{"locale":"ja"}`)
+
+	if code, _ := run([]string{"uninstall", "-path", root, "-no-pause", "-yes", "-clean-settings"}); code != 0 {
+		t.Fatalf("uninstall failed with code %d", code)
+	}
+
+	for name, want := range map[string]string{
+		"index.html":       `<script src="js/main.js"></script>`,
+		"FOSSILindex.html": fossilHTML,
+		"js/main.js":       testMZMain,
+	} {
+		data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(name)))
+		if err != nil {
+			t.Fatalf("read %s: %v", name, err)
+		}
+
+		if string(data) != want {
+			t.Fatalf("%s was not restored:\n%s", name, data)
+		}
+
+		if _, err := os.Stat(filepath.Join(root, filepath.FromSlash(name)) + ".cheat-backup"); !os.IsNotExist(err) {
+			t.Fatalf("%s legacy backup should be removed", name)
+		}
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "cheat")); !os.IsNotExist(err) {
+		t.Fatalf("cheat directory still exists")
+	}
+
+	if _, err := os.Stat(settingsDir); !os.IsNotExist(err) {
+		t.Fatalf("cheat-settings should be deleted with -clean-settings")
+	}
+}
+
+func TestUninstallRestoresLegacyBackup(t *testing.T) {
+	root := mvFixture(t)
+	mainJS := filepath.Join(root, "www", "js", "main.js")
+	legacyPatched := testMVMain + "\nPluginManager.loadScript(\"cheat/init/import.js\");\n"
+
+	if err := os.WriteFile(mainJS, []byte(legacyPatched), 0o644); err != nil {
+		t.Fatalf("write patched main.js: %v", err)
+	}
+
+	if err := os.WriteFile(mainJS+".cheat-backup", []byte(testMVMain), 0o644); err != nil {
+		t.Fatalf("write legacy backup: %v", err)
+	}
+
+	writeFixtureFile(t, root, "www/cheat/init/import.js", "// import")
+	writeFixtureFile(t, root, "www/cheat/init/setup.js", "// setup")
+
+	if code, _ := run([]string{"uninstall", "-path", root, "-no-pause", "-yes"}); code != 0 {
+		t.Fatalf("uninstall failed with code %d", code)
+	}
+
+	data, err := os.ReadFile(mainJS)
+	if err != nil || string(data) != testMVMain {
+		t.Fatalf("main.js was not restored from legacy backup: data=%q err=%v", string(data), err)
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "www", "cheat")); !os.IsNotExist(err) {
+		t.Fatalf("cheat directory still exists")
+	}
+
+	if _, err := os.Stat(mainJS + ".cheat-backup"); !os.IsNotExist(err) {
+		t.Fatalf("legacy backup should be removed")
+	}
+}
+
+func TestUninstallLegacyReplacementWithoutBackupWritesStub(t *testing.T) {
+	root := mvFixture(t)
+	mainJS := filepath.Join(root, "www", "js", "main.js")
+	legacyPatched := testMVMain + "\nPluginManager.loadScript(\"cheat/init/import.js\");\n"
+
+	if err := os.WriteFile(mainJS, []byte(legacyPatched), 0o644); err != nil {
+		t.Fatalf("write patched main.js: %v", err)
+	}
+
+	writeFixtureFile(t, root, "www/cheat/init/import.js", "// import")
+	writeFixtureFile(t, root, "www/cheat/init/setup.js", "// setup")
+
+	if code, _ := run([]string{"uninstall", "-path", root, "-no-pause", "-yes"}); code != 0 {
+		t.Fatalf("uninstall failed with code %d", code)
+	}
+
+	if data, err := os.ReadFile(mainJS); err != nil || string(data) != legacyPatched {
+		t.Fatalf("legacy main.js should be left untouched: data=%q err=%v", string(data), err)
+	}
+
+	stub, err := os.ReadFile(filepath.Join(root, "www", "cheat", "init", "import.js"))
+	if err != nil {
+		t.Fatalf("disabled stub missing: %v", err)
+	}
+
+	if !strings.Contains(string(stub), "已卸载") {
+		t.Fatalf("unexpected stub content: %s", stub)
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "www", "cheat", "init", "setup.js")); !os.IsNotExist(err) {
+		t.Fatalf("setup.js should be removed")
+	}
+
+	if code, _ := run([]string{"uninstall", "-path", root, "-no-pause", "-yes"}); code != 0 {
+		t.Fatalf("repeated legacy uninstall failed with code %d", code)
+	}
+}
+
+func TestRestorePluginVersionAndCorruption(t *testing.T) {
+	root := mvFixture(t)
+
+	if code, _ := run([]string{"-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("first install failed")
+	}
+
+	setupPath := filepath.Join(root, "www", "cheat", "init", "setup.js")
+	oldContent := "// old version setup\n"
+	if err := os.WriteFile(setupPath, []byte(oldContent), 0o644); err != nil {
+		t.Fatalf("write old setup: %v", err)
+	}
+
+	if code, _ := run([]string{"-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("second install failed")
+	}
+
+	backupsDir := filepath.Join(root, "www", "cheat-installer-backups")
+	entries, err := os.ReadDir(backupsDir)
+	if err != nil {
+		t.Fatalf("read backups: %v", err)
+	}
+
+	var pluginBackupName string
+	for _, entry := range entries {
+		if entry.IsDir() && strings.HasPrefix(entry.Name(), "plugin-version-") {
+			pluginBackupName = entry.Name()
+			break
+		}
+	}
+
+	if pluginBackupName == "" {
+		t.Fatal("plugin-version backup was not created")
+	}
+
+	if code, _ := run([]string{"restore", "-path", root, "-no-pause", "-yes"}); code != 0 {
+		t.Fatalf("restore failed with code %d", code)
+	}
+
+	restored, err := os.ReadFile(setupPath)
+	if err != nil || string(restored) != oldContent {
+		t.Fatalf("old setup was not restored: data=%q err=%v", string(restored), err)
+	}
+
+	// Corrupt the oldest plugin backup and verify restore refuses it without
+	// touching the current cheat directory.
+	backupFile := filepath.Join(backupsDir, pluginBackupName, "files", "cheat", "init", "setup.js")
+	if err := os.WriteFile(backupFile, []byte("tampered"), 0o644); err != nil {
+		t.Fatalf("tamper backup: %v", err)
+	}
+
+	current, _ := os.ReadFile(setupPath)
+	if code, _ := run([]string{"restore", "-path", root, "-no-pause", "-yes", "-backup", pluginBackupName}); code != 1 {
+		t.Fatalf("corrupt backup restore code = %d, want 1", code)
+	}
+
+	after, _ := os.ReadFile(setupPath)
+	if !bytes.Equal(current, after) {
+		t.Fatal("failed restore modified current cheat files")
+	}
+
+	if code, _ := run([]string{"restore", "-path", root, "-no-pause", "-yes", "-backup", "../evil"}); code != 1 {
+		t.Fatalf("path traversal backup name code = %d, want 1", code)
+	}
+}
+
+func TestRestoreAndUninstallRequireConfirmationNonInteractive(t *testing.T) {
+	root := mvFixture(t)
+
+	if code, _ := run([]string{"-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("install failed")
+	}
+
+	// Second install creates a plugin-version backup for restore testing.
+	if code, _ := run([]string{"-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("second install failed")
+	}
+
+	if code, _ := run([]string{"uninstall", "-path", root, "-no-pause"}); code != 1 {
+		t.Fatalf("uninstall without -yes code = %d, want 1", code)
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "www", "cheat", "init", "setup.js")); err != nil {
+		t.Fatalf("uninstall without confirmation should not modify files: %v", err)
+	}
+
+	if code, _ := run([]string{"restore", "-path", root, "-no-pause"}); code != 1 {
+		t.Fatalf("restore without -yes code = %d, want 1", code)
+	}
+
+	if _, err := os.Stat(filepath.Join(root, "www", "cheat", "init", "setup.js")); err != nil {
+		t.Fatalf("restore without confirmation should not modify files: %v", err)
+	}
+}
+
+func TestStatusAndFormatting(t *testing.T) {
+	root := mvFixture(t)
+
+	if code, pause := run([]string{"status", "-path", root, "-no-pause"}); code != 0 || pause {
+		t.Fatalf("status failed: code=%d pause=%v", code, pause)
+	}
+
+	if code, _ := run([]string{"-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("install failed")
+	}
+
+	if code, _ := run([]string{"status", "-path", root, "-no-pause"}); code != 0 {
+		t.Fatalf("installed status failed")
+	}
+
+	if got := formatVersion("", ""); got != "unknown" {
+		// Keep the exact formatting contract used by the status output.
+		t.Fatalf("formatVersion empty = %q", got)
+	}
+
+	if got := formatVersion("2.1.0", "abc123"); got != "v2.1.0+abc123" {
+		t.Fatalf("formatVersion = %q", got)
+	}
+}
+
 func TestExtractPayloadRejectsTraversal(t *testing.T) {
 	for _, name := range []string{"../evil.js", "/evil.js", "other/evil.js"} {
 		root := t.TempDir()

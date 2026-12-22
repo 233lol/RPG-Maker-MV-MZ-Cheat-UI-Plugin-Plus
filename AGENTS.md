@@ -85,9 +85,10 @@ Code style: `pnpm run lint` (ESLint flat config), `pnpm run format` (Prettier), 
 | `cheat-engine/src/js/EngineStateSync.ts` | Runtime feature state snapshot/hydration for popout panels (god mode, one-hit kill, ...) |
 | `cheat-engine/www/_cheat_initialize/mv/` | MV-specific `main.js` replacement |
 | `cheat-engine/www/_cheat_initialize/mz/` | MZ-specific `main.js` replacement |
-| `installer/` | Standalone Go installer: game detection, idempotent `main.js` injection, embedded payload extraction |
+| `installer/` | Standalone Go installer: game detection, idempotent `main.js` injection, embedded payload extraction, status / restore / uninstall commands |
 | `installer/internal/game/` | Locates the MV/MZ web root and detects the engine |
 | `installer/internal/patch/` | Backs up and injects the cheat loader into `main.js` |
+| `installer/internal/backup/` | Versioned original-game and plugin-version backups (`<WebRoot>/cheat-installer-backups/`), SHA-256 verification, restore/prune helpers |
 | `installer/assets/payload.zip` | Generated production `cheat/` payload (git-ignored; built by `tools/build-installer.mjs`) |
 | `tools/pack-lib.mjs` | Shared directory walker for `pack.mjs` and `build-installer.mjs` |
 | `tools/build-installer.mjs` | Builds the payload zip and compiles the Go installer |
