@@ -1533,6 +1533,12 @@ export default {
     facing: "正面",
     nearby: "周辺",
     browse: "参照",
+    recent: "最近の実行",
+    recentHint: "最近実行されたマップイベントとコモンイベントを記録します。",
+    recentClear: "記録を消去",
+    recentEmpty:
+      "実行記録はまだありません。マップやイベントを実行するとここに表示されます。",
+    recentMapEvent: "マップ {map} · イベント #{id} ({x}, {y})",
     inspect: "このイベントを調べる",
     nothingInFront:
       "正面に調べられるイベントがありません。ゲーム内でキャラクターや物件の方を向いてください。",

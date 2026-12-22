@@ -1042,3 +1042,132 @@ test("moveAlongPath：给玩家设置移动路线并清空路线", () => {
     }
   }
 });
+
+test("handlePathfindingClick：寻路会避开运行时占位事件", () => {
+  const originalWindow = globalThis.window;
+
+  try {
+    const makeContext = () => ({
+      save() {},
+      restore() {},
+      beginPath() {},
+      moveTo() {},
+      lineTo() {},
+      stroke() {},
+      fill() {},
+      arc() {},
+      clearRect() {},
+      fillRect() {},
+      strokeRect() {},
+    });
+    const dataMap = { width: 3, height: 3, data: new Array(24).fill(0) };
+    const events = [];
+    globalThis.window = {
+      $dataMap: dataMap,
+      $gameMap: {
+        isPassable: () => true,
+        events: () => events,
+      },
+    };
+
+    const panel = {
+      ...mapEventCanvasMethods,
+      $refs: { mapCanvas: { getContext: makeContext } },
+      mapData: dataMap,
+      playerPosition: { x: 0, y: 0 },
+      pathRoute: [],
+      pathTarget: null,
+      pathfindingMode: true,
+      needsRedraw: false,
+      isCanvasVisible: false,
+      $nextTick(cb) {
+        if (cb) cb();
+      },
+      renderMap() {},
+    };
+
+    // 没有事件时走直线（3 个格子）
+    assert.equal(panel.handlePathfindingClick(2, 0), true);
+    assert.equal(panel.pathRoute.length, 3);
+
+    // (1,0) 站着事件后必须绕路（5 个格子）
+    events.push({ _x: 1, _y: 0 });
+    dataMap.data = new Array(24).fill(0);
+    panel.mapData = { ...dataMap };
+    globalThis.window.$dataMap = panel.mapData;
+    assert.equal(panel.handlePathfindingClick(2, 0), true);
+    assert.equal(panel.pathRoute.length, 5);
+
+    // 擦除 / 穿透事件不影响寻路
+    events[0]._through = true;
+    panel.mapData = { width: 3, height: 3, data: new Array(24).fill(0) };
+    globalThis.window.$dataMap = panel.mapData;
+    assert.equal(panel.handlePathfindingClick(2, 0), true);
+    assert.equal(panel.pathRoute.length, 3);
+  } finally {
+    if (originalWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = originalWindow;
+    }
+  }
+});
+
+test("updatePathRoute：玩家移动时重新规划并处理不可达", () => {
+  const originalWindow = globalThis.window;
+
+  try {
+    const dataMap = { width: 3, height: 3, data: new Array(24).fill(0) };
+    globalThis.window = {
+      $dataMap: dataMap,
+      $gameMap: { isPassable: () => true, events: () => [] },
+    };
+    const panel = {
+      mapData: dataMap,
+      playerPosition: { x: 0, y: 0 },
+      pathTarget: { x: 2, y: 2 },
+      pathRoute: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 2, y: 0 },
+        { x: 2, y: 1 },
+        { x: 2, y: 2 },
+      ],
+      needsRedraw: false,
+    };
+
+    // 路线一致时不重算
+    assert.equal(mapEventCanvasMethods.updatePathRoute.call(panel), false);
+    assert.equal(panel.needsRedraw, false);
+
+    // 玩家移动到 (1,1) 后路线变短 / 更新
+    panel.playerPosition = { x: 1, y: 1 };
+    assert.equal(mapEventCanvasMethods.updatePathRoute.call(panel), true);
+    assert.equal(panel.pathRoute[0].x, 1);
+    assert.equal(panel.needsRedraw, true);
+
+    // 没有目标 / 不可达时清空
+    assert.equal(
+      mapEventCanvasMethods.updatePathRoute.call({
+        ...panel,
+        pathTarget: null,
+      }),
+      false,
+    );
+    globalThis.window.$gameMap.isPassable = () => false;
+    panel.mapData = { ...dataMap };
+    globalThis.window.$dataMap = panel.mapData;
+    panel.playerPosition = { x: 0, y: 0 };
+    panel.pathRoute = [{ x: 0, y: 0 }];
+    panel.pathTarget = { x: 2, y: 2 };
+    assert.equal(mapEventCanvasMethods.updatePathRoute.call(panel), true);
+    assert.deepEqual(panel.pathRoute, []);
+    assert.equal(panel.pathTarget, null);
+  } finally {
+    if (originalWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = originalWindow;
+    }
+  }
+});

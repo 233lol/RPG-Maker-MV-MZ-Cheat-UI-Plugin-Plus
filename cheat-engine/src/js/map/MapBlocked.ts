@@ -61,3 +61,30 @@ export function readBlockedCells(game: any): Set<string> {
 
   return blocked;
 }
+
+// 当前地图上会阻挡通行的运行时事件格（忽略已擦除和穿透事件）。
+// 与图块不可通行集合合并后，寻路会绕开站在路上的事件 / NPC。
+export function readEventBlockedCells(game: any): Set<string> {
+  const map = game && game.$gameMap;
+  const events = map && typeof map.events === "function" ? map.events() : null;
+  const blocked = new Set<string>();
+
+  if (!Array.isArray(events)) {
+    return blocked;
+  }
+
+  for (const event of events) {
+    if (!event || event._erased || event._through) {
+      continue;
+    }
+
+    const x = Math.floor(Number(event._x ?? event.x));
+    const y = Math.floor(Number(event._y ?? event.y));
+
+    if (Number.isFinite(x) && Number.isFinite(y)) {
+      blocked.add(`${x},${y}`);
+    }
+  }
+
+  return blocked;
+}

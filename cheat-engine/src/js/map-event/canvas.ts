@@ -4,7 +4,7 @@ import { getMapArtwork } from "../map/MapArtwork.js";
 import { characterSprite } from "../map/MapCharacters.js";
 import { baseUnit, clamp, fitUnit, pointerToTile } from "../map/MapGeometry.js";
 import { writeMapLayers } from "../map/MapLayers.js";
-import { readBlockedCells } from "../map/MapBlocked.js";
+import { readBlockedCells, readEventBlockedCells } from "../map/MapBlocked.js";
 import { buildMoveRoute, findPath } from "../map/MapPathfinding.js";
 import {
   filterMarkers,
@@ -817,13 +817,13 @@ export const mapEventCanvasMethods = {
       y: Math.floor(Number(this.playerPosition && this.playerPosition.y) || 0),
     };
     const game = typeof window !== "undefined" ? window : null;
-    const path = findPath(
-      start,
-      { x, y },
-      width,
-      height,
-      readBlockedCells(game),
-    );
+    const blocked = new Set(readBlockedCells(game));
+
+    for (const cell of readEventBlockedCells(game)) {
+      blocked.add(cell);
+    }
+
+    const path = findPath(start, { x, y }, width, height, blocked);
 
     if (!path) {
       this.pathRoute = [];
@@ -845,6 +845,56 @@ export const mapEventCanvasMethods = {
       });
     }
 
+    return true;
+  },
+
+  updatePathRoute() {
+    if (!this.mapData || !this.pathTarget) {
+      return false;
+    }
+
+    const width = Number(this.mapData.width) || 0;
+    const height = Number(this.mapData.height) || 0;
+    const start = {
+      x: Math.floor(Number(this.playerPosition && this.playerPosition.x) || 0),
+      y: Math.floor(Number(this.playerPosition && this.playerPosition.y) || 0),
+    };
+    const game = typeof window !== "undefined" ? window : null;
+    const blocked = new Set(readBlockedCells(game));
+
+    for (const cell of readEventBlockedCells(game)) {
+      blocked.add(cell);
+    }
+
+    const next = findPath(
+      start,
+      {
+        x: Math.floor(Number(this.pathTarget.x) || 0),
+        y: Math.floor(Number(this.pathTarget.y) || 0),
+      },
+      width,
+      height,
+      blocked,
+    );
+    const currentKey = (this.pathRoute || [])
+      .map((tile: any) => `${tile.x},${tile.y}`)
+      .join("|");
+    const nextKey = next
+      ? next.map((tile) => `${tile.x},${tile.y}`).join("|")
+      : "";
+
+    if (currentKey === nextKey) {
+      return false;
+    }
+
+    if (next) {
+      this.pathRoute = next;
+    } else {
+      this.pathRoute = [];
+      this.pathTarget = null;
+    }
+
+    this.needsRedraw = true;
     return true;
   },
 

@@ -1454,7 +1454,8 @@ export default {
     minimapMarkers: "마커 표시",
     minimapOpacity: "불투명도",
     pathfind: "길 찾기 모드",
-    pathfindHint: "맵 칸을 클릭해 경로를 계획한 뒤 경로를 따라 이동하세요.",
+    pathfindHint:
+      "맵 칸을 클릭해 경로를 계획한 뒤(이벤트를 피함) 경로를 따라 이동하세요.",
     pathFound: "경로 계획됨: {steps}칸",
     pathTarget: "목표 ({x}, {y})",
     pathUnreachable: "해당 칸에 도달할 수 없습니다",
@@ -1515,6 +1516,12 @@ export default {
     facing: "바라보는 곳",
     nearby: "주변",
     browse: "둘러보기",
+    recent: "최근 실행",
+    recentHint: "최근 실행된 맵 이벤트와 공용 이벤트를 기록합니다.",
+    recentClear: "기록 지우기",
+    recentEmpty:
+      "아직 실행 기록이 없습니다. 게임에서 이벤트를 실행하면 여기에 표시됩니다.",
+    recentMapEvent: "맵 {map} · 이벤트 #{id} ({x}, {y})",
     inspect: "이 이벤트 확인",
     nothingInFront:
       "바라보는 곳에 아무것도 없습니다. 게임에서 캐릭터나 오브젝트를 바라보세요.",

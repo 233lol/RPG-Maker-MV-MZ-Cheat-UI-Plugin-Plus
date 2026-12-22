@@ -94,6 +94,41 @@
           </div>
         </template>
 
+        <template v-else-if="entryMode === 'recent'">
+          <div class="d-flex align-center flex-wrap ga-2 mb-2">
+            <span class="text-caption text-medium-emphasis">{{
+              t("eventAnalyzer.recentHint")
+            }}</span>
+            <v-spacer></v-spacer>
+            <v-btn
+              size="x-small"
+              variant="text"
+              :disabled="recentEvents.length === 0"
+              @click="clearRecentEvents"
+            >
+              {{ t("eventAnalyzer.recentClear") }}
+            </v-btn>
+          </div>
+          <div class="event-analyzer__list">
+            <button
+              v-for="entry in recentEvents"
+              :key="entry.id"
+              type="button"
+              class="event-analyzer__choice"
+              @click="openRecentEvent(entry)"
+            >
+              <span>{{ entry.name }}</span>
+              <small>{{ recentEventDetail(entry) }}</small>
+            </button>
+            <p
+              v-if="recentEvents.length === 0"
+              class="text-body-small text-medium-emphasis pa-2"
+            >
+              {{ t("eventAnalyzer.recentEmpty") }}
+            </p>
+          </div>
+        </template>
+
         <template v-else-if="entryMode === 'search'">
           <v-text-field
             v-model="globalQuery"
@@ -611,6 +646,12 @@ import type {
 } from "../js/event-analyzer/GlobalEventSearch.js";
 import { SequenceTracer } from "../js/event-analyzer/SequenceTracer.js";
 import { runEventCommands } from "../js/event-analyzer/EventRunner.js";
+import {
+  clearEventTrace,
+  getEventTraceEntries,
+  subscribeEventTrace,
+} from "../js/event-analyzer/EventTrace.js";
+import type { EventTraceEntry } from "../js/event-analyzer/EventTrace.js";
 import { readEnemyProfile } from "../js/profile/EnemyProfile.js";
 import { WatchService } from "../js/WatchService.js";
 import { watchListMixin } from "../js/WatchListMixin.js";
@@ -740,6 +781,8 @@ type EventAnalyzerData = {
   selectedCommandList: any[];
   confirmRun: boolean;
   runEnabled: boolean;
+  recentEvents: EventTraceEntry[];
+  __unsubscribeEventTrace: (() => void) | null;
   pendingRunRow: TreeRow | null;
   enemyProfileOpen: boolean;
   enemyProfile: any;
@@ -819,6 +862,8 @@ export default defineComponent({
       selectedCommandList: [] as any[],
       confirmRun: false,
       runEnabled: false,
+      recentEvents: [] as EventTraceEntry[],
+      __unsubscribeEventTrace: null,
       pendingRunRow: null as any,
       enemyProfileOpen: false,
       enemyProfile: null as any,
@@ -849,6 +894,7 @@ export default defineComponent({
         { title: t("eventAnalyzer.facing"), value: "facing" },
         { title: t("eventAnalyzer.nearby"), value: "nearby" },
         { title: t("eventAnalyzer.browse"), value: "browse" },
+        { title: t("eventAnalyzer.recent"), value: "recent" },
         { title: t("eventAnalyzer.globalSearch"), value: "search" },
       ];
     },
@@ -1017,6 +1063,10 @@ export default defineComponent({
       this.applyInitialSelection();
     }
 
+    this.recentEvents = getEventTraceEntries();
+    this.__unsubscribeEventTrace = subscribeEventTrace(() => {
+      this.recentEvents = getEventTraceEntries();
+    });
     this.startTimer();
   },
 
@@ -1045,6 +1095,11 @@ export default defineComponent({
 
   beforeUnmount() {
     this.stopTimer();
+
+    if (this.__unsubscribeEventTrace) {
+      this.__unsubscribeEventTrace();
+      this.__unsubscribeEventTrace = null;
+    }
   },
 
   methods: {
@@ -1229,6 +1284,46 @@ export default defineComponent({
         this.error = String(error && error.message ? error.message : error);
       } finally {
         this.loadingMaps = false;
+      }
+    },
+
+    clearRecentEvents() {
+      clearEventTrace();
+      this.recentEvents = getEventTraceEntries();
+    },
+
+    recentEventDetail(entry: EventTraceEntry): string {
+      if (entry.kind === "common") {
+        return t("eventAnalyzer.commonEventSubtitle", {
+          id: entry.eventId,
+        });
+      }
+
+      return t("eventAnalyzer.recentMapEvent", {
+        map: entry.mapId || "?",
+        id: entry.eventId,
+        x: entry.x == null ? "?" : entry.x,
+        y: entry.y == null ? "?" : entry.y,
+      });
+    },
+
+    async openRecentEvent(entry: EventTraceEntry) {
+      if (!entry || !this.db) {
+        return;
+      }
+
+      if (entry.kind === "common") {
+        this.selectedKind = "common";
+        this.selectedMapId = entry.mapId || this.selectedMapId;
+        this.selectedEventId = entry.eventId;
+        this.selectedPageIndex = 0;
+        this.selectedSearchRowId = "";
+        await this.buildInspector();
+        return;
+      }
+
+      if (entry.kind === "map" && entry.mapId > 0) {
+        this.selectEvent(entry.mapId, entry.eventId);
       }
     },
 

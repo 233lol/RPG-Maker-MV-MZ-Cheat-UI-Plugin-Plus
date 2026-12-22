@@ -183,8 +183,12 @@ test("EventAnalyzerPanel：模式 / 类型 / 页签 / 搜索过滤", () => {
     ],
   });
 
-  assert.equal(panel.entryModes.length, 4);
+  assert.equal(panel.entryModes.length, 5);
   assert.equal(panel.entryModes.at(-1).value, "search");
+  assert.equal(
+    panel.entryModes.some((mode) => mode.value === "recent"),
+    true,
+  );
   assert.equal(panel.rootTypes.length, 3);
   assert.equal(panel.tabs.length, 3);
 
@@ -348,4 +352,60 @@ test("EventAnalyzerPanel：写入引用失败时保留可读状态", () => {
   } finally {
     globalThis.window = originalWindow;
   }
+});
+
+test("EventAnalyzerPanel：最近触发列表、清空与打开触发项", async () => {
+  const { clearEventTrace, recordEventTrace, getEventTraceEntries } =
+    await import("../../cheat-engine/www/cheat/js/event-analyzer/EventTrace.js");
+  clearEventTrace();
+  recordEventTrace({
+    kind: "map",
+    mapId: 2,
+    eventId: 4,
+    name: "Chest",
+    x: 5,
+    y: 6,
+  });
+  recordEventTrace({
+    kind: "common",
+    mapId: 2,
+    eventId: 1,
+    name: "Heal",
+  });
+
+  const selected = [];
+  const built = [];
+  const panel = makePanel({
+    entryMode: "recent",
+    db: {},
+    recentEvents: getEventTraceEntries(),
+    selectEvent(mapId, eventId) {
+      selected.push(["map", mapId, eventId]);
+    },
+    async buildInspector() {
+      built.push("built");
+    },
+  });
+
+  assert.equal(panel.recentEvents.length, 2);
+  assert.match(panel.recentEventDetail(panel.recentEvents[0]), /公共事件/);
+  assert.match(panel.recentEventDetail(panel.recentEvents[1]), /地图 2/);
+  assert.match(panel.recentEventDetail(panel.recentEvents[1]), /5, 6/);
+
+  await panel.openRecentEvent(panel.recentEvents[1]);
+  assert.deepEqual(selected, [["map", 2, 4]]);
+
+  await panel.openRecentEvent(panel.recentEvents[0]);
+  assert.equal(panel.selectedKind, "common");
+  assert.equal(panel.selectedEventId, 1);
+  assert.deepEqual(built, ["built"]);
+
+  // 没有 db / 空条目直接返回
+  await panel.openRecentEvent(null);
+  panel.db = null;
+  await panel.openRecentEvent(panel.recentEvents[0]);
+
+  panel.clearRecentEvents();
+  assert.deepEqual(panel.recentEvents, []);
+  assert.deepEqual(getEventTraceEntries(), []);
 });

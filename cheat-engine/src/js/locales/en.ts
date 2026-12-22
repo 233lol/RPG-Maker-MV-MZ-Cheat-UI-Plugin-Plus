@@ -1461,7 +1461,8 @@ export default {
     minimapMarkers: "Show markers",
     minimapOpacity: "Opacity",
     pathfind: "Pathfinding mode",
-    pathfindHint: "Click a map tile to plan a route, then follow it.",
+    pathfindHint:
+      "Click a map tile to plan a route (events are avoided), then follow it.",
     pathFound: "Route planned: {steps} steps",
     pathTarget: "Target ({x}, {y})",
     pathUnreachable: "That tile cannot be reached",
@@ -1522,6 +1523,12 @@ export default {
     facing: "Facing",
     nearby: "Nearby",
     browse: "Browse",
+    recent: "Recent",
+    recentHint: "Recently triggered map events and common events.",
+    recentClear: "Clear history",
+    recentEmpty:
+      "No triggers recorded yet. Map or common events triggered in game will appear here.",
+    recentMapEvent: "Map {map} · Event #{id} ({x}, {y})",
     inspect: "Inspect this event",
     nothingInFront:
       "Nothing in front. Face a character or object in the game first.",

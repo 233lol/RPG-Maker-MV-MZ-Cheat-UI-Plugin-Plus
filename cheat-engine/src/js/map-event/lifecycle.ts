@@ -39,6 +39,10 @@ export const mapEventLifecycleMethods = {
         this.refreshEventRows();
       }
 
+      if (this.pathTarget && typeof this.updatePathRoute === "function") {
+        this.updatePathRoute();
+      }
+
       if (this.isCanvasVisible && this.needsRedraw) {
         this.renderMap();
         this.needsRedraw = false;

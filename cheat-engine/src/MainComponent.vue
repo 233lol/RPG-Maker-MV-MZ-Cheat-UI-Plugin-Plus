@@ -58,6 +58,7 @@ import { Key } from "./js/KeyCodes.js";
 import * as CheatWindowPopout from "./js/CheatWindowPopout.js";
 import * as MapWindowPopout from "./js/MapWindowPopout.js";
 import { installMessageHistory } from "./js/message/MessageLogRuntime.js";
+import { installEventTrace } from "./js/event-analyzer/EventTrace.js";
 import { toggleMinimap } from "./js/map/MinimapSettings.js";
 import { buildNavTreeItems } from "./js/nav-items.js";
 import { buildFeatureCatalog } from "./js/FeatureCatalog.js";
@@ -198,6 +199,7 @@ export default defineComponent({
         customizeRPGMakerFunctions();
         installGameDataHooks();
         installDatabaseOverrides();
+        installEventTrace(window);
       }
 
       installMessageHistory(window);
