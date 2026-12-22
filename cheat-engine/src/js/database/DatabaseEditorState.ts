@@ -111,7 +111,7 @@ function normalizeDatabaseRecordInPlace(kind: DatabaseKind, copy: any): any {
       },
       copy.damage || {},
     );
-  } else {
+  } else if (kind === "class") {
     copy.learnings = normalizeRows(copy.learnings, { level: 1 });
     copy.traits = normalizeRows(copy.traits, { dataId: 0, value: 0 });
 
@@ -121,6 +121,25 @@ function normalizeDatabaseRecordInPlace(kind: DatabaseKind, copy: any): any {
 
     if (!Array.isArray(copy.expParams)) {
       copy.expParams = [];
+    }
+  } else if (kind === "state") {
+    copy.messages = copy.messages || {};
+
+    for (const key of ["message1", "message2", "message3", "message4"]) {
+      if (typeof copy[key] !== "string") {
+        copy[key] = "";
+      }
+    }
+
+    for (const key of [
+      "removeAtBattleEnd",
+      "removeByDamage",
+      "removeByWalking",
+      "removeByRestriction",
+    ]) {
+      if (typeof copy[key] !== "boolean") {
+        copy[key] = false;
+      }
     }
   }
 

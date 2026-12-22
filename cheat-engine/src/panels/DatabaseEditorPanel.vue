@@ -5,6 +5,22 @@
         <span class="text-body-small text-medium-emphasis">
           {{ filteredRows.length }} / {{ rows.length }}
         </span>
+        <v-badge
+          :content="overrideEntries.length"
+          :model-value="overrideEntries.length > 0"
+          color="warning"
+        >
+          <v-btn
+            icon
+            size="x-small"
+            variant="text"
+            :title="t('databaseEditor.overridesTitle')"
+            :aria-label="t('databaseEditor.overridesTitle')"
+            @click="openOverrides"
+          >
+            <v-icon size="small">mdi-cog-outline</v-icon>
+          </v-btn>
+        </v-badge>
         <refresh-button variant="text" @click="reload"></refresh-button>
       </template>
     </panel-header>
@@ -171,6 +187,14 @@
             >
               {{ t("databaseEditor.reset") }}
             </v-btn>
+            <v-btn
+              variant="text"
+              size="small"
+              prepend-icon="mdi-code-json"
+              @click="openDraftJson"
+            >
+              {{ t("databaseEditor.draftJson") }}
+            </v-btn>
             <span class="text-caption text-medium-emphasis">
               {{
                 status ||
@@ -202,7 +226,7 @@
                       @keydown.stop
                     ></v-text-field>
                   </v-col>
-                  <v-col v-if="kind !== 'class'" cols="12">
+                  <v-col v-if="kind !== 'class' && kind !== 'state'" cols="12">
                     <v-textarea
                       v-model="draft.description"
                       :label="t('databaseEditor.description')"
@@ -215,6 +239,123 @@
                   </v-col>
                 </v-row>
               </section-card>
+
+              <template v-if="kind === 'state'">
+                <section-card
+                  :title="t('databaseEditor.stateSettings')"
+                  icon="mdi-tune-variant"
+                >
+                  <v-row dense>
+                    <v-col cols="6" sm="3">
+                      <v-text-field
+                        v-model.number="draft.iconIndex"
+                        type="number"
+                        :min="0"
+                        :label="t('databaseEditor.iconIndex')"
+                        hide-details
+                        @keydown.stop
+                      >
+                      </v-text-field>
+                    </v-col>
+                    <v-col cols="6" sm="3">
+                      <v-text-field
+                        v-model.number="draft.restriction"
+                        type="number"
+                        :min="0"
+                        :max="4"
+                        :label="t('databaseEditor.restriction')"
+                        hide-details
+                        @keydown.stop
+                      >
+                      </v-text-field>
+                    </v-col>
+                    <v-col cols="6" sm="3">
+                      <v-text-field
+                        v-model.number="draft.priority"
+                        type="number"
+                        :min="0"
+                        :max="100"
+                        :label="t('databaseEditor.priority')"
+                        hide-details
+                        @keydown.stop
+                      >
+                      </v-text-field>
+                    </v-col>
+                    <v-col cols="6" sm="3">
+                      <v-text-field
+                        v-model.number="draft.overlay"
+                        type="number"
+                        :min="0"
+                        :max="2"
+                        :label="t('databaseEditor.overlay')"
+                        hide-details
+                        @keydown.stop
+                      >
+                      </v-text-field>
+                    </v-col>
+                    <v-col cols="6" sm="3">
+                      <v-text-field
+                        v-model.number="draft.motion"
+                        type="number"
+                        :min="0"
+                        :max="3"
+                        :label="t('databaseEditor.motion')"
+                        hide-details
+                        @keydown.stop
+                      >
+                      </v-text-field>
+                    </v-col>
+                    <v-col cols="6" sm="3">
+                      <v-text-field
+                        v-model.number="draft.stepsToRemove"
+                        type="number"
+                        :min="0"
+                        :label="t('databaseEditor.stepsToRemove')"
+                        hide-details
+                        @keydown.stop
+                      >
+                      </v-text-field>
+                    </v-col>
+                    <v-col cols="6" sm="3">
+                      <v-text-field
+                        v-model.number="draft.maxTurns"
+                        type="number"
+                        :min="0"
+                        :label="t('databaseEditor.maxTurns')"
+                        hide-details
+                        @keydown.stop
+                      >
+                      </v-text-field>
+                    </v-col>
+                  </v-row>
+                  <div class="d-flex flex-wrap align-center ga-2 mt-2">
+                    <v-checkbox
+                      v-model="draft.removeAtBattleEnd"
+                      density="compact"
+                      hide-details
+                      :label="t('databaseEditor.removeAtBattleEnd')"
+                    ></v-checkbox>
+                    <v-checkbox
+                      v-model="draft.removeByDamage"
+                      density="compact"
+                      hide-details
+                      :label="t('databaseEditor.removeByDamage')"
+                    ></v-checkbox>
+                    <v-checkbox
+                      v-model="draft.removeByWalking"
+                      density="compact"
+                      hide-details
+                      :label="t('databaseEditor.removeByWalking')"
+                    ></v-checkbox>
+                    <v-checkbox
+                      v-model="draft.removeByRestriction"
+                      density="compact"
+                      hide-details
+                      :label="t('databaseEditor.removeByRestriction')"
+                    ></v-checkbox>
+                  </div>
+                </section-card>
+              </template>
 
               <template v-if="kind === 'enemy'">
                 <section-card
@@ -586,6 +727,24 @@
                 ></database-rows-editor>
               </section-card>
             </v-window-item>
+
+            <v-window-item v-if="kind === 'state'" value="messages">
+              <section-card
+                :title="t('databaseEditor.messagesTab')"
+                icon="mdi-message-text-outline"
+              >
+                <v-text-field
+                  v-for="field in stateMessageFields"
+                  :key="field.key"
+                  v-model="draft[field.key]"
+                  :label="field.label"
+                  hide-details
+                  class="mb-2"
+                  @keydown.stop
+                >
+                </v-text-field>
+              </section-card>
+            </v-window-item>
           </v-window>
 
           <p class="text-caption text-medium-emphasis mt-3">
@@ -621,6 +780,152 @@
       </v-card>
     </v-dialog>
 
+    <v-dialog v-model="overridesOpen" max-width="560" scrollable>
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          <span class="text-title-medium">{{
+            t("databaseEditor.overridesTitle")
+          }}</span>
+          <v-spacer></v-spacer>
+          <v-btn
+            icon
+            size="small"
+            variant="text"
+            :title="t('common.close')"
+            :aria-label="t('common.close')"
+            @click="overridesOpen = false"
+          >
+            <v-icon aria-hidden="true">mdi-close</v-icon>
+          </v-btn>
+        </v-card-title>
+        <v-card-text>
+          <p
+            v-if="overrideEntries.length === 0"
+            class="text-body-small text-medium-emphasis"
+          >
+            {{ t("databaseEditor.overridesEmpty") }}
+          </p>
+          <div
+            v-for="entry in overrideEntries"
+            :key="entry.kind + ':' + entry.id"
+            class="d-flex align-center flex-wrap ga-2 py-1"
+          >
+            <v-chip size="x-small" variant="tonal">
+              {{ kindLabelFor(entry.kind) }}
+            </v-chip>
+            <span class="text-body-small">
+              #{{ entry.id }} · {{ entry.name }}
+            </span>
+            <span class="text-caption text-medium-emphasis">
+              {{
+                t("databaseEditor.overrideFieldCount", {
+                  count: entry.fieldCount,
+                })
+              }}
+            </span>
+            <v-spacer></v-spacer>
+            <v-btn
+              size="x-small"
+              variant="text"
+              color="warning"
+              @click="confirmResetOverride(entry)"
+            >
+              {{ t("databaseEditor.reset") }}
+            </v-btn>
+          </div>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn
+            size="small"
+            variant="text"
+            :disabled="overrideEntries.length === 0"
+            @click="overridesOpen = false"
+          >
+            {{ t("common.close") }}
+          </v-btn>
+          <v-btn
+            size="small"
+            color="warning"
+            variant="tonal"
+            :disabled="overrideEntries.length === 0"
+            @click="confirmResetAllOverrides"
+          >
+            {{ t("databaseEditor.resetAllOverrides") }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
+    <v-dialog v-model="jsonDialogOpen" max-width="680" scrollable>
+      <v-card>
+        <v-card-title class="d-flex align-center">
+          <span class="text-title-medium">{{
+            t("databaseEditor.draftJsonTitle", {
+              name: draft ? draft.name : "",
+            })
+          }}</span>
+          <v-spacer></v-spacer>
+          <v-btn
+            icon
+            size="small"
+            variant="text"
+            :title="t('common.close')"
+            :aria-label="t('common.close')"
+            @click="closeDraftJson"
+          >
+            <v-icon aria-hidden="true">mdi-close</v-icon>
+          </v-btn>
+        </v-card-title>
+        <v-card-text>
+          <p class="text-caption text-medium-emphasis mb-2">
+            {{ t("databaseEditor.draftJsonHint") }}
+          </p>
+          <v-alert
+            v-if="jsonError"
+            type="error"
+            density="compact"
+            variant="tonal"
+            class="mb-2"
+          >
+            {{ jsonError }}
+          </v-alert>
+          <v-textarea
+            v-model="jsonText"
+            :label="t('databaseEditor.draftJson')"
+            :hint="t('databaseEditor.draftJsonHint')"
+            rows="16"
+            hide-details
+            class="database-editor__json"
+            @keydown.stop
+          >
+          </v-textarea>
+        </v-card-text>
+        <v-card-actions>
+          <v-btn
+            size="small"
+            variant="text"
+            prepend-icon="mdi-content-copy"
+            @click="copyDraftJson"
+          >
+            {{ t("databaseEditor.copyDraftJson") }}
+          </v-btn>
+          <v-spacer></v-spacer>
+          <v-btn size="small" variant="text" @click="closeDraftJson">
+            {{ t("common.cancel") }}
+          </v-btn>
+          <v-btn
+            size="small"
+            color="primary"
+            variant="tonal"
+            @click="applyDraftJson"
+          >
+            {{ t("databaseEditor.applyDraftJson") }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
+
     <enemy-profile-dialog
       v-model="profileOpen"
       :profile="profile"
@@ -642,12 +947,15 @@ import DatabaseTooltip from "../components/DatabaseTooltip.vue";
 import DatabaseRowsEditor from "../components/DatabaseRowsEditor.vue";
 import EnemyProfileDialog from "../components/EnemyProfileDialog.vue";
 import { t } from "../js/strings.js";
+import type { TranslationKey } from "../js/strings.js";
+import { copyText } from "../js/Clipboard.js";
 import { getGameWindow } from "../js/message/MessageLogRuntime.js";
 import {
   notifyGameDataChanged,
   subscribeGameData,
 } from "../js/GameDataState.js";
 import {
+  DatabaseOverrides,
   installDatabaseOverrides,
   type DatabaseKind,
 } from "../js/database/DatabaseOverrides.js";
@@ -671,21 +979,25 @@ import {
 } from "../js/database/DatabaseEditorOptions.js";
 import { readEnemyProfile } from "../js/profile/EnemyProfile.js";
 
-const TITLES: Record<DatabaseKind, string> = {
+const TITLES: Record<DatabaseKind, TranslationKey> = {
   enemy: "databaseEditor.title.enemy",
   skill: "databaseEditor.title.skill",
   class: "databaseEditor.title.class",
+  state: "databaseEditor.title.state",
 };
-const KIND_LABELS: Record<DatabaseKind, string> = {
+const KIND_LABELS: Record<DatabaseKind, TranslationKey> = {
   enemy: "databaseEditor.kindLabel.enemy",
   skill: "databaseEditor.kindLabel.skill",
   class: "databaseEditor.kindLabel.class",
+  state: "databaseEditor.kindLabel.state",
 };
 const ICONS: Record<DatabaseKind, string> = {
   enemy: "mdi-skull-outline",
   skill: "mdi-auto-fix",
   class: "mdi-school",
+  state: "mdi-alert-circle-outline",
 };
+const STATE_MESSAGE_KEYS = ["message1", "message2", "message3", "message4"];
 
 // 低于该宽度时改成上下布局，避免右侧详情被左侧列表挤得过窄。
 const STACKED_MAX_WIDTH = 780;
@@ -711,6 +1023,11 @@ type DatabaseEditorData = {
   pending: any;
   profileOpen: boolean;
   profile: any;
+  overridesOpen: boolean;
+  overridesVersion: number;
+  jsonDialogOpen: boolean;
+  jsonText: string;
+  jsonError: string;
   narrowLayout: boolean;
   layoutWidth: number;
   hideIds: boolean;
@@ -756,6 +1073,11 @@ export default defineComponent({
       pending: null as any,
       profileOpen: false,
       profile: null as any,
+      overridesOpen: false,
+      overridesVersion: 0,
+      jsonDialogOpen: false,
+      jsonText: "",
+      jsonError: "",
       narrowLayout: false,
       layoutWidth: 0,
       hideIds: false,
@@ -769,8 +1091,30 @@ export default defineComponent({
   computed: {
     databaseKind(): DatabaseKind {
       return (
-        ["enemy", "skill", "class"].includes(this.kind) ? this.kind : "enemy"
+        ["enemy", "skill", "class", "state"].includes(this.kind)
+          ? this.kind
+          : "enemy"
       ) as DatabaseKind;
+    },
+
+    overrideEntries(): Array<{
+      kind: DatabaseKind;
+      id: number;
+      name: string;
+      fieldCount: number;
+    }> {
+      void this.overridesVersion;
+      return DatabaseOverrides.listOverrides();
+    },
+
+    stateMessageFields(): Array<{
+      key: string;
+      label: string;
+    }> {
+      return STATE_MESSAGE_KEYS.map((key, index) => ({
+        key,
+        label: t(`databaseEditor.stateMessage${index + 1}` as TranslationKey),
+      }));
     },
 
     title(): string {
@@ -891,6 +1235,13 @@ export default defineComponent({
           { title: t("databaseEditor.damageTab"), value: "damage" },
           { title: t("databaseEditor.effectsTab"), value: "effects" },
           { title: t("databaseEditor.traitsTab"), value: "traits" },
+        ];
+      }
+
+      if (this.databaseKind === "state") {
+        return [
+          { title: t("databaseEditor.overview"), value: "overview" },
+          { title: t("databaseEditor.messagesTab"), value: "messages" },
         ];
       }
 
@@ -1016,6 +1367,8 @@ export default defineComponent({
 
   deactivated() {
     this.profileOpen = false;
+    this.overridesOpen = false;
+    this.jsonDialogOpen = false;
     this.cancelConfirmation();
   },
 
@@ -1114,10 +1467,105 @@ export default defineComponent({
       }
     },
 
+    openOverrides() {
+      this.overridesOpen = true;
+    },
+
+    kindLabelFor(kind: DatabaseKind): string {
+      return t(KIND_LABELS[kind] || "databaseEditor.kindLabel.enemy");
+    },
+
+    confirmResetOverride(entry: any) {
+      if (!entry) {
+        return;
+      }
+
+      this.confirmAction(
+        t("databaseEditor.resetOverrideConfirm", {
+          kind: this.kindLabelFor(entry.kind),
+          id: entry.id,
+          name: entry.name,
+        }),
+        { type: "resetOverride", kind: entry.kind, id: entry.id },
+      );
+    },
+
+    confirmResetAllOverrides() {
+      this.confirmAction(
+        t("databaseEditor.resetAllOverridesConfirm", {
+          count: this.overrideEntries.length,
+        }),
+        { type: "resetAllOverrides" },
+      );
+    },
+
+    openDraftJson() {
+      if (!this.draft) {
+        return;
+      }
+
+      this.jsonText = JSON.stringify(this.draft, null, 2);
+      this.jsonError = "";
+      this.jsonDialogOpen = true;
+    },
+
+    closeDraftJson() {
+      this.jsonDialogOpen = false;
+      this.jsonError = "";
+    },
+
+    async copyDraftJson() {
+      const ok = await copyText(this.jsonText);
+      this.jsonError = ok ? "" : t("databaseEditor.copyJsonFailed");
+
+      if (ok) {
+        this.status = t("databaseEditor.jsonCopied");
+      }
+    },
+
+    applyDraftJson() {
+      if (!this.state || !this.state.draft) {
+        return;
+      }
+
+      try {
+        const parsed = JSON.parse(this.jsonText);
+
+        if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+          throw new Error(t("databaseEditor.draftJsonObject"));
+        }
+
+        for (const key of Object.keys(parsed)) {
+          if (
+            key === "__proto__" ||
+            key === "constructor" ||
+            key === "prototype" ||
+            !Object.prototype.hasOwnProperty.call(this.state.draft, key)
+          ) {
+            throw new Error(t("databaseEditor.draftJsonUnknownKey", { key }));
+          }
+        }
+
+        const next = { ...this.state.draft };
+
+        for (const key of Object.keys(parsed)) {
+          next[key] = parsed[key];
+        }
+
+        this.state.draft = next;
+        this.jsonDialogOpen = false;
+        this.jsonError = "";
+        this.status = t("databaseEditor.draftJsonLoaded");
+      } catch (error: any) {
+        this.jsonError = String(error && error.message ? error.message : error);
+      }
+    },
+
     apply() {
       try {
         applyDatabaseDraft(this.state);
         invalidateDatabaseReferenceCache();
+        this.overridesVersion += 1;
         this.error = "";
         this.status = t("databaseEditor.applied");
         notifyGameDataChanged("database-edit");
@@ -1175,8 +1623,39 @@ export default defineComponent({
         if (action.type === "reset") {
           resetDatabaseRecord(this.state);
           invalidateDatabaseReferenceCache();
+          this.overridesVersion += 1;
           this.error = "";
           this.status = t("databaseEditor.resetStatus");
+          notifyGameDataChanged("database-edit");
+          return;
+        }
+
+        if (action.type === "resetOverride") {
+          DatabaseOverrides.reset(action.kind, action.id);
+          invalidateDatabaseReferenceCache();
+          this.overridesVersion += 1;
+
+          if (
+            this.state &&
+            this.state.kind === action.kind &&
+            this.state.selectedId === action.id
+          ) {
+            this.select(action.id);
+          }
+
+          this.error = "";
+          this.status = t("databaseEditor.overrideReset");
+          notifyGameDataChanged("database-edit");
+          return;
+        }
+
+        if (action.type === "resetAllOverrides") {
+          DatabaseOverrides.resetAll();
+          invalidateDatabaseReferenceCache();
+          this.overridesVersion += 1;
+          this.overridesOpen = false;
+          this.initializeVariables(true);
+          this.status = t("databaseEditor.allOverridesReset");
           notifyGameDataChanged("database-edit");
         }
       } catch (error: any) {

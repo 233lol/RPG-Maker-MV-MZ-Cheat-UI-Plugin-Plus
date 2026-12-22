@@ -7,7 +7,7 @@
 import { getGameWindow } from "../message/MessageLogRuntime.js";
 import { cloneJson as clone } from "../JsonClone.js";
 
-export type DatabaseKind = "enemy" | "skill" | "class";
+export type DatabaseKind = "enemy" | "skill" | "class" | "state";
 
 export type DatabaseRow = {
   id: number;
@@ -35,6 +35,7 @@ const DATABASES: Record<DatabaseKind, string> = {
   enemy: "$dataEnemies",
   skill: "$dataSkills",
   class: "$dataClasses",
+  state: "$dataStates",
 };
 
 const EDITABLE: Record<DatabaseKind, string[]> = {
@@ -69,6 +70,24 @@ const EDITABLE: Record<DatabaseKind, string[]> = {
     "message2",
   ],
   class: ["name", "params", "expParams", "learnings", "traits"],
+  state: [
+    "name",
+    "iconIndex",
+    "restriction",
+    "priority",
+    "removeAtBattleEnd",
+    "removeByDamage",
+    "removeByWalking",
+    "stepsToRemove",
+    "maxTurns",
+    "motion",
+    "overlay",
+    "removeByRestriction",
+    "message1",
+    "message2",
+    "message3",
+    "message4",
+  ],
 };
 
 const NUMBER_RANGES: Record<string, [number, number]> = {
@@ -85,9 +104,29 @@ const NUMBER_RANGES: Record<string, [number, number]> = {
   stypeId: [0, 99999],
   occasion: [0, 3],
   animationId: [-1, 99999],
+  iconIndex: [0, 99999],
+  restriction: [0, 4],
+  priority: [0, 100],
+  stepsToRemove: [0, 999999],
+  maxTurns: [0, 999999],
+  motion: [0, 3],
+  overlay: [0, 2],
 };
 
-const TEXT_FIELDS = new Set(["name", "description", "message1", "message2"]);
+const TEXT_FIELDS = new Set([
+  "name",
+  "description",
+  "message1",
+  "message2",
+  "message3",
+  "message4",
+]);
+const BOOLEAN_FIELDS = new Set([
+  "removeAtBattleEnd",
+  "removeByDamage",
+  "removeByWalking",
+  "removeByRestriction",
+]);
 const ROW_FIELDS = new Set([
   "actions",
   "traits",
@@ -561,6 +600,14 @@ export function createDatabaseOverrides(provider: () => any) {
       return value;
     }
 
+    if (BOOLEAN_FIELDS.has(field)) {
+      if (typeof value !== "boolean") {
+        throw new Error(`${field}: must be true or false.`);
+      }
+
+      return value;
+    }
+
     if (field === "params") {
       const params = asArray(value, field, 8);
 
@@ -661,18 +708,31 @@ export function createDatabaseOverrides(provider: () => any) {
             }
           }
         }
-      } else if (kind === "enemy") {
+      } else if (kind === "enemy" || kind === "state") {
         const troop = view && view.$gameTroop;
 
         if (troop && typeof troop.members === "function") {
           for (const enemy of troop.members()) {
             if (
               enemy &&
-              typeof enemy.enemyId === "function" &&
-              Number(enemy.enemyId()) === Number(id) &&
+              (kind === "state" ||
+                (typeof enemy.enemyId === "function" &&
+                  Number(enemy.enemyId()) === Number(id))) &&
               typeof enemy.refresh === "function"
             ) {
               enemy.refresh();
+            }
+          }
+        }
+
+        if (kind === "state") {
+          const actors = view && view.$gameActors && view.$gameActors._data;
+
+          if (Array.isArray(actors)) {
+            for (const actor of actors) {
+              if (actor && typeof actor.refresh === "function") {
+                actor.refresh();
+              }
             }
           }
         }
@@ -956,6 +1016,45 @@ export function createDatabaseOverrides(provider: () => any) {
     return changes().has(keyFor(kind, Number(id)));
   }
 
+  function listOverrides(): Array<{
+    kind: DatabaseKind;
+    id: number;
+    name: string;
+    fieldCount: number;
+  }> {
+    const target = game();
+    const result: Array<{
+      kind: DatabaseKind;
+      id: number;
+      name: string;
+      fieldCount: number;
+    }> = [];
+
+    for (const entry of changes().values()) {
+      if (!Object.prototype.hasOwnProperty.call(DATABASES, entry.kind)) {
+        continue;
+      }
+
+      const table = target && target[DATABASES[entry.kind]];
+      const record = table && table[entry.id];
+      const name =
+        record && typeof record.name === "string" && record.name
+          ? record.name
+          : `#${entry.id}`;
+
+      result.push({
+        kind: entry.kind,
+        id: entry.id,
+        name,
+        fieldCount: Object.keys(entry.patch).length,
+      });
+    }
+
+    return result.sort(
+      (a, b) => a.kind.localeCompare(b.kind) || Number(a.id) - Number(b.id),
+    );
+  }
+
   return {
     list,
     read,
@@ -966,6 +1065,7 @@ export function createDatabaseOverrides(provider: () => any) {
     importSave,
     install,
     isEdited,
+    listOverrides,
     hasChanges: () => changes().size > 0,
     editableFields: databaseEditableFields,
   };
@@ -985,6 +1085,7 @@ export const DatabaseOverrides = {
   install: () => defaultOverrides.install(),
   isEdited: (kind: DatabaseKind, id: number) =>
     defaultOverrides.isEdited(kind, id),
+  listOverrides: () => defaultOverrides.listOverrides(),
   hasChanges: () => defaultOverrides.hasChanges(),
   editableFields: (kind: DatabaseKind) => defaultOverrides.editableFields(kind),
 };

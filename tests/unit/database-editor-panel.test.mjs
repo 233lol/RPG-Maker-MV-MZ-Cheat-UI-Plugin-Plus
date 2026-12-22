@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import DatabaseEditorPanel from "../../cheat-engine/www/cheat/panels/DatabaseEditorPanel.js";
 import CheatModal from "../../cheat-engine/www/cheat/CheatModal.js";
 import { DatabaseOverrides } from "../../cheat-engine/www/cheat/js/database/DatabaseOverrides.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 
 function makeGame(overrides = {}) {
   return {
@@ -112,6 +113,11 @@ function makePanel(kind = "enemy", overrides = {}) {
     pending: null,
     profileOpen: false,
     profile: null,
+    overridesOpen: false,
+    overridesVersion: 0,
+    jsonDialogOpen: false,
+    jsonText: "",
+    jsonError: "",
     narrowLayout: false,
     __externalDirty: false,
     __unsubscribe: null,
@@ -142,6 +148,11 @@ test("DatabaseEditorPanel：data 默认值与 kind 计算属性", () => {
     pending: null,
     profileOpen: false,
     profile: null,
+    overridesOpen: false,
+    overridesVersion: 0,
+    jsonDialogOpen: false,
+    jsonText: "",
+    jsonError: "",
     narrowLayout: false,
     layoutWidth: 0,
     hideIds: false,
@@ -151,14 +162,14 @@ test("DatabaseEditorPanel：data 默认值与 kind 计算属性", () => {
     __externalDirty: false,
   });
 
-  for (const kind of ["enemy", "skill", "class"]) {
+  for (const kind of ["enemy", "skill", "class", "state"]) {
     const panel = makePanel(kind);
 
     assert.equal(panel.databaseKind, kind);
     assert.equal(typeof panel.title, "string");
     assert.equal(typeof panel.icon, "string");
     assert.equal(typeof panel.kindLabel, "string");
-    assert.ok(panel.tabs.length >= 3);
+    assert.ok(panel.tabs.length >= (kind === "state" ? 2 : 3));
   }
 
   assert.equal(makePanel("unknown").databaseKind, "enemy");
@@ -516,4 +527,155 @@ test("CheatModal：数据库编辑器导航与动态面板映射", () => {
   assert.ok(
     database.children.some((item) => item.component === "class-database-panel"),
   );
+});
+
+test("DatabaseEditorPanel：覆盖项总览 / 单项重置 / 全部重置", () => {
+  withGame((game) => {
+    const panel = makePanel("enemy");
+    panel.initializeVariables();
+
+    DatabaseOverrides.apply("enemy", 1, { exp: 50 });
+    assert.equal(panel.overrideEntries.length, 1);
+    panel.openOverrides();
+    assert.equal(panel.overridesOpen, true);
+
+    panel.confirmResetOverride(panel.overrideEntries[0]);
+    assert.equal(panel.confirmation.length > 0, true);
+    panel.proceed();
+    assert.equal(DatabaseOverrides.isEdited("enemy", 1), false);
+    assert.equal(panel.overrideEntries.length, 0);
+
+    DatabaseOverrides.apply("enemy", 1, { exp: 60 });
+    DatabaseOverrides.apply("skill", 1, { description: "x" });
+    panel.overridesVersion += 1;
+    assert.equal(panel.overrideEntries.length, 2);
+    assert.equal(
+      panel.kindLabelFor("state"),
+      t("databaseEditor.kindLabel.state"),
+    );
+    assert.equal(typeof panel.kindLabelFor("skill"), "string");
+
+    panel.confirmResetAllOverrides();
+    panel.proceed();
+    assert.equal(DatabaseOverrides.hasChanges(), false);
+    assert.equal(panel.overridesOpen, false);
+    assert.equal(panel.status, t("databaseEditor.allOverridesReset"));
+    assert.equal(game.$dataEnemies[1].exp, 10);
+  });
+});
+
+test("DatabaseEditorPanel：草稿 JSON 导出 / 编辑校验 / 载入", async () => {
+  let panel;
+
+  withGame(() => {
+    panel = makePanel("enemy");
+    panel.initializeVariables({});
+
+    panel.openDraftJson();
+    assert.equal(panel.jsonDialogOpen, true);
+    assert.match(panel.jsonText, /"name": "Slime"/);
+
+    // 非对象 / 非法 JSON / 未知字段
+    panel.jsonText = "[]";
+    panel.applyDraftJson();
+    assert.ok(panel.jsonError);
+
+    panel.jsonText = "{bad";
+    panel.applyDraftJson();
+    assert.ok(panel.jsonError);
+
+    panel.jsonText = JSON.stringify({ name: "New Slime", unknown: 1 });
+    panel.applyDraftJson();
+    assert.ok(panel.jsonError);
+    assert.equal(panel.jsonDialogOpen, true);
+
+    // 合法修改只写入草稿
+    panel.jsonText = JSON.stringify({ name: "New Slime", exp: 99 });
+    panel.applyDraftJson();
+    assert.equal(panel.jsonError, "");
+    assert.equal(panel.jsonDialogOpen, false);
+    assert.equal(panel.state.draft.name, "New Slime");
+    assert.equal(panel.state.draft.exp, 99);
+    assert.equal(panel.hasDraftChanges, true);
+    assert.equal(panel.status, t("databaseEditor.draftJsonLoaded"));
+
+    panel.apply();
+    assert.equal(panel.state.original.name, "New Slime");
+    assert.ok(panel.overridesVersion >= 1);
+  });
+
+  // 复制在没有剪贴板环境时给出错误提示，有剪贴板时写入状态
+  await panel.copyDraftJson();
+  assert.ok(panel.jsonError);
+
+  const originalDocument = globalThis.document;
+  globalThis.document = {
+    createElement: () => ({
+      setAttribute() {},
+      style: {},
+      select() {},
+    }),
+    body: { appendChild() {}, removeChild() {} },
+    execCommand: () => true,
+  };
+
+  try {
+    await panel.copyDraftJson();
+    assert.equal(panel.jsonError, "");
+    assert.equal(panel.status, t("databaseEditor.jsonCopied"));
+  } finally {
+    if (originalDocument === undefined) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = originalDocument;
+    }
+  }
+
+  panel.closeDraftJson();
+  assert.equal(panel.jsonText.length > 0, true);
+  panel.openDraftJson.call({ draft: null });
+});
+
+test("DatabaseEditorPanel：状态数据库字段与提示文本页签", () => {
+  withGame((game) => {
+    game.$dataStates = [
+      null,
+      {
+        id: 1,
+        name: "Poison",
+        iconIndex: 3,
+        restriction: 0,
+        priority: 50,
+        removeAtBattleEnd: true,
+        removeByDamage: false,
+        removeByWalking: true,
+        stepsToRemove: 10,
+        maxTurns: 5,
+        motion: 1,
+        overlay: 2,
+        removeByRestriction: false,
+        message1: "a",
+        message2: "b",
+        message3: "c",
+        message4: "d",
+      },
+    ];
+    const panel = makePanel("state");
+    panel.initializeVariables();
+
+    assert.equal(panel.databaseKind, "state");
+    assert.equal(panel.state.selectedId, 1);
+    assert.equal(panel.state.draft.name, "Poison");
+    assert.deepEqual(
+      panel.tabs.map((tab) => tab.value),
+      ["overview", "messages"],
+    );
+    assert.equal(panel.stateMessageFields.length, 4);
+    assert.match(panel.stateMessageFields[0].label, /./);
+
+    panel.state.draft.name = "Poisoned";
+    panel.apply();
+    assert.equal(game.$dataStates[1].name, "Poisoned");
+    assert.equal(panel.state.edited, true);
+  });
 });

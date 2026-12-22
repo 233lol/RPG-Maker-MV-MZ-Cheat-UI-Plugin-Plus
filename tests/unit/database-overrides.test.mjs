@@ -100,7 +100,7 @@ function makeOverrides() {
   return { game, overrides: createDatabaseOverrides(() => game) };
 }
 
-test("databaseEditableFields：三种数据库的字段白名单", () => {
+test("databaseEditableFields：数据库字段白名单", () => {
   assert.deepEqual(databaseEditableFields("enemy"), [
     "name",
     "description",
@@ -113,6 +113,8 @@ test("databaseEditableFields：三种数据库的字段白名单", () => {
   ]);
   assert.ok(databaseEditableFields("skill").includes("damage"));
   assert.ok(databaseEditableFields("class").includes("expParams"));
+  assert.ok(databaseEditableFields("state").includes("removeAtBattleEnd"));
+  assert.ok(databaseEditableFields("state").includes("message4"));
 });
 
 test("list / read / isEdited / hasChanges", () => {
@@ -814,4 +816,79 @@ test("install：独立窗口不把闭包装到游戏窗口的 DataManager 上", 
       globalThis.window = previousWindow;
     }
   }
+});
+
+test("state：状态字段校验、布尔字段与重置", () => {
+  const { game, overrides } = makeOverrides();
+  game.$dataStates[1] = {
+    id: 1,
+    name: "Poison",
+    iconIndex: 3,
+    restriction: 0,
+    priority: 50,
+    removeAtBattleEnd: false,
+    removeByDamage: false,
+    removeByWalking: false,
+    stepsToRemove: 0,
+    maxTurns: 0,
+    motion: 0,
+    overlay: 0,
+    removeByRestriction: false,
+    message1: "",
+    message2: "",
+    message3: "",
+    message4: "",
+  };
+
+  overrides.apply("state", 1, {
+    name: "Toxic",
+    iconIndex: 4,
+    restriction: 2,
+    priority: 80,
+    removeAtBattleEnd: true,
+    removeByWalking: true,
+    stepsToRemove: 12,
+    maxTurns: 5,
+    motion: 1,
+    overlay: 2,
+    removeByRestriction: true,
+    message1: "a",
+    message4: "d",
+  });
+  const state = game.$dataStates[1];
+  assert.equal(state.name, "Toxic");
+  assert.equal(state.removeAtBattleEnd, true);
+  assert.equal(state.overlay, 2);
+
+  assert.throws(() => overrides.apply("state", 1, { priority: 200 }));
+  assert.throws(() => overrides.apply("state", 1, { restriction: -1 }));
+  assert.throws(() => overrides.apply("state", 1, { removeByDamage: "yes" }));
+  assert.throws(() => overrides.apply("state", 1, { iconIndex: -1 }));
+
+  assert.equal(overrides.reset("state", 1), true);
+  assert.equal(game.$dataStates[1].name, "Poison");
+  assert.equal(game.$dataStates[1].removeAtBattleEnd, false);
+  assert.equal(overrides.hasChanges(), false);
+});
+
+test("listOverrides：列出已修改记录、字段数量与名称回退", () => {
+  const { overrides } = makeOverrides();
+  assert.deepEqual(overrides.listOverrides(), []);
+
+  overrides.apply("enemy", 1, { exp: 20, name: "Ooze" });
+  overrides.apply("skill", 1, { mpCost: 10 });
+  const entries = overrides.listOverrides();
+  assert.equal(entries.length, 2);
+  assert.deepEqual(
+    entries.map((entry) => [
+      entry.kind,
+      entry.id,
+      entry.name,
+      entry.fieldCount,
+    ]),
+    [
+      ["enemy", 1, "Ooze", 2],
+      ["skill", 1, "Fire", 1],
+    ],
+  );
 });

@@ -139,6 +139,14 @@ export const PANEL_DEFINITIONS: readonly PanelDefinition[] = [
     fixedProps: { kind: "class" },
   },
   {
+    key: "state-database-panel",
+    component: "DatabaseEditorPanel",
+    loader: () => import("../panels/DatabaseEditorPanel.vue"),
+    labelKey: "nav.stateDatabase",
+    icon: "mdi-alert-circle-outline",
+    fixedProps: { kind: "state" },
+  },
+  {
     key: "variable-setting-panel",
     component: "VariableSettingPanel",
     loader: () => import("../panels/VariableSettingPanel.vue"),
@@ -300,6 +308,7 @@ export const PANEL_NAV_TREE: readonly PanelNavNode[] = [
       "troop-panel",
       "skill-database-panel",
       "class-database-panel",
+      "state-database-panel",
     ],
   },
   { panel: "variable-setting-panel" },

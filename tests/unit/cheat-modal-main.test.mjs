@@ -160,6 +160,7 @@ test("CheatModal：设置 / 存档分组收拢低频面板", () => {
       "troop-panel",
       "skill-database-panel",
       "class-database-panel",
+      "state-database-panel",
     ],
   );
   assert.deepEqual(
@@ -183,6 +184,7 @@ test("CheatModal：设置 / 存档分组收拢低频面板", () => {
   assert.ok(!topLevelComponents.includes("enemy-database-panel"));
   assert.ok(!topLevelComponents.includes("skill-database-panel"));
   assert.ok(!topLevelComponents.includes("class-database-panel"));
+  assert.ok(!topLevelComponents.includes("state-database-panel"));
   assert.ok(topLevelComponents.includes("utility-panel"));
   assert.ok(topLevelComponents.includes("teleport-panel"));
 
