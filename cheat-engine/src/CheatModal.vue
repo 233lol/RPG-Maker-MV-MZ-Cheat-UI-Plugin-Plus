@@ -9,9 +9,37 @@
     :aria-label="t('common.cheatWindow')"
     :style="cardStyle"
   >
-    <div class="cheat-window-drag" @pointerdown="startDrag">
+    <div
+      class="cheat-window-drag"
+      @pointerdown="startDrag"
+      @dblclick="onDragDoubleClick"
+    >
       <v-icon size="small" aria-hidden="true">mdi-drag</v-icon>
       <span class="cheat-window-title">{{ t("common.cheatWindow") }}</span>
+      <v-btn
+        icon
+        size="x-small"
+        variant="text"
+        class="cheat-window-action"
+        :disabled="!canGoBack"
+        :title="t('common.panelBack')"
+        :aria-label="t('common.panelBack')"
+        @click="$emit('navigate-back')"
+      >
+        <v-icon size="small" aria-hidden="true">mdi-arrow-left</v-icon>
+      </v-btn>
+      <v-btn
+        icon
+        size="x-small"
+        variant="text"
+        class="cheat-window-action"
+        :disabled="!canGoForward"
+        :title="t('common.panelForward')"
+        :aria-label="t('common.panelForward')"
+        @click="$emit('navigate-forward')"
+      >
+        <v-icon size="small" aria-hidden="true">mdi-arrow-right</v-icon>
+      </v-btn>
       <v-spacer></v-spacer>
       <v-btn
         icon
@@ -82,6 +110,25 @@
         }}</v-icon>
       </v-btn>
       <v-btn
+        v-if="!standaloneWindow"
+        icon
+        size="x-small"
+        variant="text"
+        class="cheat-window-action"
+        :title="
+          maximized ? t('common.restoreWindow') : t('common.maximizeWindow')
+        "
+        :aria-label="
+          maximized ? t('common.restoreWindow') : t('common.maximizeWindow')
+        "
+        :aria-pressed="maximized ? 'true' : 'false'"
+        @click="toggleMaximize"
+      >
+        <v-icon size="small" aria-hidden="true">{{
+          maximized ? "mdi-window-restore" : "mdi-window-maximize"
+        }}</v-icon>
+      </v-btn>
+      <v-btn
         icon
         size="x-small"
         variant="text"
@@ -93,7 +140,7 @@
         <v-icon size="small" aria-hidden="true">mdi-close</v-icon>
       </v-btn>
     </div>
-    <template v-if="!standaloneWindow">
+    <template v-if="!standaloneWindow && !maximized">
       <div
         v-for="direction in resizeDirections"
         :key="direction"
@@ -221,6 +268,10 @@ import {
 import {
   clampGeometry as clampWindowGeometry,
   getDefaultGeometry,
+  getMaximizedGeometry,
+  getSnapZone,
+  getSnappedGeometry,
+  getViewportSize,
 } from "./js/CheatWindowGeometry.js";
 import { getNavExpandedWidth, resolveNavLayout } from "./js/NavLayout.js";
 import { panelStateMixin } from "./js/PanelState.js";
@@ -302,10 +353,14 @@ interface DragState {
   startY: number;
   originX: number;
   originY: number;
+  pointer?: { x: number; y: number } | null;
+  moved?: boolean;
 }
 
 interface CheatModalData {
   geometry: WindowGeometry;
+  maximized: boolean;
+  __restoreGeometry?: WindowGeometry | null;
   resizeDirections: string[];
   openedGroups: string[];
   sidebarVisible: boolean;
@@ -329,13 +384,27 @@ export default defineComponent({
     ...buildPanelComponents(),
   },
 
-  emits: ["update:modelValue", "close", "open-feature-finder"],
+  emits: [
+    "update:modelValue",
+    "close",
+    "open-feature-finder",
+    "navigate-back",
+    "navigate-forward",
+  ],
 
   mixins: [panelStateMixin],
 
   props: {
     modelValue: {
       type: String,
+    },
+    canGoBack: {
+      type: Boolean,
+      default: false,
+    },
+    canGoForward: {
+      type: Boolean,
+      default: false,
     },
     panelProps: {
       type: Object,
@@ -346,6 +415,8 @@ export default defineComponent({
   data(): CheatModalData {
     return {
       geometry: getInitialGeometry(),
+      maximized: false,
+      __restoreGeometry: null,
       resizeDirections: ["n", "s", "e", "w", "ne", "nw", "se", "sw"],
       // 默认展开「物品」分组；分组用稳定 id（不是本地化名称），
       // 语言切换后展开状态不会对不上。
@@ -478,11 +549,16 @@ export default defineComponent({
         };
       }
 
+      const geometry =
+        this.maximized && !isStandaloneWindow()
+          ? getMaximizedGeometry()
+          : this.geometry;
+
       return {
-        left: `${this.geometry.x}px`,
-        top: `${this.geometry.y}px`,
-        width: `${this.geometry.width}px`,
-        height: `${this.geometry.height}px`,
+        left: `${geometry.x}px`,
+        top: `${geometry.y}px`,
+        width: `${geometry.width}px`,
+        height: `${geometry.height}px`,
       };
     },
 
@@ -600,7 +676,7 @@ export default defineComponent({
     },
 
     startResize(event: PointerEvent, direction: string) {
-      if (isStandaloneWindow() || event.button !== 0) {
+      if (isStandaloneWindow() || this.maximized || event.button !== 0) {
         return;
       }
 
@@ -663,6 +739,41 @@ export default defineComponent({
       window.removeEventListener("pointermove", this.onResizeMove);
       window.removeEventListener("pointerup", this.stopResize);
       window.removeEventListener("pointercancel", this.stopResize);
+    },
+
+    toggleMaximize() {
+      if (isStandaloneWindow()) {
+        return;
+      }
+
+      if (!this.maximized) {
+        this.__restoreGeometry = this.clampGeometry(this.geometry);
+        this.maximized = true;
+        this.geometry = getMaximizedGeometry();
+        return;
+      }
+
+      const restore = this.__restoreGeometry || this.geometry;
+      this.maximized = false;
+      this.__restoreGeometry = null;
+      this.geometry = this.clampGeometry(restore);
+    },
+
+    onDragDoubleClick(event: any) {
+      if (isStandaloneWindow()) {
+        return;
+      }
+
+      if (
+        event &&
+        event.target &&
+        typeof event.target.closest === "function" &&
+        event.target.closest("button")
+      ) {
+        return;
+      }
+
+      this.toggleMaximize();
     },
 
     toggleFade() {
@@ -765,6 +876,11 @@ export default defineComponent({
     },
 
     onViewportResize() {
+      if (this.maximized) {
+        this.geometry = getMaximizedGeometry();
+        return;
+      }
+
       this.updateGeometry(this.geometry);
     },
 
@@ -842,7 +958,7 @@ export default defineComponent({
 
     startDrag(event: any) {
       // 独立窗口铺满视口，拖动/缩放手柄没有意义，也避免写回游戏内几何信息。
-      if (isStandaloneWindow()) {
+      if (isStandaloneWindow() || this.maximized) {
         return;
       }
 
@@ -858,6 +974,8 @@ export default defineComponent({
         startY: event.clientY,
         originX: this.geometry.x,
         originY: this.geometry.y,
+        pointer: { x: Number(event.clientX), y: Number(event.clientY) },
+        moved: false,
       };
 
       // 捕获指针：拖出窗口后再松开也能收到 pointerup。
@@ -889,17 +1007,53 @@ export default defineComponent({
         return;
       }
 
+      this.__dragState.pointer = {
+        x: Number(event.clientX),
+        y: Number(event.clientY),
+      };
+      if (
+        Math.hypot(
+          event.clientX - this.__dragState.startX,
+          event.clientY - this.__dragState.startY,
+        ) >= 4
+      ) {
+        this.__dragState.moved = true;
+      }
       this.updateGeometry({
         x: this.__dragState.originX + (event.clientX - this.__dragState.startX),
         y: this.__dragState.originY + (event.clientY - this.__dragState.startY),
       });
     },
 
-    stopDrag() {
+    stopDrag(event?: any) {
+      const state = this.__dragState;
       this.__dragState = null;
       window.removeEventListener("pointermove", this.onDragMove);
       window.removeEventListener("pointerup", this.stopDrag);
       window.removeEventListener("pointercancel", this.stopDrag);
+
+      if (!state || !state.moved || isStandaloneWindow()) {
+        return;
+      }
+
+      const pointer =
+        state.pointer ||
+        (event && Number.isFinite(Number(event.clientX))
+          ? { x: Number(event.clientX), y: Number(event.clientY) }
+          : null);
+      const zone = getSnapZone(pointer, getViewportSize());
+
+      if (zone === "maximize") {
+        this.__restoreGeometry = this.clampGeometry({
+          ...this.geometry,
+          x: state.originX,
+          y: state.originY,
+        });
+        this.maximized = true;
+        this.geometry = getMaximizedGeometry();
+      } else if (zone) {
+        this.geometry = getSnappedGeometry(zone);
+      }
     },
 
     getPanelStateSnapshot() {
@@ -911,6 +1065,14 @@ export default defineComponent({
       if (isStandaloneWindow()) {
         return {
           geometry: this.__savedGeometry || getDefaultGeometry(),
+          openedGroups,
+        };
+      }
+
+      // 最大化是暂时状态：下次打开仍按最大化前的窗口大小恢复。
+      if (this.maximized) {
+        return {
+          geometry: this.clampGeometry(this.__restoreGeometry || this.geometry),
           openedGroups,
         };
       }
@@ -928,6 +1090,8 @@ export default defineComponent({
         this.__savedGeometry = geometry;
 
         if (!isStandaloneWindow()) {
+          this.maximized = false;
+          this.__restoreGeometry = null;
           this.geometry = geometry;
         }
       }

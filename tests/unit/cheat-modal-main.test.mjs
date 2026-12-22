@@ -418,6 +418,8 @@ test("CheatModal：拖动更新位置，松开 / buttons=0 结束拖动", () => 
     startY: 130,
     originX: 100,
     originY: 100,
+    pointer: { x: 120, y: 130 },
+    moved: false,
   });
   assert.equal(typeof listeners.get("pointermove"), "function");
   assert.equal(typeof listeners.get("pointerup"), "function");
@@ -1037,6 +1039,230 @@ test("MainComponent.onGlobalKeyUp / onWindowBlur", () => {
 
   panel.onWindowBlur();
   assert.equal(panel.currentKey.isEmpty(), true);
+});
+
+test("CheatModal：最大化 / 还原、双击标题栏与视口变化", () => {
+  globalThis.window = { innerWidth: 1280, innerHeight: 800 };
+
+  try {
+    const panel = makeModal({
+      geometry: { x: 100, y: 100, width: 500, height: 400 },
+    });
+
+    panel.toggleMaximize();
+    assert.equal(panel.maximized, true);
+    assert.deepEqual(panel.geometry, {
+      x: 4,
+      y: 4,
+      width: 1272,
+      height: 792,
+    });
+    assert.deepEqual(CheatModal.computed.cardStyle.call(panel), {
+      left: "4px",
+      top: "4px",
+      width: "1272px",
+      height: "792px",
+    });
+
+    // 最大化时保存面板状态应写回最大化前的几何
+    assert.deepEqual(panel.getPanelStateSnapshot().geometry, {
+      x: 100,
+      y: 100,
+      width: 500,
+      height: 400,
+    });
+
+    panel.onViewportResize();
+    assert.equal(panel.geometry.width, 1272);
+
+    // 双击按钮区域不应切换最大化
+    panel.onDragDoubleClick({
+      target: { closest: (selector) => (selector === "button" ? {} : null) },
+    });
+    assert.equal(panel.maximized, true);
+
+    panel.toggleMaximize();
+    assert.equal(panel.maximized, false);
+    assert.deepEqual(panel.geometry, {
+      x: 100,
+      y: 100,
+      width: 500,
+      height: 400,
+    });
+
+    // 双击标题栏切换最大化
+    panel.onDragDoubleClick({ target: { closest: () => null } });
+    assert.equal(panel.maximized, true);
+
+    // 最大化时禁止拖动和缩放
+    panel.startDrag({
+      button: 0,
+      target: { closest: () => null },
+    });
+    assert.equal(panel.__dragState, undefined);
+    panel.startResize({ button: 0 }, "e");
+    assert.equal(panel.__resizeState, undefined);
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test("CheatModal：拖动到屏幕边缘吸附半屏 / 顶部最大化", () => {
+  globalThis.window = { innerWidth: 1280, innerHeight: 800 };
+
+  const attachWindow = () => {
+    globalThis.window.addEventListener = () => {};
+    globalThis.window.removeEventListener = () => {};
+  };
+
+  try {
+    attachWindow();
+    const makeDrag = () =>
+      makeModal({
+        geometry: { x: 300, y: 200, width: 500, height: 400 },
+      });
+
+    // 左边缘吸附
+    let panel = makeDrag();
+    panel.startDrag({
+      button: 0,
+      clientX: 200,
+      clientY: 200,
+      target: { closest: () => null },
+      currentTarget: {},
+      preventDefault() {},
+    });
+    panel.onDragMove({ buttons: 1, clientX: 10, clientY: 200 });
+    panel.stopDrag({ clientX: 10, clientY: 200 });
+    assert.equal(panel.maximized, false);
+    assert.deepEqual(panel.geometry, {
+      x: 4,
+      y: 4,
+      width: 634,
+      height: 792,
+    });
+
+    // 右边缘吸附
+    panel = makeDrag();
+    panel.startDrag({
+      button: 0,
+      clientX: 900,
+      clientY: 200,
+      target: { closest: () => null },
+      currentTarget: {},
+      preventDefault() {},
+    });
+    panel.onDragMove({ buttons: 1, clientX: 1270, clientY: 200 });
+    panel.stopDrag({ clientX: 1270, clientY: 200 });
+    assert.equal(panel.geometry.x, 1280 - 4 - 634);
+
+    // 顶部最大化，还原时回到拖动前的位置
+    panel = makeDrag();
+    panel.startDrag({
+      button: 0,
+      clientX: 500,
+      clientY: 200,
+      target: { closest: () => null },
+      currentTarget: {},
+      preventDefault() {},
+    });
+    panel.onDragMove({ buttons: 1, clientX: 500, clientY: 5 });
+    panel.stopDrag({ clientX: 500, clientY: 5 });
+    assert.equal(panel.maximized, true);
+    panel.toggleMaximize();
+    assert.deepEqual(panel.geometry, {
+      x: 300,
+      y: 200,
+      width: 500,
+      height: 400,
+    });
+
+    // 没有实际拖动（只是点击标题栏）不触发吸附
+    panel = makeDrag();
+    panel.startDrag({
+      button: 0,
+      clientX: 2,
+      clientY: 2,
+      target: { closest: () => null },
+      currentTarget: {},
+      preventDefault() {},
+    });
+    panel.stopDrag({ clientX: 2, clientY: 2 });
+    assert.equal(panel.maximized, false);
+    assert.deepEqual(panel.geometry, {
+      x: 300,
+      y: 200,
+      width: 500,
+      height: 400,
+    });
+  } finally {
+    delete globalThis.window;
+  }
+});
+
+test("MainComponent：面板历史前进 / 后退与截断", () => {
+  const panel = makeMain({
+    panelHistory: ["general-panel"],
+    panelHistoryIndex: 0,
+  });
+
+  panel.recordPanelHistory("teleport-panel");
+  panel.recordPanelHistory("map-event-panel");
+  assert.deepEqual(panel.panelHistory, [
+    "general-panel",
+    "teleport-panel",
+    "map-event-panel",
+  ]);
+  assert.equal(panel.panelHistoryIndex, 2);
+
+  // 重复记录当前面板不新增
+  panel.recordPanelHistory("map-event-panel");
+  assert.equal(panel.panelHistory.length, 3);
+
+  assert.equal(panel.goBackInHistory(), true);
+  assert.equal(panel.currentComponentName, "teleport-panel");
+  assert.equal(panel.panelHistoryIndex, 1);
+  // 历史导航触发的 watcher 不应再记录一条
+  panel.recordPanelHistory("teleport-panel");
+  assert.equal(panel.panelHistory.length, 3);
+
+  // 从中间打开新面板会截断后面的历史
+  panel.recordPanelHistory("item-setting-panel");
+  assert.deepEqual(panel.panelHistory, [
+    "general-panel",
+    "teleport-panel",
+    "item-setting-panel",
+  ]);
+  assert.equal(panel.goForwardInHistory(), false);
+  panel.panelHistoryIndex = 2;
+  assert.equal(panel.goForwardInHistory(), false);
+  panel.panelHistoryIndex = 0;
+  assert.equal(panel.goBackInHistory(), false);
+
+  // 键盘 Alt+← / Alt+→
+  panel.panelHistoryIndex = 1;
+  panel.currentComponentName = "teleport-panel";
+  panel.show = true;
+  let prevented = false;
+  panel.onGlobalKeyDown({
+    key: "ArrowLeft",
+    altKey: true,
+    repeat: false,
+    target: {},
+    preventDefault() {
+      prevented = true;
+    },
+    stopPropagation() {},
+  });
+  assert.equal(prevented, true);
+  assert.equal(panel.currentComponentName, "general-panel");
+});
+
+test("MainComponent：模板传入前进后退状态与事件", () => {
+  assert.match(MAIN_TEMPLATE, /:can-go-back="canGoBack"/);
+  assert.match(MAIN_TEMPLATE, /:can-go-forward="canGoForward"/);
+  assert.match(MAIN_TEMPLATE, /@navigate-back="goBackInHistory"/);
+  assert.match(MAIN_TEMPLATE, /@navigate-forward="goForwardInHistory"/);
 });
 
 /* ------------------------------------------------- CheatModal 生命周期 */

@@ -6,6 +6,9 @@ import {
   MIN_WINDOW_WIDTH,
   clampGeometry,
   getDefaultGeometry,
+  getMaximizedGeometry,
+  getSnapZone,
+  getSnappedGeometry,
   getViewportSize,
 } from "../../cheat-engine/www/cheat/js/CheatWindowGeometry.js";
 
@@ -102,4 +105,60 @@ test("clampGeometry：非数字尺寸 / 坐标回退到最小值", () => {
   assert.equal(geometry.y, 0);
   assert.equal(geometry.width, MIN_WINDOW_WIDTH);
   assert.equal(geometry.height, 800 - 8);
+});
+
+test("getMaximizedGeometry：铺满视口并保留 4px 边距", () => {
+  assert.deepEqual(getMaximizedGeometry({ width: 1280, height: 800 }), {
+    x: 4,
+    y: 4,
+    width: 1272,
+    height: 792,
+  });
+
+  const tiny = getMaximizedGeometry({ width: 300, height: 200 });
+
+  assert.ok(tiny.width <= 300);
+  assert.ok(tiny.height <= 200);
+  assert.ok(tiny.x >= 0);
+  assert.ok(tiny.y >= 0);
+});
+
+test("getSnapZone：顶部最大化 / 左右半屏 / 超出阈值返回 null", () => {
+  const viewport = { width: 1280, height: 800 };
+
+  assert.equal(getSnapZone({ x: 640, y: 5 }, viewport), "maximize");
+  assert.equal(getSnapZone({ x: 5, y: 400 }, viewport), "left");
+  assert.equal(getSnapZone({ x: 1275, y: 400 }, viewport), "right");
+  assert.equal(getSnapZone({ x: 640, y: 400 }, viewport), null);
+  assert.equal(getSnapZone(null, viewport), null);
+  assert.equal(getSnapZone({ x: NaN, y: 0 }, viewport), null);
+  assert.equal(getSnapZone({ x: 80, y: 400 }, viewport, 100), "left");
+});
+
+test("getSnappedGeometry：左右半屏 / 最大化 / 极窄视口", () => {
+  const viewport = { width: 1280, height: 800 };
+  const left = getSnappedGeometry("left", viewport);
+  const right = getSnappedGeometry("right", viewport);
+
+  assert.deepEqual(left, { x: 4, y: 4, width: 634, height: 792 });
+  assert.deepEqual(right, {
+    x: 1280 - 4 - 634,
+    y: 4,
+    width: 634,
+    height: 792,
+  });
+  assert.deepEqual(
+    getSnappedGeometry("maximize", viewport),
+    getMaximizedGeometry(viewport),
+  );
+  assert.deepEqual(
+    getSnappedGeometry(null, viewport),
+    getSnappedGeometry("left", viewport),
+  );
+
+  const tiny = getSnappedGeometry("right", { width: 300, height: 200 });
+
+  assert.ok(tiny.width <= 300);
+  assert.ok(tiny.x >= 0);
+  assert.ok(tiny.x + tiny.width <= 300);
 });

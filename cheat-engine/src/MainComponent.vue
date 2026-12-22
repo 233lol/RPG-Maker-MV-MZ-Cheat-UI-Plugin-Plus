@@ -8,9 +8,13 @@
       class="opaque-on-mouseover"
       v-model="currentComponentName"
       :panel-props="panelProps"
+      :can-go-back="canGoBack"
+      :can-go-forward="canGoForward"
       v-if="show"
       @close="closeCheatModal"
       @open-feature-finder="openFeatureFinder"
+      @navigate-back="goBackInHistory"
+      @navigate-forward="goForwardInHistory"
     >
     </cheat-modal>
     <feature-finder
@@ -83,8 +87,11 @@ interface MainComponentData {
   preview: boolean;
   show: boolean;
   currentComponentName: string;
+  panelHistory: string[];
+  panelHistoryIndex: number;
   featureFinderOpen: boolean;
   panelProps: Record<string, unknown>;
+  __historyTarget?: string;
   __inputGuard?: ((event: Event) => void) | null;
 }
 
@@ -101,12 +108,16 @@ export default defineComponent({
   },
 
   data(): MainComponentData {
+    const initialPanel = getInitialPanelName();
+
     return {
       currentKey: Key.createEmpty(),
       standalone: isStandaloneCheat(),
       preview: isPreview(),
       show: isStandaloneCheat() || isPreview(),
-      currentComponentName: getInitialPanelName(),
+      currentComponentName: initialPanel,
+      panelHistory: initialPanel ? [initialPanel] : [],
+      panelHistoryIndex: initialPanel ? 0 : -1,
       featureFinderOpen: false,
       panelProps: {} as Record<string, unknown>,
     };
@@ -115,6 +126,22 @@ export default defineComponent({
   computed: {
     featureFinderEntries() {
       return buildFeatureCatalog(buildNavTreeItems());
+    },
+
+    canGoBack() {
+      return (
+        Array.isArray(this.panelHistory) &&
+        Number(this.panelHistoryIndex) > 0 &&
+        !!this.panelHistory[Number(this.panelHistoryIndex) - 1]
+      );
+    },
+
+    canGoForward() {
+      return (
+        Array.isArray(this.panelHistory) &&
+        Number(this.panelHistoryIndex) >= 0 &&
+        Number(this.panelHistoryIndex) < this.panelHistory.length - 1
+      );
     },
 
     // 地图事件面板需要边看地图边移动 / 点击游戏，其余面板打开时屏蔽游戏输入。
@@ -146,6 +173,10 @@ export default defineComponent({
     currentComponentName(value) {
       if (value) {
         savePanelState("main-window", { lastPanel: value });
+
+        if (typeof this.recordPanelHistory === "function") {
+          this.recordPanelHistory(value);
+        }
       }
 
       if (this.preview && typeof document !== "undefined") {
@@ -226,6 +257,68 @@ export default defineComponent({
   },
 
   methods: {
+    recordPanelHistory(value: any) {
+      if (typeof value !== "string" || !value) {
+        return;
+      }
+
+      if (this.__historyTarget === value) {
+        this.__historyTarget = "";
+        return;
+      }
+
+      const history = Array.isArray(this.panelHistory)
+        ? this.panelHistory.slice(
+            0,
+            Math.max(0, Number(this.panelHistoryIndex) + 1),
+          )
+        : [];
+
+      if (history[history.length - 1] === value) {
+        this.panelHistory = history;
+        this.panelHistoryIndex = Math.max(0, history.length - 1);
+        return;
+      }
+
+      history.push(value);
+      const limited = history.slice(-50);
+      this.panelHistory = limited;
+      this.panelHistoryIndex = limited.length - 1;
+    },
+
+    goBackInHistory() {
+      const history = Array.isArray(this.panelHistory) ? this.panelHistory : [];
+      const index = Number(this.panelHistoryIndex);
+
+      if (!Number.isInteger(index) || index <= 0 || !history[index - 1]) {
+        return false;
+      }
+
+      this.panelHistoryIndex = index - 1;
+      this.__historyTarget = history[index - 1];
+      this.currentComponentName = history[index - 1];
+      return true;
+    },
+
+    goForwardInHistory() {
+      const history = Array.isArray(this.panelHistory) ? this.panelHistory : [];
+      const index = Number(this.panelHistoryIndex);
+
+      if (
+        !Number.isInteger(index) ||
+        index < 0 ||
+        index >= history.length - 1 ||
+        !history[index + 1]
+      ) {
+        return false;
+      }
+
+      this.panelHistoryIndex = index + 1;
+      this.__historyTarget = history[index + 1];
+      this.currentComponentName = history[index + 1];
+      return true;
+    },
+
     onGlobalKeyDown(e: any) {
       // Tab 在作弊窗口内循环，避免焦点跑回游戏画面。
       // 对话框 / 菜单是 teleport 到 #app 的独立弹层，Tab 交给它们自己管理。
@@ -285,6 +378,27 @@ export default defineComponent({
       // 窗口关闭时也不应该被 Ctrl+C / Ctrl+S 等全局快捷键抢走。
       if (isEditableTarget(e.target)) {
         return;
+      }
+
+      // Alt+← / Alt+→ 在打开的面板之间前进后退（与顶栏按钮一致）。
+      if (
+        this.show &&
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.repeat &&
+        (e.key === "ArrowLeft" || e.key === "ArrowRight")
+      ) {
+        const handled =
+          e.key === "ArrowLeft"
+            ? this.goBackInHistory()
+            : this.goForwardInHistory();
+
+        if (handled) {
+          e.preventDefault();
+          e.stopPropagation();
+          return;
+        }
       }
 
       if (e.repeat) {

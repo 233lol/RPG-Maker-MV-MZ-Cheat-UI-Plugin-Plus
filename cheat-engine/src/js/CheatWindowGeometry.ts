@@ -73,3 +73,76 @@ export function clampGeometry(
 
   return { x, y, width, height };
 }
+
+export type WindowSnapZone = "left" | "right" | "maximize";
+
+// 窗口最大化：铺满视口但保留 4px 边距，避免边框贴住屏幕边缘。
+export function getMaximizedGeometry(
+  viewport: { width: number; height: number } = getViewportSize(),
+): { x: number; y: number; width: number; height: number } {
+  return clampGeometry(
+    {
+      x: 4,
+      y: 4,
+      width: Math.max(1, viewport.width - 8),
+      height: Math.max(1, viewport.height - 8),
+    },
+    viewport,
+  );
+}
+
+// 拖动窗口到屏幕边缘时的吸附区域：顶部最大化，左右两侧半屏。
+export function getSnapZone(
+  pointer: { x: number; y: number } | null | undefined,
+  viewport: { width: number; height: number } = getViewportSize(),
+  threshold = 20,
+): WindowSnapZone | null {
+  if (!pointer) {
+    return null;
+  }
+
+  const x = Number(pointer.x);
+  const y = Number(pointer.y);
+
+  if (!Number.isFinite(x) || !Number.isFinite(y)) {
+    return null;
+  }
+
+  const distance = Math.max(0, Number(threshold) || 0);
+
+  if (y <= distance) {
+    return "maximize";
+  }
+
+  if (x <= distance) {
+    return "left";
+  }
+
+  if (x >= viewport.width - distance) {
+    return "right";
+  }
+
+  return null;
+}
+
+export function getSnappedGeometry(
+  zone: WindowSnapZone | null | undefined,
+  viewport: { width: number; height: number } = getViewportSize(),
+): { x: number; y: number; width: number; height: number } {
+  if (zone === "maximize") {
+    return getMaximizedGeometry(viewport);
+  }
+
+  const width = Math.max(1, Math.floor((viewport.width - 12) / 2));
+  const x = zone === "right" ? Math.max(0, viewport.width - 4 - width) : 4;
+
+  return clampGeometry(
+    {
+      x,
+      y: 4,
+      width,
+      height: Math.max(1, viewport.height - 8),
+    },
+    viewport,
+  );
+}
