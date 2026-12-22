@@ -42,6 +42,14 @@ const PANELS = [
     maxDomNodes: 2500,
   },
   {
+    id: "state-database-500",
+    key: "state-database-panel",
+    component: "DatabaseEditorPanel",
+    title: "状态数据库（500 行）",
+    budgetMs: 120,
+    maxDomNodes: 2500,
+  },
+  {
     id: "item-setting-3000",
     key: "item-setting-panel",
     component: "ItemSettingPanel",
