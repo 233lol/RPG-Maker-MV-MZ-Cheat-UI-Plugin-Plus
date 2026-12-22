@@ -17,6 +17,9 @@
             icon
             size="small"
             variant="text"
+            :aria-label="
+              allFilteredLocked ? t('items.unlockAll') : t('items.lockAll')
+            "
             @click="toggleAllFilteredLocks"
           >
             <v-icon>{{

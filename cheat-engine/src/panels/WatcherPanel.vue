@@ -159,6 +159,7 @@
           }}</span>
           <v-slider
             v-model.number="overlay.opacity"
+            :aria-label="t('watch.overlayOpacity')"
             :min="0.2"
             :max="1"
             :step="0.05"

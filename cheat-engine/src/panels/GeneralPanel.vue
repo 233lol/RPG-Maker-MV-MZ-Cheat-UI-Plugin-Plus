@@ -81,6 +81,7 @@
       <div class="mt-3">
         <v-slider
           v-model="speed"
+          :aria-label="t('general.moveSpeed')"
           :min="minSpeed"
           :max="maxSpeed"
           :step="stepSpeed"
@@ -145,6 +146,7 @@
       <div class="mt-3">
         <v-slider
           v-model="gameSpeed"
+          :aria-label="t('general.gameSpeed')"
           :min="minGameSpeed"
           :max="maxGameSpeed"
           :step="stepGameSpeed"
@@ -295,9 +297,11 @@
             icon
             size="small"
             variant="text"
+            :title="t('common.close')"
+            :aria-label="t('common.close')"
             @click="closeEventInspectDialog"
           >
-            <v-icon>mdi-close</v-icon>
+            <v-icon aria-hidden="true">mdi-close</v-icon>
           </v-btn>
         </v-card-title>
         <v-card-text>
@@ -387,8 +391,15 @@
           <v-btn size="x-small" variant="text" @click="clearReplOutput">{{
             t("general.repl.clearOutput")
           }}</v-btn>
-          <v-btn icon size="small" variant="text" @click="closeDebugRepl">
-            <v-icon>mdi-close</v-icon>
+          <v-btn
+            icon
+            size="small"
+            variant="text"
+            :title="t('common.close')"
+            :aria-label="t('common.close')"
+            @click="closeDebugRepl"
+          >
+            <v-icon aria-hidden="true">mdi-close</v-icon>
           </v-btn>
         </v-card-title>
         <v-card-text>

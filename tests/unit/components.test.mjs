@@ -539,13 +539,16 @@ test("AlertSnackbar：不同级别映射颜色 / 超时，错误附带 cause 并
   }
 });
 
-test("AlertSnackbar.show：文本按行拆分、递增 key 并更新颜色 / 超时", () => {
+test("AlertSnackbar.show：文本按行拆分、递增 key 并更新颜色 / 超时", async () => {
   const panel = {
     text: "",
     timeout: 1000,
     color: "black",
     snackbarKey: 0,
     showSnackbar: false,
+    role: "status",
+    ariaLive: "polite",
+    copyable: false,
   };
 
   Object.assign(panel, AlertSnackbar.methods);
@@ -557,11 +560,28 @@ test("AlertSnackbar.show：文本按行拆分、递增 key 并更新颜色 / 超
   assert.equal(panel.color, "red");
   assert.equal(panel.snackbarKey, 1);
   assert.equal(panel.showSnackbar, true);
+  assert.equal(panel.role, "status");
+  assert.equal(panel.ariaLive, "polite");
+  assert.equal(panel.copyable, false);
+
+  // 错误提示用 assertive alert 并允许复制详情
+  panel.show({ text: "bad", color: "red", timeout: 5000, level: "error" });
+  assert.equal(panel.role, "alert");
+  assert.equal(panel.ariaLive, "assertive");
+  assert.equal(panel.copyable, true);
+
+  panel.show({ text: "warn", color: "orange", timeout: 3000, level: "warn" });
+  assert.equal(panel.role, "status");
+  assert.equal(panel.ariaLive, "polite");
+  assert.equal(panel.copyable, true);
 
   panel.show({ text: "c", timeout: 1000 });
-  assert.equal(panel.color, "red", "未提供颜色时保留上一次颜色");
-  assert.equal(panel.snackbarKey, 2);
+  assert.equal(panel.color, "orange", "未提供颜色时保留上一次颜色");
+  assert.equal(panel.snackbarKey, 4);
   assert.deepEqual(panel.text, ["c"]);
+  assert.equal(panel.copyable, false);
+
+  assert.equal(await panel.copyDetails(), undefined);
 });
 
 test("ConfirmDialog：默认设置、嵌套合并与关闭", () => {
@@ -622,6 +642,9 @@ test("组件 data 工厂返回可用的初始状态", () => {
     text: "",
     timeout: 1000,
     color: "black",
+    role: "status",
+    ariaLive: "polite",
+    copyable: false,
   });
 });
 

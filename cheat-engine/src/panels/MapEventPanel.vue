@@ -357,6 +357,7 @@
               </v-checkbox>
               <v-slider
                 v-model.number="minimap.opacity"
+                :aria-label="t('mapEvent.minimapOpacity')"
                 :min="0.2"
                 :max="1"
                 :step="0.05"
@@ -488,9 +489,11 @@
             icon
             size="small"
             variant="text"
+            :title="t('common.close')"
+            :aria-label="t('common.close')"
             @click="eventTools.show = false"
           >
-            <v-icon>mdi-close</v-icon>
+            <v-icon aria-hidden="true">mdi-close</v-icon>
           </v-btn>
         </v-card-title>
         <v-card-text class="map-event__browser">

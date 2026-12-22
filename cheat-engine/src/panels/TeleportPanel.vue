@@ -123,6 +123,7 @@
               size="x-small"
               icon
               v-bind="props"
+              :aria-label="t('teleport.preview')"
               @click="previewDestination(item)"
             >
               <v-icon size="small">mdi-map-search-outline</v-icon>
@@ -138,6 +139,7 @@
               size="x-small"
               icon
               v-bind="props"
+              :aria-label="t('teleport.teleport')"
               @click="teleportLocation(item.id, Number(inputX), Number(inputY))"
             >
               <v-icon size="small">mdi-map-marker</v-icon>

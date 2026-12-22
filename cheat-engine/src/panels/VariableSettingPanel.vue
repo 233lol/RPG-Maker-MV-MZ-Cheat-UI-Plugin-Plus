@@ -17,6 +17,11 @@
             v-bind="props"
             icon
             size="small"
+            :aria-label="
+              allFilteredLocked
+                ? t('variable.unlockAll')
+                : t('variable.lockAll')
+            "
             @click="toggleAllFilteredLocks"
           >
             <v-icon>{{
@@ -157,6 +162,8 @@
           size="x-small"
           variant="text"
           :color="item.lockEnabled ? 'warning' : 'grey'"
+          :title="item.lockEnabled ? t('common.unlock') : t('common.lock')"
+          :aria-label="item.lockEnabled ? t('common.unlock') : t('common.lock')"
           @click.stop="toggleItemLock(item)"
         >
           <v-icon>{{
@@ -208,8 +215,15 @@
             t("variable.editTitle", { name: jsonDialog.name || jsonDialog.id })
           }}</span>
           <v-spacer></v-spacer>
-          <v-btn icon size="small" variant="text" @click="closeJsonEditor">
-            <v-icon>mdi-close</v-icon>
+          <v-btn
+            icon
+            size="small"
+            variant="text"
+            :title="t('common.close')"
+            :aria-label="t('common.close')"
+            @click="closeJsonEditor"
+          >
+            <v-icon aria-hidden="true">mdi-close</v-icon>
           </v-btn>
         </v-card-title>
         <v-card-text>

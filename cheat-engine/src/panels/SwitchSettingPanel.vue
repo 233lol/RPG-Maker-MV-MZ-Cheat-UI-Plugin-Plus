@@ -17,6 +17,9 @@
             v-bind="props"
             icon
             size="small"
+            :aria-label="
+              allSwitchOn ? t('switch.turnOffAll') : t('switch.turnOnAll')
+            "
             @click="toggleAllSwitches"
           >
             <v-icon>{{ allSwitchIcon }}</v-icon>
@@ -34,6 +37,9 @@
             v-bind="props"
             icon
             size="small"
+            :aria-label="
+              allFilteredLocked ? t('switch.unlockAll') : t('switch.lockAll')
+            "
             @click="toggleAllFilteredLocks"
           >
             <v-icon>{{
@@ -122,6 +128,8 @@
           size="x-small"
           variant="text"
           :color="item.lockEnabled ? 'warning' : 'grey'"
+          :title="item.lockEnabled ? t('common.unlock') : t('common.lock')"
+          :aria-label="item.lockEnabled ? t('common.unlock') : t('common.lock')"
           @click.stop="toggleItemLock(item)"
         >
           <v-icon>{{

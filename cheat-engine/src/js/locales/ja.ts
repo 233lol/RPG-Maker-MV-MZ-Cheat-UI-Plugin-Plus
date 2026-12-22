@@ -17,6 +17,9 @@ export default {
     reloadGameData: "ゲームデータを再読み込み",
     cheatWindow: "チートウィンドウ",
     close: "閉じる",
+    lock: "ロック",
+    unlock: "ロック解除",
+    copyError: "エラー内容をコピー",
     panelBack: "前のパネルに戻る",
     panelForward: "次のパネルに進む",
     maximizeWindow: "ウィンドウを最大化",
@@ -868,6 +871,7 @@ export default {
     deepSearchOff: "深い検索を解除（現在の階層のみ検索）",
     limitsTitle: "深い検索の上限",
     limitsTooltip: "深い検索の上限設定",
+    goUp: "1 つ上の階層へ",
     limitsHint:
       "値を大きくするほど検索は網羅的になりますが、遅くなりメモリも使います。検索が打ち切られた場合は結果の上に理由が表示されます。",
     filterAll: "すべて",

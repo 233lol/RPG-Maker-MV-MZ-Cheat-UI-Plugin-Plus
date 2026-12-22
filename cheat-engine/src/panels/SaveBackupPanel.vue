@@ -263,8 +263,10 @@
               size="x-small"
               variant="text"
               color="grey"
+              :title="t('common.actions')"
+              :aria-label="t('common.actions')"
             >
-              <v-icon size="small">mdi-dots-vertical</v-icon>
+              <v-icon size="small" aria-hidden="true">mdi-dots-vertical</v-icon>
             </v-btn>
           </template>
           <v-list density="compact" min-width="230">

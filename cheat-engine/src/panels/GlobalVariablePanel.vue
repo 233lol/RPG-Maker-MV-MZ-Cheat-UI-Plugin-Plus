@@ -19,6 +19,11 @@
                 icon
                 size="x-small"
                 :color="deepSearch ? 'warning' : 'grey'"
+                :aria-label="
+                  deepSearch
+                    ? t('globalVariable.deepSearchOff')
+                    : t('globalVariable.deepSearchOn')
+                "
                 @click="toggleDeepSearch"
               >
                 <v-icon size="small">mdi-file-search-outline</v-icon>
@@ -46,6 +51,11 @@
               size="small"
               icon
               class="ml-2"
+              :aria-label="
+                showFavoritesOnly
+                  ? t('globalVariable.favoritesShowAll')
+                  : t('globalVariable.favoritesOnly')
+              "
               @click="toggleFavoritesOnly"
             >
               <v-icon>{{
@@ -68,6 +78,11 @@
             icon
             class="ml-2"
             :disabled="undoStack.length === 0"
+            :aria-label="
+              undoStack.length > 0
+                ? t('globalVariable.undoCount', { count: undoStack.length })
+                : t('globalVariable.undoEmpty')
+            "
             @click="undoLastChange"
           >
             <v-icon>mdi-undo</v-icon>
@@ -87,6 +102,7 @@
             size="small"
             icon
             class="ml-2"
+            :aria-label="t('globalVariable.limitsTooltip')"
             @click="openSearchLimits"
           >
             <v-icon>mdi-tune-variant</v-icon>
@@ -101,6 +117,8 @@
         icon
         size="x-small"
         variant="text"
+        :title="t('globalVariable.goUp')"
+        :aria-label="t('globalVariable.goUp')"
         :disabled="path.length === 0"
         @click="goUp"
       >

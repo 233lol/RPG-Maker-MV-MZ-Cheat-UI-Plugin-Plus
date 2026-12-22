@@ -17,6 +17,9 @@ export default {
     reloadGameData: "Reload game data",
     cheatWindow: "Cheat Window",
     close: "Close",
+    lock: "Lock",
+    unlock: "Unlock",
+    copyError: "Copy error details",
     panelBack: "Previous panel",
     panelForward: "Next panel",
     maximizeWindow: "Maximize window",
@@ -868,6 +871,7 @@ export default {
     deepSearchOff: "Disable deep search (current level only)",
     limitsTitle: "Deep search limits",
     limitsTooltip: "Configure deep search limits",
+    goUp: "Go up one level",
     limitsHint:
       "Larger values search more thoroughly but are slower and use more memory. When a search is truncated, the reason is shown above the results.",
     filterAll: "All",

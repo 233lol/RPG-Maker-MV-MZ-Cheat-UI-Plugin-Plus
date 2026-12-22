@@ -37,6 +37,7 @@
                 size="x-small"
                 icon
                 v-bind="props"
+                :aria-label="t('saveRecall.saveCurrent')"
                 @click="onAddLocation"
               >
                 <v-icon>mdi-plus</v-icon>
@@ -114,6 +115,7 @@
                 size="x-small"
                 icon
                 v-bind="props"
+                :aria-label="t('saveRecall.teleport')"
                 @click="
                   teleportLocation(item.mapId, item.coord.x, item.coord.y)
                 "
@@ -131,6 +133,7 @@
                 size="x-small"
                 icon
                 v-bind="props"
+                :aria-label="t('saveRecall.preview')"
                 @click="showLocationPreview(item)"
               >
                 <v-icon size="small">mdi-map-search-outline</v-icon>
@@ -146,6 +149,7 @@
                 size="x-small"
                 icon
                 v-bind="props"
+                :aria-label="t('saveRecall.copy')"
                 @click="copyLocation(item)"
               >
                 <v-icon size="small">mdi-content-copy</v-icon>
@@ -161,6 +165,7 @@
                 size="x-small"
                 icon
                 v-bind="props"
+                :aria-label="t('saveRecall.delete')"
                 @click="removeLocation(item.locationIndex)"
               >
                 <v-icon size="small">mdi-delete</v-icon>

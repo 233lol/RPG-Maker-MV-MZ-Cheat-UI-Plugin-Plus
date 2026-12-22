@@ -5,8 +5,8 @@
     :color="color"
     v-model="showSnackbar"
     :timeout="timeout"
-    role="status"
-    aria-live="polite"
+    :role="role"
+    :aria-live="ariaLive"
     class="z-index-cheat-1"
   >
     <span
@@ -17,6 +17,18 @@
       {{ line }}
     </span>
     <template #actions>
+      <v-btn
+        v-if="copyable"
+        size="x-small"
+        style="margin: 0"
+        color="white"
+        icon
+        :title="t('common.copyError')"
+        :aria-label="t('common.copyError')"
+        @click="copyDetails"
+      >
+        <v-icon size="small" aria-hidden="true">mdi-content-copy</v-icon>
+      </v-btn>
       <v-btn
         size="x-small"
         style="margin: 0"
@@ -34,6 +46,7 @@
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
 import { Alert } from "../js/AlertHelper.js";
+import { copyText } from "../js/Clipboard.js";
 import { t } from "../js/strings.js";
 
 // AlertSnackbar 会覆盖 AlertHelper 里的原生 alert() 实现，而原生实现是会把 err
@@ -53,6 +66,7 @@ interface SnackbarOptions {
   text: string;
   timeout: number;
   color?: string;
+  level?: string;
 }
 
 type AlertHandlerFn = (
@@ -68,6 +82,9 @@ interface AlertSnackbarData {
   text: string | string[];
   timeout: number;
   color: string;
+  role: "status" | "alert";
+  ariaLive: "polite" | "assertive";
+  copyable: boolean;
   alertHandler?: AlertHandlerFn | null;
 }
 
@@ -83,6 +100,9 @@ export default defineComponent({
       text: "" as string | string[],
       timeout: 1000,
       color: "black",
+      role: "status",
+      ariaLive: "polite",
+      copyable: false,
     };
   },
 
@@ -115,6 +135,7 @@ export default defineComponent({
         text: err ? `${msg}\n[cause] ${err}` : msg,
         color: color,
         timeout: Math.max(timeout, LEVEL_TIMEOUT[level] || 0),
+        level: level,
       });
 
       if (err) {
@@ -133,14 +154,31 @@ export default defineComponent({
     t,
 
     show(options: SnackbarOptions) {
+      const level = options.level || "info";
+
       this.text = options.text.split("\n");
       this.timeout = options.timeout;
       if (options.color) {
         this.color = options.color;
       }
 
+      // 错误用 assertive alert 让读屏器立即播报；其他级别保持 polite。
+      this.role = level === "error" ? "alert" : "status";
+      this.ariaLive = level === "error" ? "assertive" : "polite";
+      this.copyable = level === "error" || level === "warn";
+
       this.snackbarKey += 1;
       this.showSnackbar = true;
+    },
+
+    async copyDetails() {
+      const text = Array.isArray(this.text) ? this.text.join("\n") : this.text;
+
+      if (!text) {
+        return;
+      }
+
+      await copyText(text);
     },
   },
 });

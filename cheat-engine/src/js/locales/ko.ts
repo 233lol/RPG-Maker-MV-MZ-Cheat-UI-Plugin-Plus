@@ -17,6 +17,9 @@ export default {
     reloadGameData: "게임 데이터 다시 읽기",
     cheatWindow: "치트 창",
     close: "닫기",
+    lock: "잠금",
+    unlock: "잠금 해제",
+    copyError: "오류 내용 복사",
     panelBack: "이전 패널로 돌아가기",
     panelForward: "다음 패널로 이동",
     maximizeWindow: "창 최대화",
@@ -868,6 +871,7 @@ export default {
     deepSearchOff: "깊은 검색 끄기 (현재 단계만)",
     limitsTitle: "깊은 검색 한도",
     limitsTooltip: "깊은 검색 한도 설정",
+    goUp: "상위 단계로 이동",
     limitsHint:
       "값이 클수록 더 꼼꼼히 찾지만 느려지고 메모리를 더 씁니다. 검색이 중단되면 결과 위에 이유가 표시됩니다.",
     filterAll: "전체",

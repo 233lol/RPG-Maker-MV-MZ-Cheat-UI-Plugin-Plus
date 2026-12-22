@@ -17,6 +17,9 @@ export default {
     reloadGameData: "重新加载游戏数据",
     cheatWindow: "作弊窗口",
     close: "关闭",
+    lock: "锁定",
+    unlock: "解除锁定",
+    copyError: "复制错误信息",
     panelBack: "返回上一个面板",
     panelForward: "前往下一个面板",
     maximizeWindow: "最大化窗口",
@@ -860,6 +863,7 @@ export default {
     deepSearchOff: "关闭深度搜索（只搜索当前层）",
     limitsTitle: "深度搜索上限",
     limitsTooltip: "深度搜索上限设置",
+    goUp: "返回上一级",
     limitsHint:
       "数值越大搜索越完整，但越慢、越占内存。搜索被截断时结果上方会提示原因。",
     filterAll: "全部",

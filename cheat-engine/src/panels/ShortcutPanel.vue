@@ -10,6 +10,7 @@
               v-bind="props"
               size="x-small"
               icon
+              :aria-label="t('shortcut.restoreTooltip')"
               @click="restoreToDefault"
             >
               <v-icon size="small">mdi-restore</v-icon>
@@ -116,9 +117,11 @@
           size="x-small"
           variant="text"
           icon
+          :title="t('shortcut.params')"
+          :aria-label="t('shortcut.params')"
           @click="changeExpanded(item)"
         >
-          <v-icon size="small">mdi-cog</v-icon>
+          <v-icon size="small" aria-hidden="true">mdi-cog</v-icon>
         </v-btn>
       </template>
       <template #expanded-row="{ columns, item }">

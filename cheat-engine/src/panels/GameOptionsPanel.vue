@@ -131,6 +131,7 @@
             </div>
             <v-slider
               v-model="volumes[volume.key]"
+              :aria-label="t(volume.labelKey)"
               class="mt-0"
               density="compact"
               color="primary"

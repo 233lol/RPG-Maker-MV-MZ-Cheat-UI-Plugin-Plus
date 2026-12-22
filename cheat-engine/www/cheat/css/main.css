@@ -880,7 +880,9 @@
 
 .v-btn:focus-visible,
 .v-list-item:focus-visible,
-.v-tab:focus-visible {
+.v-tab:focus-visible,
+.cheat-window button:focus-visible,
+#app > .v-application .v-overlay button:focus-visible {
   outline: 2px solid rgba(var(--v-theme-primary, 33, 150, 243), 0.72);
   outline-offset: 1px;
 }
@@ -4110,5 +4112,46 @@
   .cheat-nav-shell--overlay,
   .cheat-nav-backdrop {
     animation: none;
+  }
+}
+
+
+/* ============================================================================
+   触摸 / 手写笔等粗指针设备：放大按钮和缩放把手的点击热区
+   ========================================================================== */
+@media (pointer: coarse) {
+  .cheat-window .v-btn--icon.v-btn--size-x-small,
+  .cheat-window .cheat-window-action.v-btn {
+    min-width: 32px;
+    min-height: 32px;
+  }
+
+  .cheat-window .cheat-nav .v-list-item {
+    min-height: 36px !important;
+  }
+
+  .cheat-window .v-table td,
+  .cheat-window .v-table th,
+  .cheat-window .v-data-table td,
+  .cheat-window .v-data-table th {
+    height: calc(36px * var(--cheat-ui-scale)) !important;
+  }
+
+  .cheat-window .cheat-resize-handle--n,
+  .cheat-window .cheat-resize-handle--s {
+    height: 12px;
+  }
+
+  .cheat-window .cheat-resize-handle--e,
+  .cheat-window .cheat-resize-handle--w {
+    width: 12px;
+  }
+
+  .cheat-window .cheat-resize-handle--ne,
+  .cheat-window .cheat-resize-handle--nw,
+  .cheat-window .cheat-resize-handle--se,
+  .cheat-window .cheat-resize-handle--sw {
+    width: 22px;
+    height: 22px;
   }
 }

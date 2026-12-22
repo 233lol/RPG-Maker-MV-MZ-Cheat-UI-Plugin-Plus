@@ -117,8 +117,15 @@
             t("skill.reviewTitle", { name: review.skillName })
           }}</span>
           <v-spacer></v-spacer>
-          <v-btn icon size="small" variant="text" @click="closeReview">
-            <v-icon>mdi-close</v-icon>
+          <v-btn
+            icon
+            size="small"
+            variant="text"
+            :title="t('common.close')"
+            :aria-label="t('common.close')"
+            @click="closeReview"
+          >
+            <v-icon aria-hidden="true">mdi-close</v-icon>
           </v-btn>
         </v-card-title>
         <v-card-text>
