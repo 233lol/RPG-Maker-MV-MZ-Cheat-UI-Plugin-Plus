@@ -47,8 +47,9 @@ export const mapEventComputed = {
       border: "1px solid rgba(var(--v-theme-on-surface), 0.25)",
       borderRadius: "8px",
       backgroundColor: "#000",
-      cursor:
-        this.viewMode === "realistic"
+      cursor: this.pathfindingMode
+        ? "crosshair"
+        : this.viewMode === "realistic"
           ? this.mapDragging
             ? "grabbing"
             : "grab"

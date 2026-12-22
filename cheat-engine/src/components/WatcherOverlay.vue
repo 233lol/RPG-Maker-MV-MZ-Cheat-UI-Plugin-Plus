@@ -79,6 +79,7 @@
 <script lang="ts">
 import { defineComponent } from "../libs/vue.js";
 import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import { snapOverlayPosition } from "../js/OverlaySnap.js";
 import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import { GeneralCheat } from "../js/CheatHelper.js";
 import { t } from "../js/strings.js";
@@ -307,10 +308,21 @@ export default defineComponent({
       };
 
       const finish = () => {
-        const position = this.dragPosition;
+        const raw = this.dragPosition;
         this.stopDrag();
 
-        if (position) {
+        if (raw) {
+          const rect =
+            root && typeof root.getBoundingClientRect === "function"
+              ? root.getBoundingClientRect()
+              : { width: 260, height: 120 };
+          const position =
+            typeof window !== "undefined" && window
+              ? snapOverlayPosition(raw.x, raw.y, rect, {
+                  width: window.innerWidth,
+                  height: window.innerHeight,
+                })
+              : raw;
           this.settings = WatchService.writeOverlaySettings({
             x: position.x,
             y: position.y,

@@ -194,6 +194,54 @@ export function drawMapGrid(
   ctx.restore();
 }
 
+// 地图寻路路线：沿格子中心画折线，并在终点画一圈目标标记。
+export function drawPathRoute(
+  ctx: any,
+  route: readonly { x: number; y: number }[] | null | undefined,
+  view: { ox: number; oy: number; unit: number },
+): void {
+  const list = Array.isArray(route) ? route : [];
+
+  if (list.length === 0) {
+    return;
+  }
+
+  const unit = Math.max(1, Number(view.unit) || 1);
+
+  ctx.save();
+  ctx.strokeStyle = "#f472b6";
+  ctx.lineWidth = Math.max(2, Math.min(4, unit * 0.12));
+
+  if (typeof ctx.setLineDash === "function") {
+    ctx.setLineDash([Math.max(4, unit * 0.35), Math.max(3, unit * 0.25)]);
+  }
+
+  if (list.length > 1) {
+    ctx.beginPath();
+
+    for (let index = 0; index < list.length; index++) {
+      const point = tileCenter(list[index], view);
+
+      if (index === 0) {
+        ctx.moveTo(point.x, point.y);
+      } else {
+        ctx.lineTo(point.x, point.y);
+      }
+    }
+
+    ctx.stroke();
+  }
+
+  const target = tileCenter(list[list.length - 1], view);
+
+  ctx.beginPath();
+  ctx.arc(target.x, target.y, Math.max(4, unit * 0.35), 0, Math.PI * 2);
+  ctx.fillStyle = "rgba(244, 114, 182, 0.25)";
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+}
+
 export function drawMapScene(
   ctx: any,
   options: {
@@ -213,6 +261,7 @@ export function drawMapScene(
     savedPoints?: any[];
     player?: any;
     selection?: any;
+    route?: Array<{ x: number; y: number }>;
     blockedCells?: Set<string>;
     time?: number;
     reducedMotion?: boolean;
@@ -271,6 +320,10 @@ export function drawMapScene(
     }
 
     ctx.restore();
+  }
+
+  if (options.route && options.route.length > 0) {
+    drawPathRoute(ctx, options.route, view);
   }
 
   const markers = (options.markers || [])

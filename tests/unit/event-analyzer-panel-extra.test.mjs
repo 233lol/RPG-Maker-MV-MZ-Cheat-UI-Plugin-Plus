@@ -5,6 +5,7 @@ import EventAnalyzerPanel, {
   countNodes,
 } from "../../cheat-engine/www/cheat/panels/EventAnalyzerPanel.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
+import { ConfirmDialog } from "../../cheat-engine/www/cheat/js/DialogHelper.js";
 
 function makeGame() {
   return {
@@ -726,4 +727,74 @@ test("preloadAllMaps：预载地图并支持停止", async () => {
   assert.equal(errorPanel.error, "read failed");
   assert.equal(errorPanel.preload.running, false);
   assert.equal(refreshed, 1);
+});
+
+test("confirmTriggerCommonEvent / triggerCommonEvent：确认后通过游戏队列执行公共事件", () => {
+  const originalWindow = globalThis.window;
+  const originalShow = ConfirmDialog.show;
+  const originalHandler = Alert.handler;
+  const messages = [];
+  const reserved = [];
+  let dialog = null;
+
+  try {
+    globalThis.window = {
+      $gameTemp: {
+        reserveCommonEvent(id) {
+          reserved.push(id);
+        },
+      },
+    };
+    ConfirmDialog.show = (options) => {
+      dialog = options;
+    };
+    Alert.handler = (level, message) => messages.push([level, message]);
+
+    const panel = makePanel({
+      selectedEventId: 7,
+      db: {
+        getCommonEvent: (id) =>
+          id === 7 ? { id: 7, name: "Heal Party" } : null,
+      },
+    });
+
+    assert.equal(panel.confirmTriggerCommonEvent(), true);
+    assert.ok(dialog);
+    assert.match(dialog.message, /Heal Party/);
+
+    // 执行确认按钮的动作
+    const confirmAction = dialog.actions.find(
+      (item) => item.icon === "mdi-play",
+    );
+    confirmAction.action();
+    assert.deepEqual(reserved, [7]);
+    assert.equal(messages.at(-1)[0], "success");
+
+    assert.equal(panel.triggerCommonEvent(), true);
+    assert.deepEqual(reserved, [7, 7]);
+
+    // 缺少事件 / 缺少 $gameTemp
+    panel.selectedEventId = 99;
+    assert.equal(panel.confirmTriggerCommonEvent(), false);
+    panel.selectedEventId = 7;
+    delete globalThis.window.$gameTemp;
+    assert.equal(panel.triggerCommonEvent(), false);
+    assert.equal(messages.at(-1)[0], "error");
+
+    globalThis.window.$gameTemp = {
+      reserveCommonEvent() {
+        throw new Error("boom");
+      },
+    };
+    assert.equal(panel.triggerCommonEvent(), false);
+    assert.equal(messages.at(-1)[0], "error");
+  } finally {
+    ConfirmDialog.show = originalShow;
+    Alert.handler = originalHandler;
+    if (originalWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = originalWindow;
+    }
+  }
 });

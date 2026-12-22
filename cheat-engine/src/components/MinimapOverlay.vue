@@ -53,6 +53,7 @@
 <script lang="ts">
 import { defineComponent, markRaw } from "../libs/vue.js";
 import { PollingTimer, stopPollingTimer } from "../js/PollingTimer.js";
+import { snapOverlayPosition } from "../js/OverlaySnap.js";
 import type { PollingTimerHandle } from "../js/PollingTimer.js";
 import { Alert } from "../js/AlertHelper.js";
 import { GeneralCheat } from "../js/CheatHelper.js";
@@ -216,10 +217,21 @@ export default defineComponent({
       };
 
       const finish = () => {
-        const position = this.dragPosition;
+        const raw = this.dragPosition;
         this.stopDrag();
 
-        if (position) {
+        if (raw) {
+          const rect =
+            root && typeof root.getBoundingClientRect === "function"
+              ? root.getBoundingClientRect()
+              : { width: this.settings.width, height: this.settings.height };
+          const position =
+            typeof window !== "undefined" && window
+              ? snapOverlayPosition(raw.x, raw.y, rect, {
+                  width: window.innerWidth,
+                  height: window.innerHeight,
+                })
+              : raw;
           writeMinimapSettings({ x: position.x, y: position.y });
         }
       };

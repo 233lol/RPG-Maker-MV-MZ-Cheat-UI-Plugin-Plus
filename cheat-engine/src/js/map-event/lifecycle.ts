@@ -122,6 +122,8 @@ export const mapEventLifecycleMethods = {
 
       if (mapChanged) {
         this.mapData = markRaw(dataMap);
+        this.pathRoute = [];
+        this.pathTarget = null;
         this.needsRedraw = true;
       }
 
@@ -156,6 +158,8 @@ export const mapEventLifecycleMethods = {
   // 没有可用地图数据时清空面板，避免继续画上一张地图。
   clearMapData() {
     this.mapData = null;
+    this.pathRoute = [];
+    this.pathTarget = null;
     this.mapEvents = [];
     this.regularEvents = [];
     this.enemies = [];

@@ -46,6 +46,18 @@
                 class="map-event__canvas-size"
               >
               </v-select>
+              <v-btn
+                icon
+                size="small"
+                variant="text"
+                :color="pathfindingMode ? 'primary' : undefined"
+                :title="t('mapEvent.pathfind')"
+                :aria-label="t('mapEvent.pathfind')"
+                :aria-pressed="pathfindingMode ? 'true' : 'false'"
+                @click="togglePathfindingMode()"
+              >
+                <v-icon size="small">mdi-map-marker-path</v-icon>
+              </v-btn>
               <template v-if="viewMode === 'realistic'">
                 <v-btn
                   icon
@@ -213,6 +225,59 @@
             </v-btn>
             <v-btn size="small" color="primary" @click="teleportSelectedMarker">
               {{ t("mapEvent.teleportHere") }}
+            </v-btn>
+          </div>
+        </v-card>
+
+        <v-card
+          v-if="pathfindingMode || pathRoute.length > 0"
+          variant="tonal"
+          class="panel-section mt-2 mb-2 map-event__path-card"
+        >
+          <div class="d-flex align-center flex-wrap ga-2 pa-2">
+            <v-icon size="small" color="primary" aria-hidden="true"
+              >mdi-map-marker-path</v-icon
+            >
+            <span class="text-body-small">
+              {{
+                pathfindingMode
+                  ? t("mapEvent.pathfindHint")
+                  : t("mapEvent.pathFound", {
+                      steps: Math.max(0, pathRoute.length - 1),
+                    })
+              }}
+            </span>
+            <template v-if="pathRoute.length > 1">
+              <v-chip size="x-small" variant="tonal">
+                {{
+                  t("mapEvent.pathTarget", {
+                    x: pathTarget ? pathTarget.x : 0,
+                    y: pathTarget ? pathTarget.y : 0,
+                  })
+                }}
+              </v-chip>
+              <v-spacer></v-spacer>
+              <v-btn
+                size="x-small"
+                color="primary"
+                variant="tonal"
+                prepend-icon="mdi-play"
+                @click="moveAlongPath"
+              >
+                {{ t("mapEvent.pathMove") }}
+              </v-btn>
+              <v-btn size="x-small" variant="text" @click="clearPath">
+                {{ t("mapEvent.pathClear") }}
+              </v-btn>
+            </template>
+            <v-spacer v-else></v-spacer>
+            <v-btn
+              v-if="pathfindingMode"
+              size="x-small"
+              variant="text"
+              @click="togglePathfindingMode(false)"
+            >
+              {{ t("common.cancel") }}
             </v-btn>
           </div>
         </v-card>
@@ -1095,6 +1160,9 @@ export default defineComponent({
       mapSearch: "",
       selectedMarker: null as any,
       pendingMoveEventId: 0,
+      pathfindingMode: false,
+      pathRoute: [] as Array<{ x: number; y: number }>,
+      pathTarget: null as { x: number; y: number } | null,
       actorPickerOpen: false,
       actorPickerSearch: "",
       followPlayer: true,

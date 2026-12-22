@@ -5,6 +5,7 @@ import {
   MARKER_GLYPHS,
   drawMapScene,
   drawMarker,
+  drawPathRoute,
   drawPlayerArrow,
   drawSelection,
   tileCenter,
@@ -244,4 +245,64 @@ test("drawMapScene：不可通行格图层使用半透明遮罩", () => {
     ["fillRect", 10, 10, 10, 10],
     ["fillRect", 50, 50, 10, 10],
   ]);
+});
+
+test("drawMapScene：绘制寻路路线和目标标记", () => {
+  const ctx = createContext();
+
+  drawPathRoute(
+    ctx,
+    [
+      { x: 1, y: 1 },
+      { x: 2, y: 1 },
+      { x: 2, y: 2 },
+    ],
+    view,
+  );
+
+  assert.equal(
+    ctx.calls.some((call) => call[0] === "moveTo"),
+    true,
+  );
+  assert.equal(ctx.calls.filter((call) => call[0] === "lineTo").length, 2);
+  assert.equal(
+    ctx.calls.some((call) => call[0] === "arc"),
+    true,
+  );
+  assert.equal(ctx.calls.at(-1)[0], "restore");
+
+  assert.doesNotThrow(() => drawPathRoute(ctx, [], view));
+  assert.doesNotThrow(() => drawPathRoute(ctx, null, view));
+
+  // 只有终点时仍绘制目标圈，不画路线
+  const dots = createContext();
+  drawPathRoute(dots, [{ x: 1, y: 1 }], view);
+  assert.equal(
+    dots.calls.some((call) => call[0] === "lineTo"),
+    false,
+  );
+  assert.equal(
+    dots.calls.some((call) => call[0] === "arc"),
+    true,
+  );
+});
+
+test("drawMapScene：route 选项在标记之前绘制", () => {
+  const ctx = createContext();
+
+  drawMapScene(ctx, {
+    base: null,
+    view,
+    layers: { ...MAP_LAYER_DEFAULTS, background: false, grid: false },
+    markers: [{ id: "m1", x: 2, y: 2, kind: "npc", color: "#fff" }],
+    route: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ],
+  });
+
+  const lineIndex = ctx.calls.findIndex((call) => call[0] === "lineTo");
+  const arcIndex = ctx.calls.findIndex((call) => call[0] === "arc");
+  assert.ok(lineIndex >= 0);
+  assert.ok(arcIndex > lineIndex);
 });

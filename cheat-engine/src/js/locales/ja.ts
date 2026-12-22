@@ -1366,7 +1366,17 @@ export default {
     minimapModeFollow: "追従",
     minimapModeFull: "全体",
     minimapMarkers: "マーカーを表示",
-    minimapOpacity: "透明度",
+    minimapOpacity: "不透明度",
+    pathfind: "経路検索モード",
+    pathfindHint:
+      "マップのマスをクリックして経路を計画し、経路に沿って移動できます。",
+    pathFound: "経路を計画しました：{steps} 歩",
+    pathTarget: "目標 ({x}, {y})",
+    pathUnreachable: "そのマスには到達できません",
+    pathMove: "経路に沿って移動",
+    pathMoveStarted: "経路に沿って移動を開始しました（{steps} 歩）",
+    pathMoveFailed: "経路に沿って移動できません",
+    pathClear: "経路をクリア",
     minimapMoveMode: "ミニマップを移動",
     minimapDragHint: "ドラッグしてミニマップを移動",
     minimapResetPosition: "位置をリセット",
@@ -1497,6 +1507,13 @@ export default {
     runConfirmText:
       "選択したコマンドを現在のゲームで実行します。ストーリーの変更、アイテム消費、戦闘開始などが起こる可能性があります。コマンドツリーの表示だけでは何も実行されません。必要なら先にセーブしてください。",
     runStarted: "イベントコマンドを開始しました",
+    triggerCommonEvent: "コモンイベントを実行",
+    triggerCommonEventHint:
+      "ゲームのキュー経由でこのコモンイベントを実行します。",
+    triggerCommonEventConfirm:
+      "コモンイベント #{id}「{name}」を実行しますか？\n現在の進行状況が変わる可能性があります。",
+    triggerCommonEventQueued: "コモンイベント #{id} を予約しました",
+    triggerCommonEventFailed: "このコモンイベントを実行できません",
     runOtherMap: "別のマップのイベントです。先にそのマップへ移動してください。",
     runBusy: "別のイベントが実行中です。終了してから再试してください。",
     runBattle: "敵グループのイベントは戦闘外では実行できません。",

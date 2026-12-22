@@ -1,8 +1,11 @@
+import { Alert } from "../AlertHelper.js";
+import { t } from "../strings.js";
 import { getMapArtwork } from "../map/MapArtwork.js";
 import { characterSprite } from "../map/MapCharacters.js";
 import { baseUnit, clamp, fitUnit, pointerToTile } from "../map/MapGeometry.js";
 import { writeMapLayers } from "../map/MapLayers.js";
 import { readBlockedCells } from "../map/MapBlocked.js";
+import { buildMoveRoute, findPath } from "../map/MapPathfinding.js";
 import {
   filterMarkers,
   readMapMarkers,
@@ -90,6 +93,7 @@ export const mapEventCanvasMethods = {
             y: Math.floor(this.selectedMarker.y),
           }
         : null,
+      route: Array.isArray(this.pathRoute) ? this.pathRoute : undefined,
       time: Date.now(),
       spriteImage: (marker: any) => characterSprite(game, marker),
     });
@@ -154,6 +158,7 @@ export const mapEventCanvasMethods = {
     };
 
     this.drawMapGrid(ctx, startX, startY, endX, endY);
+    this.drawRadarRoute(ctx, startX, startY);
 
     this.drawMapEvents(ctx, startX, startY);
 
@@ -512,6 +517,11 @@ export const mapEventCanvasMethods = {
       return;
     }
 
+    if (this.pathfindingMode) {
+      this.handlePathfindingClick(marker.x, marker.y);
+      return;
+    }
+
     this.selectedMarker = marker;
 
     if (marker.eventId && typeof this.syncEventToolsSelection === "function") {
@@ -527,7 +537,7 @@ export const mapEventCanvasMethods = {
    * 单击只选中并显示信息卡片，避免误触打开窗口。
    */
   onCanvasDoubleClick(event: any) {
-    if (!this.renderedRealistic) {
+    if (!this.renderedRealistic || this.pathfindingMode) {
       return;
     }
 
@@ -702,6 +712,176 @@ export const mapEventCanvasMethods = {
         const canvasY = (y - startY) * cellSize;
         ctx.strokeRect(canvasX, canvasY, cellSize, cellSize);
       }
+    }
+  },
+
+  drawRadarRoute(ctx: any, startX: any, startY: any) {
+    const route = Array.isArray(this.pathRoute) ? this.pathRoute : [];
+
+    if (route.length === 0) {
+      return;
+    }
+
+    const cellSize = Math.max(1, Number(this.cellSize) || 1);
+    const center = (tile: any) => ({
+      x: (Number(tile.x) - Number(startX) + 0.5) * cellSize,
+      y: (Number(tile.y) - Number(startY) + 0.5) * cellSize,
+    });
+
+    ctx.save();
+    ctx.strokeStyle = "#f472b6";
+    ctx.lineWidth = Math.max(2, cellSize * 0.18);
+
+    if (typeof ctx.setLineDash === "function") {
+      ctx.setLineDash([
+        Math.max(4, cellSize * 0.45),
+        Math.max(3, cellSize * 0.3),
+      ]);
+    }
+
+    if (route.length > 1) {
+      ctx.beginPath();
+
+      for (let index = 0; index < route.length; index++) {
+        const point = center(route[index]);
+
+        if (index === 0) {
+          ctx.moveTo(point.x, point.y);
+        } else {
+          ctx.lineTo(point.x, point.y);
+        }
+      }
+
+      ctx.stroke();
+    }
+
+    const target = center(route[route.length - 1]);
+
+    ctx.beginPath();
+    ctx.arc(target.x, target.y, Math.max(3, cellSize * 0.4), 0, Math.PI * 2);
+    ctx.fillStyle = "rgba(244, 114, 182, 0.25)";
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+  },
+
+  togglePathfindingMode(enabled: any = null) {
+    const next = enabled === null ? !this.pathfindingMode : !!enabled;
+    this.pathfindingMode = next;
+
+    if (!next) {
+      this.clearPath();
+    }
+
+    this.needsRedraw = true;
+    return next;
+  },
+
+  clearPath() {
+    this.pathRoute = [];
+    this.pathTarget = null;
+    this.needsRedraw = true;
+
+    if (this.isCanvasVisible) {
+      this.$nextTick(() => {
+        if (this.isCanvasVisible) {
+          this.renderMap();
+        }
+      });
+    }
+  },
+
+  handlePathfindingClick(tileX: any, tileY: any) {
+    if (!this.mapData) {
+      return false;
+    }
+
+    const width = Number(this.mapData.width) || 0;
+    const height = Number(this.mapData.height) || 0;
+    const x = Math.floor(Number(tileX));
+    const y = Math.floor(Number(tileY));
+
+    if (
+      !Number.isInteger(x) ||
+      !Number.isInteger(y) ||
+      x < 0 ||
+      y < 0 ||
+      x >= width ||
+      y >= height
+    ) {
+      return false;
+    }
+
+    const start = {
+      x: Math.floor(Number(this.playerPosition && this.playerPosition.x) || 0),
+      y: Math.floor(Number(this.playerPosition && this.playerPosition.y) || 0),
+    };
+    const game = typeof window !== "undefined" ? window : null;
+    const path = findPath(
+      start,
+      { x, y },
+      width,
+      height,
+      readBlockedCells(game),
+    );
+
+    if (!path) {
+      this.pathRoute = [];
+      this.pathTarget = null;
+      this.needsRedraw = true;
+      Alert.warn(t("mapEvent.pathUnreachable"));
+      return false;
+    }
+
+    this.pathRoute = path;
+    this.pathTarget = { x, y };
+    this.needsRedraw = true;
+
+    if (this.isCanvasVisible) {
+      this.$nextTick(() => {
+        if (this.isCanvasVisible) {
+          this.renderMap();
+        }
+      });
+    }
+
+    return true;
+  },
+
+  moveAlongPath() {
+    const path = Array.isArray(this.pathRoute) ? this.pathRoute : [];
+
+    if (path.length < 2) {
+      Alert.warn(t("mapEvent.pathUnreachable"));
+      return false;
+    }
+
+    let player: any = null;
+
+    try {
+      player = typeof $gamePlayer !== "undefined" ? $gamePlayer : null;
+    } catch (error: any) {
+      player = null;
+    }
+
+    if (!player || typeof player.forceMoveRoute !== "function") {
+      Alert.warn(t("mapEvent.pathMoveFailed"));
+      return false;
+    }
+
+    const steps = path.length - 1;
+
+    try {
+      player.forceMoveRoute(buildMoveRoute(path));
+      this.pathRoute = [];
+      this.pathTarget = null;
+      this.pathfindingMode = false;
+      this.needsRedraw = true;
+      Alert.success(t("mapEvent.pathMoveStarted", { steps }));
+      return true;
+    } catch (error: any) {
+      Alert.error(t("mapEvent.pathMoveFailed"), error);
+      return false;
     }
   },
 
@@ -997,7 +1177,11 @@ export const mapEventCanvasMethods = {
       return;
     }
 
-    if (!this.clickToTeleportEnabled || !this.mapData || !this.$refs.mapCanvas)
+    if (
+      !this.mapData ||
+      !this.$refs.mapCanvas ||
+      (!this.clickToTeleportEnabled && !this.pathfindingMode)
+    )
       return;
 
     // Get canvas bounds and click position
@@ -1061,6 +1245,11 @@ export const mapEventCanvasMethods = {
       mapY >= 0 &&
       mapY < this.mapData.height
     ) {
+      if (this.pathfindingMode) {
+        this.handlePathfindingClick(mapX, mapY);
+        return;
+      }
+
       // 雷达视图点击仍然传送；如果目标格子上有事件，同时同步事件浏览器选中项。
       const markerRows = Array.isArray(this.markerRows) ? this.markerRows : [];
       const marker = markerRows.find(

@@ -386,7 +386,24 @@
                 </tr>
               </tbody>
             </v-table>
-            <div class="text-body-small font-weight-bold mb-1">
+            <div
+              v-if="selectedKind === 'common'"
+              class="d-flex align-center flex-wrap ga-2 mt-3"
+            >
+              <v-btn
+                size="x-small"
+                color="primary"
+                variant="tonal"
+                prepend-icon="mdi-play"
+                @click="confirmTriggerCommonEvent"
+              >
+                {{ t("eventAnalyzer.triggerCommonEvent") }}
+              </v-btn>
+              <span class="text-caption text-medium-emphasis">{{
+                t("eventAnalyzer.triggerCommonEventHint")
+              }}</span>
+            </div>
+            <div class="text-body-small font-weight-bold mb-1 mt-3">
               {{ t("eventAnalyzer.conditions") }}
             </div>
             <ul v-if="conditionLines.length" class="event-analyzer__conditions">
@@ -575,6 +592,7 @@ import PanelHeader from "../components/PanelHeader.vue";
 import PaginationFooter from "../components/PaginationFooter.vue";
 import EnemyProfileDialog from "../components/EnemyProfileDialog.vue";
 import { Alert } from "../js/AlertHelper.js";
+import { ConfirmDialog } from "../js/DialogHelper.js";
 import { isGameReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { filterByKeyword, normalizeKeyword } from "../js/SearchFilter.js";
@@ -1724,6 +1742,73 @@ export default defineComponent({
           : DEFAULT_COMMAND_PAGE_SIZE;
       this.commandsPage = 1;
       this.resetCommandsScroll();
+    },
+
+    confirmTriggerCommonEvent() {
+      const id = Number(this.selectedEventId);
+      const record =
+        this.db && typeof this.db.getCommonEvent === "function"
+          ? this.db.getCommonEvent(id)
+          : null;
+
+      if (!Number.isInteger(id) || id <= 0 || !record) {
+        Alert.warn(t("eventAnalyzer.triggerCommonEventFailed"));
+        return false;
+      }
+
+      const self = this;
+
+      ConfirmDialog.show({
+        width: 460,
+        message: t("eventAnalyzer.triggerCommonEventConfirm", {
+          id,
+          name: record.name || "#" + id,
+        }),
+        actions: [
+          {
+            icon: "mdi-close",
+            label: t("common.cancel"),
+            color: "white",
+            action: ConfirmDialog.close,
+          },
+          {
+            icon: "mdi-play",
+            color: "deep-purple",
+            label: t("eventAnalyzer.triggerCommonEvent"),
+            action() {
+              self.triggerCommonEvent();
+              ConfirmDialog.close();
+            },
+          },
+        ],
+      });
+
+      return true;
+    },
+
+    triggerCommonEvent() {
+      const id = Number(this.selectedEventId);
+      const game = gameWindow();
+      const temp = game && game.$gameTemp;
+
+      if (
+        !Number.isInteger(id) ||
+        id <= 0 ||
+        !temp ||
+        typeof temp.reserveCommonEvent !== "function"
+      ) {
+        Alert.error(t("eventAnalyzer.triggerCommonEventFailed"));
+        return false;
+      }
+
+      try {
+        temp.reserveCommonEvent(id);
+        Alert.success(t("eventAnalyzer.triggerCommonEventQueued", { id }));
+        return true;
+      } catch (error: any) {
+        Alert.error(t("eventAnalyzer.triggerCommonEventFailed"), error);
+        return false;
+      }
     },
 
     runWholePage() {

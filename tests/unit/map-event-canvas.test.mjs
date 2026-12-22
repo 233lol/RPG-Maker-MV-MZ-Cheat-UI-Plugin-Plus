@@ -861,3 +861,184 @@ test("雷达点击与传送：抑制、越界、标记同步与玩家异常", ()
     delete globalThis.$gamePlayer;
   }
 });
+
+test("drawRadarRoute / togglePathfindingMode / clearPath：路线渲染与模式切换", () => {
+  const ctx = makeContext(10, 10);
+  ctx.save = () => {};
+  ctx.restore = () => {};
+  ctx.beginPath = () => {};
+  ctx.moveTo = () => {};
+  ctx.lineTo = () => {};
+  ctx.stroke = () => {};
+  ctx.fill = () => {};
+  ctx.arc = () => {};
+
+  const panel = {
+    cellSize: 20,
+    pathRoute: [
+      { x: 0, y: 0 },
+      { x: 1, y: 0 },
+    ],
+    pathfindingMode: true,
+    pathTarget: { x: 1, y: 0 },
+    needsRedraw: false,
+    isCanvasVisible: false,
+    clearPath: mapEventCanvasMethods.clearPath,
+  };
+
+  assert.doesNotThrow(() =>
+    mapEventCanvasMethods.drawRadarRoute.call(panel, ctx, 0, 0),
+  );
+  assert.doesNotThrow(() =>
+    mapEventCanvasMethods.drawRadarRoute.call(
+      { ...panel, pathRoute: [] },
+      ctx,
+      0,
+      0,
+    ),
+  );
+
+  assert.equal(
+    mapEventCanvasMethods.togglePathfindingMode.call(panel, false),
+    false,
+  );
+  assert.equal(panel.pathfindingMode, false);
+  assert.deepEqual(panel.pathRoute, []);
+  assert.equal(panel.pathTarget, null);
+  assert.equal(panel.needsRedraw, true);
+
+  assert.equal(mapEventCanvasMethods.togglePathfindingMode.call(panel), true);
+  assert.equal(panel.pathfindingMode, true);
+  panel.pathRoute = [{ x: 0, y: 0 }];
+  mapEventCanvasMethods.clearPath.call(panel);
+  assert.deepEqual(panel.pathRoute, []);
+});
+
+test("handlePathfindingClick：规划路线 / 不可达 / 非法目标", () => {
+  const originalWindow = globalThis.window;
+  const ctx = makeSceneContext();
+
+  try {
+    globalThis.window = {
+      $dataMap: { width: 3, height: 3, data: new Array(24).fill(0) },
+      $gameMap: {
+        isPassable(x, y) {
+          return !(x === 1 && y === 0);
+        },
+      },
+    };
+
+    const panel = {
+      ...mapEventCanvasMethods,
+      $refs: { mapCanvas: { getContext: () => ctx } },
+      mapData: { width: 3, height: 3, data: new Array(24).fill(0) },
+      playerPosition: { x: 0, y: 0 },
+      pathRoute: [],
+      pathTarget: null,
+      pathfindingMode: true,
+      needsRedraw: false,
+      isCanvasVisible: false,
+      $nextTick(cb) {
+        if (cb) cb();
+      },
+      renderMap() {},
+    };
+
+    assert.equal(panel.handlePathfindingClick(2, 0), true);
+    assert.deepEqual(panel.pathTarget, { x: 2, y: 0 });
+    assert.equal(panel.pathRoute.length, 5);
+
+    // 不可达：目标被墙完全包围（换一份 dataMap 避免命中不可通行格缓存）
+    globalThis.window.$dataMap = {
+      width: 3,
+      height: 3,
+      data: new Array(24).fill(0),
+    };
+    panel.mapData = globalThis.window.$dataMap;
+    globalThis.window.$gameMap.isPassable = (x, y) =>
+      !(
+        (x === 1 && y === 1) ||
+        (x === 1 && y === 0) ||
+        (x === 0 && y === 1) ||
+        (x === 2 && y === 1) ||
+        (x === 1 && y === 2)
+      );
+
+    assert.equal(panel.handlePathfindingClick(1, 1), false);
+    assert.deepEqual(panel.pathRoute, []);
+
+    // 越界 / 非整数 / 缺少地图
+    assert.equal(panel.handlePathfindingClick(9, 9), false);
+    assert.equal(panel.handlePathfindingClick("bad", 0), false);
+    assert.equal(
+      mapEventCanvasMethods.handlePathfindingClick.call(
+        { ...panel, mapData: null },
+        0,
+        0,
+      ),
+      false,
+    );
+  } finally {
+    if (originalWindow === undefined) {
+      delete globalThis.window;
+    } else {
+      globalThis.window = originalWindow;
+    }
+  }
+});
+
+test("moveAlongPath：给玩家设置移动路线并清空路线", () => {
+  const originalPlayer = globalThis.$gamePlayer;
+  const routes = [];
+
+  try {
+    globalThis.$gamePlayer = {
+      forceMoveRoute(route) {
+        routes.push(route);
+      },
+    };
+
+    const panel = {
+      pathRoute: [
+        { x: 0, y: 0 },
+        { x: 1, y: 0 },
+        { x: 1, y: 1 },
+      ],
+      pathTarget: { x: 1, y: 1 },
+      pathfindingMode: true,
+      needsRedraw: false,
+    };
+
+    assert.equal(mapEventCanvasMethods.moveAlongPath.call(panel), true);
+    assert.equal(routes.length, 1);
+    assert.deepEqual(
+      routes[0].list.map((item) => item.code),
+      [3, 1, 0],
+    );
+    assert.equal(panel.pathfindingMode, false);
+    assert.deepEqual(panel.pathRoute, []);
+
+    // 路线太短 / 没有玩家
+    assert.equal(
+      mapEventCanvasMethods.moveAlongPath.call({ ...panel, pathRoute: [] }),
+      false,
+    );
+    delete globalThis.$gamePlayer;
+    assert.equal(
+      mapEventCanvasMethods.moveAlongPath.call({
+        ...panel,
+        pathRoute: [
+          { x: 0, y: 0 },
+          { x: 1, y: 0 },
+        ],
+      }),
+      false,
+    );
+  } finally {
+    if (originalPlayer === undefined) {
+      delete globalThis.$gamePlayer;
+    } else {
+      globalThis.$gamePlayer = originalPlayer;
+    }
+  }
+});
