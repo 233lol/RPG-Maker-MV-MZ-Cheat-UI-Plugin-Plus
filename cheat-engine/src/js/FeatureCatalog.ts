@@ -47,6 +47,25 @@ const SETTING_FEATURES: SettingFeatureDefinition[] = [
     keywords: ["accent", "color", "强调色", "颜色"],
   },
   {
+    id: "setting-high-contrast",
+    labelKey: "appearance.highContrast",
+    panel: "appearance-panel",
+    keywords: [
+      "contrast",
+      "accessibility",
+      "high contrast",
+      "对比度",
+      "无障碍",
+      "高对比度",
+    ],
+  },
+  {
+    id: "setting-ui-scale",
+    labelKey: "appearance.uiScale",
+    panel: "appearance-panel",
+    keywords: ["scale", "zoom", "font", "size", "缩放", "字号", "界面"],
+  },
+  {
     id: "setting-language",
     labelKey: "appearance.language",
     panel: "appearance-panel",

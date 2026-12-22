@@ -53,6 +53,8 @@ function makeProfile(overrides = {}) {
       gameFont: false,
       sidebarVisible: true,
       themeStyle: "current",
+      uiScale: 1,
+      highContrast: false,
     },
     shortcuts: {},
     gameOptions: {},
@@ -95,6 +97,8 @@ test("buildPortableProfile：收集外观 / 快捷键 / 显式改过的游戏选
     gameFont: true,
     sidebarVisible: false,
     themeStyle: "legacy",
+    uiScale: 1.15,
+    highContrast: true,
   });
   globalThis.ConfigManager = makeConfigManager({ pluginFlag: true });
   writeGameOption("pluginFlag", false);
@@ -111,6 +115,8 @@ test("buildPortableProfile：收集外观 / 快捷键 / 显式改过的游戏选
     gameFont: true,
     sidebarVisible: false,
     themeStyle: "legacy",
+    uiScale: 1.15,
+    highContrast: true,
   });
   assert.equal(typeof profile.shortcuts, "object");
   assert.deepEqual(profile.gameOptions.pluginFlag, {
@@ -143,6 +149,8 @@ test("previewPortableProfile：逐项列出差异并格式化显示值", () => {
     gameFont: true,
     sidebarVisible: false,
     themeStyle: "legacy",
+    uiScale: 1.15,
+    highContrast: true,
   };
   const profile = makeProfile({
     appearance: differentAppearance,
@@ -177,6 +185,12 @@ test("previewPortableProfile：逐项列出差异并格式化显示值", () => {
     appearance.get("themeStyle").after,
     t("portableSettings.styleLegacy"),
   );
+  assert.equal(appearance.get("uiScale").before, "100%");
+  assert.equal(appearance.get("uiScale").after, "115%");
+  assert.equal(
+    appearance.get("highContrast").after,
+    t("portableSettings.valueOn"),
+  );
 
   const shortcutRows = new Map(preview.shortcuts.map((row) => [row.key, row]));
 
@@ -201,7 +215,7 @@ test("previewPortableProfile：逐项列出差异并格式化显示值", () => {
   assert.equal(optionRows.get("pluginText").before, "");
   assert.equal(optionRows.get("pluginText").after, "hello");
   assert.deepEqual(preview.counts, {
-    appearance: profile.appearance ? 6 : 0,
+    appearance: profile.appearance ? 8 : 0,
     shortcuts: Object.keys(profile.shortcuts).length,
     gameOptions: Object.keys(profile.gameOptions).length,
   });

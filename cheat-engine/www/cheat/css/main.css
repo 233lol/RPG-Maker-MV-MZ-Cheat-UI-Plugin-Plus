@@ -4,10 +4,12 @@
 :root {
   /* 字体 */
   --cheat-font-ui: Roboto, sans-serif;
-  --cheat-font-size-xs: 10px;
-  --cheat-font-size-sm: 11px;
-  --cheat-font-size-md: 12px;
-  --cheat-font-size-lg: 13px;
+  /* 外观 > 界面缩放：由 Appearance.applyAppearanceToDom() 写入，默认 100%。 */
+  --cheat-ui-scale: 1;
+  --cheat-font-size-xs: calc(10px * var(--cheat-ui-scale));
+  --cheat-font-size-sm: calc(11px * var(--cheat-ui-scale));
+  --cheat-font-size-md: calc(12px * var(--cheat-ui-scale));
+  --cheat-font-size-lg: calc(13px * var(--cheat-ui-scale));
   --cheat-line-height: 1.45;
 
   /* 间距 */
@@ -207,7 +209,7 @@
   display: flex;
   align-items: center;
   flex: 0 0 auto;
-  height: 32px;
+  height: calc(32px * var(--cheat-ui-scale));
   padding: 0 6px 0 10px;
   gap: 2px;
   cursor: move;
@@ -237,8 +239,8 @@
 }
 
 .cheat-window-action.v-btn {
-  width: 26px;
-  height: 26px;
+  width: calc(26px * var(--cheat-ui-scale));
+  height: calc(26px * var(--cheat-ui-scale));
   opacity: 0.74;
   transition:
     opacity var(--cheat-speed) var(--cheat-ease),
@@ -815,13 +817,13 @@
 }
 
 .v-field__input {
-  min-height: 32px !important;
+  min-height: calc(32px * var(--cheat-ui-scale)) !important;
   padding-top: 14px !important;
-  font-size: 12px !important;
+  font-size: calc(12px * var(--cheat-ui-scale)) !important;
 }
 
 .v-field-label {
-  font-size: 10.5px !important;
+  font-size: calc(10.5px * var(--cheat-ui-scale)) !important;
   letter-spacing: 0.01em;
 }
 
@@ -865,7 +867,7 @@
 }
 
 .v-btn {
-  font-size: 12px;
+  font-size: calc(12px * var(--cheat-ui-scale));
   font-weight: 500;
   letter-spacing: 0.01em;
   text-transform: none !important;
@@ -873,7 +875,7 @@
 }
 
 .v-btn--size-x-small {
-  font-size: 11px;
+  font-size: calc(11px * var(--cheat-ui-scale));
 }
 
 .v-btn:focus-visible,
@@ -898,8 +900,8 @@
 
 .v-tab {
   min-width: 0;
-  min-height: 34px;
-  font-size: 12px !important;
+  min-height: calc(34px * var(--cheat-ui-scale));
+  font-size: calc(12px * var(--cheat-ui-scale)) !important;
   font-weight: 500;
   letter-spacing: 0 !important;
   text-transform: none !important;
@@ -931,11 +933,11 @@
 }
 
 .v-table th {
-  height: 30px !important;
+  height: calc(30px * var(--cheat-ui-scale)) !important;
   padding-inline: 8px !important;
   border-bottom: 1px solid var(--cheat-divider) !important;
   background: rgba(var(--v-theme-on-surface, 230, 237, 245), 0.04) !important;
-  font-size: 11px !important;
+  font-size: calc(11px * var(--cheat-ui-scale)) !important;
   font-weight: 600 !important;
   letter-spacing: 0.03em;
   text-transform: uppercase;
@@ -943,13 +945,13 @@
 }
 
 .v-table td {
-  height: 30px !important;
+  height: calc(30px * var(--cheat-ui-scale)) !important;
   padding-inline: 8px !important;
   border-bottom: 1px solid rgba(
     var(--v-theme-on-surface, 230, 237, 245),
     0.05
   ) !important;
-  font-size: 12px;
+  font-size: calc(12px * var(--cheat-ui-scale));
 }
 
 .v-table tbody tr:hover td {
@@ -971,6 +973,43 @@
   box-shadow:
     0 0 0 2px rgb(var(--v-theme-on-surface, 230, 237, 245)),
     0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.accent-swatch:focus-visible,
+.appearance-color-picker input:focus-visible {
+  outline: 2px solid rgba(var(--v-theme-primary, 33, 150, 243), 0.72);
+  outline-offset: 2px;
+}
+
+.appearance-color-picker {
+  position: relative;
+  display: inline-flex;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border: 1px solid var(--cheat-divider-strong);
+  border-radius: var(--cheat-radius-pill);
+  cursor: pointer;
+}
+
+.appearance-color-picker input {
+  width: 100%;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.appearance-accent-preview {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  padding: 0 12px;
+  border-radius: var(--cheat-radius-sm);
+  font-size: var(--cheat-font-size-md);
+  font-weight: 600;
+  box-shadow: 0 0 0 1px var(--cheat-divider-strong);
 }
 
 .v-data-table th,

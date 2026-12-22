@@ -113,6 +113,8 @@ export function buildPortableProfile(): PortableProfile {
       gameFont: appearance.gameFont,
       sidebarVisible: appearance.sidebarVisible,
       themeStyle: appearance.themeStyle === "legacy" ? "legacy" : "current",
+      uiScale: appearance.uiScale,
+      highContrast: appearance.highContrast,
     },
     shortcuts: GLOBAL_SHORTCUT.exportPortableBindings() as Record<
       string,
@@ -173,6 +175,16 @@ export function previewPortableProfile(
       key: "themeStyle",
       label: t("appearance.themeStyle"),
       format: displayThemeStyle,
+    },
+    {
+      key: "uiScale",
+      label: t("portableSettings.uiScale"),
+      format: displayPercent,
+    },
+    {
+      key: "highContrast",
+      label: t("portableSettings.highContrast"),
+      format: displayBoolean,
     },
   ];
 

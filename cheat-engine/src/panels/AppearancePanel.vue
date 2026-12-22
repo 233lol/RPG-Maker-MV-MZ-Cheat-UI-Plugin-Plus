@@ -9,12 +9,25 @@
     </panel-header>
 
     <section-card :title="t('appearance.opacity')" icon="mdi-opacity">
+      <template #actions>
+        <v-btn
+          icon
+          size="x-small"
+          variant="text"
+          :title="t('appearance.resetSection')"
+          :aria-label="t('appearance.resetSection')"
+          @click="resetSection('opacity')"
+        >
+          <v-icon size="small">mdi-restore</v-icon>
+        </v-btn>
+      </template>
       <div class="d-flex align-center">
         <v-spacer></v-spacer>
         <span class="text-body-small">{{ opacityPercent }}%</span>
       </div>
       <v-slider
         v-model="opacity"
+        :aria-label="t('appearance.opacity')"
         :min="10"
         :max="100"
         :step="5"
@@ -30,12 +43,32 @@
       :title="t('common.sectionDisplay')"
       icon="mdi-theme-light-dark"
     >
+      <template #actions>
+        <v-btn
+          icon
+          size="x-small"
+          variant="text"
+          :title="t('appearance.resetSection')"
+          :aria-label="t('appearance.resetSection')"
+          @click="resetSection('display')"
+        >
+          <v-icon size="small">mdi-restore</v-icon>
+        </v-btn>
+      </template>
       <v-checkbox
         v-model="darkTheme"
         density="compact"
         hide-details
         :label="t('appearance.darkTheme')"
         @update:model-value="onThemeChange"
+      >
+      </v-checkbox>
+      <v-checkbox
+        v-model="highContrast"
+        density="compact"
+        hide-details
+        :label="t('appearance.highContrast')"
+        @update:model-value="onHighContrastChange"
       >
       </v-checkbox>
       <v-checkbox
@@ -73,6 +106,37 @@
         @update:model-value="onThemeStyleChange"
       >
       </v-select>
+    </section-card>
+
+    <section-card :title="t('appearance.uiScale')" icon="mdi-format-size">
+      <template #actions>
+        <v-btn
+          icon
+          size="x-small"
+          variant="text"
+          :title="t('appearance.resetSection')"
+          :aria-label="t('appearance.resetSection')"
+          @click="resetSection('scale')"
+        >
+          <v-icon size="small">mdi-restore</v-icon>
+        </v-btn>
+      </template>
+      <div class="d-flex align-center">
+        <v-spacer></v-spacer>
+        <span class="text-body-small">{{ uiScalePercent }}%</span>
+      </div>
+      <v-slider
+        v-model="uiScale"
+        :aria-label="t('appearance.uiScale')"
+        :min="85"
+        :max="130"
+        :step="5"
+        hide-details
+        thumb-label="always"
+        @update:model-value="onScaleInput"
+        @end="onScaleEnd"
+      >
+      </v-slider>
     </section-card>
 
     <section-card :title="t('appearance.windowSize')" icon="mdi-crop-free">
@@ -146,6 +210,18 @@
       :title="t('appearance.accent')"
       icon="mdi-palette-swatch-outline"
     >
+      <template #actions>
+        <v-btn
+          icon
+          size="x-small"
+          variant="text"
+          :title="t('appearance.resetSection')"
+          :aria-label="t('appearance.resetSection')"
+          @click="resetSection('accent')"
+        >
+          <v-icon size="small">mdi-restore</v-icon>
+        </v-btn>
+      </template>
       <div class="d-flex align-center flex-wrap" style="gap: 8px">
         <v-btn
           v-for="color in accentColors"
@@ -158,12 +234,61 @@
           :class="{ 'accent-swatch--active': color === accent }"
           :style="{ backgroundColor: color }"
           :title="color"
+          :aria-label="t('appearance.accentSwatchLabel', { color })"
+          :aria-pressed="color === accent ? 'true' : 'false'"
           @click="setAccent(color)"
         >
-          <v-icon v-if="color === accent" size="small" color="white"
+          <v-icon
+            v-if="color === accent"
+            size="small"
+            :style="{ color: accentTextColor }"
             >mdi-check</v-icon
           >
         </v-btn>
+      </div>
+
+      <div class="d-flex align-center flex-wrap ga-2 mt-3">
+        <label
+          class="appearance-color-picker"
+          :title="t('appearance.customAccent')"
+        >
+          <input
+            type="color"
+            :value="accent"
+            :aria-label="t('appearance.customAccent')"
+            @change="onNativeColorChange"
+          />
+        </label>
+        <v-text-field
+          v-model="customAccent"
+          :label="t('appearance.customAccentHex')"
+          hide-details
+          maxlength="7"
+          style="max-width: 128px"
+          @keydown.stop
+          @keydown.enter.prevent="applyCustomAccent"
+        >
+        </v-text-field>
+        <v-btn
+          size="small"
+          variant="tonal"
+          color="primary"
+          @click="applyCustomAccent"
+        >
+          {{ t("appearance.applyAccent") }}
+        </v-btn>
+        <span
+          class="appearance-accent-preview"
+          :style="{
+            backgroundColor: accent,
+            color: accentTextColor,
+          }"
+        >
+          {{ t("appearance.accentPreview") }}
+        </span>
+        <v-chip size="x-small" variant="tonal" color="success">
+          {{ contrastSummary }}
+        </v-chip>
       </div>
     </section-card>
   </v-card>
@@ -177,6 +302,9 @@ import {
   ACCENT_COLORS,
   DEFAULT_APPEARANCE,
   getAppearance,
+  getContrastRatio,
+  normalizeAccentColor,
+  pickContrastTextTriplet,
   resetAppearance,
   setAppearance,
 } from "../js/Appearance.js";
@@ -195,11 +323,14 @@ export default defineComponent({
     return {
       opacity: Math.round(appearance.opacity * 100),
       darkTheme: appearance.theme === "dark",
+      highContrast: appearance.highContrast,
       gameFont: appearance.gameFont,
       sidebarVisible: appearance.sidebarVisible,
       fadeWhenIdle: appearance.fadeWhenIdle,
       themeStyle: appearance.themeStyle,
+      uiScale: Math.round(appearance.uiScale * 100),
       accent: appearance.accent,
+      customAccent: appearance.accent,
       accentColors: ACCENT_COLORS,
       appearance: appearance,
       windowWidth: 775,
@@ -226,11 +357,14 @@ export default defineComponent({
       this.appearance = appearance;
       this.opacity = Math.round(appearance.opacity * 100);
       this.darkTheme = appearance.theme === "dark";
+      this.highContrast = appearance.highContrast;
       this.gameFont = appearance.gameFont;
       this.sidebarVisible = appearance.sidebarVisible;
       this.fadeWhenIdle = appearance.fadeWhenIdle;
       this.themeStyle = appearance.themeStyle;
+      this.uiScale = Math.round(appearance.uiScale * 100);
       this.accent = appearance.accent;
+      this.customAccent = appearance.accent;
     },
 
     onOpacityInput(value: any) {
@@ -254,6 +388,30 @@ export default defineComponent({
 
     onThemeChange(dark: any) {
       setAppearance({ theme: dark ? "dark" : "light" });
+      this.syncFromAppearance();
+    },
+
+    onHighContrastChange(enabled: any) {
+      setAppearance({ highContrast: !!enabled });
+      this.syncFromAppearance();
+    },
+
+    onScaleInput(value: any) {
+      const percent = Math.min(130, Math.max(85, Number(value) || 100));
+
+      try {
+        document.documentElement.style.setProperty(
+          "--cheat-ui-scale",
+          String(percent / 100),
+        );
+      } catch (error: any) {
+        // 非浏览器环境忽略
+      }
+    },
+
+    onScaleEnd(value: any) {
+      const percent = Math.min(130, Math.max(85, Number(value) || 100));
+      setAppearance({ uiScale: percent / 100 });
       this.syncFromAppearance();
     },
 
@@ -319,7 +477,55 @@ export default defineComponent({
     },
 
     setAccent(color: string) {
-      setAppearance({ accent: color });
+      const normalized = normalizeAccentColor(color);
+
+      if (!normalized) {
+        Alert.warn(t("appearance.accentInvalid"));
+        this.customAccent = this.accent;
+        return false;
+      }
+
+      setAppearance({ accent: normalized });
+      this.syncFromAppearance();
+      return true;
+    },
+
+    onNativeColorChange(event: any) {
+      const value = event && event.target ? event.target.value : "";
+      this.setAccent(value);
+    },
+
+    applyCustomAccent() {
+      if (normalizeAccentColor(this.customAccent) === this.accent) {
+        this.customAccent = this.accent;
+        return;
+      }
+
+      if (!this.setAccent(this.customAccent)) {
+        this.customAccent = this.accent;
+      }
+    },
+
+    resetSection(section: string) {
+      if (section === "opacity") {
+        setAppearance({ opacity: DEFAULT_APPEARANCE.opacity });
+      } else if (section === "display") {
+        setAppearance({
+          theme: DEFAULT_APPEARANCE.theme,
+          highContrast: DEFAULT_APPEARANCE.highContrast,
+          gameFont: DEFAULT_APPEARANCE.gameFont,
+          sidebarVisible: DEFAULT_APPEARANCE.sidebarVisible,
+          fadeWhenIdle: DEFAULT_APPEARANCE.fadeWhenIdle,
+          themeStyle: DEFAULT_APPEARANCE.themeStyle,
+        });
+      } else if (section === "scale") {
+        setAppearance({ uiScale: DEFAULT_APPEARANCE.uiScale });
+      } else if (section === "accent") {
+        setAppearance({ accent: DEFAULT_APPEARANCE.accent });
+      } else {
+        return;
+      }
+
       this.syncFromAppearance();
     },
 
@@ -372,6 +578,24 @@ export default defineComponent({
 
     defaultAccent() {
       return DEFAULT_APPEARANCE.accent;
+    },
+
+    uiScalePercent() {
+      return Math.round(
+        Math.min(1.3, Math.max(0.85, Number(this.uiScale) / 100)) * 100,
+      );
+    },
+
+    accentTextColor() {
+      return pickContrastTextTriplet(this.accent) === "0,0,0"
+        ? "#000000"
+        : "#ffffff";
+    },
+
+    contrastSummary() {
+      const ratio = getContrastRatio(this.accentTextColor, this.accent);
+
+      return t("appearance.contrastRatio", { ratio: ratio.toFixed(2) });
     },
   },
 });

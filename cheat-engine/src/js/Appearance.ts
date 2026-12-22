@@ -5,7 +5,7 @@
 // 这里只负责读写和广播变化。
 import { getSettingsStorage } from "./SettingsStorage.js";
 
-interface Appearance {
+export interface Appearance {
   opacity: number;
   theme: string;
   accent: string;
@@ -14,11 +14,15 @@ interface Appearance {
   navCollapsed: boolean;
   fadeWhenIdle: boolean;
   themeStyle: "current" | "legacy";
+  uiScale: number;
+  highContrast: boolean;
 }
 
 const STORAGE_KEY = "data";
 const MIN_OPACITY = 0.1;
 const MAX_OPACITY = 1;
+const MIN_UI_SCALE = 0.85;
+const MAX_UI_SCALE = 1.3;
 const DEFAULT_APPEARANCE: Appearance = {
   opacity: 0.9,
   theme: "dark",
@@ -28,6 +32,8 @@ const DEFAULT_APPEARANCE: Appearance = {
   navCollapsed: false,
   fadeWhenIdle: true,
   themeStyle: "current",
+  uiScale: 1,
+  highContrast: false,
 };
 
 export const LEGACY_THEME_COLORS: Record<string, Record<string, string>> = {
@@ -68,6 +74,29 @@ export const CURRENT_THEME_COLORS: Record<string, Record<string, string>> = {
   },
 };
 
+// 高对比度配色：纯黑 / 纯白表面配高对比文字，主要给弱视 / 低亮度屏幕使用。
+export const HIGH_CONTRAST_THEME_COLORS: Record<
+  string,
+  Record<string, string>
+> = {
+  dark: {
+    background: "#000000",
+    surface: "#0a0a0a",
+    "surface-bright": "#171717",
+    "surface-variant": "#242424",
+    "on-surface": "#ffffff",
+    "on-surface-variant": "#e6e6e6",
+  },
+  light: {
+    background: "#ffffff",
+    surface: "#ffffff",
+    "surface-bright": "#ffffff",
+    "surface-variant": "#f1f1f1",
+    "on-surface": "#000000",
+    "on-surface-variant": "#1c1c1c",
+  },
+};
+
 export const ACCENT_COLORS = [
   "#2196f3",
   "#4caf50",
@@ -92,6 +121,28 @@ function normalizeOpacity(value: any, fallback: number): number {
   return Math.min(MAX_OPACITY, Math.max(MIN_OPACITY, number));
 }
 
+function normalizeUiScale(value: any, fallback: number): number {
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    return fallback;
+  }
+
+  const clamped = Math.min(MAX_UI_SCALE, Math.max(MIN_UI_SCALE, number));
+
+  return Math.round(clamped * 20) / 20;
+}
+
+export function normalizeAccentColor(value: unknown): string | null {
+  if (typeof value !== "string") {
+    return null;
+  }
+
+  const trimmed = value.trim();
+
+  return HEX_COLOR.test(trimmed) ? trimmed.toLowerCase() : null;
+}
+
 function normalizeAppearance(source: any): Appearance {
   const value =
     source && typeof source === "object" && !Array.isArray(source)
@@ -101,10 +152,7 @@ function normalizeAppearance(source: any): Appearance {
   return {
     opacity: normalizeOpacity(value.opacity, DEFAULT_APPEARANCE.opacity),
     theme: value.theme === "light" ? "light" : "dark",
-    accent:
-      typeof value.accent === "string" && HEX_COLOR.test(value.accent)
-        ? value.accent.toLowerCase()
-        : DEFAULT_APPEARANCE.accent,
+    accent: normalizeAccentColor(value.accent) || DEFAULT_APPEARANCE.accent,
     gameFont:
       typeof value.gameFont === "boolean"
         ? value.gameFont
@@ -122,6 +170,11 @@ function normalizeAppearance(source: any): Appearance {
         ? value.fadeWhenIdle
         : DEFAULT_APPEARANCE.fadeWhenIdle,
     themeStyle: value.themeStyle === "legacy" ? "legacy" : "current",
+    uiScale: normalizeUiScale(value.uiScale, DEFAULT_APPEARANCE.uiScale),
+    highContrast:
+      typeof value.highContrast === "boolean"
+        ? value.highContrast
+        : DEFAULT_APPEARANCE.highContrast,
   };
 }
 
@@ -405,10 +458,55 @@ export function applyAppearanceToDom(): void {
       return;
     }
 
-    document.documentElement.style.setProperty(
-      "--cheat-window-opacity",
-      String(getAppearance().opacity),
-    );
+    const appearance = getAppearance();
+    const style = document.documentElement.style;
+
+    style.setProperty("--cheat-window-opacity", String(appearance.opacity));
+    style.setProperty("--cheat-ui-scale", String(appearance.uiScale));
+
+    const highContrastLine =
+      appearance.theme === "light"
+        ? "rgba(0, 0, 0, 0.62)"
+        : "rgba(255, 255, 255, 0.72)";
+    const highContrastText =
+      appearance.theme === "light"
+        ? "rgba(0, 0, 0, 0.92)"
+        : "rgba(255, 255, 255, 0.92)";
+    const highContrastTextMuted =
+      appearance.theme === "light"
+        ? "rgba(0, 0, 0, 0.8)"
+        : "rgba(255, 255, 255, 0.8)";
+    const tokenOverrides: Record<string, string> = appearance.highContrast
+      ? {
+          "--cheat-border": highContrastLine,
+          "--cheat-border-strong": highContrastLine,
+          "--cheat-divider": highContrastLine,
+          "--cheat-divider-strong": highContrastLine,
+          "--cheat-text-secondary": highContrastText,
+          "--cheat-text-tertiary": highContrastTextMuted,
+        }
+      : {};
+
+    for (const [name, value] of Object.entries(tokenOverrides)) {
+      style.setProperty(name, value);
+    }
+
+    if (
+      !appearance.highContrast &&
+      typeof style.removeProperty === "function"
+    ) {
+      for (const name of [
+        "--cheat-border",
+        "--cheat-border-strong",
+        "--cheat-divider",
+        "--cheat-divider-strong",
+        "--cheat-text-secondary",
+        "--cheat-text-tertiary",
+      ]) {
+        style.removeProperty(name);
+      }
+    }
+
     applyGameFontToDom();
   } catch (error: any) {
     // 非浏览器环境忽略
@@ -439,12 +537,13 @@ export function applyAppearanceTheme(theme: any): void {
           continue;
         }
 
-        Object.assign(
-          palette.colors,
-          appearance.themeStyle === "legacy"
+        const paletteColors = appearance.highContrast
+          ? HIGH_CONTRAST_THEME_COLORS[name] || {}
+          : appearance.themeStyle === "legacy"
             ? LEGACY_THEME_COLORS[name] || {}
-            : CURRENT_THEME_COLORS[name] || {},
-        );
+            : CURRENT_THEME_COLORS[name] || {};
+
+        Object.assign(palette.colors, paletteColors);
         palette.colors.primary = appearance.accent;
         palette.colors.secondary = appearance.accent;
       }
@@ -487,4 +586,10 @@ export function resetAppearance(): Appearance {
   return setAppearance(DEFAULT_APPEARANCE);
 }
 
-export { DEFAULT_APPEARANCE, MAX_OPACITY, MIN_OPACITY };
+export {
+  DEFAULT_APPEARANCE,
+  MAX_OPACITY,
+  MAX_UI_SCALE,
+  MIN_OPACITY,
+  MIN_UI_SCALE,
+};

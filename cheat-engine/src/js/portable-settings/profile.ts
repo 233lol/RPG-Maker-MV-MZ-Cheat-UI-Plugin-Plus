@@ -15,6 +15,8 @@ export interface PortableAppearance {
   gameFont: boolean;
   sidebarVisible: boolean;
   themeStyle: "current" | "legacy";
+  uiScale: number;
+  highContrast: boolean;
 }
 
 export interface PortableShortcutBinding {
@@ -67,6 +69,16 @@ function clampOpacity(value: unknown): number {
   return Math.min(1, Math.max(0.1, number));
 }
 
+function clampUiScale(value: unknown): number {
+  const number = Number(value);
+
+  if (!Number.isFinite(number)) {
+    return 1;
+  }
+
+  return Math.round(Math.min(1.3, Math.max(0.85, number)) * 20) / 20;
+}
+
 function sanitizeAppearance(value: unknown): PortableAppearance {
   const source = isPlainObject(value) ? value : {};
 
@@ -80,6 +92,8 @@ function sanitizeAppearance(value: unknown): PortableAppearance {
     gameFont: source.gameFont === true,
     sidebarVisible: source.sidebarVisible !== false,
     themeStyle: source.themeStyle === "legacy" ? "legacy" : "current",
+    uiScale: clampUiScale(source.uiScale),
+    highContrast: source.highContrast === true,
   };
 }
 

@@ -31,7 +31,7 @@ test("默认外观：90% 不透明度、深色主题、蓝色强调色", () => {
   assert.equal(DEFAULT_APPEARANCE.theme, "dark");
 });
 
-test("setAppearance：收敛不透明度 / 主题 / 强调色并广播", () => {
+test("setAppearance：收敛不透明度 / 主题 / 强调色 / 缩放 / 高对比度并广播", () => {
   const seen = [];
   const unsubscribe = subscribeAppearance((value) => seen.push(value));
 
@@ -63,27 +63,65 @@ test("setAppearance：收敛不透明度 / 主题 / 强调色并广播", () => {
     setAppearance({ themeStyle: "bad" });
     assert.equal(getAppearance().themeStyle, "current");
 
-    assert.ok(seen.length >= 7);
+    setAppearance({ uiScale: 1.2 });
+    assert.equal(getAppearance().uiScale, 1.2);
+    setAppearance({ uiScale: 9 });
+    assert.equal(getAppearance().uiScale, 1.3);
+    setAppearance({ uiScale: 0.1 });
+    assert.equal(getAppearance().uiScale, 0.85);
+    setAppearance({ uiScale: "bad" });
+    assert.equal(getAppearance().uiScale, 1);
+    setAppearance({ highContrast: true });
+    assert.equal(getAppearance().highContrast, true);
+    setAppearance({ highContrast: "yes" });
+    assert.equal(getAppearance().highContrast, false);
+
+    assert.ok(seen.length >= 12);
   } finally {
     unsubscribe();
   }
 });
 
-test("applyAppearanceToDom：写入 CSS 变量", () => {
+test("applyAppearanceToDom：写入不透明度 / 缩放 / 高对比度变量", () => {
   const properties = [];
+  const removed = [];
+
   globalThis.document = {
     documentElement: {
       style: {
         setProperty(name, value) {
           properties.push([name, value]);
         },
+        removeProperty(name) {
+          removed.push(name);
+        },
       },
     },
   };
 
-  setAppearance({ opacity: 0.35 });
+  setAppearance({ opacity: 0.35, uiScale: 1.15 });
 
-  assert.deepEqual(properties.at(-1), ["--cheat-window-opacity", "0.35"]);
+  assert.deepEqual(
+    properties.find((entry) => entry[0] === "--cheat-window-opacity"),
+    ["--cheat-window-opacity", "0.35"],
+  );
+  assert.deepEqual(
+    properties.find((entry) => entry[0] === "--cheat-ui-scale"),
+    ["--cheat-ui-scale", "1.15"],
+  );
+
+  setAppearance({ highContrast: true, theme: "light" });
+  assert.deepEqual(
+    properties.find((entry) => entry[0] === "--cheat-border-strong"),
+    ["--cheat-border-strong", "rgba(0, 0, 0, 0.62)"],
+  );
+  assert.deepEqual(
+    properties.find((entry) => entry[0] === "--cheat-text-secondary"),
+    ["--cheat-text-secondary", "rgba(0, 0, 0, 0.92)"],
+  );
+
+  setAppearance({ highContrast: false });
+  assert.ok(removed.includes("--cheat-border"));
 });
 
 test("applyAppearanceTheme：切换主题并更新 primary / secondary", () => {
@@ -536,6 +574,76 @@ test("AppearancePanel：透明度 / 强调色 / 重置 / 无 DOM 时安全返回
     panel.onOpacityInput(50);
     assert.deepEqual(properties.at(-1), ["--cheat-window-opacity", "0.5"]);
     panel.syncSize();
+  } finally {
+    delete globalThis.document;
+  }
+});
+
+test("applyAppearanceTheme：高对比度配色优先于主题样式", () => {
+  const theme = {
+    global: { name: { value: "dark" } },
+    themes: {
+      dark: { colors: {} },
+      light: { colors: {} },
+    },
+  };
+
+  setAppearance({ highContrast: true, themeStyle: "legacy" });
+  applyAppearanceTheme(theme);
+  assert.equal(theme.themes.dark.colors.background, "#000000");
+  assert.equal(theme.themes.light.colors.background, "#ffffff");
+
+  setAppearance({ highContrast: false });
+  applyAppearanceTheme(theme);
+  assert.equal(theme.themes.dark.colors.background, "#1e1e1e");
+});
+
+test("AppearancePanel：界面缩放 / 高对比度 / 自定义强调色 / 分组重置", () => {
+  const panel = {
+    ...AppearancePanel.methods,
+    ...AppearancePanel.data.call({}),
+  };
+
+  panel.onScaleEnd(125);
+  assert.equal(getAppearance().uiScale, 1.25);
+  panel.onHighContrastChange(true);
+  assert.equal(getAppearance().highContrast, true);
+
+  assert.equal(panel.setAccent("#AbCdEf"), true);
+  assert.equal(getAppearance().accent, "#abcdef");
+  panel.customAccent = "not-a-color";
+  panel.applyCustomAccent();
+  assert.equal(getAppearance().accent, "#abcdef");
+  assert.equal(panel.customAccent, "#abcdef");
+
+  panel.onNativeColorChange({ target: { value: "#123456" } });
+  assert.equal(getAppearance().accent, "#123456");
+
+  panel.resetSection("accent");
+  assert.equal(getAppearance().accent, DEFAULT_APPEARANCE.accent);
+  panel.resetSection("scale");
+  assert.equal(getAppearance().uiScale, DEFAULT_APPEARANCE.uiScale);
+  panel.resetSection("display");
+  assert.equal(getAppearance().highContrast, false);
+  panel.onOpacityEnd(40);
+  panel.resetSection("opacity");
+  assert.equal(getAppearance().opacity, DEFAULT_APPEARANCE.opacity);
+  assert.doesNotThrow(() => panel.resetSection("unknown"));
+
+  const properties = [];
+  globalThis.document = {
+    documentElement: {
+      style: {
+        setProperty(name, value) {
+          properties.push([name, value]);
+        },
+      },
+    },
+  };
+
+  try {
+    panel.onScaleInput(110);
+    assert.deepEqual(properties.at(-1), ["--cheat-ui-scale", "1.1"]);
   } finally {
     delete globalThis.document;
   }

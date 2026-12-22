@@ -22,6 +22,8 @@ function validProfile(overrides = {}) {
       gameFont: true,
       sidebarVisible: false,
       themeStyle: "legacy",
+      uiScale: 1.15,
+      highContrast: true,
     },
     shortcuts: {
       toggleCheatModal: { shortcut: "ctrl c", param: {} },
@@ -42,10 +44,12 @@ test("normalizePortableProfile：接受完整文件并归一化外观", () => {
   assert.deepEqual(result.errors, []);
   assert.equal(result.profile.appearance.opacity, 0.75);
   assert.equal(result.profile.appearance.accent, "#4caf50");
+  assert.equal(result.profile.appearance.uiScale, 1.15);
+  assert.equal(result.profile.appearance.highContrast, true);
   assert.equal(result.profile.shortcuts.quickSave.param.slot, 2);
   assert.equal(result.profile.gameOptions.bgmVolume.value, 60);
   assert.deepEqual(countPortableProfile(result.profile), {
-    appearance: 6,
+    appearance: 8,
     shortcuts: 2,
     gameOptions: 2,
   });
@@ -88,6 +92,8 @@ test("normalizePortableProfile：裁剪非法外观 / 快捷键 / 选项", () =>
         gameFont: "yes",
         sidebarVisible: "no",
         themeStyle: "retro",
+        uiScale: 99,
+        highContrast: "yes",
       },
       shortcuts: {
         good: { shortcut: "ctrl g", param: { slot: 1, bad: {} } },
@@ -112,6 +118,8 @@ test("normalizePortableProfile：裁剪非法外观 / 快捷键 / 选项", () =>
   assert.equal(result.profile.appearance.gameFont, false);
   assert.equal(result.profile.appearance.sidebarVisible, true);
   assert.equal(result.profile.appearance.themeStyle, "current");
+  assert.equal(result.profile.appearance.uiScale, 1.3);
+  assert.equal(result.profile.appearance.highContrast, false);
 
   assert.deepEqual(Object.keys(result.profile.shortcuts).sort(), [
     "good",
