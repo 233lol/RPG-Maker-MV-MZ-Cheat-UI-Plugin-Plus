@@ -59,6 +59,10 @@ export default {
     milliseconds: "{count} ms",
     unknown: "Unknown",
     retry: "Retry",
+    pinPanel: "Pin to tab bar",
+    unpinPanel: "Unpin panel",
+    pinnedPanels: "Pinned panels",
+    panelLoadError: "Failed to load panel",
     jumpToPage: "Go to page",
     panelErrorTitle: "Failed to load panel",
     panelErrorHint:

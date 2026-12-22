@@ -13,6 +13,12 @@ import PanelErrorBoundary from "../../cheat-engine/www/cheat/components/PanelErr
 import PanelHeader from "../../cheat-engine/www/cheat/components/PanelHeader.js";
 import SectionCard from "../../cheat-engine/www/cheat/components/SectionCard.js";
 import EmptyHint from "../../cheat-engine/www/cheat/components/EmptyHint.js";
+import PanelLoading from "../../cheat-engine/www/cheat/components/PanelLoading.js";
+import PanelLoadError from "../../cheat-engine/www/cheat/components/PanelLoadError.js";
+import {
+  registerPanelRetry,
+  retryPanelLoad,
+} from "../../cheat-engine/www/cheat/js/AsyncPanelRetry.js";
 
 function sourceTemplate(path) {
   return readFileSync(
@@ -734,4 +740,47 @@ test("PanelHeader / SectionCard / EmptyHint：统一面板骨架的默认值", (
   assert.equal(EmptyHint.name, "EmptyHint");
   assert.equal(EmptyHint.props.icon.default, "mdi-information-outline");
   assert.match(EMPTY_HINT_TEMPLATE, /class="empty-hint"/);
+});
+
+test("PanelLoading / PanelLoadError / AsyncPanelRetry：异步面板加载与重试", () => {
+  assert.equal(PanelLoading.name, "PanelLoading");
+  const loadingTemplate = sourceTemplate("components/PanelLoading.vue");
+  assert.match(loadingTemplate, /role="status"/);
+  assert.match(loadingTemplate, /v-progress-circular/);
+
+  const errorTemplate = sourceTemplate("components/PanelLoadError.vue");
+  assert.match(errorTemplate, /role="alert"/);
+  assert.match(errorTemplate, /common\.retry/);
+
+  assert.equal(retryPanelLoad(null), false);
+  assert.equal(retryPanelLoad({}), false);
+  registerPanelRetry(null, () => {});
+  registerPanelRetry({}, "not-function");
+  assert.equal(retryPanelLoad("bad"), false);
+
+  let retried = 0;
+  const error = new Error("chunk failed");
+  registerPanelRetry(error, () => {
+    retried += 1;
+  });
+
+  const panel = {
+    error,
+    ...PanelLoadError.methods,
+  };
+  assert.equal(PanelLoadError.computed.errorText.call(panel), "chunk failed");
+  panel.retryLoad();
+  assert.equal(retried, 1);
+
+  assert.equal(
+    retryPanelLoad(new Error("unregistered")),
+    false,
+    "未注册的错误不触发重试",
+  );
+  // 抛错的 retry 被吞掉并返回 false
+  const throwing = new Error("throwing");
+  registerPanelRetry(throwing, () => {
+    throw new Error("boom");
+  });
+  assert.equal(retryPanelLoad(throwing), false);
 });

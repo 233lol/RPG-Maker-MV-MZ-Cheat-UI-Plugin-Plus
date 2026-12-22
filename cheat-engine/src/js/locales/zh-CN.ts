@@ -59,6 +59,10 @@ export default {
     milliseconds: "{count} ms",
     unknown: "未知",
     retry: "重试",
+    pinPanel: "固定到顶部标签栏",
+    unpinPanel: "取消固定面板",
+    pinnedPanels: "固定面板",
+    panelLoadError: "面板加载失败",
     jumpToPage: "跳转到页",
     panelErrorTitle: "面板加载失败",
     panelErrorHint:

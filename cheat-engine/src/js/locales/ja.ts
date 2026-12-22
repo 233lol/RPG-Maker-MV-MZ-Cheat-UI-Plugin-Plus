@@ -59,6 +59,10 @@ export default {
     milliseconds: "{count} ms",
     unknown: "不明",
     retry: "再試行",
+    pinPanel: "タブバーに固定",
+    unpinPanel: "パネルの固定を解除",
+    pinnedPanels: "固定したパネル",
+    panelLoadError: "パネルの読み込みに失敗しました",
     jumpToPage: "ページへ移動",
     panelErrorTitle: "パネルの読み込みに失敗しました",
     panelErrorHint:

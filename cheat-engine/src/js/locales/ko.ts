@@ -59,6 +59,10 @@ export default {
     milliseconds: "{count} ms",
     unknown: "알 수 없음",
     retry: "다시 시도",
+    pinPanel: "탭 바에 고정",
+    unpinPanel: "패널 고정 해제",
+    pinnedPanels: "고정된 패널",
+    panelLoadError: "패널을 불러오지 못했습니다",
     jumpToPage: "페이지로 이동",
     panelErrorTitle: "패널을 불러오지 못했습니다",
     panelErrorHint:

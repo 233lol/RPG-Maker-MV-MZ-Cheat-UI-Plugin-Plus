@@ -115,6 +115,23 @@
         size="x-small"
         variant="text"
         class="cheat-window-action"
+        :title="currentPinned ? t('common.unpinPanel') : t('common.pinPanel')"
+        :aria-label="
+          currentPinned ? t('common.unpinPanel') : t('common.pinPanel')
+        "
+        :aria-pressed="currentPinned ? 'true' : 'false'"
+        @click="$emit('toggle-pin-panel', modelValue)"
+      >
+        <v-icon size="small" aria-hidden="true">{{
+          currentPinned ? "mdi-pin" : "mdi-pin-outline"
+        }}</v-icon>
+      </v-btn>
+      <v-btn
+        v-if="!standaloneWindow"
+        icon
+        size="x-small"
+        variant="text"
+        class="cheat-window-action"
         :title="
           maximized ? t('common.restoreWindow') : t('common.maximizeWindow')
         "
@@ -139,6 +156,40 @@
       >
         <v-icon size="small" aria-hidden="true">mdi-close</v-icon>
       </v-btn>
+    </div>
+    <div
+      v-if="pinnedTabs.length > 0"
+      class="cheat-pinned-tabs"
+      role="tablist"
+      :aria-label="t('common.pinnedPanels')"
+    >
+      <div
+        v-for="tab in pinnedTabs"
+        :key="tab.key"
+        class="cheat-pinned-tab"
+        :class="{ 'is-active': tab.key === modelValue }"
+      >
+        <button
+          type="button"
+          role="tab"
+          class="cheat-pinned-tab__main"
+          :aria-selected="tab.key === modelValue ? 'true' : 'false'"
+          :title="tab.label"
+          @click="$emit('select-panel', tab.key)"
+        >
+          <v-icon size="x-small" aria-hidden="true">{{ tab.icon }}</v-icon>
+          <span>{{ tab.label }}</span>
+        </button>
+        <button
+          type="button"
+          class="cheat-pinned-tab__close"
+          :title="t('common.unpinPanel')"
+          :aria-label="t('common.unpinPanel')"
+          @click.stop="$emit('unpin-panel', tab.key)"
+        >
+          <v-icon size="x-small" aria-hidden="true">mdi-close</v-icon>
+        </button>
+      </div>
     </div>
     <template v-if="!standaloneWindow && !maximized">
       <div
@@ -276,12 +327,31 @@ import {
 import { getNavExpandedWidth, resolveNavLayout } from "./js/NavLayout.js";
 import { panelStateMixin } from "./js/PanelState.js";
 import PanelErrorBoundary from "./components/PanelErrorBoundary.vue";
+import PanelLoading from "./components/PanelLoading.vue";
+import PanelLoadError from "./components/PanelLoadError.vue";
+import { registerPanelRetry } from "./js/AsyncPanelRetry.js";
 import { buildNavTreeItems } from "./js/nav-items.js";
 import { PANEL_DEFINITIONS, getPanelDefinition } from "./js/panel-registry.js";
 
 // 面板按需加载：启动时只解析窗口骨架、导航和当前面板，避免把全部面板
 // （以及它们依赖的地图 / 存档 / 事件分析模块）都塞进首屏模块图。
-const asyncPanel = (loader: () => Promise<any>) => defineAsyncComponent(loader);
+const asyncPanel = (loader: () => Promise<any>) =>
+  defineAsyncComponent({
+    loader,
+    loadingComponent: PanelLoading,
+    errorComponent: PanelLoadError,
+    delay: 150,
+    onError(error, retry, fail, attempts) {
+      registerPanelRetry(error, retry);
+
+      if (attempts <= 2) {
+        retry();
+        return;
+      }
+
+      fail();
+    },
+  });
 
 // 注册表里多个面板 key 可以共用一个组件（角色 / 属性编辑器、数据库编辑器），
 // 这里按组件名去重，只创建一次 async component。
@@ -390,6 +460,9 @@ export default defineComponent({
     "open-feature-finder",
     "navigate-back",
     "navigate-forward",
+    "toggle-pin-panel",
+    "unpin-panel",
+    "select-panel",
   ],
 
   mixins: [panelStateMixin],
@@ -405,6 +478,10 @@ export default defineComponent({
     canGoForward: {
       type: Boolean,
       default: false,
+    },
+    pinnedPanels: {
+      type: Array,
+      default: () => [],
     },
     panelProps: {
       type: Object,
@@ -588,6 +665,25 @@ export default defineComponent({
 
     fadeActive() {
       return this.fadeWhenIdle && !isStandaloneWindow() && !isPreviewWindow();
+    },
+
+    pinnedTabs(): Array<{ key: string; label: string; icon: string }> {
+      const list = Array.isArray(this.pinnedPanels) ? this.pinnedPanels : [];
+
+      return list
+        .filter(
+          (tab: any) =>
+            tab && typeof tab === "object" && typeof tab.key === "string",
+        )
+        .map((tab: any) => ({
+          key: String(tab.key),
+          label: String(tab.label || tab.key),
+          icon: String(tab.icon || ""),
+        }));
+    },
+
+    currentPinned(): boolean {
+      return this.pinnedTabs.some((tab: any) => tab.key === this.modelValue);
     },
   },
 

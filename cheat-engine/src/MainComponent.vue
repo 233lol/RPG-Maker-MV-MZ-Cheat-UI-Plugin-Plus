@@ -10,11 +10,15 @@
       :panel-props="panelProps"
       :can-go-back="canGoBack"
       :can-go-forward="canGoForward"
+      :pinned-panels="pinnedPanelTabs"
       v-if="show"
       @close="closeCheatModal"
       @open-feature-finder="openFeatureFinder"
       @navigate-back="goBackInHistory"
       @navigate-forward="goForwardInHistory"
+      @toggle-pin-panel="togglePinPanel"
+      @unpin-panel="unpinPanel"
+      @select-panel="selectPinnedPanel"
     >
     </cheat-modal>
     <feature-finder
@@ -62,6 +66,7 @@ import { installEventTrace } from "./js/event-analyzer/EventTrace.js";
 import { toggleMinimap } from "./js/map/MinimapSettings.js";
 import { buildNavTreeItems } from "./js/nav-items.js";
 import { buildFeatureCatalog } from "./js/FeatureCatalog.js";
+import { PANEL_DEFINITIONS } from "./js/panel-registry.js";
 import { getAvailableLocales, getLocale, setLocale } from "./js/strings.js";
 
 function isStandaloneCheat() {
@@ -72,14 +77,41 @@ function isPreview() {
   return typeof window !== "undefined" && window.__CHEAT_PREVIEW__ === true;
 }
 
-function getInitialPanelName() {
+const KNOWN_PANEL_KEYS = new Set(
+  PANEL_DEFINITIONS.map((definition) => definition.key),
+);
+
+function getInitialMainWindowState() {
   const state = loadPanelState("main-window", {
     lastPanel: "general-panel",
-  });
+  }) as Record<string, any>;
+  const lastPanel =
+    typeof state.lastPanel === "string" && state.lastPanel
+      ? state.lastPanel
+      : "general-panel";
+  const pinnedPanels = Array.isArray(state.pinnedPanels)
+    ? state.pinnedPanels.filter(
+        (key: any) => typeof key === "string" && KNOWN_PANEL_KEYS.has(key),
+      )
+    : [];
+  const historyRaw = Array.isArray(state.panelHistory)
+    ? state.panelHistory.filter(
+        (key: any) => typeof key === "string" && KNOWN_PANEL_KEYS.has(key),
+      )
+    : [];
+  const panelHistory =
+    historyRaw.length > 0 ? historyRaw.slice(-50) : [lastPanel];
+  const indexRaw = Number(state.panelHistoryIndex);
+  const panelHistoryIndex = Number.isInteger(indexRaw)
+    ? Math.max(0, Math.min(panelHistory.length - 1, indexRaw))
+    : panelHistory.length - 1;
 
-  return typeof state.lastPanel === "string" && state.lastPanel
-    ? state.lastPanel
-    : "general-panel";
+  return {
+    lastPanel,
+    pinnedPanels: [...new Set(pinnedPanels)].slice(0, 12),
+    panelHistory,
+    panelHistoryIndex,
+  };
 }
 
 interface MainComponentData {
@@ -90,6 +122,7 @@ interface MainComponentData {
   currentComponentName: string;
   panelHistory: string[];
   panelHistoryIndex: number;
+  pinnedPanels: string[];
   featureFinderOpen: boolean;
   panelProps: Record<string, unknown>;
   __historyTarget?: string;
@@ -109,16 +142,17 @@ export default defineComponent({
   },
 
   data(): MainComponentData {
-    const initialPanel = getInitialPanelName();
+    const initial = getInitialMainWindowState();
 
     return {
       currentKey: Key.createEmpty(),
       standalone: isStandaloneCheat(),
       preview: isPreview(),
       show: isStandaloneCheat() || isPreview(),
-      currentComponentName: initialPanel,
-      panelHistory: initialPanel ? [initialPanel] : [],
-      panelHistoryIndex: initialPanel ? 0 : -1,
+      currentComponentName: initial.lastPanel,
+      panelHistory: initial.panelHistory,
+      panelHistoryIndex: initial.panelHistoryIndex,
+      pinnedPanels: initial.pinnedPanels,
       featureFinderOpen: false,
       panelProps: {} as Record<string, unknown>,
     };
@@ -143,6 +177,35 @@ export default defineComponent({
         Number(this.panelHistoryIndex) >= 0 &&
         Number(this.panelHistoryIndex) < this.panelHistory.length - 1
       );
+    },
+
+    pinnedPanelTabs() {
+      const keys: string[] = Array.isArray(this.pinnedPanels)
+        ? (this.pinnedPanels as string[])
+        : [];
+      const map = new Map<string, { name: string; icon: string }>();
+      const walk = (list: any) => {
+        for (const item of Array.isArray(list) ? list : []) {
+          if (Array.isArray(item.children)) {
+            walk(item.children);
+          } else if (item.component) {
+            map.set(item.component, {
+              name: item.name,
+              icon: item.icon,
+            });
+          }
+        }
+      };
+
+      walk(buildNavTreeItems());
+
+      return keys
+        .map((key: string) => {
+          const item = map.get(key);
+
+          return item ? { key, label: item.name, icon: item.icon } : null;
+        })
+        .filter(Boolean) as Array<{ key: string; label: string; icon: string }>;
     },
 
     // 地图事件面板需要边看地图边移动 / 点击游戏，其余面板打开时屏蔽游戏输入。
@@ -173,10 +236,14 @@ export default defineComponent({
 
     currentComponentName(value) {
       if (value) {
-        savePanelState("main-window", { lastPanel: value });
-
         if (typeof this.recordPanelHistory === "function") {
           this.recordPanelHistory(value);
+        }
+
+        if (typeof this.saveMainState === "function") {
+          this.saveMainState();
+        } else {
+          savePanelState("main-window", { lastPanel: value });
         }
       }
 
@@ -259,6 +326,63 @@ export default defineComponent({
   },
 
   methods: {
+    saveMainState() {
+      savePanelState("main-window", {
+        lastPanel: this.currentComponentName || "general-panel",
+        pinnedPanels: Array.isArray(this.pinnedPanels)
+          ? [...this.pinnedPanels]
+          : [],
+        panelHistory: Array.isArray(this.panelHistory)
+          ? [...this.panelHistory]
+          : [],
+        panelHistoryIndex: Number.isInteger(Number(this.panelHistoryIndex))
+          ? Number(this.panelHistoryIndex)
+          : 0,
+      });
+    },
+
+    togglePinPanel(key?: any) {
+      const target =
+        typeof key === "string" && key ? key : this.currentComponentName;
+
+      if (!target) {
+        return;
+      }
+
+      const list = Array.isArray(this.pinnedPanels) ? this.pinnedPanels : [];
+
+      if (list.includes(target)) {
+        this.unpinPanel(target);
+        return;
+      }
+
+      this.pinnedPanels = [...list, target].slice(-12);
+      this.saveMainState();
+    },
+
+    unpinPanel(key: any) {
+      if (typeof key !== "string" || !key) {
+        return;
+      }
+
+      const list = Array.isArray(this.pinnedPanels) ? this.pinnedPanels : [];
+
+      if (!list.includes(key)) {
+        return;
+      }
+
+      this.pinnedPanels = list.filter((item: any) => item !== key);
+      this.saveMainState();
+    },
+
+    selectPinnedPanel(key: any) {
+      if (typeof key !== "string" || !key) {
+        return;
+      }
+
+      this.openCheatModal(key);
+    },
+
     recordPanelHistory(value: any) {
       if (typeof value !== "string" || !value) {
         return;

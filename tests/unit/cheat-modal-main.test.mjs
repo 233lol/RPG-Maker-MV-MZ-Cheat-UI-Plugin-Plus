@@ -1988,3 +1988,105 @@ test("CheatModal：中等宽度自动收成图标栏，完整窗口才显示折�
   assert.equal(full.navWidth, 160);
   assert.equal(full.showCollapseToggle, true);
 });
+
+test("MainComponent：固定面板标签的添加 / 取消 / 选择与持久化", () => {
+  const saved = [];
+  const opened = [];
+  const panel = makeMain({
+    currentComponentName: "general-panel",
+    pinnedPanels: [],
+    panelHistory: ["general-panel"],
+    panelHistoryIndex: 0,
+    saveMainState() {
+      saved.push({
+        last: this.currentComponentName,
+        pinned: this.pinnedPanels.slice(),
+        history: this.panelHistory.slice(),
+        index: this.panelHistoryIndex,
+      });
+    },
+    openCheatModal(key) {
+      opened.push(key);
+    },
+  });
+
+  panel.togglePinPanel("general-panel");
+  assert.deepEqual(panel.pinnedPanels, ["general-panel"]);
+  assert.equal(saved.length, 1);
+  assert.equal(saved[0].last, "general-panel");
+
+  panel.togglePinPanel("teleport-panel");
+  assert.deepEqual(panel.pinnedPanels, ["general-panel", "teleport-panel"]);
+
+  panel.togglePinPanel("general-panel");
+  assert.deepEqual(panel.pinnedPanels, ["teleport-panel"]);
+
+  panel.unpinPanel("not-pinned");
+  assert.equal(saved.length, 3, "未固定的面板不写状态");
+
+  panel.unpinPanel("teleport-panel");
+  assert.deepEqual(panel.pinnedPanels, []);
+
+  panel.unpinPanel("");
+  panel.currentComponentName = "";
+  panel.togglePinPanel(null);
+  assert.deepEqual(panel.pinnedPanels, []);
+
+  panel.selectPinnedPanel("teleport-panel");
+  assert.deepEqual(opened, ["teleport-panel"]);
+  panel.selectPinnedPanel("");
+  assert.deepEqual(opened, ["teleport-panel"]);
+
+  // 标签页名称 / 图标来自导航目录
+  panel.pinnedPanels = ["general-panel", "unknown-panel"];
+  const tabs = MainComponent.computed.pinnedPanelTabs.call(panel);
+  assert.deepEqual(
+    tabs.map((tab) => tab.key),
+    ["general-panel"],
+  );
+  assert.equal(typeof tabs[0].label, "string");
+  assert.equal(typeof tabs[0].icon, "string");
+});
+
+test("MainComponent：固定面板数量上限与模板传参", () => {
+  const panel = makeMain({
+    currentComponentName: "general-panel",
+    pinnedPanels: Array.from({ length: 20 }, (_, i) => `panel-${i}`),
+    saveMainState() {},
+  });
+
+  panel.togglePinPanel("new-panel");
+  assert.equal(panel.pinnedPanels.length, 12);
+  assert.equal(panel.pinnedPanels.at(-1), "new-panel");
+
+  assert.match(MAIN_TEMPLATE, /:pinned-panels="pinnedPanelTabs"/);
+  assert.match(MAIN_TEMPLATE, /@toggle-pin-panel="togglePinPanel"/);
+  assert.match(MAIN_TEMPLATE, /@unpin-panel="unpinPanel"/);
+  assert.match(MAIN_TEMPLATE, /@select-panel="selectPinnedPanel"/);
+});
+
+test("CheatModal：当前面板固定状态与固定标签栏模板", () => {
+  const modal = makeModal({
+    modelValue: "teleport-panel",
+    pinnedPanels: [
+      { key: "teleport-panel", label: "Teleport", icon: "mdi-run-fast" },
+    ],
+  });
+
+  assert.equal(modal.currentPinned, true);
+
+  modal.modelValue = "general-panel";
+  assert.equal(modal.currentPinned, false);
+  modal.pinnedPanels = [];
+  assert.equal(modal.currentPinned, false);
+
+  const template = readFileSync(
+    new URL("../../cheat-engine/src/CheatModal.vue", import.meta.url),
+    "utf8",
+  );
+  assert.match(template, /cheat-pinned-tabs/);
+  assert.match(template, /cheat-pinned-tab__main/);
+  assert.match(template, /@click="\$emit\('toggle-pin-panel', modelValue\)"/);
+  assert.match(template, /PanelLoading/);
+  assert.match(template, /PanelLoadError/);
+});
