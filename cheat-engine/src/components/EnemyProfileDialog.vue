@@ -129,6 +129,46 @@
                     >{{ action.condition }} ·
                     {{ t("profile.rating", { value: action.rating }) }}</span
                   >
+                  <div
+                    v-if="
+                      action.mpCost ||
+                      action.tpCost ||
+                      action.elementName ||
+                      action.formula ||
+                      action.repeats > 1 ||
+                      action.successRate !== 100
+                    "
+                    class="profile-sheet__action-meta text-caption text-medium-emphasis"
+                  >
+                    <span v-if="action.mpCost || action.tpCost">
+                      {{
+                        t("profile.actionCost", {
+                          mp: action.mpCost,
+                          tp: action.tpCost,
+                        })
+                      }}
+                    </span>
+                    <span
+                      v-if="action.repeats > 1 || action.successRate !== 100"
+                    >
+                      {{
+                        t("profile.actionChance", {
+                          rate: action.successRate,
+                          repeats: action.repeats,
+                        })
+                      }}
+                    </span>
+                    <span v-if="action.elementName">
+                      {{
+                        t("profile.actionElement", { name: action.elementName })
+                      }}
+                    </span>
+                    <span v-if="action.formula" class="profile-sheet__formula">
+                      {{
+                        t("profile.actionFormula", { formula: action.formula })
+                      }}
+                    </span>
+                  </div>
                 </li>
               </ul>
               <p v-else class="profile-sheet__note">

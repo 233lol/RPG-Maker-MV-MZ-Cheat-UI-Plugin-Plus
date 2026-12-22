@@ -1083,6 +1083,30 @@ test("BattleCheat：恢复 / 填充 / 设置全队与敌人的 HP、MP、TP", ()
   assert.ok(alerts.every((item) => item.level === "success"));
 });
 
+test("BattleCheat：按百分比设置敌人 / 队伍 HP", () => {
+  makeBattleWorld();
+  const alerts = captureAlerts();
+
+  assert.equal(BattleCheat.changeAllEnemyHealthPercent(50), true);
+  assert.equal($gameTroop.members()[0].hp, 50);
+  assert.equal(BattleCheat.changeAllPartyHealthPercent(25), true);
+  assert.equal($gameParty.members()[0].hp, 50);
+
+  assert.equal(BattleCheat.changeAllEnemyHealthPercent("bad"), false);
+  assert.equal(BattleCheat.changeAllPartyHealthPercent(null), false);
+  assert.equal(alerts.at(-1).level, "warn");
+  assert.match(alerts.at(-1).msg, /0 到 100/);
+
+  assert.equal(BattleCheat.changeAllEnemyHealthPercent(150), true);
+  assert.equal($gameTroop.members()[0].hp, 100);
+
+  // 游戏未就绪时返回 false
+  delete globalThis.$gameTroop;
+  delete globalThis.$gameParty;
+  assert.equal(BattleCheat.changeAllEnemyHealthPercent(50), false);
+  assert.equal(BattleCheat.changeAllPartyHealthPercent(50), false);
+});
+
 test("BattleCheat：只有战斗结束前才能执行胜利 / 失败 / 逃跑 / 中止", () => {
   makeBattleWorld();
   const alerts = captureAlerts();

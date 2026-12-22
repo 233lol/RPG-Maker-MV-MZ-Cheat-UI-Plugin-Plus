@@ -28,6 +28,13 @@ export type EnemyProfileAction = {
   name: string;
   rating: number;
   condition: string;
+  mpCost: number;
+  tpCost: number;
+  successRate: number;
+  repeats: number;
+  damageType: number;
+  formula: string;
+  elementName: string;
 };
 
 export type EnemyProfileDrop = {
@@ -275,6 +282,21 @@ function readActions(record: any): EnemyProfileAction[] {
     }
 
     const skill = safeRecord("$dataSkills", skillId);
+    const damage =
+      skill && skill.damage && typeof skill.damage === "object"
+        ? skill.damage
+        : {};
+    const elementId = finiteNumber(damage.elementId, 0);
+    const elements = (() => {
+      try {
+        const list =
+          globalScope().$dataSystem && globalScope().$dataSystem.elements;
+
+        return Array.isArray(list) ? list : [];
+      } catch (error: any) {
+        return [];
+      }
+    })();
 
     rows.push({
       index,
@@ -282,6 +304,17 @@ function readActions(record: any): EnemyProfileAction[] {
       name: skill && skill.name ? String(skill.name) : `Skill #${skillId}`,
       rating: finiteNumber(action.rating, 0),
       condition: actionCondition(action),
+      mpCost: nonNegativeNumber(skill && skill.mpCost),
+      tpCost: nonNegativeNumber(skill && skill.tpCost),
+      successRate: finiteNumber(skill && skill.successRate, 100),
+      repeats: Math.max(1, finiteNumber(skill && skill.repeats, 1)),
+      damageType: nonNegativeNumber(damage.type),
+      formula:
+        typeof damage.formula === "string" ? damage.formula.slice(0, 240) : "",
+      elementName:
+        elementId > 0
+          ? listName(elements, elementId, `Element #${elementId}`)
+          : "",
     });
   }
 

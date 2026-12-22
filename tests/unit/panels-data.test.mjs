@@ -2062,6 +2062,56 @@ test("HealthSettingPanel：我方状态列表与增删状态", () => {
   );
 });
 
+test("HealthSettingPanel：按百分比设置 HP 按钮转调并记住比例", () => {
+  const calls = [];
+  const originals = {
+    changeAllEnemyHealthPercent: BattleCheat.changeAllEnemyHealthPercent,
+    changeAllPartyHealthPercent: BattleCheat.changeAllPartyHealthPercent,
+  };
+  BattleCheat.changeAllEnemyHealthPercent = (percent) => {
+    calls.push(["enemy", percent]);
+    return percent !== 999;
+  };
+  BattleCheat.changeAllPartyHealthPercent = (percent) => {
+    calls.push(["party", percent]);
+    return true;
+  };
+  const panel = makePanel(HealthSettingPanel, {
+    initializeVariables() {
+      this.refreshed = (this.refreshed || 0) + 1;
+    },
+  });
+
+  try {
+    panel.changeAllEnemyHealthPercent(25);
+    assert.equal(panel.enemyHpPercent, 25);
+    assert.equal(panel.refreshed, 1);
+
+    panel.changeAllEnemyHealthPercent(150);
+    assert.equal(panel.enemyHpPercent, 100);
+
+    panel.changeAllEnemyHealthPercent(999);
+    assert.equal(panel.enemyHpPercent, 100, "失败时保持不变");
+
+    panel.changeAllPartyHealthPercent(75);
+    assert.equal(panel.partyHpPercent, 75);
+    assert.equal(panel.refreshed, 3);
+    assert.deepEqual(
+      HealthSettingPanel.computed.hpPercentPresets.call(panel),
+      [25, 50, 75],
+    );
+  } finally {
+    Object.assign(BattleCheat, originals);
+  }
+
+  assert.deepEqual(calls, [
+    ["enemy", 25],
+    ["enemy", 150],
+    ["enemy", 999],
+    ["party", 75],
+  ]);
+});
+
 test("HealthSettingPanel.onDetailChange：只写回有效 HP / MP / TP 并刷新", () => {
   const calls = [];
   const member = {

@@ -276,6 +276,44 @@
                 </v-col>
               </v-row>
             </section-card>
+
+            <section-card
+              :title="t('stats.paramBreakdown')"
+              icon="mdi-format-list-bulleted"
+            >
+              <div class="text-caption text-medium-emphasis mb-1">
+                {{ t("stats.paramBreakdownHint") }}
+              </div>
+              <div style="overflow-x: auto">
+                <v-table density="compact" class="stats-breakdown-table">
+                  <thead>
+                    <tr>
+                      <th>{{ t("stats.breakdownParam") }}</th>
+                      <th>{{ t("stats.breakdownBase") }}</th>
+                      <th>{{ t("stats.breakdownPlus") }}</th>
+                      <th>{{ t("stats.breakdownEquipment") }}</th>
+                      <th>{{ t("stats.breakdownTraits") }}</th>
+                      <th>{{ t("stats.breakdownStates") }}</th>
+                      <th>{{ t("stats.breakdownTotal") }}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr v-for="row in actor.paramBreakdown" :key="row.id">
+                      <td>{{ row.name }}</td>
+                      <td>{{ row.base }}</td>
+                      <td>{{ formatBreakdownDelta(row.paramPlus) }}</td>
+                      <td>{{ formatBreakdownDelta(row.equipment) }}</td>
+                      <td>{{ formatBreakdownDelta(row.traits) }}</td>
+                      <td>{{ formatBreakdownDelta(row.states) }}</td>
+                      <td>{{ row.total }}</td>
+                    </tr>
+                  </tbody>
+                </v-table>
+              </div>
+              <div class="text-caption text-medium-emphasis mt-1">
+                {{ t("stats.breakdownRoundingHint") }}
+              </div>
+            </section-card>
           </v-window-item>
 
           <v-window-item value="equipment">
@@ -334,6 +372,13 @@
                         : "mdi-lock-open-variant"
                     }}</v-icon>
                   </v-btn>
+                </v-col>
+                <v-col
+                  v-if="slot.equipId"
+                  cols="12"
+                  class="pt-0 text-caption text-medium-emphasis"
+                >
+                  {{ equipBonusText(slot) }}
                 </v-col>
               </v-row>
             </section-card>
@@ -605,6 +650,11 @@ import { t } from "../js/strings.js";
 import { getClassOptions } from "../js/actor/actors.js";
 import { getEquipItem, getEquipmentRows } from "../js/actor/equipment.js";
 import {
+  formatBreakdownDelta,
+  readActorParamBreakdowns,
+  readEquipmentParamBonus,
+} from "../js/actor/StatBreakdown.js";
+import {
   canRemovePartyActor,
   getPartyMemberIds,
   isPartyInBattle,
@@ -645,6 +695,19 @@ type StatsActorRow = {
   level: number;
   exp: number;
   param: number[];
+  paramBreakdown: Array<{
+    id: number;
+    name: string;
+    total: number;
+    base: number;
+    paramPlus: number;
+    equipment: number;
+    traits: number;
+    states: number;
+    rounding: number;
+    paramRate: number;
+    buffRate: number;
+  }>;
   equipment: Array<{
     slotId: number;
     slotTypeId: number;
@@ -951,6 +1014,12 @@ export default defineComponent({
         level: actor.level,
         exp: actor.currentExp(),
         param: param,
+        paramBreakdown: readActorParamBreakdowns(
+          actor,
+          this.paramNames && this.paramNames.length
+            ? this.paramNames
+            : undefined,
+        ),
         inParty: memberIds.has(actorId),
         skills,
         skillTypes: getActorSkillTypes(
@@ -1334,6 +1403,34 @@ export default defineComponent({
         item._actor.changeExp(exp, false);
       }
       this.initializeVariables();
+    },
+
+    formatBreakdownDelta(value: number) {
+      return formatBreakdownDelta(value);
+    },
+
+    equipBonusText(slot: any) {
+      const item = getEquipItem(
+        slot.slotId,
+        slot.equipId,
+        typeof $dataWeapons !== "undefined" ? $dataWeapons : [],
+        typeof $dataArmors !== "undefined" ? $dataArmors : [],
+        slot.slotTypeId,
+      );
+      const bonus = readEquipmentParamBonus(
+        item,
+        this.paramNames && this.paramNames.length ? this.paramNames : undefined,
+      );
+
+      if (!bonus.length) {
+        return t("stats.equipNoParamBonus");
+      }
+
+      const summary = bonus
+        .map((row) => `${row.name} ${formatBreakdownDelta(row.value)}`)
+        .join(" / ");
+
+      return t("stats.equipParamBonus", { bonus: summary });
     },
 
     onParamChange(item: StatsActorRow, paramIndex: number) {

@@ -2,6 +2,7 @@ import test, { afterEach } from "node:test";
 import assert from "node:assert/strict";
 
 import StatsSettingPanel from "../../cheat-engine/www/cheat/panels/StatsSettingPanel.js";
+import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 import PartyPanel from "../../cheat-engine/www/cheat/panels/PartyPanel.js";
 import { getClassOptions } from "../../cheat-engine/www/cheat/js/actor/actors.js";
 import { ConfirmDialog } from "../../cheat-engine/www/cheat/js/DialogHelper.js";
@@ -535,6 +536,56 @@ test("StatsSettingPanel.extractActorData：包含身份、装备与状态", () =
   assert.deepEqual(data.activeStates, [
     { id: 1, name: "Poison", iconIndex: 0, locked: false },
   ]);
+  assert.equal(Array.isArray(data.paramBreakdown), true);
+  assert.ok(data.paramBreakdown.length >= 8);
+  assert.equal(typeof data.paramBreakdown[0].base, "number");
+  assert.equal(typeof data.paramBreakdown[0].total, "number");
+});
+
+test("StatsSettingPanel：属性来源拆解与装备加成文案", () => {
+  globalThis.$dataSystem = {
+    equipTypes: ["", "Weapon", "Shield"],
+    terms: { params: ["MHP", "MMP", "ATK", "DEF"] },
+  };
+  globalThis.$dataWeapons = [
+    null,
+    { id: 1, name: "Sword", params: [0, 0, 12, 0] },
+  ];
+  globalThis.$dataArmors = [
+    null,
+    { id: 1, name: "Shield", params: [0, 0, 0, 0] },
+  ];
+
+  const panel = makeStatsPanel({
+    paramNames: ["MHP", "MMP", "ATK", "DEF"],
+  });
+
+  assert.equal(panel.formatBreakdownDelta(5), "+5");
+  assert.equal(panel.formatBreakdownDelta(-2.5), "-2.5");
+  assert.match(
+    panel.equipBonusText({
+      slotId: 0,
+      slotTypeId: 1,
+      equipId: 1,
+    }),
+    /ATK \+12/,
+  );
+  assert.equal(
+    panel.equipBonusText({
+      slotId: 1,
+      slotTypeId: 2,
+      equipId: 1,
+    }),
+    t("stats.equipNoParamBonus"),
+  );
+  assert.equal(
+    panel.equipBonusText({
+      slotId: 0,
+      slotTypeId: 1,
+      equipId: 99,
+    }),
+    t("stats.equipNoParamBonus"),
+  );
 });
 
 test("StatsSettingPanel.onToggleStateLock：锁定缺失状态并刷新", () => {

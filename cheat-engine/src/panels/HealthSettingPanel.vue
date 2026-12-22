@@ -134,6 +134,38 @@
           >{{ t("battle.fillTp") }}</v-btn
         >
       </div>
+      <div class="d-flex align-center flex-wrap ga-2 mt-2">
+        <span class="text-body-small text-medium-emphasis">{{
+          t("battle.hpPercent")
+        }}</span>
+        <v-btn
+          v-for="preset in hpPercentPresets"
+          :key="preset"
+          size="x-small"
+          variant="tonal"
+          @click="changeAllEnemyHealthPercent(preset)"
+        >
+          {{ preset }}%
+        </v-btn>
+        <v-text-field
+          v-model.number="enemyHpPercent"
+          type="number"
+          min="0"
+          max="100"
+          hide-details
+          style="width: 76px; flex: 0 0 76px"
+          :aria-label="t('battle.hpPercent')"
+          @keydown.stop
+        >
+        </v-text-field>
+        <v-btn
+          size="x-small"
+          variant="text"
+          @click="changeAllEnemyHealthPercent(enemyHpPercent)"
+        >
+          {{ t("battle.applyHpPercent") }}
+        </v-btn>
+      </div>
       <div v-if="enemy && enemy.length > 0" class="mt-2">
         <health-setting-tab
           battle-kind="enemy"
@@ -262,6 +294,38 @@
           @click.prevent="fillTpAllParty"
           >{{ t("battle.fillTp") }}</v-btn
         >
+      </div>
+      <div class="d-flex align-center flex-wrap ga-2 mt-2">
+        <span class="text-body-small text-medium-emphasis">{{
+          t("battle.hpPercent")
+        }}</span>
+        <v-btn
+          v-for="preset in hpPercentPresets"
+          :key="preset"
+          size="x-small"
+          variant="tonal"
+          @click="changeAllPartyHealthPercent(preset)"
+        >
+          {{ preset }}%
+        </v-btn>
+        <v-text-field
+          v-model.number="partyHpPercent"
+          type="number"
+          min="0"
+          max="100"
+          hide-details
+          style="width: 76px; flex: 0 0 76px"
+          :aria-label="t('battle.hpPercent')"
+          @keydown.stop
+        >
+        </v-text-field>
+        <v-btn
+          size="x-small"
+          variant="text"
+          @click="changeAllPartyHealthPercent(partyHpPercent)"
+        >
+          {{ t("battle.applyHpPercent") }}
+        </v-btn>
       </div>
       <div v-if="party && party.length > 0" class="mt-2">
         <health-setting-tab
@@ -401,6 +465,8 @@ export default defineComponent({
       freezeEncounterCount: false,
       enemy: [] as any[],
       party: [] as any[],
+      enemyHpPercent: 50,
+      partyHpPercent: 50,
       enemyStateRows: [] as PartyStateRow[],
       partyStateRows: [] as PartyStateRow[],
     };
@@ -408,6 +474,12 @@ export default defineComponent({
 
   created() {
     this.initializeVariables();
+  },
+
+  computed: {
+    hpPercentPresets(): number[] {
+      return [25, 50, 75];
+    },
   },
 
   methods: {
@@ -558,6 +630,20 @@ export default defineComponent({
     changeAllPartyHealth(newHp: number) {
       BattleCheat.changeAllPartyHealth(newHp);
       this.initializeVariables();
+    },
+
+    changeAllEnemyHealthPercent(percent: any) {
+      if (BattleCheat.changeAllEnemyHealthPercent(percent) !== false) {
+        this.enemyHpPercent = Math.max(0, Math.min(100, Number(percent) || 0));
+        this.initializeVariables();
+      }
+    },
+
+    changeAllPartyHealthPercent(percent: any) {
+      if (BattleCheat.changeAllPartyHealthPercent(percent) !== false) {
+        this.partyHpPercent = Math.max(0, Math.min(100, Number(percent) || 0));
+        this.initializeVariables();
+      }
     },
 
     encounterBattle() {

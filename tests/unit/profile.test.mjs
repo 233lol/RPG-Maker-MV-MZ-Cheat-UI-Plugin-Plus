@@ -483,7 +483,19 @@ test("readEnemyProfile：奖励、属性、行动、掉落与特性", () => {
         traits: [{ code: 11, dataId: 1, value: 0.5 }],
       },
     ],
-    $dataSkills: [null, { id: 1, name: "Attack" }, { id: 2, name: "Special" }],
+    $dataSkills: [
+      null,
+      {
+        id: 1,
+        name: "Attack",
+        mpCost: 10,
+        tpCost: 5,
+        successRate: 90,
+        repeats: 2,
+        damage: { type: 1, elementId: 1, formula: "a.atk * 2 - b.def" },
+      },
+      { id: 2, name: "Special" },
+    ],
     $dataItems: [null, { id: 1, name: "Potion" }],
     $dataWeapons: [null, { id: 1, name: "Sword" }],
     $dataArmors: [null, { id: 1, name: "Shield" }],
@@ -509,6 +521,15 @@ test("readEnemyProfile：奖励、属性、行动、掉落与特性", () => {
     assert.match(profile.actions[5].condition, /10/);
     assert.match(profile.actions[6].condition, /Story/);
     assert.equal(profile.actions[7].name, "Special");
+    assert.equal(profile.actions[0].mpCost, 10);
+    assert.equal(profile.actions[0].tpCost, 5);
+    assert.equal(profile.actions[0].successRate, 90);
+    assert.equal(profile.actions[0].repeats, 2);
+    assert.equal(profile.actions[0].damageType, 1);
+    assert.equal(profile.actions[0].formula, "a.atk * 2 - b.def");
+    assert.equal(profile.actions[0].elementName, "Fire");
+    assert.equal(profile.actions[7].mpCost, 0);
+    assert.equal(profile.actions[7].repeats, 1);
 
     assert.equal(profile.drops.length, 4);
     assert.equal(profile.drops[0].chanceText, "必定");

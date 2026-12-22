@@ -10,6 +10,7 @@ import {
 } from "../EngineStateSync.js";
 import { t } from "../strings.js";
 import { GeneralCheat } from "./general.js";
+import { normalizePercent, percentOfMax } from "../battle/BattlePercent.js";
 
 export class BattleCheat {
   declare static canEncounterBackups: WeakMap<any, any>;
@@ -172,6 +173,42 @@ export class BattleCheat {
     }
 
     Alert.success(t("alerts.partyHpSet", { hp: newHp }));
+  }
+
+  static changeAllEnemyHealthPercent(percent: any) {
+    if (!requireGameReady(t("features.modifyEnemyHp"))) return false;
+
+    const normalized = normalizePercent(percent);
+
+    if (normalized === null) {
+      Alert.warn(t("alerts.percentInvalid"));
+      return false;
+    }
+
+    for (const member of $gameTroop.members()) {
+      member.setHp(percentOfMax(member.mhp, normalized));
+    }
+
+    Alert.success(t("alerts.enemyHpPercentSet", { percent: normalized }));
+    return true;
+  }
+
+  static changeAllPartyHealthPercent(percent: any) {
+    if (!requireGameReady(t("features.modifyPartyHp"))) return false;
+
+    const normalized = normalizePercent(percent);
+
+    if (normalized === null) {
+      Alert.warn(t("alerts.percentInvalid"));
+      return false;
+    }
+
+    for (const member of $gameParty.members()) {
+      member.setHp(percentOfMax(member.mhp, normalized));
+    }
+
+    Alert.success(t("alerts.partyHpPercentSet", { percent: normalized }));
+    return true;
   }
 
   static canExecuteBattleEndProcess() {
