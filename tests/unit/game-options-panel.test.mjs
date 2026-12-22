@@ -242,6 +242,7 @@ test("GameOptionsPanel：读取便携设置文件后打开预览并重置选择"
     appearance: true,
     shortcuts: true,
     gameOptions: true,
+    data: true,
   });
 
   await panel.onPortableFileChange(null);
@@ -259,6 +260,7 @@ test("GameOptionsPanel：便携设置预览分组与应用条件", () => {
       ["appearance", 0],
       ["shortcuts", 0],
       ["gameOptions", 0],
+      ["data", 0],
     ],
   );
 
@@ -267,12 +269,13 @@ test("GameOptionsPanel：便携设置预览分组与应用条件", () => {
     appearance: [{ key: "opacity", label: "Opacity", before: "1", after: "2" }],
     shortcuts: [],
     gameOptions: [],
-    counts: { appearance: 1, shortcuts: 0, gameOptions: 0 },
+    data: [],
+    counts: { appearance: 1, shortcuts: 0, gameOptions: 0, data: 0 },
   };
   assert.equal(panel.portablePreviewEmpty, false);
   assert.deepEqual(
     panel.portableGroups.map((group) => group.rows.length),
-    [1, 0, 0],
+    [1, 0, 0, 0],
   );
   assert.equal(panel.canApplyPortable, true);
 
@@ -304,13 +307,15 @@ test("GameOptionsPanel：应用便携设置后关闭对话框并刷新", (t) => 
     gameOptions: [
       { key: "alwaysDash", label: "Always Dash", before: "1", after: "0" },
     ],
-    counts: { appearance: 0, shortcuts: 0, gameOptions: 1 },
+    data: [],
+    counts: { appearance: 0, shortcuts: 0, gameOptions: 1, data: 0 },
   };
   panel.portableDialog = true;
   panel.portableApply = {
     appearance: false,
     shortcuts: false,
     gameOptions: true,
+    data: false,
   };
 
   panel.applyPortableSettings();

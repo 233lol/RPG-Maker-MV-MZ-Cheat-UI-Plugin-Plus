@@ -58,6 +58,13 @@ function makeProfile(overrides = {}) {
     },
     shortcuts: {},
     gameOptions: {},
+    data: {
+      favorites: [],
+      switchLocks: {},
+      variableLocks: {},
+      watchers: [],
+      savedLocations: [],
+    },
     ...overrides,
   };
 }
@@ -123,6 +130,11 @@ test("buildPortableProfile：收集外观 / 快捷键 / 显式改过的游戏选
     kind: "boolean",
     value: false,
   });
+  assert.equal(typeof profile.data, "object");
+  assert.ok(Array.isArray(profile.data.favorites));
+  assert.ok(Array.isArray(profile.data.watchers));
+  assert.ok(Array.isArray(profile.data.savedLocations));
+  assert.equal(typeof profile.data.switchLocks, "object");
 
   // Node 里没有 document，导出应安全返回 false
   assert.equal(exportPortableProfileFile(), false);
@@ -218,7 +230,9 @@ test("previewPortableProfile：逐项列出差异并格式化显示值", () => {
     appearance: profile.appearance ? 8 : 0,
     shortcuts: Object.keys(profile.shortcuts).length,
     gameOptions: Object.keys(profile.gameOptions).length,
+    data: 0,
   });
+  assert.deepEqual(preview.data, []);
 });
 
 test("applyPortableProfile：按选择应用外观 / 快捷键 / 游戏选项", () => {
@@ -255,6 +269,7 @@ test("applyPortableProfile：按选择应用外观 / 快捷键 / 游戏选项", 
     appearance: true,
     shortcuts: true,
     gameOptions: true,
+    data: false,
   });
 
   assert.equal(result.appearance, true);
@@ -266,18 +281,21 @@ test("applyPortableProfile：按选择应用外观 / 快捷键 / 游戏选项", 
   assert.equal(globalThis.ConfigManager.pluginFlag, false);
   assert.equal(result.gameOptions, 2);
   assert.equal(result.saved, true);
+  assert.equal(result.data, 0);
   assert.equal(saved.length, 1);
 
   const none = applyPortableProfile(profile, {
     appearance: false,
     shortcuts: false,
     gameOptions: false,
+    data: false,
   });
 
   assert.deepEqual(none, {
     appearance: false,
     shortcuts: { applied: 0, skipped: 0, invalid: [] },
     gameOptions: 0,
+    data: 0,
     saved: false,
   });
 });
@@ -294,13 +312,85 @@ test("applyPortableProfile：没有可写选项 / 只有非法快捷键时不保
         unknownOption: { kind: "number", value: 1 },
       },
     }),
-    { appearance: false, shortcuts: true, gameOptions: true },
+    {
+      appearance: false,
+      shortcuts: true,
+      gameOptions: true,
+      data: false,
+    },
   );
 
   assert.equal(result.shortcuts.applied, 0);
   assert.ok(result.shortcuts.invalid.includes("quickSave"));
   assert.equal(result.gameOptions, 0);
   assert.equal(result.saved, false);
+});
+
+test("previewPortableProfile / applyPortableProfile：可选游戏数据组", async () => {
+  const { FavoriteService } =
+    await import("../../cheat-engine/www/cheat/js/FavoriteService.js");
+  const { LockService } =
+    await import("../../cheat-engine/www/cheat/js/LockService.js");
+  const { WatchService } =
+    await import("../../cheat-engine/www/cheat/js/WatchService.js");
+  const { KEY_VALUE_STORAGE } =
+    await import("../../cheat-engine/www/cheat/js/KeyValueStorage.js");
+
+  FavoriteService.setKeys(["switch:9"]);
+  LockService.setSwitchLocks({ 9: { lockEnabled: true, lockValue: true } });
+  LockService.setVariableLocks({});
+  WatchService.replaceEntries([{ type: "switch", id: 9 }]);
+  KEY_VALUE_STORAGE.setItem(
+    "cheat.locations",
+    JSON.stringify([{ name: "Old", tags: [], mapId: 1, x: 0, y: 0 }]),
+  );
+
+  const profile = makeProfile({
+    data: {
+      favorites: ["switch:1", "item:2"],
+      switchLocks: { 1: { lockEnabled: true, lockValue: true } },
+      variableLocks: { 2: { lockEnabled: true, lockValue: 42 } },
+      watchers: [{ type: "switch", id: 1, alias: "Flag" }],
+      savedLocations: [{ name: "New", tags: ["boss"], mapId: 2, x: 3, y: 4 }],
+    },
+  });
+
+  const preview = previewPortableProfile(profile);
+  const rows = new Map(preview.data.map((row) => [row.key, row]));
+
+  assert.equal(rows.get("favorites").before, "1");
+  assert.equal(rows.get("favorites").after, "2");
+  assert.match(rows.get("switchLocks").after, /^1/);
+  assert.match(rows.get("variableLocks").after, /^1/);
+  assert.match(rows.get("watchers").after, /^1/);
+  assert.match(rows.get("savedLocations").after, /^1/);
+  assert.equal(preview.counts.data, 6);
+
+  const result = applyPortableProfile(profile, {
+    appearance: false,
+    shortcuts: false,
+    gameOptions: false,
+    data: true,
+  });
+
+  assert.equal(result.data, 6);
+  assert.deepEqual(FavoriteService.getKeys(), ["switch:1", "item:2"]);
+  assert.equal(LockService.getSwitchLocks()[1].lockValue, true);
+  assert.equal(LockService.getVariableLocks()[2].lockValue, 42);
+  assert.deepEqual(
+    WatchService.getEntries().map((entry) => entry.alias),
+    ["Flag"],
+  );
+  assert.deepEqual(JSON.parse(KEY_VALUE_STORAGE.getItem("cheat.locations")), [
+    { name: "New", tags: ["boss"], mapId: 2, x: 3, y: 4 },
+  ]);
+
+  // 清空恢复，避免影响其它测试
+  FavoriteService.setKeys([]);
+  LockService.setSwitchLocks({});
+  LockService.setVariableLocks({});
+  WatchService.replaceEntries([]);
+  KEY_VALUE_STORAGE.setItem("cheat.locations", "[]");
 });
 
 test("readPortableProfileFile：没有文件 / file.text 成功与失败", async () => {

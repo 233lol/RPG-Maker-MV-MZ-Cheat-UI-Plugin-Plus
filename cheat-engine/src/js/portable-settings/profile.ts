@@ -29,6 +29,35 @@ export interface PortableGameOption {
   value: PortableOptionValue;
 }
 
+export interface PortableLockEntry {
+  lockEnabled: boolean;
+  lockValue: any;
+}
+
+export interface PortableWatchEntry {
+  type: string;
+  id?: number;
+  field?: string;
+  path?: string[];
+  alias?: string;
+}
+
+export interface PortableSavedLocation {
+  name: string;
+  tags: string[];
+  mapId: number;
+  x: number;
+  y: number;
+}
+
+export interface PortableData {
+  favorites: string[];
+  switchLocks: Record<string, PortableLockEntry>;
+  variableLocks: Record<string, PortableLockEntry>;
+  watchers: PortableWatchEntry[];
+  savedLocations: PortableSavedLocation[];
+}
+
 export interface PortableProfile {
   kind: string;
   version: number;
@@ -36,6 +65,7 @@ export interface PortableProfile {
   appearance: PortableAppearance;
   shortcuts: Record<string, PortableShortcutBinding>;
   gameOptions: Record<string, PortableGameOption>;
+  data: PortableData;
 }
 
 export interface PortableParseResult {
@@ -52,6 +82,21 @@ const MAX_GAME_OPTIONS = 200;
 const MAX_SHORTCUT_LENGTH = 64;
 const MAX_PARAM_KEYS = 16;
 const STRING_LIMIT = 256;
+const MAX_DATA_ITEMS = 5000;
+const MAX_WATCHERS = 100;
+const MAX_LOCATIONS = 1000;
+const WATCH_TYPES = new Set([
+  "switch",
+  "variable",
+  "item",
+  "weapon",
+  "armor",
+  "actor",
+  "global",
+  "system",
+]);
+const FAVORITE_KEY = /^(?:switch|variable|item|weapon|armor):[1-9]\d*$/;
+const LOCK_KEY = /^[1-9]\d*$/;
 
 export function isPlainObject(
   value: unknown,
@@ -222,6 +267,209 @@ function sanitizeGameOptions(
   return result;
 }
 
+function cloneJsonValue(value: any): any {
+  try {
+    return JSON.parse(JSON.stringify(value));
+  } catch (error: any) {
+    return undefined;
+  }
+}
+
+function sanitizeFavorites(value: unknown): string[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const seen = new Set<string>();
+  const result: string[] = [];
+
+  for (const raw of value) {
+    if (result.length >= MAX_DATA_ITEMS) {
+      break;
+    }
+
+    if (typeof raw !== "string" || !FAVORITE_KEY.test(raw) || seen.has(raw)) {
+      continue;
+    }
+
+    seen.add(raw);
+    result.push(raw);
+  }
+
+  return result;
+}
+
+function sanitizeLockMap(
+  value: unknown,
+  warnings: string[],
+  label: string,
+): Record<string, PortableLockEntry> {
+  const source = isPlainObject(value) ? value : {};
+  const result: Record<string, PortableLockEntry> = {};
+  let count = 0;
+
+  for (const [key, raw] of Object.entries(source)) {
+    if (count >= MAX_DATA_ITEMS) {
+      warnings.push(`${label}超过 ${MAX_DATA_ITEMS} 条，已忽略其余条目`);
+      break;
+    }
+
+    if (
+      !LOCK_KEY.test(key) ||
+      !isPlainObject(raw) ||
+      raw.lockEnabled !== true
+    ) {
+      continue;
+    }
+
+    if (!Object.prototype.hasOwnProperty.call(raw, "lockValue")) {
+      continue;
+    }
+
+    const lockValue = cloneJsonValue(raw.lockValue);
+
+    if (lockValue === undefined) {
+      continue;
+    }
+
+    result[key] = { lockEnabled: true, lockValue: lockValue };
+    count += 1;
+  }
+
+  return result;
+}
+
+function sanitizeWatchers(value: unknown): PortableWatchEntry[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const result: PortableWatchEntry[] = [];
+
+  for (const raw of value) {
+    if (result.length >= MAX_WATCHERS) {
+      break;
+    }
+
+    if (!isPlainObject(raw) || typeof raw.type !== "string") {
+      continue;
+    }
+
+    if (!WATCH_TYPES.has(raw.type)) {
+      continue;
+    }
+
+    const entry: PortableWatchEntry = { type: raw.type };
+    const id = Number(raw.id);
+
+    if (raw.id !== undefined && raw.id !== null && raw.id !== "") {
+      if (!Number.isInteger(id) || id <= 0) {
+        continue;
+      }
+
+      entry.id = id;
+    }
+
+    if (typeof raw.field === "string" && raw.field.length <= 64) {
+      entry.field = raw.field;
+    }
+
+    if (Array.isArray(raw.path)) {
+      const path = raw.path
+        .filter(
+          (part): part is string =>
+            typeof part === "string" && part.length <= STRING_LIMIT,
+        )
+        .slice(0, 64);
+
+      if (path.length !== raw.path.length) {
+        continue;
+      }
+
+      entry.path = path;
+    }
+
+    if (typeof raw.alias === "string" && raw.alias.length <= 64) {
+      entry.alias = raw.alias;
+    }
+
+    result.push(entry);
+  }
+
+  return result;
+}
+
+function sanitizeSavedLocations(value: unknown): PortableSavedLocation[] {
+  if (!Array.isArray(value)) {
+    return [];
+  }
+
+  const result: PortableSavedLocation[] = [];
+
+  for (const raw of value) {
+    if (result.length >= MAX_LOCATIONS) {
+      break;
+    }
+
+    if (
+      !isPlainObject(raw) ||
+      typeof raw.name !== "string" ||
+      raw.name.length > STRING_LIMIT * 2
+    ) {
+      continue;
+    }
+
+    const mapId = Number(raw.mapId);
+    const x = Number(raw.x);
+    const y = Number(raw.y);
+
+    if (
+      !Number.isFinite(mapId) ||
+      mapId < 0 ||
+      !Number.isFinite(x) ||
+      !Number.isFinite(y)
+    ) {
+      continue;
+    }
+
+    const tags = Array.isArray(raw.tags)
+      ? [
+          ...new Set(
+            raw.tags
+              .filter(
+                (tag): tag is string =>
+                  typeof tag === "string" && tag.length <= 64,
+              )
+              .map((tag) => tag.trim())
+              .filter(Boolean),
+          ),
+        ].slice(0, 32)
+      : [];
+
+    result.push({
+      name: raw.name,
+      tags: tags,
+      mapId: mapId,
+      x: x,
+      y: y,
+    });
+  }
+
+  return result;
+}
+
+function sanitizeData(value: unknown, warnings: string[]): PortableData {
+  const source = isPlainObject(value) ? value : {};
+
+  return {
+    favorites: sanitizeFavorites(source.favorites),
+    switchLocks: sanitizeLockMap(source.switchLocks, warnings, "开关锁定"),
+    variableLocks: sanitizeLockMap(source.variableLocks, warnings, "变量锁定"),
+    watchers: sanitizeWatchers(source.watchers),
+    savedLocations: sanitizeSavedLocations(source.savedLocations),
+  };
+}
+
 export function normalizePortableProfile(value: unknown): PortableParseResult {
   const errors: string[] = [];
   const warnings: string[] = [];
@@ -265,6 +513,7 @@ export function normalizePortableProfile(value: unknown): PortableParseResult {
     appearance: sanitizeAppearance(value.appearance),
     shortcuts: sanitizeShortcuts(value.shortcuts, warnings),
     gameOptions: sanitizeGameOptions(value.gameOptions, warnings),
+    data: sanitizeData(value.data, warnings),
   };
 
   return { ok: true, profile, errors, warnings };
@@ -306,10 +555,20 @@ export function countPortableProfile(profile: PortableProfile | null): {
   appearance: number;
   shortcuts: number;
   gameOptions: number;
+  data: number;
 } {
+  const data = profile && profile.data ? profile.data : null;
+
   return {
     appearance: profile ? Object.keys(profile.appearance).length : 0,
     shortcuts: profile ? Object.keys(profile.shortcuts).length : 0,
     gameOptions: profile ? Object.keys(profile.gameOptions).length : 0,
+    data: data
+      ? data.favorites.length +
+        Object.keys(data.switchLocks).length +
+        Object.keys(data.variableLocks).length +
+        data.watchers.length +
+        data.savedLocations.length
+      : 0,
   };
 }

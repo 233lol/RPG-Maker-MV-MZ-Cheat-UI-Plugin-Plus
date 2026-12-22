@@ -33,6 +33,15 @@ function validProfile(overrides = {}) {
       alwaysDash: { kind: "boolean", value: true },
       bgmVolume: { kind: "number", value: 60 },
     },
+    data: {
+      favorites: ["switch:1", "item:2"],
+      switchLocks: {
+        1: { lockEnabled: true, lockValue: true },
+      },
+      variableLocks: {},
+      watchers: [{ type: "switch", id: 2, alias: "Flag" }],
+      savedLocations: [{ name: "Home", tags: ["shop"], mapId: 1, x: 2, y: 3 }],
+    },
     ...overrides,
   };
 }
@@ -48,10 +57,13 @@ test("normalizePortableProfile：接受完整文件并归一化外观", () => {
   assert.equal(result.profile.appearance.highContrast, true);
   assert.equal(result.profile.shortcuts.quickSave.param.slot, 2);
   assert.equal(result.profile.gameOptions.bgmVolume.value, 60);
+  assert.equal(result.profile.data.favorites.length, 2);
+  assert.equal(result.profile.data.switchLocks["1"].lockValue, true);
   assert.deepEqual(countPortableProfile(result.profile), {
     appearance: 8,
     shortcuts: 2,
     gameOptions: 2,
+    data: 5,
   });
 });
 
@@ -108,6 +120,32 @@ test("normalizePortableProfile：裁剪非法外观 / 快捷键 / 选项", () =>
         _private: { kind: "number", value: 1 },
         badValue: { kind: "string", value: {} },
       },
+      data: {
+        favorites: ["switch:1", "switch:1", "bad", 5],
+        switchLocks: {
+          1: { lockEnabled: true, lockValue: [1, 2] },
+          0: { lockEnabled: true, lockValue: true },
+          2: { lockEnabled: false, lockValue: true },
+          3: { lockEnabled: true },
+          bad: { lockEnabled: true, lockValue: 1 },
+        },
+        variableLocks: {
+          4: { lockEnabled: true, lockValue: { a: 1 } },
+        },
+        watchers: [
+          { type: "switch", id: 2, alias: "ok" },
+          { type: "bad", id: 1 },
+          { type: "variable", id: 0 },
+          { type: "global", path: ["a", "b"], field: "x" },
+          { type: "actor", id: 1, path: ["bad", 2] },
+        ],
+        savedLocations: [
+          { name: "Home", tags: ["shop", "shop", "x"], mapId: 1, x: 2, y: 3 },
+          { name: "Bad", tags: [], mapId: "x", x: 0, y: 0 },
+          { name: 5, tags: [], mapId: 1, x: 0, y: 0 },
+          { name: "NoTags", mapId: 2, x: 4, y: 5 },
+        ],
+      },
     }),
   );
 
@@ -135,6 +173,43 @@ test("normalizePortableProfile：裁剪非法外观 / 快捷键 / 选项", () =>
   assert.deepEqual(result.profile.gameOptions.mismatch, {
     kind: "number",
     value: 3,
+  });
+
+  assert.deepEqual(result.profile.data.favorites, ["switch:1"]);
+  assert.deepEqual(Object.keys(result.profile.data.switchLocks), ["1"]);
+  assert.deepEqual(result.profile.data.switchLocks["1"].lockValue, [1, 2]);
+  assert.deepEqual(Object.keys(result.profile.data.variableLocks), ["4"]);
+  assert.deepEqual(result.profile.data.variableLocks["4"].lockValue, {
+    a: 1,
+  });
+  assert.deepEqual(
+    result.profile.data.watchers.map((entry) => entry.type),
+    ["switch", "global"],
+  );
+  assert.equal(result.profile.data.watchers[0].alias, "ok");
+  assert.equal(result.profile.data.savedLocations.length, 2);
+  assert.deepEqual(result.profile.data.savedLocations[0], {
+    name: "Home",
+    tags: ["shop", "x"],
+    mapId: 1,
+    x: 2,
+    y: 3,
+  });
+  assert.deepEqual(result.profile.data.savedLocations[1].tags, []);
+});
+
+test("normalizePortableProfile：旧文件缺少 data 时补空数据组", () => {
+  const profile = validProfile();
+  delete profile.data;
+  const result = normalizePortableProfile(profile);
+
+  assert.equal(result.ok, true);
+  assert.deepEqual(result.profile.data, {
+    favorites: [],
+    switchLocks: {},
+    variableLocks: {},
+    watchers: [],
+    savedLocations: [],
   });
 });
 

@@ -73,8 +73,94 @@
         >
           {{ t("saveSlots.save") }}
         </v-btn>
+        <v-menu location="bottom end" :attach="'#app'">
+          <template #activator="{ props }">
+            <v-btn
+              v-bind="props"
+              icon
+              size="x-small"
+              variant="text"
+              class="ml-1"
+              :title="t('saveSlots.moreActions')"
+              :aria-label="t('saveSlots.moreActions')"
+            >
+              <v-icon size="small" aria-hidden="true">mdi-dots-vertical</v-icon>
+            </v-btn>
+          </template>
+          <v-list density="compact" min-width="190">
+            <v-list-item :disabled="!item.exists" @click="openCopyDialog(item)">
+              <template #prepend>
+                <v-icon size="small" color="primary">mdi-content-copy</v-icon>
+              </template>
+              <v-list-item-title>{{ t("saveSlots.copy") }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item :disabled="!item.exists" @click="exportSlot(item)">
+              <template #prepend>
+                <v-icon size="small" color="primary">mdi-export</v-icon>
+              </template>
+              <v-list-item-title>{{ t("saveSlots.export") }}</v-list-item-title>
+            </v-list-item>
+            <v-list-item @click="pickSlotImport(item)">
+              <template #prepend>
+                <v-icon size="small" color="primary">mdi-import</v-icon>
+              </template>
+              <v-list-item-title>{{ t("saveSlots.import") }}</v-list-item-title>
+            </v-list-item>
+            <v-divider class="my-1"></v-divider>
+            <v-list-item :disabled="!item.exists" @click="deleteSlot(item)">
+              <template #prepend>
+                <v-icon size="small" color="error">mdi-delete</v-icon>
+              </template>
+              <v-list-item-title>{{ t("saveSlots.delete") }}</v-list-item-title>
+            </v-list-item>
+          </v-list>
+        </v-menu>
       </template>
     </v-data-table>
+
+    <input
+      ref="slotImportInput"
+      type="file"
+      accept=".json,application/json"
+      style="display: none"
+      @change="onSlotImportFileChange"
+    />
+
+    <v-dialog v-model="copyDialog.show" max-width="440">
+      <v-card>
+        <v-card-title class="text-title-medium">
+          {{ t("saveSlots.copyTitle", { slot: copyDialog.sourceSlot }) }}
+        </v-card-title>
+        <v-card-text>
+          <div class="text-body-small text-medium-emphasis mb-2">
+            {{ copyDialog.sourceLabel }}
+          </div>
+          <v-select
+            v-model="copyDialog.targetSlot"
+            :items="copyTargetOptions"
+            item-title="title"
+            item-value="value"
+            :label="t('saveSlots.copyTarget')"
+            hide-details
+          >
+          </v-select>
+        </v-card-text>
+        <v-card-actions>
+          <v-spacer></v-spacer>
+          <v-btn variant="text" @click="copyDialog.show = false">{{
+            t("common.cancel")
+          }}</v-btn>
+          <v-btn
+            color="primary"
+            variant="tonal"
+            :disabled="!copyDialog.targetSlot"
+            @click="confirmCopySlot"
+          >
+            {{ t("saveSlots.copy") }}
+          </v-btn>
+        </v-card-actions>
+      </v-card>
+    </v-dialog>
   </v-card>
 </template>
 
@@ -83,10 +169,12 @@ import { defineComponent } from "../libs/vue.js";
 import RefreshButton from "../components/RefreshButton.vue";
 import PanelHeader from "../components/PanelHeader.vue";
 import { SceneCheat } from "../js/CheatHelper.js";
+import { Alert } from "../js/AlertHelper.js";
 import { ConfirmDialog } from "../js/DialogHelper.js";
 import { isGameReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { SaveBackupCheat } from "../js/SaveBackupHelper.js";
+import { downloadText } from "../js/FileTransfer.js";
 import { subscribeLocaleChange, t } from "../js/strings.js";
 
 // 部分静态方法由 applyStaticMethods 动态挂载，TS 看不到，面板侧统一走 any 别名。
@@ -99,6 +187,13 @@ interface SaveSlotData {
   available: boolean;
   currentSlot: number;
   slots: any[];
+  copyDialog: {
+    show: boolean;
+    sourceSlot: number;
+    sourceLabel: string;
+    targetSlot: number | null;
+  };
+  pendingImportSlot: number;
 }
 
 interface SaveSlotPrivate {
@@ -120,6 +215,13 @@ export default defineComponent({
       available: false,
       currentSlot: -1,
       slots: [] as any[],
+      copyDialog: {
+        show: false,
+        sourceSlot: 0,
+        sourceLabel: "",
+        targetSlot: null,
+      },
+      pendingImportSlot: 0,
     };
   },
 
@@ -171,9 +273,25 @@ export default defineComponent({
           key: "actions",
           sortable: false,
           align: "center",
-          width: 132,
+          width: 168,
         },
       ];
+    },
+
+    copyTargetOptions(): Array<{ title: string; value: number }> {
+      const source = Number(this.copyDialog && this.copyDialog.sourceSlot);
+
+      return (Array.isArray(this.slots) ? this.slots : [])
+        .filter((item: any) => Number(item.slot) !== source)
+        .map((item: any) => ({
+          title: t("saveSlots.slotOption", {
+            slot: item.slot,
+            state: item.exists
+              ? item.mapText || t("saveSlots.noRecord")
+              : t("saveSlots.empty"),
+          }),
+          value: Number(item.slot),
+        }));
     },
   },
 
@@ -321,6 +439,285 @@ export default defineComponent({
           },
         ],
       });
+    },
+
+    openCopyDialog(item: any) {
+      if (!item || !item.exists) {
+        return;
+      }
+
+      const sourceSlot = Number(item.slot);
+      const emptyTarget = (Array.isArray(this.slots) ? this.slots : []).find(
+        (row: any) => Number(row.slot) !== sourceSlot && row.exists === false,
+      );
+
+      this.copyDialog = {
+        show: true,
+        sourceSlot,
+        sourceLabel: `#${sourceSlot} · ${item.mapText || ""}`,
+        targetSlot: emptyTarget
+          ? Number(emptyTarget.slot)
+          : (this.slots.find((row: any) => Number(row.slot) !== sourceSlot)
+              ?.slot ?? null),
+      };
+    },
+
+    confirmCopySlot() {
+      const sourceSlot = Number(this.copyDialog.sourceSlot);
+      const targetSlot = Number(this.copyDialog.targetSlot);
+
+      if (!Number.isInteger(sourceSlot) || !Number.isInteger(targetSlot)) {
+        return;
+      }
+
+      const target = this.slots.find(
+        (item: any) => Number(item.slot) === targetSlot,
+      );
+
+      ConfirmDialog.show({
+        width: 460,
+        message:
+          target && target.exists
+            ? t("saveSlots.copyOverwriteConfirm", {
+                source: sourceSlot,
+                target: targetSlot,
+              })
+            : t("saveSlots.copyConfirm", {
+                source: sourceSlot,
+                target: targetSlot,
+              }),
+        actions: [
+          {
+            icon: "mdi-close",
+            label: t("common.cancel"),
+            color: "white",
+            action: ConfirmDialog.close,
+          },
+          {
+            icon: "mdi-content-copy",
+            label: t("saveSlots.copy"),
+            color: "primary",
+            action: () => {
+              ConfirmDialog.close();
+              this.performCopySlot(sourceSlot, targetSlot);
+            },
+          },
+        ],
+      });
+    },
+
+    performCopySlot(sourceSlot: number, targetSlot: number) {
+      try {
+        BackupCheat.copySaveSlot(sourceSlot, targetSlot);
+        this.copyDialog.show = false;
+        Alert.success(
+          t("saveSlots.copyDone", { source: sourceSlot, target: targetSlot }),
+        );
+        this.initializeVariables();
+      } catch (error: any) {
+        Alert.error(
+          t("saveSlots.copyFailed", {
+            message: String(error && error.message),
+          }),
+          error,
+        );
+      }
+    },
+
+    exportSlot(item: any) {
+      if (!item || !item.exists) {
+        return;
+      }
+
+      const slot = Number(item.slot);
+
+      try {
+        const text = BackupCheat.exportSlotText(slot);
+        const stamp = BackupCheat.formatFileTimestamp(Date.now());
+        const fileName = `cheat-save-slot-${slot}-${stamp}.json`;
+        const ok = downloadText(
+          fileName,
+          text,
+          "application/json;charset=utf-8",
+        );
+
+        if (ok) {
+          Alert.success(t("saveSlots.exportDone", { file: fileName }));
+        } else {
+          Alert.warn(t("saveSlots.exportFailed"));
+        }
+      } catch (error: any) {
+        Alert.error(
+          t("saveSlots.exportFailedWith", {
+            message: String(error && error.message),
+          }),
+          error,
+        );
+      }
+    },
+
+    pickSlotImport(item: any) {
+      if (!item) {
+        return;
+      }
+
+      this.pendingImportSlot = Number(item.slot) || 0;
+      const input = this.$refs.slotImportInput as HTMLInputElement | undefined;
+
+      if (input && typeof input.click === "function") {
+        input.value = "";
+        input.click();
+      }
+    },
+
+    onSlotImportFileChange(event: any) {
+      const target = event && event.target;
+      const file = target && target.files && target.files[0];
+
+      if (!file) {
+        return;
+      }
+
+      const targetSlot = Number(this.pendingImportSlot) || 0;
+      const maxBytes = Number(BackupCheat.getMaxImportBytes()) || 0;
+
+      if (maxBytes > 0 && file.size > maxBytes) {
+        Alert.error(
+          t("saveBackup.importTooLarge", {
+            size: Math.ceil(file.size / 1024 / 1024),
+            max: maxBytes / 1024 / 1024,
+          }),
+        );
+        return;
+      }
+
+      const reader = new FileReader();
+
+      reader.onload = () => {
+        const text = String(reader.result ?? "");
+
+        try {
+          const parsed = BackupCheat.parseSlotImport(text);
+          const info = this.slots.find(
+            (row: any) => Number(row.slot) === targetSlot,
+          );
+          const sourceText =
+            parsed.meta && parsed.meta.mapName
+              ? `${parsed.meta.mapName}${parsed.meta.mapId ? ` (#${parsed.meta.mapId})` : ""}`
+              : t("saveSlots.importUnknownSource");
+          const targetExists = !!(info && info.exists);
+
+          ConfirmDialog.show({
+            width: 480,
+            message: targetExists
+              ? t("saveSlots.importOverwriteConfirm", {
+                  target: targetSlot,
+                  source: sourceText,
+                })
+              : t("saveSlots.importConfirm", {
+                  target: targetSlot,
+                  source: sourceText,
+                }),
+            actions: [
+              {
+                icon: "mdi-close",
+                label: t("common.cancel"),
+                color: "white",
+                action: ConfirmDialog.close,
+              },
+              {
+                icon: "mdi-import",
+                label: t("saveSlots.import"),
+                color: targetExists ? "orange" : "green",
+                action: () => {
+                  ConfirmDialog.close();
+                  this.performImportSlot(text, targetSlot);
+                },
+              },
+            ],
+          });
+        } catch (error: any) {
+          Alert.error(
+            t("saveSlots.importFailedWith", {
+              message: String(error && error.message),
+            }),
+            error,
+          );
+        }
+      };
+
+      reader.onerror = () => {
+        Alert.error(t("saveBackup.fileReadFailed"));
+      };
+
+      reader.readAsText(file);
+    },
+
+    performImportSlot(text: string, targetSlot: number) {
+      try {
+        BackupCheat.importSaveSlot(text, targetSlot);
+        Alert.success(t("saveSlots.importDone", { slot: targetSlot }));
+        this.initializeVariables();
+      } catch (error: any) {
+        Alert.error(
+          t("saveSlots.importFailedWith", {
+            message: String(error && error.message),
+          }),
+          error,
+        );
+      }
+    },
+
+    deleteSlot(item: any) {
+      if (!item || !item.exists) {
+        return;
+      }
+
+      const slot = Number(item.slot);
+
+      ConfirmDialog.show({
+        width: 480,
+        message: t("saveSlots.deleteConfirm", { slot }),
+        actions: [
+          {
+            icon: "mdi-close",
+            label: t("common.cancel"),
+            color: "white",
+            action: ConfirmDialog.close,
+          },
+          {
+            icon: "mdi-delete",
+            label: t("common.delete"),
+            color: "red",
+            action: () => {
+              ConfirmDialog.close();
+              this.performDeleteSlot(slot);
+            },
+          },
+        ],
+      });
+    },
+
+    performDeleteSlot(slot: number) {
+      try {
+        BackupCheat.deleteSaveSlot(slot);
+        const loaded = Number(BackupCheat.getLoadedSlot()) === slot;
+
+        if (loaded) {
+          Alert.warn(t("saveSlots.deleteDoneLoaded", { slot }));
+        } else {
+          Alert.success(t("saveSlots.deleteDone", { slot }));
+        }
+
+        this.initializeVariables();
+      } catch (error: any) {
+        Alert.error(
+          t("saveSlots.deleteFailedWith", {
+            message: String(error && error.message),
+          }),
+          error,
+        );
+      }
     },
 
     async performLoad(slot: any) {

@@ -251,6 +251,14 @@ export default defineComponent({
     (this.$refs as any).locationAliasField.focus();
   },
 
+  activated() {
+    // 保持缓存期间，便携设置导入可能修改了 cheat.locations；切回面板时重新读取，
+    // 避免下一次新增位置用旧列表覆盖导入结果。
+    if (typeof this.loadLocations === "function") {
+      this.loadLocations();
+    }
+  },
+
   watch: {
     sortBy() {
       this.pagination.page = 1;

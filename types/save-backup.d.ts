@@ -10,4 +10,5 @@ type SaveBackupApi =
     typeof import("../cheat-engine/src/js/save-backup/metadata.js").SaveBackupMetadata &
     typeof import("../cheat-engine/src/js/save-backup/settings.js").SaveBackupSettings &
     typeof import("../cheat-engine/src/js/save-backup/store.js").SaveBackupStore &
-    typeof import("../cheat-engine/src/js/save-backup/transfer.js").SaveBackupTransfer;
+    typeof import("../cheat-engine/src/js/save-backup/transfer.js").SaveBackupTransfer &
+    typeof import("../cheat-engine/src/js/save-backup/slots.js").SaveBackupSlots;

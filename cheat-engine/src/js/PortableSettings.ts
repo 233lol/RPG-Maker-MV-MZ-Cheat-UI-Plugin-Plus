@@ -12,6 +12,11 @@ import {
   writeGameOption,
 } from "./GameOptions.js";
 import { downloadText } from "./FileTransfer.js";
+import { notifySettingsChanged } from "./CrossWindowState.js";
+import { FavoriteService } from "./FavoriteService.js";
+import { KEY_VALUE_STORAGE } from "./KeyValueStorage.js";
+import { LockService } from "./LockService.js";
+import { WatchService } from "./WatchService.js";
 import { Key } from "./KeyCodes.js";
 import { t } from "./strings.js";
 import {
@@ -23,6 +28,7 @@ import {
   serializePortableProfile,
 } from "./portable-settings/profile.js";
 import type {
+  PortableData,
   PortableProfile,
   PortableParseResult,
   PortableShortcutBinding,
@@ -41,13 +47,20 @@ export interface PortablePreview {
   appearance: PortableChangeRow[];
   shortcuts: PortableChangeRow[];
   gameOptions: PortableChangeRow[];
-  counts: { appearance: number; shortcuts: number; gameOptions: number };
+  data: PortableChangeRow[];
+  counts: {
+    appearance: number;
+    shortcuts: number;
+    gameOptions: number;
+    data: number;
+  };
 }
 
 export interface PortableApplyResult {
   appearance: boolean;
   shortcuts: { applied: number; skipped: number; invalid: string[] };
   gameOptions: number;
+  data: number;
   saved: boolean;
 }
 
@@ -55,6 +68,106 @@ export interface PortableApplySelection {
   appearance: boolean;
   shortcuts: boolean;
   gameOptions: boolean;
+  data: boolean;
+}
+
+function emptyPortableData(): PortableData {
+  return {
+    favorites: [],
+    switchLocks: {},
+    variableLocks: {},
+    watchers: [],
+    savedLocations: [],
+  };
+}
+
+function cloneJson<T>(value: T): T {
+  return JSON.parse(JSON.stringify(value));
+}
+
+function readSavedLocations(): PortableData["savedLocations"] {
+  try {
+    const raw = KEY_VALUE_STORAGE.getItem("cheat.locations");
+
+    if (!raw) {
+      return [];
+    }
+
+    const parsed = JSON.parse(raw);
+
+    if (!Array.isArray(parsed)) {
+      return [];
+    }
+
+    return parsed
+      .filter(
+        (item: any) =>
+          item &&
+          typeof item === "object" &&
+          typeof item.name === "string" &&
+          Number.isFinite(Number(item.mapId)) &&
+          Number.isFinite(Number(item.x)) &&
+          Number.isFinite(Number(item.y)),
+      )
+      .map((item: any) => ({
+        name: item.name,
+        tags: Array.isArray(item.tags)
+          ? item.tags.filter((tag: any) => typeof tag === "string")
+          : [],
+        mapId: Number(item.mapId),
+        x: Number(item.x),
+        y: Number(item.y),
+      }));
+  } catch (error: any) {
+    return [];
+  }
+}
+
+function toPortableLocks(locks: any): PortableData["switchLocks"] {
+  const result: PortableData["switchLocks"] = {};
+
+  for (const [key, lock] of Object.entries(locks || {})) {
+    if (!lock || typeof lock !== "object" || !(lock as any).lockEnabled) {
+      continue;
+    }
+
+    result[key] = {
+      lockEnabled: true,
+      lockValue: cloneJson((lock as any).lockValue),
+    };
+  }
+
+  return result;
+}
+
+function collectPortableData(): PortableData {
+  try {
+    return {
+      favorites: FavoriteService.getKeys(),
+      switchLocks: toPortableLocks(LockService.getSwitchLocks()),
+      variableLocks: toPortableLocks(LockService.getVariableLocks()),
+      watchers: WatchService.getEntries(),
+      savedLocations: readSavedLocations(),
+    };
+  } catch (error: any) {
+    return emptyPortableData();
+  }
+}
+
+function countDataGroup(data: PortableData): {
+  favorites: number;
+  switchLocks: number;
+  variableLocks: number;
+  watchers: number;
+  savedLocations: number;
+} {
+  return {
+    favorites: data.favorites.length,
+    switchLocks: Object.keys(data.switchLocks).length,
+    variableLocks: Object.keys(data.variableLocks).length,
+    watchers: data.watchers.length,
+    savedLocations: data.savedLocations.length,
+  };
 }
 
 function displayBoolean(value: unknown): string {
@@ -99,8 +212,11 @@ function displayValue(value: unknown): string {
   return String(value ?? "");
 }
 
-export function buildPortableProfile(): PortableProfile {
+export function buildPortableProfile(
+  options: { includeData?: boolean } = {},
+): PortableProfile {
   const appearance = getAppearance();
+  const includeData = options.includeData !== false;
 
   return {
     kind: PORTABLE_PROFILE_KIND,
@@ -121,11 +237,12 @@ export function buildPortableProfile(): PortableProfile {
       PortableShortcutBinding
     >,
     gameOptions: buildPortableGameOptions(),
+    data: includeData ? collectPortableData() : emptyPortableData(),
   };
 }
 
-export function exportPortableProfileFile(): boolean {
-  const profile = buildPortableProfile();
+export function exportPortableProfileFile(includeData = true): boolean {
+  const profile = buildPortableProfile({ includeData });
 
   return downloadText(
     PORTABLE_PROFILE_FILE_NAME,
@@ -140,6 +257,7 @@ export function previewPortableProfile(
   const appearanceRows: PortableChangeRow[] = [];
   const shortcutRows: PortableChangeRow[] = [];
   const gameOptionRows: PortableChangeRow[] = [];
+  const dataRows: PortableChangeRow[] = [];
   const currentAppearance = getAppearance();
   const appearanceFields: Array<{
     key: keyof PortableProfile["appearance"];
@@ -255,10 +373,53 @@ export function previewPortableProfile(
     });
   }
 
+  const currentDataRaw = collectPortableData();
+  const incomingDataRaw =
+    profile.data && typeof profile.data === "object"
+      ? profile.data
+      : emptyPortableData();
+  const currentData = countDataGroup(currentDataRaw);
+  const incomingData = countDataGroup(incomingDataRaw);
+  const dataFields: Array<{
+    key: keyof PortableData;
+    label: string;
+  }> = [
+    { key: "favorites", label: t("portableSettings.dataFavorites") },
+    { key: "switchLocks", label: t("portableSettings.dataSwitchLocks") },
+    { key: "variableLocks", label: t("portableSettings.dataVariableLocks") },
+    { key: "watchers", label: t("portableSettings.dataWatchers") },
+    { key: "savedLocations", label: t("portableSettings.dataSavedLocations") },
+  ];
+
+  for (const field of dataFields) {
+    const beforeRaw = JSON.stringify(currentDataRaw[field.key]);
+    const afterRaw = JSON.stringify(incomingDataRaw[field.key]);
+
+    if (beforeRaw === afterRaw) {
+      continue;
+    }
+
+    const before = currentData[field.key as keyof typeof currentData];
+    const after = incomingData[field.key as keyof typeof incomingData];
+    const sameCount = before === after;
+    const format = (count: number) =>
+      sameCount
+        ? t("portableSettings.dataCountChanged", { count })
+        : String(count);
+
+    dataRows.push({
+      key: field.key,
+      label: field.label,
+      before: format(before),
+      after: format(after),
+    });
+  }
+
   return {
     appearance: appearanceRows,
     shortcuts: shortcutRows,
     gameOptions: gameOptionRows,
+    data: dataRows,
     counts: countPortableProfile(profile),
   };
 }
@@ -271,6 +432,7 @@ export function applyPortableProfile(
     appearance: false,
     shortcuts: { applied: 0, skipped: 0, invalid: [] },
     gameOptions: 0,
+    data: 0,
     saved: false,
   };
 
@@ -293,6 +455,33 @@ export function applyPortableProfile(
     if (result.gameOptions > 0) {
       result.saved = saveGameOptions();
     }
+  }
+
+  if (selection.data && profile.data && typeof profile.data === "object") {
+    const data = profile.data;
+
+    FavoriteService.setKeys(data.favorites);
+    LockService.setSwitchLocks(data.switchLocks);
+    LockService.setVariableLocks(data.variableLocks);
+    WatchService.replaceEntries(data.watchers);
+
+    try {
+      KEY_VALUE_STORAGE.setItem(
+        "cheat.locations",
+        JSON.stringify(data.savedLocations),
+      );
+      notifySettingsChanged("locations");
+    } catch (error: any) {
+      console.warn("[cheat plugin] 写入保存位置失败", error);
+    }
+
+    const counts = countDataGroup(data);
+    result.data =
+      counts.favorites +
+      counts.switchLocks +
+      counts.variableLocks +
+      counts.watchers +
+      counts.savedLocations;
   }
 
   return result;

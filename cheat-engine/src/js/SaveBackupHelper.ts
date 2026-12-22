@@ -16,6 +16,7 @@ import { SaveBackupFormat } from "./save-backup/format.js";
 import { SaveBackupMetadata } from "./save-backup/metadata.js";
 import { applyStaticMethods } from "./save-backup/mixin.js";
 import { SaveBackupSettings } from "./save-backup/settings.js";
+import { SaveBackupSlots } from "./save-backup/slots.js";
 import { SaveBackupStore } from "./save-backup/store.js";
 import { SaveBackupTransfer } from "./save-backup/transfer.js";
 
@@ -1396,6 +1397,7 @@ applyStaticMethods(SaveBackupCheat, SaveBackupStore);
 applyStaticMethods(SaveBackupCheat, SaveBackupMetadata);
 applyStaticMethods(SaveBackupCheat, SaveBackupTransfer);
 applyStaticMethods(SaveBackupCheat, SaveBackupSettings);
+applyStaticMethods(SaveBackupCheat, SaveBackupSlots);
 
 // installSaveHook 来自 settings.js，applyStaticMethods 之后才挂到类上；
 // TS 看不到这层运行时合并，这里按最终合并后的形状调用。

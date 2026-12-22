@@ -5,6 +5,8 @@ import { readFileSync } from "node:fs";
 import AboutPanel from "../../cheat-engine/www/cheat/panels/AboutPanel.js";
 import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 import { collectAboutInfo } from "../../cheat-engine/www/cheat/js/about/AboutInfo.js";
+import { ConfirmDialog } from "../../cheat-engine/www/cheat/js/DialogHelper.js";
+import { SaveBackupCheat } from "../../cheat-engine/www/cheat/js/SaveBackupHelper.js";
 import { t } from "../../cheat-engine/www/cheat/js/strings.js";
 import * as BuildVersion from "../../cheat-engine/www/cheat/version.js";
 
@@ -33,6 +35,12 @@ function makeAboutPanel(overrides = {}) {
   };
 
   defineComputed(panel, "rows", AboutPanel.computed.rows);
+  defineComputed(panel, "storageRows", AboutPanel.computed.storageRows);
+  defineComputed(
+    panel,
+    "canClearAutoBackups",
+    AboutPanel.computed.canClearAutoBackups,
+  );
   return panel;
 }
 
@@ -153,4 +161,73 @@ test("AboutPanel：组件声明包含刷新按钮与模板入口", () => {
   assert.ok(AboutPanel.components.PanelHeader);
   assert.match(ABOUT_TEMPLATE, /:title="t\('about\.title'\)"/);
   assert.match(ABOUT_TEMPLATE, /@click="copyDiagnostics"/);
+  assert.match(ABOUT_TEMPLATE, /about\.storageTitle/);
+});
+
+test("AboutPanel：存储占用统计 / 清理损坏与临时文件 / 清理自动快照", () => {
+  Alert.handler = (level, msg) => alerts.push([level, msg]);
+  const originalLocal = SaveBackupCheat.isLocalMode;
+  SaveBackupCheat.isLocalMode = () => true;
+  const panel = makeAboutPanel();
+  panel.storage = {
+    mode: "filesystem",
+    totalBytes: 2048,
+    settingsDir: "/game/cheat-settings",
+    entries: [
+      { id: "saveBackups", bytes: 1024, files: 2 },
+      { id: "corrupt", bytes: 512, files: 1 },
+      { id: "temporary", bytes: 0, files: 0 },
+    ],
+  };
+
+  assert.deepEqual(
+    panel.storageRows.map((row) => [row.id, row.size, row.files]),
+    [
+      ["saveBackups", "1.0 KB", 2],
+      ["corrupt", "512 B", 1],
+    ],
+  );
+  assert.equal(panel.storageHas("corrupt"), true);
+  assert.equal(panel.storageHas("temporary"), false);
+  assert.equal(panel.canClearAutoBackups, true);
+
+  panel.storage = { ...panel.storage, mode: "browser" };
+  assert.equal(panel.canClearAutoBackups, false);
+  panel.storage = null;
+  assert.equal(panel.canClearAutoBackups, false);
+  assert.deepEqual(panel.storageRows, []);
+
+  panel.refreshStorage();
+  assert.ok(panel.storage);
+
+  panel.cleanStorageCorrupt();
+  assert.equal(alerts.at(-1)[0], "success");
+
+  panel.cleanStorageTemporary();
+  assert.equal(alerts.at(-1)[0], "success");
+
+  // 清空自动快照走二次确认
+  const shown = [];
+  const originalShow = ConfirmDialog.show;
+  const originalClear = SaveBackupCheat.clearBackups;
+  ConfirmDialog.show = (options) => shown.push(options);
+  SaveBackupCheat.clearBackups = () => 3;
+
+  try {
+    panel.confirmClearAutoBackups();
+    assert.equal(shown.length, 1);
+    shown[0].actions[1].action();
+    assert.equal(alerts.at(-1)[0], "success");
+    assert.match(alerts.at(-1)[1], /3/);
+
+    SaveBackupCheat.clearBackups = () => {
+      throw new Error("boom");
+    };
+    panel.clearAutoBackups();
+    assert.equal(alerts.at(-1)[0], "error");
+  } finally {
+    ConfirmDialog.show = originalShow;
+    SaveBackupCheat.clearBackups = originalClear;
+    SaveBackupCheat.isLocalMode = originalLocal;
+  }
 });

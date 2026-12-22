@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import SaveSlotPanel from "../../cheat-engine/www/cheat/panels/SaveSlotPanel.js";
 import { SceneCheat } from "../../cheat-engine/www/cheat/js/CheatHelper.js";
 import { SaveBackupCheat } from "../../cheat-engine/www/cheat/js/SaveBackupHelper.js";
+import { Alert } from "../../cheat-engine/www/cheat/js/AlertHelper.js";
 import { ConfirmDialog } from "../../cheat-engine/www/cheat/js/DialogHelper.js";
 import {
   getLocale,
@@ -22,7 +23,17 @@ const ORIGINAL_BACKUP = {
   hasSave: BackupCheat.hasSave,
   parseSaveMeta: BackupCheat.parseSaveMeta,
   formatBytes: BackupCheat.formatBytes,
+  copySaveSlot: BackupCheat.copySaveSlot,
+  exportSlotText: BackupCheat.exportSlotText,
+  formatFileTimestamp: BackupCheat.formatFileTimestamp,
+  parseSlotImport: BackupCheat.parseSlotImport,
+  importSaveSlot: BackupCheat.importSaveSlot,
+  deleteSaveSlot: BackupCheat.deleteSaveSlot,
+  getMaxImportBytes: BackupCheat.getMaxImportBytes,
 };
+
+const originalAlertHandler = Alert.handler;
+const alerts = [];
 
 const ORIGINAL_SCENE = {
   quickLoad: SceneCheat.quickLoad,
@@ -56,6 +67,9 @@ function setGameReady() {
 afterEach(() => {
   Object.assign(BackupCheat, ORIGINAL_BACKUP);
   Object.assign(SceneCheat, ORIGINAL_SCENE);
+  Alert.handler = originalAlertHandler;
+  Alert.pending = [];
+  alerts.length = 0;
 
   for (const name of GLOBALS) {
     delete globalThis[name];
@@ -338,4 +352,269 @@ test("SaveSlotPanel.loadSlot / saveSlot：确认按钮执行读档 / 存档", as
     ConfirmDialog.show = originalShow;
     ConfirmDialog.close = originalClose;
   }
+});
+
+test("SaveSlotPanel：复制到其他槽位的目标选择与确认", () => {
+  const shown = [];
+  const originalShow = ConfirmDialog.show;
+  ConfirmDialog.show = (options) => shown.push(options);
+
+  const calls = [];
+  let refreshed = 0;
+  const panel = makePanel({
+    slots: [
+      { slot: 1, exists: true, mapText: "Forest (#1)" },
+      { slot: 2, exists: false, mapText: "空槽位" },
+      { slot: 3, exists: true, mapText: "Cave (#2)" },
+    ],
+    copyDialog: {
+      show: false,
+      sourceSlot: 0,
+      sourceLabel: "",
+      targetSlot: null,
+    },
+    initializeVariables() {
+      refreshed += 1;
+    },
+  });
+  Object.defineProperty(panel, "copyTargetOptions", {
+    configurable: true,
+    get() {
+      return SaveSlotPanel.computed.copyTargetOptions.call(panel);
+    },
+  });
+
+  panel.openCopyDialog(panel.slots[0]);
+  assert.equal(panel.copyDialog.show, true);
+  assert.equal(panel.copyDialog.sourceSlot, 1);
+  assert.equal(panel.copyDialog.targetSlot, 2, "默认选第一个空槽位");
+  assert.deepEqual(
+    panel.copyTargetOptions.map((item) => item.value),
+    [2, 3],
+  );
+  assert.match(panel.copyTargetOptions[0].title, /#2/);
+
+  panel.copyDialog.targetSlot = 3;
+  panel.confirmCopySlot();
+  assert.equal(shown.length, 1);
+  assert.match(shown[0].message, /覆盖/);
+
+  BackupCheat.copySaveSlot = (source, target) => {
+    calls.push([source, target]);
+    return { sourceSlot: source, targetSlot: target, backup: {} };
+  };
+
+  try {
+    shown[0].actions[1].action();
+  } finally {
+    ConfirmDialog.show = originalShow;
+  }
+
+  assert.deepEqual(calls, [[1, 3]]);
+  assert.equal(panel.copyDialog.show, false);
+  assert.equal(refreshed, 1);
+
+  // 失败分支
+  BackupCheat.copySaveSlot = () => {
+    throw new Error("boom");
+  };
+  Alert.handler = (level, msg) => alerts.push([level, msg]);
+  panel.performCopySlot(1, 2);
+  assert.equal(alerts.at(-1)[0], "error");
+
+  // 非空槽位 / 非法参数守卫
+  panel.openCopyDialog({ slot: 1, exists: false });
+  panel.confirmCopySlot.call({
+    copyDialog: { sourceSlot: 1, targetSlot: null },
+    slots: [],
+  });
+});
+
+test("SaveSlotPanel：导出 / 导入单个存档槽", async () => {
+  Alert.handler = (level, msg) => alerts.push([level, msg]);
+  const events = [];
+  const originalDocument = globalThis.document;
+  const originalFileReader = globalThis.FileReader;
+  const originalShow = ConfirmDialog.show;
+  const shown = [];
+
+  ConfirmDialog.show = (options) => shown.push(options);
+  BackupCheat.formatFileTimestamp = () => "2026-01-02-03-04-05";
+  BackupCheat.exportSlotText = (slot) => `{"slot":${slot}}`;
+  BackupCheat.getMaxImportBytes = () => 1024;
+  BackupCheat.parseSlotImport = (text) => ({
+    jsonText: text,
+    sourceSlot: 1,
+    meta: { mapId: 3, mapName: "Cave" },
+  });
+  BackupCheat.importSaveSlot = (text, slot) => {
+    events.push(["import", text, slot]);
+    return { slot };
+  };
+
+  globalThis.document = {
+    body: {
+      appendChild() {},
+      removeChild() {},
+    },
+    createElement() {
+      return {
+        href: "",
+        download: "",
+        click() {
+          events.push("download");
+        },
+      };
+    },
+  };
+
+  let refreshed = 0;
+  const panel = makePanel({
+    slots: [
+      { slot: 1, exists: true, mapText: "Forest" },
+      { slot: 2, exists: true, mapText: "Cave" },
+    ],
+    pendingImportSlot: 0,
+    $refs: {
+      slotImportInput: {
+        value: "",
+        click() {
+          events.push("pick");
+        },
+      },
+    },
+    initializeVariables() {
+      refreshed += 1;
+    },
+  });
+
+  try {
+    panel.exportSlot(panel.slots[0]);
+    assert.equal(events.includes("download"), true);
+    assert.equal(alerts.at(-1)[0], "success");
+    assert.match(alerts.at(-1)[1], /cheat-save-slot-1/);
+
+    // 导出失败
+    BackupCheat.exportSlotText = () => {
+      throw new Error("disk full");
+    };
+    panel.exportSlot(panel.slots[0]);
+    assert.equal(alerts.at(-1)[0], "error");
+
+    // 选择文件：点击隐藏 input 并记住目标槽
+    panel.pickSlotImport(panel.slots[1]);
+    assert.equal(panel.pendingImportSlot, 2);
+    assert.equal(events.includes("pick"), true);
+
+    globalThis.FileReader = class {
+      readAsText() {
+        this.result = '{"raw":true}';
+        this.onload();
+      }
+    };
+
+    panel.onSlotImportFileChange({
+      target: { files: [{ size: 10 }] },
+    });
+    assert.equal(shown.length, 1);
+    assert.match(shown[0].message, /Cave/);
+    shown[0].actions[1].action();
+    assert.deepEqual(events.at(-1), ["import", '{"raw":true}', 2]);
+    assert.equal(refreshed, 1);
+
+    // 文件过大 / 读取失败 / 解析失败
+    panel.onSlotImportFileChange({
+      target: { files: [{ size: 9999 }] },
+    });
+    assert.equal(alerts.at(-1)[0], "error");
+
+    BackupCheat.parseSlotImport = () => {
+      throw new Error("bad file");
+    };
+    globalThis.FileReader = class {
+      readAsText() {
+        this.result = "bad";
+        this.onload();
+      }
+    };
+    panel.onSlotImportFileChange({
+      target: { files: [{ size: 10 }] },
+    });
+    assert.equal(alerts.at(-1)[0], "error");
+
+    globalThis.FileReader = class {
+      readAsText() {
+        this.onerror();
+      }
+    };
+    panel.onSlotImportFileChange({
+      target: { files: [{ size: 10 }] },
+    });
+    assert.equal(alerts.at(-1)[0], "error");
+
+    // 没有选中文件时直接返回
+    panel.onSlotImportFileChange(null);
+
+    // 导入失败分支
+    BackupCheat.importSaveSlot = () => {
+      throw new Error("write failed");
+    };
+    panel.performImportSlot("{}", 2);
+    assert.equal(alerts.at(-1)[0], "error");
+  } finally {
+    ConfirmDialog.show = originalShow;
+    globalThis.FileReader = originalFileReader;
+    if (originalDocument === undefined) {
+      delete globalThis.document;
+    } else {
+      globalThis.document = originalDocument;
+    }
+  }
+});
+
+test("SaveSlotPanel：删除存档槽确认与当前槽提示", () => {
+  Alert.handler = (level, msg) => alerts.push([level, msg]);
+  const shown = [];
+  const originalShow = ConfirmDialog.show;
+  ConfirmDialog.show = (options) => shown.push(options);
+
+  const removed = [];
+  BackupCheat.deleteSaveSlot = (slot) => {
+    removed.push(slot);
+    return { slot };
+  };
+  BackupCheat.getLoadedSlot = () => 1;
+
+  let refreshed = 0;
+  const panel = makePanel({
+    slots: [{ slot: 1, exists: true, mapText: "Forest" }],
+    initializeVariables() {
+      refreshed += 1;
+    },
+  });
+
+  try {
+    panel.deleteSlot(panel.slots[0]);
+    assert.equal(shown.length, 1);
+    shown[0].actions[1].action();
+  } finally {
+    ConfirmDialog.show = originalShow;
+  }
+
+  assert.deepEqual(removed, [1]);
+  assert.equal(refreshed, 1);
+  assert.equal(alerts.at(-1)[0], "warn");
+  assert.match(alerts.at(-1)[1], /磁盘/);
+
+  BackupCheat.getLoadedSlot = () => -1;
+  panel.performDeleteSlot(1);
+  assert.equal(alerts.at(-1)[0], "success");
+
+  BackupCheat.deleteSaveSlot = () => {
+    throw new Error("denied");
+  };
+  panel.performDeleteSlot(1);
+  assert.equal(alerts.at(-1)[0], "error");
+
+  panel.deleteSlot({ slot: 1, exists: false });
 });

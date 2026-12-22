@@ -469,6 +469,14 @@ export class WatchService {
     }
   }
 
+  static replaceEntries(entries: unknown): WatchEntry[] {
+    this.ensureLoaded();
+    this.entries = normalizeWatchEntries(entries);
+    this.writeStorage();
+
+    return this.getEntries();
+  }
+
   static writeStorage() {
     this.entries = normalizeWatchEntries(this.entries);
 

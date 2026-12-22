@@ -206,6 +206,12 @@
         >
           {{ t("portableSettings.import") }}
         </v-btn>
+        <v-checkbox
+          v-model="portableIncludeData"
+          density="compact"
+          hide-details
+          :label="t('portableSettings.includeData')"
+        ></v-checkbox>
         <span class="text-caption text-medium-emphasis">{{
           t("portableSettings.hint")
         }}</span>
@@ -367,10 +373,12 @@ export default defineComponent({
       portablePreview: null as PortablePreview | null,
       portableErrors: [] as string[],
       portableWarnings: [] as string[],
+      portableIncludeData: true,
       portableApply: {
         appearance: true,
         shortcuts: true,
         gameOptions: true,
+        data: true,
       },
     };
   },
@@ -481,7 +489,7 @@ export default defineComponent({
     },
 
     exportPortableSettings() {
-      if (exportPortableProfileFile()) {
+      if (exportPortableProfileFile(this.portableIncludeData)) {
         Alert.success(t("portableSettings.exportDone"));
       } else {
         Alert.warn(t("portableSettings.exportFailed"));
@@ -518,6 +526,7 @@ export default defineComponent({
         appearance: true,
         shortcuts: true,
         gameOptions: true,
+        data: true,
       };
       this.portableDialog = true;
     },
@@ -547,7 +556,7 @@ export default defineComponent({
     },
 
     portableGroups(): Array<{
-      id: "appearance" | "shortcuts" | "gameOptions";
+      id: "appearance" | "shortcuts" | "gameOptions" | "data";
       label: string;
       rows: PortablePreview["appearance"];
     }> {
@@ -568,6 +577,11 @@ export default defineComponent({
           id: "gameOptions",
           label: t("portableSettings.groupGameOptions"),
           rows: preview ? preview.gameOptions : [],
+        },
+        {
+          id: "data",
+          label: t("portableSettings.groupData"),
+          rows: preview ? preview.data : [],
         },
       ];
     },

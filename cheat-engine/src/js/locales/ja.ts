@@ -1002,6 +1002,48 @@ export default {
     saveConfirm: "現在の進行状況をスロット {slot} に保存しますか？",
     overwriteConfirm:
       "スロット {slot} は既に存在します。上書きしますか？元に戻せません。",
+    moreActions: "その他の操作",
+    copy: "別のスロットへコピー",
+    copyTitle: "セーブ {slot} をコピー",
+    copyTarget: "コピー先スロット",
+    slotOption: "#{slot} · {state}",
+    copyConfirm: "セーブ {source} をスロット {target} にコピーしますか？",
+    copyOverwriteConfirm:
+      "セーブ {source} をスロット {target} にコピーしますか？コピー先にセーブがありますが、上書き前にスナップショットを自動作成します。",
+    copyDone: "コピーしました：セーブ {source} → {target}",
+    copyFailed: "コピーに失敗しました：{message}",
+    export: "セーブファイルを書き出す",
+    exportDone: "セーブファイルを書き出しました：{file}",
+    exportFailed: "セーブファイルを書き出せません",
+    exportFailedWith: "書き出しに失敗しました：{message}",
+    import: "ここへセーブを読み込む…",
+    importConfirm:
+      "このセーブ（{source}）をスロット {target} に読み込みますか？",
+    importOverwriteConfirm:
+      "このセーブ（{source}）をスロット {target} に読み込みますか？読み込み先にセーブがありますが、上書き前にスナップショットを自動作成します。",
+    importUnknownSource: "不明なデータ",
+    importDone: "セーブ {slot} に読み込みました",
+    importFailedWith: "読み込みに失敗しました：{message}",
+    delete: "セーブを削除",
+    deleteConfirm:
+      "セーブ {slot} を削除しますか？削除前にスナップショットを自動作成するため、セーブタイムマシンから復元できます。",
+    deleteDone: "セーブ {slot} を削除しました",
+    deleteDoneLoaded:
+      "ディスク上のセーブ {slot} を削除しました。メモリ上の進行状況は残っているため、再セーブまたは再読み込みで反映されます。",
+    deleteFailedWith: "削除に失敗しました：{message}",
+    slotInvalid: "セーブスロットは正の整数で指定してください",
+    slotInvalidLabeled: "{label}は正の整数で指定してください",
+    slotTooLarge: "スロットがこのゲームの上限（最大 {max}）を超えています",
+    sameSlot: "コピー元とコピー先のスロットは同じにできません",
+    sourceMissing: "セーブ {slot} が存在しないか読み込めません",
+    sourceData: "コピー元のセーブデータ",
+    exportedSaveData: "書き出したセーブデータ",
+    importedSaveData: "読み込んだセーブデータ",
+    backupAborted:
+      "上書き前のスナップショット作成に失敗したため中止しました。セーブフォルダと cheat-settings フォルダに書き込めるか確認してください。",
+    deleteBackupAborted:
+      "削除前のスナップショット作成に失敗したため削除を中止しました。",
+    deleteFailed: "セーブファイルを削除できません：{message}",
   },
 
   saveBackup: {
@@ -1903,7 +1945,7 @@ export default {
 
   portableSettings: {
     title: "ポータブル設定バックアップ",
-    hint: "外観・ショートカット・このパネルで変更したゲームオプションを書き出します。セーブ、ロック / お気に入り、マップ保存地点は含みません。",
+    hint: "外観・ショートカット・このパネルで変更したゲームオプションと、任意でお気に入り / ロック / 監視リスト / 保存地点を書き出します。セーブは含みません。",
     export: "ファイルを書き出す",
     import: "ファイルを開く",
     exportDone: "ポータブル設定を書き出しました",
@@ -1911,7 +1953,7 @@ export default {
     readFailed: "設定ファイルを読み込めません",
     importTitle: "ポータブル設定を読み込む",
     previewSummary:
-      "ファイルには外観 {appearance} 項目、ショートカット {shortcuts} 件、ゲームオプション {gameOptions} 件が含まれています",
+      "ファイルには外観 {appearance} 項目、ショートカット {shortcuts} 件、ゲームオプション {gameOptions} 件、ゲームデータ {data} 件が含まれています",
     errors: "ファイルエラー",
     warnings: "注意",
     noChanges: "現在のゲームとファイルの設定は同じです。",
@@ -1928,6 +1970,14 @@ export default {
     theme: "テーマ",
     accent: "アクセントカラー",
     sidebar: "サイドバーを表示",
+    includeData: "書き出しにゲームデータを含める",
+    groupData: "ゲームデータ",
+    dataFavorites: "お気に入り",
+    dataSwitchLocks: "スイッチロック",
+    dataVariableLocks: "変数ロック",
+    dataWatchers: "監視リスト",
+    dataSavedLocations: "保存地点",
+    dataCountChanged: "{count}（内容が異なる）",
     valueOn: "オン",
     valueOff: "オフ",
     themeLight: "ライト",
@@ -1966,6 +2016,29 @@ export default {
     copyDiagnostics: "診断情報をコピー",
     copied: "クリップボードにコピーしました",
     copyFailed: "クリップボードにコピーできませんでした",
+    storageTitle: "ローカルデータ使用量",
+    storageRefresh: "使用量を再計算",
+    storageTotal: "合計 {size}",
+    storageDir: "ディレクトリ：{path}",
+    storageFileCount: "{count} ファイル",
+    storageEmpty: "ローカルデータはまだありません。",
+    storageBrowserHint:
+      "ブラウザ / RMO 環境です：使用量は localStorage の文字数から推定しています。ブラウザの保存容量には上限があるため、不要なスナップショットは定期的に整理してください。",
+    storageUnavailable: "この環境ではローカルデータの使用量を計算できません。",
+    storageSaveBackups: "セーブタイムマシンのスナップショット",
+    storageSnapshots: "スナップショット比較",
+    storageMessageLog: "メッセージ履歴",
+    storageCorrupt: "破損ファイルのバックアップ",
+    storageTemporary: "一時ファイル",
+    storageOther: "その他の設定 / データ",
+    storageCleanCorrupt: "破損ファイルを削除",
+    storageCleanTemporary: "一時ファイルを削除",
+    storageClearAutoBackups: "自動スナップショットを削除",
+    storageClearAutoBackupsConfirm:
+      "すべての自動セーブスナップショットを削除しますか？手動スナップショットは残りますが、削除した自動スナップショットは復元できません。",
+    storageAutoBackupsCleared: "自動スナップショットを {count} 件削除しました",
+    storageCleaned: "{count} 件のファイルを削除しました",
+    storageCleanFailed: "削除に失敗しました",
   },
 
   features: {
