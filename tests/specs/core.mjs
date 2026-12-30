@@ -102,7 +102,8 @@ export function registerCore({ test, page, type, state }) {
       return {
         enabledCount: enabled.length,
         loadedCount: loaded.length,
-        loadedEnabled: enabled.some((name) => loaded.includes(name)),
+        loadedEnabled: enabled.every((name) => loaded.includes(name)),
+        missingEnabled: enabled.filter((name) => !loaded.includes(name)),
         hasEncryptedImages,
         hasEncryptedAudio,
         decryptReady:
@@ -116,7 +117,11 @@ export function registerCore({ test, page, type, state }) {
 
     assert.ok(info.enabledCount > 0, "真实游戏没有启用任何插件");
     assert.ok(info.loadedCount > 0, "插件脚本没有加载");
-    assert.equal(info.loadedEnabled, true, "启用的插件没有出现在加载列表里");
+    assert.equal(
+      info.loadedEnabled,
+      true,
+      `启用的插件没有全部出现在加载列表里: ${info.missingEnabled.join(", ")}`,
+    );
     assert.equal(info.error, null, `游戏页面报错:\n${info.error}`);
 
     if (info.hasEncryptedImages || info.hasEncryptedAudio) {

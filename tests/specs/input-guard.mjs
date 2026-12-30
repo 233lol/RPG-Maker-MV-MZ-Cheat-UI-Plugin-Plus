@@ -90,6 +90,55 @@ export function registerInputGuard({ test, page }) {
       assert.equal(mouse.pressed, false, "点击作弊窗口时游戏仍处于按下状态");
       assert.equal(mouse.triggered, false, "点击作弊窗口触发了游戏点击");
 
+      // 2b. 触摸作弊窗口同样不应触发游戏触摸 / 点击
+      const touchBlocked = await page.evaluate(() => {
+        const modal = document.getElementById("cheat-modal");
+        const canvas = Graphics._canvas;
+        const rect = canvas.getBoundingClientRect();
+        const makeTouch = (target) => ({
+          pageX: rect.left + rect.width / 2,
+          pageY: rect.top + rect.height / 2,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+          identifier: 1,
+          target,
+        });
+        const dispatchTouch = (target, type) => {
+          const touch = makeTouch(target);
+          const event = new Event(type, {
+            bubbles: true,
+            cancelable: true,
+          });
+
+          Object.defineProperty(event, "changedTouches", { value: [touch] });
+          Object.defineProperty(event, "touches", {
+            value: type === "touchend" || type === "touchcancel" ? [] : [touch],
+          });
+          Object.defineProperty(event, "targetTouches", { value: [] });
+          target.dispatchEvent(event);
+        };
+
+        Input.clear();
+        TouchInput.clear();
+        dispatchTouch(modal, "touchstart");
+        TouchInput.update();
+        const screenPressed = !!TouchInput._screenPressed;
+        const triggered = TouchInput.isTriggered();
+
+        dispatchTouch(modal, "touchend");
+        TouchInput.update();
+        TouchInput.clear();
+
+        return { screenPressed, triggered };
+      });
+
+      assert.equal(
+        touchBlocked.screenPressed,
+        false,
+        "触摸作弊窗口时游戏仍处于按下状态",
+      );
+      assert.equal(touchBlocked.triggered, false, "触摸作弊窗口触发了游戏点击");
+
       // 3. 地图事件面板：允许键盘 / 鼠标输入，方便边看地图边操作游戏
       await page.evaluate(async () => {
         const api = window.__cheatTest;
@@ -154,6 +203,63 @@ export function registerInputGuard({ test, page }) {
         mapEventMouse.triggered,
         true,
         "地图事件面板打开时鼠标点击没有传给游戏",
+      );
+
+      const mapEventTouch = await page.evaluate(() => {
+        const canvas = Graphics._canvas;
+        const rect = canvas.getBoundingClientRect();
+        const makeTouch = () => ({
+          pageX: rect.left + rect.width / 2,
+          pageY: rect.top + rect.height / 2,
+          clientX: rect.left + rect.width / 2,
+          clientY: rect.top + rect.height / 2,
+          identifier: 1,
+          target: canvas,
+        });
+        const dispatchTouch = (type) => {
+          const touch = makeTouch();
+          const event = new Event(type, {
+            bubbles: true,
+            cancelable: true,
+          });
+
+          Object.defineProperty(event, "changedTouches", { value: [touch] });
+          Object.defineProperty(event, "touches", {
+            value: type === "touchend" || type === "touchcancel" ? [] : [touch],
+          });
+          Object.defineProperty(event, "targetTouches", { value: [] });
+          canvas.dispatchEvent(event);
+        };
+
+        Input.clear();
+        TouchInput.clear();
+        dispatchTouch("touchstart");
+        TouchInput.update();
+        const pressed = TouchInput.isPressed();
+        const triggered = TouchInput.isTriggered();
+
+        dispatchTouch("touchend");
+        TouchInput.update();
+        const released = !TouchInput.isPressed();
+        TouchInput.clear();
+
+        return { pressed, triggered, released };
+      });
+
+      assert.equal(
+        mapEventTouch.pressed,
+        true,
+        "地图事件面板打开时触摸没有传给游戏",
+      );
+      assert.equal(
+        mapEventTouch.triggered,
+        true,
+        "地图事件面板打开时触摸点击没有传给游戏",
+      );
+      assert.equal(
+        mapEventTouch.released,
+        true,
+        "地图事件面板打开时触摸抬起没有传给游戏",
       );
     } finally {
       await page.evaluate(() => {

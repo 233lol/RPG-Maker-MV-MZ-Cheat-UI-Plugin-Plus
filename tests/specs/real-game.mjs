@@ -1,0 +1,463 @@
+import assert from "node:assert/strict";
+
+// 真实测试游戏专属回归：
+// - 真实插件脚本全部加载
+// - 标题图片 / BGM 能通过引擎加载（MZ 还会走真实加密资源解密）
+// - 真实插件改写过的菜单场景能打开并返回地图
+//
+// 这些用例不依赖特定游戏的素材名，全部从 $dataSystem / $plugins 动态读取。
+export function registerRealGame({ test, page }) {
+  test("真实游戏插件 / 图片 / 音频资源加载（含加密资源）", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const fs = require("fs");
+      const path = require("path");
+
+      const enabledPlugins = ($plugins || [])
+        .filter((plugin) => plugin && plugin.status && plugin.name)
+        .map((plugin) => plugin.name);
+      const loadedScripts = Array.isArray(PluginManager?._scripts)
+        ? PluginManager._scripts.slice()
+        : [];
+      const missingPlugins = enabledPlugins.filter(
+        (name) => !loadedScripts.includes(name),
+      );
+
+      const hasEncryptedImages =
+        typeof Utils !== "undefined" &&
+        typeof Utils.hasEncryptedImages === "function"
+          ? !!Utils.hasEncryptedImages()
+          : !!(
+              typeof Decrypter !== "undefined" && Decrypter.hasEncryptedImages
+            );
+      const hasEncryptedAudio =
+        typeof Utils !== "undefined" &&
+        typeof Utils.hasEncryptedAudio === "function"
+          ? !!Utils.hasEncryptedAudio()
+          : !!(typeof Decrypter !== "undefined" && Decrypter.hasEncryptedAudio);
+
+      const titleImageName = String($dataSystem.title1Name || "");
+      const titleBgm = $dataSystem.titleBgm || {};
+      const titleBgmName = String(titleBgm.name || "");
+
+      if (!titleImageName || !titleBgmName) {
+        throw new Error("测试游戏没有标题图片或标题 BGM");
+      }
+
+      // NW.js 下页面地址是 chrome-extension://，不能从 document.baseURI 取磁盘路径；
+      // 与 SettingsPath 一致，用 nw.App.startPath 作为游戏根目录。
+      const appRoot =
+        typeof nw !== "undefined" &&
+        nw &&
+        nw.App &&
+        typeof nw.App.startPath === "string" &&
+        nw.App.startPath.length > 0
+          ? nw.App.startPath
+          : process.cwd();
+      const webRoot = path.join(
+        appRoot,
+        Utils.RPGMAKER_NAME === "MV" ? "www" : "",
+      );
+      const localPath = (relative) => path.join(webRoot, relative);
+      const findEncryptedAsset = (directory, baseName, extensions) => {
+        for (const extension of extensions) {
+          const relative = `${directory}/${baseName}${extension}`;
+
+          if (fs.existsSync(localPath(relative))) {
+            return relative;
+          }
+        }
+
+        return null;
+      };
+      const decryptBuffer = (buffer) => {
+        if (
+          typeof Utils !== "undefined" &&
+          typeof Utils.decryptArrayBuffer === "function"
+        ) {
+          return Utils.decryptArrayBuffer(buffer);
+        }
+
+        if (
+          typeof Decrypter !== "undefined" &&
+          typeof Decrypter.decryptArrayBuffer === "function"
+        ) {
+          return Decrypter.decryptArrayBuffer(buffer);
+        }
+
+        return null;
+      };
+      const magicOf = (buffer) => {
+        if (!buffer) return "";
+        return Array.from(
+          new Uint8Array(buffer, 0, Math.min(8, buffer.byteLength)),
+        )
+          .map((byte) => byte.toString(16).padStart(2, "0"))
+          .join(" ");
+      };
+      const inspectEncryptedFile = (relative) => {
+        try {
+          const raw = fs.readFileSync(localPath(relative));
+          const decrypted = decryptBuffer(
+            raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength),
+          );
+
+          return decrypted
+            ? { size: decrypted.byteLength, magic: magicOf(decrypted) }
+            : { error: "没有可用的解密函数" };
+        } catch (error) {
+          return {
+            error: String(error && error.message ? error.message : error),
+          };
+        }
+      };
+
+      // 1. 标题图片：ImageManager 会根据游戏加密标记走透明解密路径。
+      const image = ImageManager.loadTitle1(titleImageName);
+      const imageSettled = await api.waitFor(
+        () => image.isReady() || image.isError(),
+        15000,
+        100,
+      );
+      const imageInfo = {
+        name: titleImageName,
+        settled: !!imageSettled,
+        ready: image.isReady(),
+        error: image.isError(),
+        width: image.width,
+        height: image.height,
+        encrypted: hasEncryptedImages,
+        encryptedFile: null,
+        decrypted: null,
+      };
+
+      if (hasEncryptedImages) {
+        const relative = findEncryptedAsset("img/titles1", titleImageName, [
+          ".png_",
+          ".rpgmvp",
+          ".jpg_",
+        ]);
+        imageInfo.encryptedFile = relative;
+        if (relative) imageInfo.decrypted = inspectEncryptedFile(relative);
+      }
+
+      // 2. 标题 BGM：playBgm 在 MZ 会先解密再交给 WebAudio 解码。
+      const savedBgm =
+        typeof AudioManager.saveBgm === "function"
+          ? AudioManager.saveBgm()
+          : null;
+      let audioInfo = { name: titleBgmName, encrypted: hasEncryptedAudio };
+
+      try {
+        AudioManager.stopBgm();
+        AudioManager.playBgm({
+          ...titleBgm,
+          name: titleBgmName,
+          volume: 0,
+          pitch: 100,
+          pan: 0,
+        });
+        const audioBuffer = AudioManager._bgmBuffer || null;
+
+        if (!audioBuffer) {
+          audioInfo = { ...audioInfo, missingBuffer: true };
+        } else {
+          const audioSettled = await api.waitFor(
+            () => audioBuffer.isReady() || audioBuffer.isError(),
+            15000,
+            100,
+          );
+
+          audioInfo = {
+            ...audioInfo,
+            settled: !!audioSettled,
+            ready: audioBuffer.isReady(),
+            error: audioBuffer.isError(),
+            totalTime: Number(audioBuffer._totalTime) || 0,
+            encryptedFile: null,
+            decrypted: null,
+          };
+
+          if (hasEncryptedAudio) {
+            const extension =
+              typeof AudioManager.audioFileExt === "function"
+                ? AudioManager.audioFileExt()
+                : ".ogg";
+            const candidates = [".ogg_", ".m4a_", ".mp3_", ".wav_"];
+
+            if (
+              typeof Decrypter !== "undefined" &&
+              typeof Decrypter.extToEncryptExt === "function"
+            ) {
+              candidates.unshift(Decrypter.extToEncryptExt(extension));
+            }
+
+            candidates.unshift(`${extension}_`);
+            const relative = findEncryptedAsset("audio/bgm", titleBgmName, [
+              ...new Set(candidates),
+            ]);
+            audioInfo.encryptedFile = relative;
+            if (relative) audioInfo.decrypted = inspectEncryptedFile(relative);
+          }
+
+          try {
+            audioBuffer.destroy();
+          } catch (error) {
+            // 已经销毁 / 没有播放时可能抛错
+          }
+        }
+      } finally {
+        try {
+          AudioManager.stopBgm();
+          if (savedBgm && savedBgm.name) {
+            AudioManager.replayBgm(savedBgm);
+          }
+        } catch (error) {
+          // 恢复原 BGM 失败不应影响资源加载断言
+        }
+      }
+
+      return {
+        enabledPlugins,
+        loadedCount: loadedScripts.length,
+        missingPlugins,
+        image: imageInfo,
+        audio: audioInfo,
+        hasEncryptedImages,
+        hasEncryptedAudio,
+      };
+    });
+
+    assert.ok(result.enabledPlugins.length > 0, "真实游戏没有启用任何插件");
+    assert.ok(result.loadedCount > 0, "插件脚本没有加载");
+    assert.deepEqual(
+      result.missingPlugins,
+      [],
+      `启用的插件没有全部加载: ${result.missingPlugins.join(", ")}`,
+    );
+
+    assert.equal(result.image.settled, true, "标题图片 15 秒内没有加载完成");
+    assert.equal(result.image.error, false, "标题图片加载失败");
+    assert.equal(result.image.ready, true, "标题图片没有就绪");
+    assert.ok(
+      result.image.width > 0 && result.image.height > 0,
+      `标题图片尺寸异常: ${result.image.width}x${result.image.height}`,
+    );
+
+    if (result.hasEncryptedImages) {
+      assert.ok(
+        result.image.encryptedFile,
+        "游戏声明图片加密，但没有找到标题图片的加密文件",
+      );
+      assert.equal(
+        result.image.decrypted?.error,
+        undefined,
+        `加密图片解密失败: ${result.image.decrypted?.error}`,
+      );
+      assert.ok(result.image.decrypted?.size > 0, "加密图片解密后数据为空");
+      assert.match(
+        result.image.decrypted.magic,
+        /^(89 50 4e 47|ff d8 ff)/,
+        `加密图片解密后不是有效图片 (${result.image.decrypted.magic})`,
+      );
+    }
+
+    assert.equal(result.audio.settled, true, "标题 BGM 15 秒内没有加载完成");
+    assert.equal(result.audio.missingBuffer, undefined, "没有创建 BGM 缓冲");
+    assert.equal(result.audio.error, false, "标题 BGM 加载失败");
+    assert.equal(result.audio.ready, true, "标题 BGM 没有就绪");
+    assert.ok(result.audio.totalTime > 0, "标题 BGM 解码后时长为 0");
+
+    if (result.hasEncryptedAudio) {
+      assert.ok(
+        result.audio.encryptedFile,
+        "游戏声明音频加密，但没有找到标题 BGM 的加密文件",
+      );
+      assert.equal(
+        result.audio.decrypted?.error,
+        undefined,
+        `加密音频解密失败: ${result.audio.decrypted?.error}`,
+      );
+      assert.ok(result.audio.decrypted?.size > 0, "加密音频解密后数据为空");
+      assert.match(
+        result.audio.decrypted.magic,
+        /^(4f 67 67 53|52 49 46 46|49 44 33|66 4c 61 43)/,
+        `加密音频解密后不是有效音频 (${result.audio.decrypted.magic})`,
+      );
+    }
+  });
+
+  test("真实游戏菜单 / 物品 / 技能 / 设置 / 状态 / 装备场景可正常打开并返回地图", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const originalMapId = $gameMap.mapId();
+      const scenes = [
+        ["Scene_Menu", "主菜单"],
+        ["Scene_Item", "物品"],
+        ["Scene_Skill", "技能"],
+        ["Scene_Options", "设置"],
+        ["Scene_Status", "状态"],
+        ["Scene_Equip", "装备"],
+      ];
+      const outcome = { scenes: {}, mapSettled: false };
+
+      // 无头窗口的 rAF 可能被节流，地图的开场淡入会停在半路，Scene_Map
+      // 因此一直处于 isBusy()，SceneManager.changeScene() 会拒绝切换。
+      // 测试只验证真实场景能否创建 / 启动，直接结束当前场景的淡入等待。
+      const clearBusyState = () => {
+        const scene = SceneManager._scene;
+
+        if (!scene) return;
+
+        if (typeof scene._fadeDuration === "number") {
+          scene._fadeDuration = 0;
+        }
+        if (typeof scene._waitCount === "number") {
+          scene._waitCount = 0;
+        }
+        if (typeof scene._encounterEffectDuration === "number") {
+          scene._encounterEffectDuration = 0;
+        }
+
+        const messageWindow = scene._messageWindow;
+
+        if (
+          messageWindow &&
+          typeof messageWindow.isClosing === "function" &&
+          typeof messageWindow.close === "function" &&
+          messageWindow.isClosing()
+        ) {
+          messageWindow.close();
+        }
+      };
+
+      const pumpScene = async (SceneClass, name) => {
+        const errors = [];
+
+        try {
+          SceneManager._nextScene = null;
+          clearBusyState();
+          SceneManager.goto(SceneClass);
+        } catch (error) {
+          errors.push(String(error && error.message ? error.message : error));
+          return { reached: false, errors };
+        }
+
+        const reached = await api.waitFor(
+          () => {
+            try {
+              if (SceneManager._nextScene) {
+                clearBusyState();
+                SceneManager.changeScene();
+              }
+
+              const scene = SceneManager._scene;
+
+              if (
+                scene &&
+                scene.constructor?.name === name &&
+                !SceneManager._sceneStarted &&
+                typeof scene.start === "function"
+              ) {
+                try {
+                  scene.start();
+                } catch (error) {
+                  errors.push(
+                    String(error && error.message ? error.message : error),
+                  );
+                }
+                SceneManager._sceneStarted = true;
+              }
+
+              if (SceneManager._scene?.constructor?.name === name) {
+                for (let frame = 0; frame < 3; frame++) {
+                  SceneManager.updateMain();
+                }
+              }
+            } catch (error) {
+              errors.push(
+                String(error && error.message ? error.message : error),
+              );
+            }
+
+            return SceneManager._scene?.constructor?.name === name
+              ? true
+              : null;
+          },
+          6000,
+          50,
+        );
+
+        return { reached: !!reached, errors: errors.slice(0, 5) };
+      };
+
+      try {
+        for (const [name, label] of scenes) {
+          const SceneClass = window[name];
+
+          if (typeof SceneClass !== "function") {
+            outcome.scenes[name] = {
+              label,
+              reached: false,
+              errors: ["场景类不存在"],
+            };
+            continue;
+          }
+
+          outcome.scenes[name] = {
+            label,
+            ...(await pumpScene(SceneClass, name)),
+          };
+        }
+      } finally {
+        try {
+          SceneManager._nextScene = null;
+          clearBusyState();
+          SceneManager.goto(Scene_Map);
+        } catch (error) {
+          outcome.returnError = String(
+            error && error.message ? error.message : error,
+          );
+        }
+
+        outcome.mapSettled = await api.settleMapScene(15000);
+      }
+
+      outcome.currentScene = SceneManager._scene?.constructor?.name || "";
+      outcome.mapId = $gameMap?.mapId?.() ?? 0;
+      outcome.originalMapId = originalMapId;
+
+      return outcome;
+    });
+
+    for (const [name, scene] of Object.entries(result.scenes)) {
+      assert.equal(
+        scene.reached,
+        true,
+        `${scene.label || name} (${name}) 没有打开`,
+      );
+      assert.deepEqual(
+        scene.errors,
+        [],
+        `${scene.label || name} (${name}) 打开 / 运行时报错: ${scene.errors.join("\n")}`,
+      );
+    }
+
+    assert.equal(
+      result.returnError,
+      undefined,
+      `返回地图失败: ${result.returnError}`,
+    );
+    assert.equal(result.mapSettled, true, "场景测试后地图场景没有恢复");
+    assert.equal(
+      result.currentScene,
+      "Scene_Map",
+      "场景测试后没有回到地图场景",
+    );
+    assert.equal(
+      result.mapId,
+      result.originalMapId,
+      "场景测试后当前地图发生了变化",
+    );
+  });
+}

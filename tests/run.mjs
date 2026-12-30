@@ -1,3 +1,4 @@
+import { spawnSync } from "node:child_process";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -12,6 +13,7 @@ import {
 import { createRunner } from "./lib/runner.mjs";
 import { installTestApi } from "./specs/helpers.mjs";
 import { registerCore } from "./specs/core.mjs";
+import { registerRealGame } from "./specs/real-game.mjs";
 import { registerGameplay } from "./specs/gameplay.mjs";
 import { registerGlobalVariable } from "./specs/global-variable.mjs";
 import { registerShortcutPanel } from "./specs/shortcut-panel.mjs";
@@ -81,8 +83,46 @@ function printHelp() {
   NW_TEST_KEEP_PROFILE=1  测试结束后保留临时用户目录`);
 }
 
+function reexecUnderXvfbIfNeeded() {
+  if (process.platform !== "linux") return false;
+  if (process.env.DISPLAY || process.env.WAYLAND_DISPLAY) return false;
+  if (process.env.NW_TEST_XVFB === "1") return false;
+
+  const result = spawnSync(
+    "xvfb-run",
+    [
+      "-a",
+      process.execPath,
+      fileURLToPath(import.meta.url),
+      ...process.argv.slice(2),
+    ],
+    {
+      stdio: "inherit",
+      env: { ...process.env, NW_TEST_XVFB: "1" },
+    },
+  );
+
+  if (result.error) {
+    if (result.error.code === "ENOENT") {
+      console.error(
+        "当前 Linux 环境没有显示服务器，也没有找到 xvfb-run。\n" +
+          "请安装 xvfb（例如 sudo apt-get install -y xvfb），或在有显示的环境运行。",
+      );
+      process.exit(1);
+    }
+
+    throw result.error;
+  }
+
+  process.exit(result.status === null ? 1 : result.status);
+}
+
 async function main() {
   const args = parseArgs(process.argv.slice(2));
+
+  // 无显示器的 Linux 上 NW.js 无法创建窗口；自动用 xvfb-run 重新执行自身。
+  reexecUnderXvfbIfNeeded();
+
   const nwPath = args.nwPath || resolveNwExecutable();
 
   console.log(`nw.js: ${nwPath}`);
@@ -138,6 +178,7 @@ async function main() {
       );
 
       registerCore({ test: runner.test, page: game, type, state });
+      registerRealGame({ test: runner.test, page: game, type, state });
       registerGameplay({ test: runner.test, page: game, type, state });
       registerGlobalVariable({ test: runner.test, page: game, type, state });
       registerShortcutPanel({ test: runner.test, page: game, type, state });
