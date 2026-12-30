@@ -1018,8 +1018,12 @@ export function registerRealGame({ test, page }) {
       "battleback1",
       "tileset",
     ]) {
+      const value = result.categories[key];
+      // 不同测试游戏不一定使用全部素材类别（例如没有脸图的游戏），
+      // 只要求游戏中实际存在的类别至少加载成功一个素材。
+      if (!value || value.available === 0) continue;
       assert.ok(
-        result.categories[key]?.loaded > 0,
+        value.loaded > 0,
         `真实游戏缺少可加载的 ${key} 素材: ${JSON.stringify(categorySummary[key])}`,
       );
     }
@@ -1056,6 +1060,7 @@ export function registerRealGame({ test, page }) {
     }
 
     for (const key of ["face", "character", "enemy"]) {
+      if ((result.categories[key]?.available || 0) === 0) continue;
       const value = result.optional[key];
       assert.ok(value, `可选素材加载器没有测试 ${key}`);
       assert.equal(value.loaded, true, `可选素材加载器加载 ${key} 失败`);
