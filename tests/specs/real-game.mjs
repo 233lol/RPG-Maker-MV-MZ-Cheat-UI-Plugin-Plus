@@ -567,10 +567,21 @@ export function registerRealGame({ test, page }) {
         (row) => row && row.name && row.iconIndex > 0,
       );
       const weapon = ($dataWeapons || []).find((row) => row && row.name);
+      const actor = $gameParty.members()[0] || null;
+      const classId = Number(actor && actor._classId) || 0;
+      const selfClass = classId && $dataClasses ? $dataClasses[classId] : null;
+      const enemy = ($dataEnemies || []).find(
+        (row) => row && row.name && row.id > 0,
+      );
+      const actorFace = actor ? String(actor.faceName() || "") : "";
       const raw = [
-        "\\pop[-1]\\c[1]You received",
+        "\\pop[-1]\\c[1]\\FontChange<Arial>\\HexColor<#fff>You received",
         item ? `\\ii[${item.id}]` : "",
         weapon ? `\\iw[${weapon.id}]` : "",
+        item ? `\\ItemName[${item.id}]` : "",
+        selfClass ? `\\ClassName[${classId}]` : "",
+        enemy ? `\\NE[${enemy.id}] \\EnemyName[${enemy.id}]` : "",
+        actor ? `\\ActorFace[${actor.actorId()}]` : "",
       ]
         .filter(Boolean)
         .join(" ");
@@ -580,18 +591,39 @@ export function registerRealGame({ test, page }) {
         text: decoded.text,
         itemName: item ? String(item.name) : "",
         weaponName: weapon ? String(weapon.name) : "",
+        className: selfClass ? String(selfClass.name) : "",
+        enemyName: enemy ? String(enemy.name) : "",
+        actorFace,
+        decodedFace: decoded.face ? decoded.face.faceName : "",
       };
     });
 
     assert.match(result.text, /^You received/, "真实消息文本没有正确解码");
-    assert.doesNotMatch(result.text, /\\\\(?:pop|ii|iw|c)\[/i);
+    assert.doesNotMatch(
+      result.text,
+      /\\\\?(?:pop|ii|iw|c|FontChange|HexColor|ItemName|ClassName|NE|EnemyName|ActorFace)\[/i,
+    );
     assert.ok(
-      !result.itemName || result.text.includes(result.itemName),
-      `消息中的 \\ii 没有替换为真实道具名称: ${result.text}`,
+      !result.itemName ||
+        (result.text.includes(result.itemName) &&
+          result.text.includes(`[icon`)),
+      `消息中的 \\ii / \\ItemName 没有替换为真实道具名称: ${result.text}`,
     );
     assert.ok(
       !result.weaponName || result.text.includes(result.weaponName),
       `消息中的 \\iw 没有替换为真实武器名称: ${result.text}`,
+    );
+    assert.ok(
+      !result.className || result.text.includes(result.className),
+      `消息中的 \\ClassName 没有替换为真实职业名称: ${result.text}`,
+    );
+    assert.ok(
+      !result.enemyName || result.text.includes(result.enemyName),
+      `消息中的 \\NE / \\EnemyName 没有替换为真实敌人名称: ${result.text}`,
+    );
+    assert.ok(
+      !result.actorFace || result.decodedFace === result.actorFace,
+      `消息中的 \\ActorFace 没有替换为真实角色脸图: ${result.decodedFace}`,
     );
   });
 

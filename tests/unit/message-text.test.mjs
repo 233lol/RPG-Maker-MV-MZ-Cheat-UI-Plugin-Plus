@@ -152,6 +152,177 @@ test("decodeMessage：YEP 名称 / 图标名称与 GALV pop 控制符", () => {
   assert.equal(emptyName.text, "\\ii[2]\\ni[2]");
 });
 
+test("decodeMessage：YEP actor / party 名称与 VisuMZ 数据库文本代码", () => {
+  const liveActors = {
+    1: {
+      name: () => "Harold",
+      nickname: () => "Hero",
+      currentClass: () => ({ name: "Warrior" }),
+      faceName: () => "HeroFace",
+      faceIndex: () => 1,
+      _classId: 1,
+    },
+    2: {
+      name: () => "Theresa",
+      _nickname: "Sage",
+      currentClass() {
+        throw new Error("class unavailable");
+      },
+      _classId: 2,
+      faceName: () => "MageFace",
+      faceIndex: () => 2,
+    },
+  };
+  const items = [
+    null,
+    { id: 1, name: "Potion", iconIndex: 12 },
+    { id: 2, name: "Empty", iconIndex: 0 },
+  ];
+  const weapons = [null, { id: 1, name: "Sword", iconIndex: 97 }];
+  const armors = [null, { id: 1, name: "Shield", iconIndex: 0 }];
+  const skills = [null, { id: 1, name: "Fire", iconIndex: 5 }];
+  const states = [null, { id: 1, name: "Poison", iconIndex: 0 }];
+  const enemies = [null, { id: 1, name: "Slime", iconIndex: 8 }];
+  const troops = [null, { id: 1, name: "Slime Troupe" }];
+  const classes = [
+    null,
+    { id: 1, name: "Warrior" },
+    { id: 2, name: "Mage", iconIndex: 7 },
+  ];
+  const game = makeGame({
+    $dataActors: [null, { id: 1, name: "Harold" }, { id: 2, name: "Theresa" }],
+    $gameActors: { _data: liveActors },
+    $gameParty: {
+      _actors: [1, 2],
+      numItems: (record) =>
+        record === items[1]
+          ? 3
+          : record === weapons[1]
+            ? 1
+            : record === armors[1]
+              ? 2
+              : 0,
+      lastItem: () => items[1],
+    },
+    $dataItems: items,
+    $dataWeapons: weapons,
+    $dataArmors: armors,
+    $dataSkills: skills,
+    $dataStates: states,
+    $dataEnemies: enemies,
+    $dataTroops: troops,
+    $dataClasses: classes,
+    $gameTroop: { members: () => [{ enemyId: () => 1 }] },
+  });
+
+  assert.equal(
+    decodeMessage(game, "\\AC[1] \\AN[1] \\PC[2] \\PN[2] \\NE[1]").text,
+    "Warrior Hero Mage Sage Slime",
+  );
+
+  const expected = [
+    "Potion",
+    "[icon 12]",
+    "[icon 12]Potion",
+    "3",
+    "Sword",
+    "[icon 97]Sword",
+    "Shield",
+    "Shield",
+    "Fire",
+    "[icon 5]Fire",
+    "Poison",
+    "Poison",
+    "Slime",
+    "[icon 8]Slime",
+    "Slime Troupe",
+    "Slime Troupe",
+    "Slime",
+    "[icon 8]Slime",
+    "Mage",
+    "[icon 7]Mage",
+    "[icon 7]",
+    "[icon 12]Potion",
+    "Potion",
+    "[icon 12]",
+    "3",
+  ].join(" ");
+  const decoded = decodeMessage(
+    game,
+    "\\ItemName[1] \\ItemIcon[1] \\Item[1] \\ItemQuantity[1] " +
+      "\\WeaponName[1] \\Weapon[1] \\ArmorName[1] \\Armor[1] " +
+      "\\SkillName[1] \\Skill[1] \\StateName[1] \\State[1] " +
+      "\\EnemyName[1] \\Enemy[1] \\TroopName[1] \\Troop[1] " +
+      "\\TroopMemberName[1] \\TroopMember[1] " +
+      "\\ClassName[2] \\Class[2] \\ClassIcon[2] " +
+      "\\LastGainObj \\LastGainObjName \\LastGainObjIcon \\LastGainObjQuantity",
+  );
+  assert.equal(decoded.text, expected);
+
+  // 无职业方法时回退到数据库职业表；空图标与缺失记录安全降级。
+  assert.equal(decodeMessage(game, "\\ClassName[2]").text, "Mage");
+  assert.equal(decodeMessage(game, "\\Armor[1]").text, "Shield");
+  assert.equal(decodeMessage(game, "\\Item[99]").text, "\\Item[99]");
+});
+
+test("decodeMessage：VisuMZ 脸图与字体 / 窗口控制符", () => {
+  const game = makeGame({
+    $gameActors: {
+      _data: {
+        1: {
+          name: () => "Harold",
+          faceName: () => "HeroFace",
+          faceIndex: () => 1,
+        },
+      },
+    },
+    $gameParty: { _actors: [1] },
+    $gameMessage: { _faceName: "Actor1" },
+  });
+
+  assert.deepEqual(decodeMessage(game, "\\ActorFace[1]Hi").face, {
+    faceName: "HeroFace",
+    faceIndex: 1,
+  });
+  assert.deepEqual(decodeMessage(game, "\\PartyFace[1]\\FaceIndex[3]Hi").face, {
+    faceName: "HeroFace",
+    faceIndex: 3,
+  });
+  assert.deepEqual(decodeMessage(game, "\\ChangeFace<Custom,4>Hi").face, {
+    faceName: "Custom",
+    faceIndex: 4,
+  });
+  assert.deepEqual(decodeMessage(game, "\\FaceIndex[2]Hi").face, {
+    faceName: "Actor1",
+    faceIndex: 2,
+  });
+
+  assert.equal(
+    decodeMessage(
+      game,
+      "\\FontChange<Arial>\\HexColor<#fff>\\OutlineWidth[3]\\ResetFont" +
+        "\\NormalBG\\TextDelay[10]Hi\\MSGCORE[0]<WordWrap><br><Line Break>X",
+    ).text,
+    "Hi\n\nX",
+  );
+});
+
+test("decodeMessage：插件文本代码缺少数据时安全降级", () => {
+  const empty = decodeMessage(
+    {},
+    "\\AC[1] \\AN[1] \\PC[1] \\PN[1] \\Item[1] \\ItemName[1] " +
+      "\\ItemIcon[1] \\ItemQuantity[1] \\LastGainObj \\TroopMember[1] " +
+      "\\ActorFace[1]",
+  );
+
+  assert.equal(
+    empty.text,
+    "\\AC[1] \\AN[1] \\PC[1] \\PN[1] \\Item[1] \\ItemName[1] " +
+      "\\ItemIcon[1] \\ItemQuantity[1] \\LastGainObj \\TroopMember[1] " +
+      "\\ActorFace[1]",
+  );
+});
+
 test("decodeMessage：rendered 模式忽略 pop 与字体切换控制符", () => {
   const decoded = decodeMessage(
     makeGame(),

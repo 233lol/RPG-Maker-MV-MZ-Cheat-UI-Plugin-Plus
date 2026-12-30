@@ -31,6 +31,12 @@
 
 ### Added
 
+- 消息控制符解码覆盖更多真实游戏插件：YEP_MessageCore 的 `\AC` / `\AN` / `\PC` /
+  `\PN` actor / party 职业与昵称、`\NE` 敌人名；VisuMZ_1_MessageCore 的
+  `\ClassName` / `\ItemName` / `\WeaponName` / `\ArmorName` / `\SkillName` /
+  `\StateName` / `\EnemyName` / `\TroopName` 及图标 / 数量 / 最近获得物品代码、
+  `\ActorFace` / `\PartyFace` / `\ChangeFace` / `\FaceIndex` 脸图代码；
+  GALV / VisuMZ 字体、颜色、窗口控制符与 `<br>` / `<Line Break>` 换行会正确清理。
 - VisuMZ SaveCore 自定义存档格式兼容：MZ 读取 / 写入 / 存档槽复制 / 还原 /
   删除与 global 索引同步都按 `DataManager.makeSavename` 与
   `StorageManager.filePath` 解析，支持非默认 `FilenameFmt`、`ExtensionFmt`
