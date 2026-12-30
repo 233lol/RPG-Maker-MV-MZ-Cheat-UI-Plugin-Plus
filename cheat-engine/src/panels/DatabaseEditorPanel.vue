@@ -136,7 +136,7 @@
               </div>
             </div>
             <tcg-card-tooltip
-              v-if="kind === 'skill'"
+              v-if="['skill', 'item', 'weapon', 'armor'].includes(kind)"
               :kind="kind"
               :record-id="state.selectedId"
               :label="draft.name"
@@ -410,6 +410,95 @@
                 </section-card>
               </template>
 
+              <template
+                v-if="kind === 'item' || kind === 'weapon' || kind === 'armor'"
+              >
+                <section-card
+                  :title="t('databaseEditor.basicSettings')"
+                  icon="mdi-cash"
+                >
+                  <v-row dense>
+                    <v-col cols="6" sm="4">
+                      <v-text-field
+                        v-model.number="draft.iconIndex"
+                        type="number"
+                        :min="0"
+                        :label="t('databaseEditor.iconIndex')"
+                        hide-details
+                        @keydown.stop
+                      ></v-text-field>
+                    </v-col>
+                    <v-col cols="6" sm="4">
+                      <v-text-field
+                        v-model.number="draft.price"
+                        type="number"
+                        :min="0"
+                        :label="t('databaseEditor.price')"
+                        hide-details
+                        @keydown.stop
+                      ></v-text-field>
+                    </v-col>
+                    <v-col v-if="kind === 'weapon'" cols="12" sm="4">
+                      <v-select
+                        v-model="draft.wtypeId"
+                        :items="weaponTypeOptions"
+                        :label="t('databaseEditor.weaponType')"
+                        hide-details
+                        @keydown.stop
+                      ></v-select>
+                    </v-col>
+                    <v-col v-if="kind === 'armor'" cols="12" sm="4">
+                      <v-select
+                        v-model="draft.atypeId"
+                        :items="armorTypeOptions"
+                        :label="t('databaseEditor.armorType')"
+                        hide-details
+                        @keydown.stop
+                      ></v-select>
+                    </v-col>
+                    <v-col
+                      v-if="kind === 'weapon' || kind === 'armor'"
+                      cols="12"
+                      sm="4"
+                    >
+                      <v-select
+                        v-model="draft.etypeId"
+                        :items="equipTypeOptions"
+                        :label="t('databaseEditor.equipType')"
+                        hide-details
+                        @keydown.stop
+                      ></v-select>
+                    </v-col>
+                    <v-col v-if="kind === 'item'" cols="12" sm="4">
+                      <v-select
+                        v-model="draft.itypeId"
+                        :items="itemTypeOptions"
+                        :label="t('databaseEditor.itemTypeLabel')"
+                        hide-details
+                        @keydown.stop
+                      ></v-select>
+                    </v-col>
+                    <v-col v-if="kind === 'item'" cols="12" sm="4">
+                      <v-checkbox
+                        v-model="draft.consumable"
+                        density="compact"
+                        hide-details
+                        :label="t('databaseEditor.consumable')"
+                      ></v-checkbox>
+                    </v-col>
+                    <v-col v-if="kind === 'weapon'" cols="12" sm="4">
+                      <v-select
+                        v-model="draft.animationId"
+                        :items="animationOptions"
+                        :label="t('databaseEditor.animation')"
+                        hide-details
+                        @keydown.stop
+                      ></v-select>
+                    </v-col>
+                  </v-row>
+                </section-card>
+              </template>
+
               <template v-if="kind === 'skill'">
                 <section-card
                   :title="t('databaseEditor.costs')"
@@ -607,7 +696,129 @@
               </section-card>
             </v-window-item>
 
-            <v-window-item v-if="kind === 'skill'" value="damage">
+            <v-window-item v-if="kind === 'item'" value="usage">
+              <section-card
+                :title="t('databaseEditor.usage')"
+                icon="mdi-tune-variant"
+              >
+                <v-row dense>
+                  <v-col cols="12" sm="6">
+                    <v-select
+                      v-model="draft.scope"
+                      :items="scopeOptions"
+                      :label="t('databaseEditor.scope')"
+                      hide-details
+                      @keydown.stop
+                    ></v-select>
+                  </v-col>
+                  <v-col cols="12" sm="6">
+                    <v-select
+                      v-model="draft.occasion"
+                      :items="occasionOptions"
+                      :label="t('databaseEditor.occasion')"
+                      hide-details
+                      @keydown.stop
+                    ></v-select>
+                  </v-col>
+                  <v-col cols="12" sm="6">
+                    <v-select
+                      v-model="draft.hitType"
+                      :items="hitTypeOptions"
+                      :label="t('databaseEditor.hitType')"
+                      hide-details
+                      class="mt-2"
+                      @keydown.stop
+                    ></v-select>
+                  </v-col>
+                  <v-col cols="12" sm="6">
+                    <v-select
+                      v-model="draft.animationId"
+                      :items="animationOptions"
+                      :label="t('databaseEditor.animation')"
+                      hide-details
+                      class="mt-2"
+                      @keydown.stop
+                    ></v-select>
+                  </v-col>
+                  <v-col cols="12" sm="4">
+                    <v-text-field
+                      v-model.number="draft.speed"
+                      type="number"
+                      :label="t('databaseEditor.speed')"
+                      hide-details
+                      class="mt-2"
+                      @keydown.stop
+                    ></v-text-field>
+                  </v-col>
+                  <v-col cols="12" sm="4">
+                    <v-text-field
+                      v-model.number="draft.successRate"
+                      type="number"
+                      :min="0"
+                      :max="100"
+                      :label="t('databaseEditor.successRate')"
+                      hide-details
+                      class="mt-2"
+                      @keydown.stop
+                    ></v-text-field>
+                  </v-col>
+                  <v-col cols="12" sm="4">
+                    <v-text-field
+                      v-model.number="draft.repeats"
+                      type="number"
+                      :min="1"
+                      :label="t('databaseEditor.repeats')"
+                      hide-details
+                      class="mt-2"
+                      @keydown.stop
+                    ></v-text-field>
+                  </v-col>
+                  <v-col cols="12" sm="4">
+                    <v-text-field
+                      v-model.number="draft.tpGain"
+                      type="number"
+                      :label="t('databaseEditor.tpGain')"
+                      hide-details
+                      class="mt-2"
+                      @keydown.stop
+                    ></v-text-field>
+                  </v-col>
+                </v-row>
+              </section-card>
+            </v-window-item>
+
+            <v-window-item
+              v-if="kind === 'weapon' || kind === 'armor'"
+              value="params"
+            >
+              <section-card
+                :title="t('databaseEditor.params')"
+                icon="mdi-chart-box-outline"
+              >
+                <v-row dense>
+                  <v-col
+                    v-for="(_, index) in draft.params"
+                    :key="index"
+                    cols="12"
+                    sm="6"
+                  >
+                    <v-text-field
+                      v-model.number="draft.params[index]"
+                      type="number"
+                      :label="paramLabel(index)"
+                      hide-details
+                      class="mt-1"
+                      @keydown.stop
+                    ></v-text-field>
+                  </v-col>
+                </v-row>
+              </section-card>
+            </v-window-item>
+
+            <v-window-item
+              v-if="kind === 'skill' || kind === 'item'"
+              value="damage"
+            >
               <section-card
                 :title="t('databaseEditor.damage')"
                 icon="mdi-sword"
@@ -667,7 +878,10 @@
               </section-card>
             </v-window-item>
 
-            <v-window-item v-if="kind === 'skill'" value="effects">
+            <v-window-item
+              v-if="kind === 'skill' || kind === 'item'"
+              value="effects"
+            >
               <section-card
                 :title="t('databaseEditor.effects')"
                 icon="mdi-flask-outline"
@@ -971,11 +1185,15 @@ import {
 } from "../js/database/DatabaseEditorState.js";
 import {
   animationOptions,
+  armorTypeOptions,
   damageTypeOptions,
+  equipTypeOptions,
   hitTypeOptions,
+  itemTypeOptions,
   occasionOptions,
   scopeOptions,
   skillTypeOptions,
+  weaponTypeOptions,
 } from "../js/database/DatabaseEditorOptions.js";
 import { readEnemyProfile } from "../js/profile/EnemyProfile.js";
 
@@ -984,18 +1202,27 @@ const TITLES: Record<DatabaseKind, TranslationKey> = {
   skill: "databaseEditor.title.skill",
   class: "databaseEditor.title.class",
   state: "databaseEditor.title.state",
+  item: "databaseEditor.title.item",
+  weapon: "databaseEditor.title.weapon",
+  armor: "databaseEditor.title.armor",
 };
 const KIND_LABELS: Record<DatabaseKind, TranslationKey> = {
   enemy: "databaseEditor.kindLabel.enemy",
   skill: "databaseEditor.kindLabel.skill",
   class: "databaseEditor.kindLabel.class",
   state: "databaseEditor.kindLabel.state",
+  item: "databaseEditor.kindLabel.item",
+  weapon: "databaseEditor.kindLabel.weapon",
+  armor: "databaseEditor.kindLabel.armor",
 };
 const ICONS: Record<DatabaseKind, string> = {
   enemy: "mdi-skull-outline",
   skill: "mdi-auto-fix",
   class: "mdi-school",
   state: "mdi-alert-circle-outline",
+  item: "mdi-flask-empty-plus",
+  weapon: "mdi-sword",
+  armor: "mdi-shield-plus",
 };
 const STATE_MESSAGE_KEYS = ["message1", "message2", "message3", "message4"];
 
@@ -1091,7 +1318,15 @@ export default defineComponent({
   computed: {
     databaseKind(): DatabaseKind {
       return (
-        ["enemy", "skill", "class", "state"].includes(this.kind)
+        [
+          "enemy",
+          "skill",
+          "class",
+          "state",
+          "item",
+          "weapon",
+          "armor",
+        ].includes(this.kind)
           ? this.kind
           : "enemy"
       ) as DatabaseKind;
@@ -1245,6 +1480,24 @@ export default defineComponent({
         ];
       }
 
+      if (this.databaseKind === "item") {
+        return [
+          { title: t("databaseEditor.overview"), value: "overview" },
+          { title: t("databaseEditor.usageTab"), value: "usage" },
+          { title: t("databaseEditor.damageTab"), value: "damage" },
+          { title: t("databaseEditor.effectsTab"), value: "effects" },
+          { title: t("databaseEditor.traitsTab"), value: "traits" },
+        ];
+      }
+
+      if (this.databaseKind === "weapon" || this.databaseKind === "armor") {
+        return [
+          { title: t("databaseEditor.overview"), value: "overview" },
+          { title: t("databaseEditor.paramsTab"), value: "params" },
+          { title: t("databaseEditor.traitsTab"), value: "traits" },
+        ];
+      }
+
       return [
         { title: t("databaseEditor.overview"), value: "overview" },
         { title: t("databaseEditor.progressionTab"), value: "progression" },
@@ -1281,7 +1534,48 @@ export default defineComponent({
     },
 
     animationOptions() {
-      return animationOptions(this.state.references);
+      const options = animationOptions(this.state.references);
+      const current = this.draft && Number(this.draft.animationId);
+
+      if (
+        Number.isFinite(current) &&
+        current <= 0 &&
+        !options.some((option: any) => option.value === current)
+      ) {
+        options.push({
+          title: t("databaseEditor.noAnimation"),
+          value: current,
+        });
+      }
+
+      return options;
+    },
+
+    itemTypeOptions() {
+      const options = itemTypeOptions();
+      const current = this.draft && Number(this.draft.itypeId);
+
+      if (
+        Number.isInteger(current) &&
+        current > 0 &&
+        !options.some((option: any) => option.value === current)
+      ) {
+        options.push({ title: `#${current}`, value: current });
+      }
+
+      return options;
+    },
+
+    weaponTypeOptions() {
+      return weaponTypeOptions(this.state.references);
+    },
+
+    armorTypeOptions() {
+      return armorTypeOptions(this.state.references);
+    },
+
+    equipTypeOptions() {
+      return equipTypeOptions(this.state.references);
     },
 
     elementOptions() {

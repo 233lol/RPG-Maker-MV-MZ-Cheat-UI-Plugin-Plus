@@ -183,6 +183,61 @@ test("createDatabaseEditorState：冻结行与引用", () => {
   });
 });
 
+test("数据库状态：道具 / 武器 / 防具草稿规范化与应用", () => {
+  withGame((game) => {
+    const refs = readDatabaseReferences(game);
+
+    for (const kind of ["item", "weapon", "armor"]) {
+      const state = createDatabaseEditorState(kind, refs);
+      selectDatabaseRecord(state, 1);
+      assert.equal(state.draft.id, 1);
+      assert.equal(state.draft.name.length > 0, true);
+      assert.equal(hasDatabaseDraftChanges(state), false);
+    }
+
+    const itemState = createDatabaseEditorState("item", refs);
+    selectDatabaseRecord(itemState, 1);
+    assert.equal(itemState.draft.description, "");
+    assert.equal(itemState.draft.consumable, true);
+    assert.deepEqual(itemState.draft.effects, []);
+    assert.deepEqual(itemState.draft.traits, []);
+    assert.deepEqual(itemState.draft.damage, {
+      type: 0,
+      elementId: 0,
+      formula: "",
+      variance: 0,
+      critical: false,
+    });
+    assert.equal(itemState.draft.itypeId, 0);
+    itemState.draft.name = "Elixir";
+    itemState.draft.price = 300;
+    itemState.draft.consumable = false;
+    const itemPatch = applyDatabaseDraft(itemState);
+    assert.deepEqual(itemPatch, {
+      name: "Elixir",
+      price: 300,
+      consumable: false,
+    });
+    assert.equal(game.$dataItems[1].price, 300);
+
+    const weaponState = createDatabaseEditorState("weapon", refs);
+    selectDatabaseRecord(weaponState, 1);
+    assert.deepEqual(weaponState.draft.params, [0, 0, 0, 0, 0, 0, 0, 0]);
+    assert.equal(weaponState.draft.description, "");
+    assert.equal(weaponState.draft.wtypeId, 0);
+    weaponState.draft.params[2] = 5;
+    applyDatabaseDraft(weaponState);
+    assert.equal(game.$dataWeapons[1].params[2], 5);
+
+    const armorState = createDatabaseEditorState("armor", refs);
+    selectDatabaseRecord(armorState, 1);
+    assert.equal(armorState.draft.atypeId, 0);
+    armorState.draft.description = "Heavy";
+    applyDatabaseDraft(armorState);
+    assert.equal(game.$dataArmors[1].description, "Heavy");
+  });
+});
+
 test("selectDatabaseRecord：选中、无效 ID 与缺失记录", () => {
   withGame((game) => {
     const state = createDatabaseEditorState(

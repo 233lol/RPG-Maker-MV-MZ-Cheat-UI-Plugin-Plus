@@ -141,6 +141,75 @@ function normalizeDatabaseRecordInPlace(kind: DatabaseKind, copy: any): any {
         copy[key] = false;
       }
     }
+  } else if (kind === "item") {
+    copy.effects = normalizeRows(copy.effects, {
+      dataId: 0,
+      value1: 0,
+      value2: 0,
+    });
+    copy.traits = normalizeRows(copy.traits, { dataId: 0, value: 0 });
+    copy.damage = Object.assign(
+      {
+        type: 0,
+        elementId: 0,
+        formula: "",
+        variance: 0,
+        critical: false,
+      },
+      copy.damage || {},
+    );
+
+    for (const key of ["description", "name"]) {
+      if (typeof copy[key] !== "string") {
+        copy[key] = "";
+      }
+    }
+
+    for (const key of [
+      "iconIndex",
+      "price",
+      "itypeId",
+      "scope",
+      "occasion",
+      "speed",
+      "successRate",
+      "repeats",
+      "tpGain",
+      "hitType",
+      "animationId",
+    ]) {
+      if (typeof copy[key] !== "number" || !Number.isFinite(copy[key])) {
+        copy[key] = Number(copy[key]) || 0;
+      }
+    }
+
+    if (typeof copy.consumable !== "boolean") {
+      copy.consumable = true;
+    }
+  } else if (kind === "weapon" || kind === "armor") {
+    copy.traits = normalizeRows(copy.traits, { dataId: 0, value: 0 });
+
+    if (!Array.isArray(copy.params)) {
+      copy.params = [0, 0, 0, 0, 0, 0, 0, 0];
+    }
+
+    for (const key of ["description", "name"]) {
+      if (typeof copy[key] !== "string") {
+        copy[key] = "";
+      }
+    }
+
+    for (const key of [
+      "iconIndex",
+      "price",
+      kind === "weapon" ? "wtypeId" : "atypeId",
+      "etypeId",
+      ...(kind === "weapon" ? ["animationId"] : []),
+    ]) {
+      if (typeof copy[key] !== "number" || !Number.isFinite(copy[key])) {
+        copy[key] = Number(copy[key]) || 0;
+      }
+    }
   }
 
   return copy;

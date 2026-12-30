@@ -125,6 +125,31 @@ export function dropKindOptions(): DatabaseEditorOption[] {
   return keyedOptions("databaseEditor.dropKind", DROP_KIND_KEYS);
 }
 
+export function itemTypeOptions(): DatabaseEditorOption[] {
+  return [
+    { title: tk("databaseEditor.itemType.normal"), value: 1 },
+    { title: tk("databaseEditor.itemType.key"), value: 2 },
+  ];
+}
+
+export function weaponTypeOptions(
+  references: DatabaseReferences,
+): DatabaseEditorOption[] {
+  return fromRows(references.weaponTypes || []);
+}
+
+export function armorTypeOptions(
+  references: DatabaseReferences,
+): DatabaseEditorOption[] {
+  return fromRows(references.armorTypes || []);
+}
+
+export function equipTypeOptions(
+  references: DatabaseReferences,
+): DatabaseEditorOption[] {
+  return fromRows(references.equipTypes || []);
+}
+
 export function skillTypeOptions(
   references: DatabaseReferences,
 ): DatabaseEditorOption[] {

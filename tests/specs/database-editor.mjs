@@ -7,14 +7,13 @@ export function registerDatabaseEditor({ test, page }) {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;
 
-      const openDatabase = async (nav, kind) => {
+      const openDatabase = async (nav, kind, allowEmpty = false) => {
         const panel = await api.openPanel(nav, "DatabaseEditorPanel");
         const ready = await api.waitFor(
           () =>
             panel.databaseKind === kind &&
             panel.state &&
-            panel.rows.length > 0 &&
-            panel.draft,
+            (allowEmpty || (panel.rows.length > 0 && panel.draft)),
           10000,
           100,
         );
@@ -186,7 +185,117 @@ export function registerDatabaseEditor({ test, page }) {
         classPanel.initializeVariables(false);
       }
 
-      return { enemyId, enemyBaseline, enemyResult, skillResult, classResult };
+      const itemPanel = await openDatabase("item-database-panel", "item");
+      const itemRow = itemPanel.rows.find((row) => row.id > 0);
+
+      if (!itemRow) {
+        throw new Error("测试游戏没有道具记录");
+      }
+
+      itemPanel.select(itemRow.id);
+      const itemId = itemPanel.state.selectedId;
+      const itemOriginal = JSON.parse(JSON.stringify($dataItems[itemId]));
+      const itemResult = {};
+
+      try {
+        itemPanel.draft.name =
+          String(itemPanel.draft.name || "") + " · cheat-test";
+        itemPanel.draft.price = Number(itemPanel.draft.price || 0) + 11;
+        itemPanel.apply();
+        itemResult.applied = {
+          name: $dataItems[itemId].name,
+          price: $dataItems[itemId].price,
+        };
+        itemPanel.confirmReset();
+        itemPanel.proceed();
+        itemResult.reset = {
+          name: $dataItems[itemId].name,
+          price: $dataItems[itemId].price,
+          edited: itemPanel.state.edited,
+        };
+      } finally {
+        Object.assign($dataItems[itemId], itemOriginal);
+        itemPanel.initializeVariables(false);
+      }
+
+      const weaponPanel = await openDatabase(
+        "weapon-database-panel",
+        "weapon",
+        true,
+      );
+      const weaponRow = weaponPanel.rows.find((row) => row.id > 0);
+      const weaponResult = {};
+
+      if (weaponRow) {
+        weaponPanel.select(weaponRow.id);
+        const weaponId = weaponPanel.state.selectedId;
+        const weaponOriginal = JSON.parse(
+          JSON.stringify($dataWeapons[weaponId]),
+        );
+
+        try {
+          weaponPanel.draft.name =
+            String(weaponPanel.draft.name || "") + " · cheat-test";
+          weaponPanel.draft.params[2] =
+            Number(weaponPanel.draft.params[2] || 0) + 4;
+          weaponPanel.apply();
+          weaponResult.applied = {
+            name: $dataWeapons[weaponId].name,
+            atk: $dataWeapons[weaponId].params[2],
+          };
+          weaponPanel.confirmReset();
+          weaponPanel.proceed();
+          weaponResult.reset = {
+            name: $dataWeapons[weaponId].name,
+            atk: $dataWeapons[weaponId].params[2],
+            edited: weaponPanel.state.edited,
+          };
+        } finally {
+          Object.assign($dataWeapons[weaponId], weaponOriginal);
+          weaponPanel.initializeVariables(false);
+        }
+      }
+
+      const armorPanel = await openDatabase(
+        "armor-database-panel",
+        "armor",
+        true,
+      );
+      const armorRow = armorPanel.rows.find((row) => row.id > 0);
+      const armorResult = {};
+
+      if (armorRow) {
+        armorPanel.select(armorRow.id);
+        const armorId = armorPanel.state.selectedId;
+        const armorOriginal = JSON.parse(JSON.stringify($dataArmors[armorId]));
+
+        try {
+          armorPanel.draft.description =
+            String(armorPanel.draft.description || "") + "e2e";
+          armorPanel.apply();
+          armorResult.applied = $dataArmors[armorId].description;
+          armorPanel.confirmReset();
+          armorPanel.proceed();
+          armorResult.reset = {
+            description: $dataArmors[armorId].description,
+            edited: armorPanel.state.edited,
+          };
+        } finally {
+          Object.assign($dataArmors[armorId], armorOriginal);
+          armorPanel.initializeVariables(false);
+        }
+      }
+
+      return {
+        enemyId,
+        enemyBaseline,
+        enemyResult,
+        skillResult,
+        classResult,
+        itemResult,
+        weaponResult,
+        armorResult,
+      };
     });
 
     assert.equal(
@@ -276,6 +385,42 @@ export function registerDatabaseEditor({ test, page }) {
       "职业成长曲线没有写回 $dataClasses",
     );
     assert.equal(result.classResult.reset.edited, false);
+
+    assert.match(
+      result.itemResult.applied.name,
+      /cheat-test$/,
+      "道具名称没有写回 $dataItems",
+    );
+    assert.equal(
+      result.itemResult.reset.name,
+      result.itemResult.applied.name.replace(/ · cheat-test$/, ""),
+      "道具重置没有恢复名称",
+    );
+    assert.equal(result.itemResult.reset.edited, false);
+
+    if (result.weaponResult.applied) {
+      assert.match(
+        result.weaponResult.applied.name,
+        /cheat-test$/,
+        "武器名称没有写回 $dataWeapons",
+      );
+      assert.equal(result.weaponResult.applied.atk > 0, true);
+      assert.equal(
+        result.weaponResult.reset.name,
+        result.weaponResult.applied.name.replace(/ · cheat-test$/, ""),
+        "武器重置没有恢复名称",
+      );
+      assert.equal(result.weaponResult.reset.edited, false);
+    }
+
+    if (result.armorResult.applied !== undefined) {
+      assert.match(
+        result.armorResult.applied,
+        /e2e$/,
+        "防具说明没有写回 $dataArmors",
+      );
+      assert.equal(result.armorResult.reset.edited, false);
+    }
   });
 
   test("TCG 信息卡与角色 / 敌人档案：打开、翻面与关闭", async () => {

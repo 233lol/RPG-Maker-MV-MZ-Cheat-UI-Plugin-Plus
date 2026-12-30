@@ -162,7 +162,15 @@ test("DatabaseEditorPanel：data 默认值与 kind 计算属性", () => {
     __externalDirty: false,
   });
 
-  for (const kind of ["enemy", "skill", "class", "state"]) {
+  for (const kind of [
+    "enemy",
+    "skill",
+    "class",
+    "state",
+    "item",
+    "weapon",
+    "armor",
+  ]) {
     const panel = makePanel(kind);
 
     assert.equal(panel.databaseKind, kind);
@@ -216,6 +224,50 @@ test("DatabaseEditorPanel：初始化、选择、过滤与计算属性", () => {
     assert.equal(panel.paramLabel(0), "MHP");
     assert.equal(panel.paramLabel(99), "Param 100");
     assert.equal(panel.expParamLabel(0).length > 0, true);
+  });
+});
+
+test("DatabaseEditorPanel：道具 / 武器 / 防具类型选项与编辑", () => {
+  withGame((game) => {
+    const itemPanel = makePanel("item");
+    itemPanel.initializeVariables(false);
+    assert.equal(itemPanel.state.kind, "item");
+    assert.equal(itemPanel.draft.name, "Potion");
+    assert.equal(itemPanel.itemTypeOptions.length, 2);
+    assert.equal(itemPanel.itemTypeOptions[0].value, 1);
+    assert.equal(
+      itemPanel.animationOptions.some((option) => option.value === 0),
+      true,
+    );
+
+    itemPanel.draft.itypeId = 9;
+    assert.equal(itemPanel.itemTypeOptions.at(-1).value, 9);
+    itemPanel.draft.name = "Mega Potion";
+    itemPanel.draft.price = 80;
+    itemPanel.apply();
+    assert.equal(game.$dataItems[1].name, "Mega Potion");
+    assert.equal(game.$dataItems[1].price, 80);
+    assert.equal(itemPanel.overrideEntries.length, 1);
+    assert.equal(itemPanel.error, "");
+
+    const weaponPanel = makePanel("weapon");
+    weaponPanel.initializeVariables(false);
+    assert.equal(weaponPanel.state.kind, "weapon");
+    assert.equal(weaponPanel.weaponTypeOptions[0].value, 1);
+    assert.equal(weaponPanel.equipTypeOptions.length, 2);
+    weaponPanel.draft.params[2] = 7;
+    weaponPanel.apply();
+    assert.equal(game.$dataWeapons[1].params[2], 7);
+
+    const armorPanel = makePanel("armor");
+    armorPanel.initializeVariables(false);
+    assert.equal(armorPanel.state.kind, "armor");
+    assert.equal(armorPanel.armorTypeOptions[0].value, 1);
+    armorPanel.draft.description = "Tough";
+    armorPanel.apply();
+    assert.equal(game.$dataArmors[1].description, "Tough");
+
+    DatabaseOverrides.resetAll(false);
   });
 });
 

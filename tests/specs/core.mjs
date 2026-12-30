@@ -25,8 +25,12 @@ const PANELS = [
   { nav: "message-log-panel", component: "MessageLogPanel" },
   { nav: "enemy-database-panel", component: "DatabaseEditorPanel" },
   { nav: "troop-panel", component: "TroopPanel" },
+  { nav: "item-database-panel", component: "DatabaseEditorPanel" },
+  { nav: "weapon-database-panel", component: "DatabaseEditorPanel" },
+  { nav: "armor-database-panel", component: "DatabaseEditorPanel" },
   { nav: "skill-database-panel", component: "DatabaseEditorPanel" },
   { nav: "class-database-panel", component: "DatabaseEditorPanel" },
+  { nav: "state-database-panel", component: "DatabaseEditorPanel" },
   { nav: "utility-panel", component: "UtilityPanel" },
   { nav: "game-options-panel", component: "GameOptionsPanel" },
   { nav: "appearance-panel", component: "AppearancePanel" },
@@ -382,11 +386,7 @@ export function registerCore({ test, page, type, state }) {
         }
 
         if (component === "DatabaseEditorPanel") {
-          await api.waitFor(
-            () => proxy.state && proxy.rows.length > 0,
-            10000,
-            100,
-          );
+          await api.waitFor(() => proxy.state, 10000, 100);
           metrics.rows = proxy.rows.length;
         }
 
@@ -437,6 +437,12 @@ export function registerCore({ test, page, type, state }) {
           items: ($dataItems || []).length,
           weapons: ($dataWeapons || []).length,
           armors: ($dataArmors || []).length,
+        },
+        databaseRowCounts: {
+          items: ($dataItems || []).filter((row) => row && row.id > 0).length,
+          weapons: ($dataWeapons || []).filter((row) => row && row.id > 0)
+            .length,
+          armors: ($dataArmors || []).filter((row) => row && row.id > 0).length,
         },
         version: versionModule.RPGVERSION,
         semver: versionModule.RPGSEMVER,
@@ -493,6 +499,21 @@ export function registerCore({ test, page, type, state }) {
       "事件分析器没有地图列表",
     );
     assert.ok(metrics("enemy-database-panel").rows > 0, "敌人数据库为空");
+    assert.equal(
+      metrics("item-database-panel").rows,
+      result.databaseRowCounts.items,
+      "道具数据库行数与 $dataItems 不一致",
+    );
+    assert.equal(
+      metrics("weapon-database-panel").rows,
+      result.databaseRowCounts.weapons,
+      "武器数据库行数与 $dataWeapons 不一致",
+    );
+    assert.equal(
+      metrics("armor-database-panel").rows,
+      result.databaseRowCounts.armors,
+      "防具数据库行数与 $dataArmors 不一致",
+    );
     assert.ok(metrics("skill-database-panel").rows > 0, "技能数据库为空");
     assert.ok(metrics("class-database-panel").rows > 0, "职业数据库为空");
     assert.ok(metrics("troop-panel").troops > 0, "敌群面板没有敌群");
@@ -506,6 +527,21 @@ export function registerCore({ test, page, type, state }) {
       metrics("enemy-database-panel").databaseKind,
       "enemy",
       "敌人数据库面板类型不正确",
+    );
+    assert.equal(
+      metrics("item-database-panel").databaseKind,
+      "item",
+      "道具数据库面板类型不正确",
+    );
+    assert.equal(
+      metrics("weapon-database-panel").databaseKind,
+      "weapon",
+      "武器数据库面板类型不正确",
+    );
+    assert.equal(
+      metrics("armor-database-panel").databaseKind,
+      "armor",
+      "防具数据库面板类型不正确",
     );
     assert.equal(
       metrics("skill-database-panel").databaseKind,

@@ -4,18 +4,22 @@ import assert from "node:assert/strict";
 import {
   actionConditionParamOptions,
   animationOptions,
+  armorTypeOptions,
   conditionOptions,
   damageTypeOptions,
   dropDataOptions,
   dropKindOptions,
   effectCodeOptions,
   effectDataOptions,
+  equipTypeOptions,
   hitTypeOptions,
+  itemTypeOptions,
   occasionOptions,
   scopeOptions,
   skillTypeOptions,
   traitCodeOptions,
   traitDataOptions,
+  weaponTypeOptions,
 } from "../../cheat-engine/www/cheat/js/database/DatabaseEditorOptions.js";
 
 function makeReferences() {
@@ -58,6 +62,11 @@ test("固定选项：范围 / 命中 / 伤害 / 场合 / 条件 / 掉落", () =>
   assert.equal(occasionOptions().length, 4);
   assert.equal(conditionOptions().length, 7);
   assert.equal(dropKindOptions().length, 4);
+  assert.deepEqual(
+    itemTypeOptions().map((option) => option.value),
+    [1, 2],
+  );
+  assert.equal(itemTypeOptions()[0].title.length > 0, true);
 });
 
 test("引用选项：技能类型 / 动画 / 特性 / 效果代码", () => {
@@ -68,6 +77,13 @@ test("引用选项：技能类型 / 动画 / 特性 / 效果代码", () => {
   assert.equal(animationOptions(refs)[1].title, "Fire");
   assert.ok(traitCodeOptions().length >= 20);
   assert.ok(effectCodeOptions().length >= 12);
+  assert.deepEqual(weaponTypeOptions(refs), [{ title: "Sword", value: 1 }]);
+  assert.deepEqual(armorTypeOptions(refs), [{ title: "Light", value: 1 }]);
+  assert.deepEqual(equipTypeOptions(refs), [
+    { title: "Weapon", value: 1 },
+    { title: "Shield", value: 2 },
+  ]);
+  assert.deepEqual(weaponTypeOptions({}), []);
 });
 
 test("traitDataOptions：按特性代码切换引用表", () => {

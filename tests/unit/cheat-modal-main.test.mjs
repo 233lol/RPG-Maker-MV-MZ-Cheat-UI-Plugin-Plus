@@ -158,6 +158,9 @@ test("CheatModal：设置 / 存档分组收拢低频面板", () => {
     [
       "enemy-database-panel",
       "troop-panel",
+      "item-database-panel",
+      "weapon-database-panel",
+      "armor-database-panel",
       "skill-database-panel",
       "class-database-panel",
       "state-database-panel",

@@ -115,6 +115,12 @@ test("databaseEditableFields：数据库字段白名单", () => {
   assert.ok(databaseEditableFields("class").includes("expParams"));
   assert.ok(databaseEditableFields("state").includes("removeAtBattleEnd"));
   assert.ok(databaseEditableFields("state").includes("message4"));
+  assert.ok(databaseEditableFields("item").includes("consumable"));
+  assert.ok(databaseEditableFields("item").includes("effects"));
+  assert.ok(databaseEditableFields("weapon").includes("wtypeId"));
+  assert.ok(databaseEditableFields("weapon").includes("params"));
+  assert.ok(databaseEditableFields("armor").includes("atypeId"));
+  assert.ok(databaseEditableFields("armor").includes("etypeId"));
 });
 
 test("list / read / isEdited / hasChanges", () => {
@@ -226,6 +232,126 @@ test("apply：技能与职业字段", () => {
   assert.equal(klass.name, "Wizard");
   assert.equal(klass.params[0][4], 9);
   assert.equal(klass.learnings[0].level, 5);
+});
+
+test("apply：道具 / 武器 / 防具数据库字段与重置", () => {
+  const { game, overrides } = makeOverrides();
+  let refreshedActors = 0;
+  let refreshedEnemies = 0;
+
+  game.$gameActors = {
+    _data: [
+      {
+        refresh() {
+          refreshedActors++;
+        },
+      },
+    ],
+  };
+  game.$gameTroop = {
+    members: () => [
+      {
+        enemyId: () => 1,
+        refresh() {
+          refreshedEnemies++;
+        },
+      },
+    ],
+  };
+
+  const item = game.$dataItems[1];
+  overrides.apply("item", 1, {
+    name: "Hi-Potion",
+    description: "Restores a lot",
+    iconIndex: 3,
+    price: 50,
+    consumable: false,
+    itypeId: 2,
+    scope: 7,
+    occasion: 1,
+    speed: 1,
+    successRate: 95,
+    repeats: 2,
+    tpGain: 5,
+    hitType: 1,
+    animationId: -1,
+    damage: {
+      type: 3,
+      elementId: 1,
+      formula: "a.hp + 100",
+      variance: 5,
+      critical: true,
+    },
+    effects: [{ code: 11, dataId: 0, value1: 0.5, value2: 10 }],
+    traits: [{ code: 11, dataId: 1, value: 0.5 }],
+  });
+
+  assert.equal(item.name, "Hi-Potion");
+  assert.equal(item.price, 50);
+  assert.equal(item.consumable, false);
+  assert.equal(item.damage.elementId, 1);
+  assert.equal(item.effects[0].value2, 10);
+  assert.equal(item.traits[0].dataId, 1);
+  assert.equal(refreshedActors, 1);
+  assert.equal(refreshedEnemies, 1);
+
+  overrides.apply("weapon", 1, {
+    name: "Magic Sword",
+    description: "Shiny",
+    iconIndex: 97,
+    price: 500,
+    wtypeId: 1,
+    etypeId: 1,
+    params: [0, 0, 10, 0, 5, 0, 0, 0],
+    traits: [{ code: 43, dataId: 1, value: 0 }],
+    animationId: 1,
+  });
+
+  assert.equal(game.$dataWeapons[1].wtypeId, 1);
+  assert.equal(game.$dataWeapons[1].params[2], 10);
+  assert.equal(game.$dataWeapons[1].traits[0].dataId, 1);
+  assert.equal(refreshedActors, 2);
+
+  overrides.apply("armor", 1, {
+    name: "Magic Shield",
+    description: "Sturdy",
+    iconIndex: 98,
+    price: 400,
+    atypeId: 1,
+    etypeId: 2,
+    params: [0, 0, 0, 8, 0, 4, 0, 0],
+    traits: [],
+  });
+
+  assert.equal(game.$dataArmors[1].atypeId, 1);
+  assert.equal(game.$dataArmors[1].etypeId, 2);
+  assert.equal(game.$dataArmors[1].params[3], 8);
+
+  assert.equal(overrides.reset("item", 1), true);
+  assert.equal(item.name, "Potion");
+  assert.equal(overrides.reset("weapon", 1), true);
+  assert.equal(game.$dataWeapons[1].name, "Sword");
+  assert.equal(overrides.reset("armor", 1), true);
+  assert.equal(game.$dataArmors[1].name, "Shield");
+  assert.equal(overrides.hasChanges(), false);
+});
+
+test("apply：道具 / 武器 / 防具校验", () => {
+  const { overrides } = makeOverrides();
+  const cases = [
+    ["item", { price: -1 }, /invalid number or range/],
+    ["item", { consumable: "yes" }, /must be true or false/],
+    ["item", { itypeId: 0 }, /invalid number or range/],
+    ["item", { params: [1, 2, 3, 4, 5, 6, 7, 8] }, /cannot be edited/],
+    ["weapon", { wtypeId: 99 }, /system entry/],
+    ["weapon", { etypeId: 99 }, /system entry/],
+    ["weapon", { params: [1, 2] }, /eight parameters/],
+    ["armor", { atypeId: 99 }, /system entry/],
+  ];
+
+  for (const [kind, patch, pattern] of cases) {
+    assert.throws(() => overrides.apply(kind, 1, patch), pattern);
+  }
 });
 
 test("apply：空补丁只返回记录副本", () => {

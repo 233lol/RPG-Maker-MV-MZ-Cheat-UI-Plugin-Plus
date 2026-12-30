@@ -7,7 +7,8 @@
 import { getGameWindow } from "../message/MessageLogRuntime.js";
 import { cloneJson as clone } from "../JsonClone.js";
 
-export type DatabaseKind = "enemy" | "skill" | "class" | "state";
+export type DatabaseKind =
+  "enemy" | "skill" | "class" | "state" | "item" | "weapon" | "armor";
 
 export type DatabaseRow = {
   id: number;
@@ -36,6 +37,9 @@ const DATABASES: Record<DatabaseKind, string> = {
   skill: "$dataSkills",
   class: "$dataClasses",
   state: "$dataStates",
+  item: "$dataItems",
+  weapon: "$dataWeapons",
+  armor: "$dataArmors",
 };
 
 const EDITABLE: Record<DatabaseKind, string[]> = {
@@ -88,6 +92,46 @@ const EDITABLE: Record<DatabaseKind, string[]> = {
     "message3",
     "message4",
   ],
+  item: [
+    "name",
+    "description",
+    "iconIndex",
+    "price",
+    "consumable",
+    "itypeId",
+    "scope",
+    "occasion",
+    "speed",
+    "successRate",
+    "repeats",
+    "tpGain",
+    "damage",
+    "effects",
+    "traits",
+    "hitType",
+    "animationId",
+  ],
+  weapon: [
+    "name",
+    "description",
+    "iconIndex",
+    "price",
+    "wtypeId",
+    "etypeId",
+    "params",
+    "traits",
+    "animationId",
+  ],
+  armor: [
+    "name",
+    "description",
+    "iconIndex",
+    "price",
+    "atypeId",
+    "etypeId",
+    "params",
+    "traits",
+  ],
 };
 
 const NUMBER_RANGES: Record<string, [number, number]> = {
@@ -111,6 +155,8 @@ const NUMBER_RANGES: Record<string, [number, number]> = {
   maxTurns: [0, 999999],
   motion: [0, 3],
   overlay: [0, 2],
+  price: [0, 99999999],
+  itypeId: [1, 99],
 };
 
 const TEXT_FIELDS = new Set([
@@ -126,6 +172,7 @@ const BOOLEAN_FIELDS = new Set([
   "removeByDamage",
   "removeByWalking",
   "removeByRestriction",
+  "consumable",
 ]);
 const ROW_FIELDS = new Set([
   "actions",
@@ -586,6 +633,18 @@ export function createDatabaseOverrides(provider: () => any) {
     value: any,
     current: any,
   ): any {
+    if (field === "wtypeId") {
+      return systemReference("weaponTypes", value, field);
+    }
+
+    if (field === "atypeId") {
+      return systemReference("armorTypes", value, field);
+    }
+
+    if (field === "etypeId") {
+      return systemReference("equipTypes", value, field);
+    }
+
     if (NUMBER_RANGES[field]) {
       const [min, max] = NUMBER_RANGES[field];
 
@@ -708,31 +767,43 @@ export function createDatabaseOverrides(provider: () => any) {
             }
           }
         }
-      } else if (kind === "enemy" || kind === "state") {
+      } else if (kind === "enemy") {
         const troop = view && view.$gameTroop;
 
         if (troop && typeof troop.members === "function") {
           for (const enemy of troop.members()) {
             if (
               enemy &&
-              (kind === "state" ||
-                (typeof enemy.enemyId === "function" &&
-                  Number(enemy.enemyId()) === Number(id))) &&
+              typeof enemy.enemyId === "function" &&
+              Number(enemy.enemyId()) === Number(id) &&
               typeof enemy.refresh === "function"
             ) {
               enemy.refresh();
             }
           }
         }
+      } else if (
+        kind === "state" ||
+        kind === "item" ||
+        kind === "weapon" ||
+        kind === "armor"
+      ) {
+        const troop = view && view.$gameTroop;
 
-        if (kind === "state") {
-          const actors = view && view.$gameActors && view.$gameActors._data;
+        if (troop && typeof troop.members === "function") {
+          for (const enemy of troop.members()) {
+            if (enemy && typeof enemy.refresh === "function") {
+              enemy.refresh();
+            }
+          }
+        }
 
-          if (Array.isArray(actors)) {
-            for (const actor of actors) {
-              if (actor && typeof actor.refresh === "function") {
-                actor.refresh();
-              }
+        const actors = view && view.$gameActors && view.$gameActors._data;
+
+        if (Array.isArray(actors)) {
+          for (const actor of actors) {
+            if (actor && typeof actor.refresh === "function") {
+              actor.refresh();
             }
           }
         }
