@@ -536,6 +536,58 @@
           </v-window-item>
 
           <v-window-item value="states">
+            <section-card :title="t('stats.buffs')" icon="mdi-trending-up">
+              <template #actions>
+                <v-btn
+                  size="x-small"
+                  variant="text"
+                  color="warning"
+                  @click="onClearBuffs(actor)"
+                >
+                  {{ t("stats.clearBuffs") }}
+                </v-btn>
+              </template>
+              <div class="text-caption text-medium-emphasis mb-1">
+                {{ t("stats.buffsHint") }}
+              </div>
+              <div
+                v-for="buff in actor.buffs"
+                :key="buff.id"
+                class="d-flex align-center flex-wrap ga-2 mb-1"
+              >
+                <span class="text-body-small" style="min-width: 96px">{{
+                  buff.name
+                }}</span>
+                <v-select
+                  :items="buffLevelOptions"
+                  :model-value="buff.level"
+                  hide-details
+                  style="max-width: 130px; flex: 0 0 130px"
+                  :aria-label="`${buff.name} ${t('stats.buffLevel')}`"
+                  @update:model-value="onBuffLevelChange(actor, buff, $event)"
+                ></v-select>
+                <v-text-field
+                  v-model="buff.turns"
+                  type="number"
+                  min="1"
+                  max="999"
+                  hide-details
+                  style="max-width: 96px; flex: 0 0 96px"
+                  :disabled="buff.level === 0"
+                  :label="t('stats.buffTurns')"
+                  @change="onBuffTurnsChange(actor, buff)"
+                  @keydown.stop
+                ></v-text-field>
+                <span class="text-caption text-medium-emphasis">
+                  {{
+                    t("stats.buffRate", {
+                      rate: Number(buff.rate || 1).toFixed(2),
+                    })
+                  }}
+                </span>
+              </div>
+            </section-card>
+
             <section-card
               :title="t('stats.currentStates')"
               icon="mdi-flash-outline"
@@ -670,6 +722,13 @@ import type {
   ClassLearningRow,
 } from "../js/actor/SkillTypes.js";
 import { getActiveStates, getAvailableStates } from "../js/actor/states.js";
+import {
+  buffRateForLevel,
+  clearActorBuffs,
+  readActorBuffs,
+  setActorBuff,
+} from "../js/actor/buffs.js";
+import type { ActorBuffRow } from "../js/actor/buffs.js";
 import { parseNumberInput } from "../js/Tools.js";
 
 const SUB_TABS = ["attributes", "equipment", "skills", "states"];
@@ -723,6 +782,7 @@ type StatsActorRow = {
   }>;
   availableStateOptions: Array<{ title: string; value: number }>;
   stateToAdd: number | null;
+  buffs: ActorBuffRow[];
   inParty: boolean;
   skills: Array<{
     id: number;
@@ -866,6 +926,16 @@ export default defineComponent({
         { title: t("stats.actorGroupParty"), value: "party" },
         { title: t("stats.actorGroupOther"), value: "other" },
       ];
+    },
+
+    buffLevelOptions() {
+      return [-2, -1, 0, 1, 2].map((level) => ({
+        title:
+          level === 0
+            ? t("stats.buffNone")
+            : `${level > 0 ? "+" : ""}${level} (×${buffRateForLevel(level).toFixed(2)})`,
+        value: level,
+      }));
     },
 
     visibleActors(): StatsActorRow[] {
@@ -1042,6 +1112,7 @@ export default defineComponent({
           typeof $dataStates !== "undefined" ? $dataStates : [],
         ),
         stateToAdd: null as any,
+        buffs: readActorBuffs(actor, this.paramNames),
       };
     },
 
@@ -1615,6 +1686,41 @@ export default defineComponent({
       }
 
       LockService.toggleActorStateLock(item.id, id);
+      this.initializeVariables();
+    },
+
+    onBuffLevelChange(
+      item: StatsActorRow,
+      buff: ActorBuffRow,
+      level: unknown,
+    ): void {
+      if (!requirePartyReady(t("features.modifyState"))) return;
+
+      const nextLevel = Number(level);
+      const turns = nextLevel === 0 ? 0 : buff.turns || 1;
+
+      setActorBuff(item._actor, buff.id, nextLevel, turns);
+      this.initializeVariables();
+    },
+
+    onBuffTurnsChange(item: StatsActorRow, buff: ActorBuffRow): void {
+      if (!requirePartyReady(t("features.modifyState"))) return;
+
+      if (buff.level === 0) {
+        return;
+      }
+
+      const parsed = parseNumberInput(buff.turns);
+
+      setActorBuff(item._actor, buff.id, buff.level, parsed ?? 1);
+      this.initializeVariables();
+    },
+
+    onClearBuffs(item: StatsActorRow): void {
+      if (!requirePartyReady(t("features.modifyState"))) return;
+
+      clearActorBuffs(item._actor);
+      Alert.success(t("stats.buffsCleared"));
       this.initializeVariables();
     },
   },

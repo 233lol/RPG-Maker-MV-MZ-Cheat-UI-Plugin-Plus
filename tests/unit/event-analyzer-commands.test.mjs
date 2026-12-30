@@ -152,5 +152,16 @@ test("formatCommandLabel：文本 / 选项 / 公共事件 / 战斗 / 脚本", ()
     formatCommandLabel({ code: 356, parameters: ["Plugin"] }),
     "Plugin Command: Plugin",
   );
+  assert.equal(
+    formatCommandLabel({
+      code: 357,
+      parameters: ["MZPlugin", "healMZ", 3, { target: 1 }, true],
+    }),
+    'Plugin Command: MZPlugin.healMZ (3, {"target":1}, true)',
+  );
+  assert.equal(
+    formatCommandLabel({ code: 357, parameters: ["MZPlugin"] }),
+    "Plugin Command: MZPlugin",
+  );
   assert.equal(formatCommandLabel({ code: 230, parameters: [1] }), "Wait");
 });

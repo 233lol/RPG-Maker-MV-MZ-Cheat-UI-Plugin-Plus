@@ -404,6 +404,78 @@ export function registerActorEditor({ test, page }) {
     assert.equal(result.restored.level, result.original.level, "等级没有还原");
   });
 
+  test("角色面板：能力增减益（Buff / Debuff）读写与清除", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const panel = await api.openPanel(
+        "actor-setting-panel",
+        "StatsSettingPanel",
+      );
+      await api.waitFor(() => panel.actors.length > 0, 5000, 50);
+
+      const actorId = panel.actors[0].id;
+      const actor = panel.actors[0]._actor;
+      const original = {
+        buffs: Array.isArray(actor._buffs) ? actor._buffs.slice() : [],
+        turns: Array.isArray(actor._buffTurns) ? actor._buffTurns.slice() : [],
+      };
+      const current = () => panel.actors.find((item) => item.id === actorId);
+      const outcome = {
+        actorId,
+        rows: current().buffs.length,
+        optionCount: panel.buffLevelOptions.length,
+      };
+
+      try {
+        const target = current().buffs.find((buff) => buff.id === 2);
+        panel.onBuffLevelChange(current(), target, 2);
+        outcome.levelAfter = actor._buffs[2];
+        outcome.engineLevel =
+          typeof actor.buffLevel === "function" ? actor.buffLevel(2) : null;
+        outcome.rate =
+          typeof actor.paramBuffRate === "function"
+            ? actor.paramBuffRate(2)
+            : null;
+
+        const buffed = current().buffs.find((buff) => buff.id === 2);
+        buffed.turns = "4";
+        panel.onBuffTurnsChange(current(), buffed);
+        outcome.turnsAfter = actor._buffTurns[2];
+
+        panel.onClearBuffs(current());
+        outcome.cleared = {
+          level: actor._buffs[2],
+          turns: actor._buffTurns[2],
+          allZero: current().buffs.every(
+            (buff) => buff.level === 0 && buff.turns === 0,
+          ),
+        };
+      } finally {
+        actor._buffs = original.buffs.slice();
+        actor._buffTurns = original.turns.slice();
+        if (typeof actor.refresh === "function") {
+          actor.refresh();
+        }
+        panel.initializeVariables();
+      }
+
+      return outcome;
+    });
+
+    assert.ok(result.actorId > 0, "没有可测试的角色");
+    assert.equal(result.rows, 8, "角色面板没有生成 8 项能力增减益");
+    assert.equal(result.optionCount, 5, "增减益等级选项数量不正确");
+    assert.equal(result.levelAfter, 2, "设置能力增减益等级没有写回");
+    if (result.engineLevel !== null && result.engineLevel !== undefined) {
+      assert.equal(result.engineLevel, 2, "引擎读到增减益等级不正确");
+    }
+    assert.ok(result.rate > 1, "增减益没有影响属性倍率");
+    assert.equal(result.turnsAfter, 4, "设置能力增减益回合没有写回");
+    assert.equal(result.cleared.level, 0, "清除后仍有增减益等级");
+    assert.equal(result.cleared.turns, 0, "清除后仍有增减益回合");
+    assert.equal(result.cleared.allZero, true, "清除后面板仍显示增减益");
+  });
+
   test("等级/属性面板隐藏身份区，角色面板保留身份区", async () => {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;

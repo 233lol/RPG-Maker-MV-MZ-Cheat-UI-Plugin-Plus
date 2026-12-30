@@ -289,6 +289,26 @@ export function formatPageConditions(
   return lines;
 }
 
+function formatPluginArgument(value: unknown): string {
+  if (typeof value === "string") {
+    return value;
+  }
+
+  if (value === null || value === undefined) {
+    return String(value);
+  }
+
+  if (typeof value !== "object") {
+    return String(value);
+  }
+
+  try {
+    return JSON.stringify(value);
+  } catch (error) {
+    return String(value);
+  }
+}
+
 export function formatCommandLabel(
   cmd: { code: number; parameters?: any[]; textLines?: string[] },
   db: {
@@ -332,6 +352,19 @@ export function formatCommandLabel(
       return `Script: ${String(params[0] || "").substring(0, 60)}`;
     case 356:
       return `Plugin Command: ${String(params[0] || "").substring(0, 60)}`;
+    case 357: {
+      // MZ 的插件指令参数是 [插件名, 指令名, ...参数]。
+      // 直接展示成 `Plugin.command(arg1, arg2)`，比通用的「Plugin Command (args)」
+      // 更容易在真实游戏的事件树 / 全图检索里定位。
+      const plugin = String(params[0] || "");
+      const command = String(params[1] || "");
+      const head =
+        plugin && command ? `${plugin}.${command}` : plugin || command;
+      const args = params.slice(2).map(formatPluginArgument);
+      const text = args.length ? `${head} (${args.join(", ")})` : head;
+
+      return `Plugin Command: ${text.substring(0, 120)}`;
+    }
     default:
       return getCommandLabel(cmd.code);
   }
