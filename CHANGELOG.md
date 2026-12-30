@@ -31,6 +31,10 @@
 
 ### Added
 
+- VisuMZ SaveCore 自定义存档格式兼容：MZ 读取 / 写入 / 存档槽复制 / 还原 /
+  删除与 global 索引同步都按 `DataManager.makeSavename` 与
+  `StorageManager.filePath` 解析，支持非默认 `FilenameFmt`、`ExtensionFmt`
+  与 `MaxSaveFiles`；本地复制原始存档时保留实际扩展名，并在真实 MZ 游戏 E2E 中验证。
 - 窄屏 / 触屏布局适配新增内容：角色与战斗面板的能力增减益行改为可换行分组布局，
   窄屏触屏下名称独占一行、输入框保持 44px 高且不横向溢出；数据库编辑器记录列表
   在触屏模式下统一为 48px 行高与 44px 点击热区，并补充真实触摸环境的布局回归测试。

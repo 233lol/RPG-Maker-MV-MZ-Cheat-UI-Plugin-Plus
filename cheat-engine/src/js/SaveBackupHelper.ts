@@ -373,10 +373,38 @@ export class SaveBackupCheat {
       return null;
     }
 
+    const storage = getStorageManager();
+    const saveName = this.getSaveName(slot);
+
+    // MZ：saveName 由 DataManager.makeSavename(slot) 生成（VisuMZ SaveCore 等
+    // 插件会按 FilenameFmt 改写），filePath(saveName) 再附加扩展名
+    // （VisuMZ SaveCore 按 ExtensionFmt 改写）。不要把槽号直接传给
+    // localFilePath / filePath，否则自定义命名和扩展名都会失效。
+    if (this.isMZ()) {
+      try {
+        if (typeof storage.filePath === "function") {
+          const filePath = storage.filePath(saveName);
+          if (typeof filePath === "string" && filePath.length > 0) {
+            return filePath;
+          }
+        }
+      } catch (error: any) {
+        console.warn("[cheat plugin] StorageManager.filePath 调用失败", error);
+      }
+
+      try {
+        const path = require("path");
+        const base = getAppRoot();
+        return path.join(base, "save", `${saveName}.rmmzsave`);
+      } catch (error: any) {
+        return null;
+      }
+    }
+
     // MV：localFilePath(savefileId) 直接给出 fileN.rpgsave 的绝对路径
     try {
-      if (typeof getStorageManager().localFilePath === "function") {
-        const filePath = getStorageManager().localFilePath(slot);
+      if (typeof storage.localFilePath === "function") {
+        const filePath = storage.localFilePath(slot);
         if (typeof filePath === "string" && filePath.length > 0) {
           return filePath;
         }
@@ -388,32 +416,13 @@ export class SaveBackupCheat {
       );
     }
 
-    // MZ：只有 filePath(saveName)，传入 "fileN" 才会得到 fileN.rmmzsave
-    try {
-      if (typeof getStorageManager().filePath === "function") {
-        const filePath = getStorageManager().filePath(this.getSaveName(slot));
-        if (typeof filePath === "string" && filePath.length > 0) {
-          return filePath;
-        }
-      }
-    } catch (error: any) {
-      console.warn("[cheat plugin] StorageManager.filePath 调用失败", error);
-    }
-
-    // 兜底：MV 是 <游戏根>/www/save/fileN.rpgsave，
-    //       MZ 是 <游戏根>/save/fileN.rmmzsave。
+    // 兜底：<游戏根>/www/save/fileN.rpgsave。
     // localFileDirectoryPath 内部用 process.mainModule（新版 nw.js 已移除该字段），
     // 部分游戏在这里会抛错，所以必须留这条路径。
     try {
       const path = require("path");
       // 不能直接用 process.cwd()：快捷方式 / 启动器可能把 cwd 指到别处。
       const base = getAppRoot();
-      const saveName = this.getSaveName(slot);
-
-      if (this.isMZ()) {
-        return path.join(base, "save", `${saveName}.rmmzsave`);
-      }
-
       return path.join(base, "www", "save", `${saveName}.rpgsave`);
     } catch (error: any) {
       return null;
@@ -1111,13 +1120,19 @@ export class SaveBackupCheat {
   static readMZGlobalInfo(this: any) {
     try {
       const storage = getStorageManager();
-      const filePath =
+      let filePath =
         storage && typeof storage.filePath === "function"
           ? storage.filePath("global")
           : "";
 
       if (!filePath) {
-        return null;
+        // 兜底目录与标准 MZ 一致；自定义扩展名仍以 StorageManager.filePath 为准。
+        try {
+          const path = require("path");
+          filePath = path.join(getAppRoot(), "save", "global.rmmzsave");
+        } catch (error: any) {
+          return null;
+        }
       }
 
       const fs = this.requireFs();
@@ -1379,7 +1394,12 @@ export class SaveBackupCheat {
     }
 
     const stamp = this.formatFileTimestamp(Date.now());
-    const extension = this.isMZ() ? ".rmmzsave" : ".rpgsave";
+    const sourceExtension = path.extname(source);
+    const extension = /^\.[A-Za-z0-9._-]+$/.test(sourceExtension)
+      ? sourceExtension
+      : this.isMZ()
+        ? ".rmmzsave"
+        : ".rpgsave";
     const target = path.join(
       this.ensureBackupDir(),
       `save${slot}-${stamp}${extension}`,

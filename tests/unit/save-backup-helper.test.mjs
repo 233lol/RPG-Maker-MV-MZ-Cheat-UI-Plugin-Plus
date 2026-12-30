@@ -255,19 +255,139 @@ test("SaveBackupCheat.getSaveFilePath：localFilePath / filePath / 目录兜底"
     };
 
     assert.equal(SaveBackupCheat.getSaveFilePath(1), `${dir}/file1.rpgsave`);
-    assert.equal(SaveBackupCheat.getSaveFilePath(2), `${dir}/file2.rmmzsave`);
-
-    globalThis.StorageManager = {};
+    // MV 没有 filePath 时退回 www/save；MV 也不应该传槽号给 filePath。
     assert.equal(
-      SaveBackupCheat.getSaveFilePath(3),
-      path.join(dir, "www", "save", "file3.rpgsave"),
+      SaveBackupCheat.getSaveFilePath(2),
+      path.join(dir, "www", "save", "file2.rpgsave"),
     );
 
     globalThis.Utils.RPGMAKER_NAME = "MZ";
+    assert.equal(SaveBackupCheat.getSaveFilePath(2), `${dir}/file2.rmmzsave`);
+
+    // MZ 不调用 MV 专用的 localFilePath，即使插件定义了也不应误用槽号。
+    globalThis.StorageManager = {
+      localFilePath: () => `${dir}/wrong.rpgsave`,
+      filePath: (name) => `${dir}/${name}.customsave`,
+    };
+    assert.equal(SaveBackupCheat.getSaveFilePath(2), `${dir}/file2.customsave`);
+
+    globalThis.StorageManager = {};
     assert.equal(
       SaveBackupCheat.getSaveFilePath(4),
       path.join(dir, "save", "file4.rmmzsave"),
     );
+
+    globalThis.StorageManager = {
+      filePath() {
+        throw new Error("broken");
+      },
+    };
+    const { result, warnings } = silenceWarn(() =>
+      SaveBackupCheat.getSaveFilePath(5),
+    );
+    assert.equal(result, path.join(dir, "save", "file5.rmmzsave"));
+    assert.equal(warnings.length, 1);
+  });
+});
+
+test("SaveBackupCheat：VisuMZ SaveCore 自定义 FilenameFmt / ExtensionFmt / MaxSaveFiles", () => {
+  withTempCwd((dir) => {
+    globalThis.Utils.RPGMAKER_NAME = "MZ";
+    const saveDir = path.join(dir, "save");
+    fs.mkdirSync(saveDir, { recursive: true });
+
+    const customFilename = (slot) => `visu-${slot}`;
+    const customPath = (saveName) =>
+      path.join(saveDir, `${saveName}.customsave`);
+    const pakoStub = {
+      deflate: (text) => Buffer.from(String(text), "utf8").toString("base64"),
+      inflate: (zip) => Buffer.from(String(zip), "base64").toString("utf8"),
+    };
+    globalThis.pako = pakoStub;
+    globalThis.$dataSystem = {
+      gameTitle: "Custom SaveCore Game",
+      advanced: { gameId: 123 },
+    };
+    globalThis.DataManager = {
+      _globalId: 77,
+      _globalInfo: [],
+      makeSavename: (slot) => customFilename(slot),
+      maxSavefiles: () => 4,
+      savefileExists: (slot) => fs.existsSync(customPath(customFilename(slot))),
+      saveGlobalInfo() {
+        fs.writeFileSync(
+          customPath("global"),
+          pakoStub.deflate(JSON.stringify(this._globalInfo)),
+          "utf8",
+        );
+        return Promise.resolve();
+      },
+    };
+    globalThis.StorageManager = {
+      isLocalMode: () => true,
+      fileDirectoryPath: () => `${saveDir}/`,
+      filePath: (saveName) => customPath(saveName),
+      saveObject(saveName, object) {
+        fs.writeFileSync(
+          customPath(saveName),
+          pakoStub.deflate(JSON.stringify(object)),
+          "utf8",
+        );
+        return Promise.resolve();
+      },
+      loadObject(saveName) {
+        return Promise.resolve(
+          JSON.parse(
+            pakoStub.inflate(fs.readFileSync(customPath(saveName), "utf8")),
+          ),
+        );
+      },
+      exists: (saveName) => fs.existsSync(customPath(saveName)),
+    };
+    SaveBackupCheat.pakoCache = undefined;
+
+    const text = saveText(3, 1200);
+    assert.equal(SaveBackupCheat.getSaveName(2), "visu-2");
+    assert.equal(SaveBackupCheat.getSaveFilePath(2), customPath("visu-2"));
+    assert.equal(SaveBackupCheat.maxSavefiles(), 4);
+
+    SaveBackupCheat.writeSaveText(1, text);
+    assert.equal(fs.existsSync(customPath("visu-1")), true);
+    assert.equal(SaveBackupCheat.hasSave(1), true);
+    assert.equal(SaveBackupCheat.readSaveText(1), text);
+
+    SaveBackupCheat.updateGlobalInfoAfterRestore(1, 1, text);
+    SaveBackupCheat.copySaveSlot(1, 2);
+    assert.equal(fs.existsSync(customPath("visu-2")), true);
+    assert.equal(SaveBackupCheat.readSaveText(2), text);
+    assert.equal(
+      globalThis.DataManager._globalInfo[2].title,
+      "Custom SaveCore Game",
+    );
+
+    const meta = SaveBackupCheat.createSnapshot(1, "manual");
+    const restored = SaveBackupCheat.restoreBackup(meta.id, 3);
+    assert.equal(restored.slot, 3);
+    assert.equal(fs.existsSync(customPath("visu-3")), true);
+    assert.equal(SaveBackupCheat.readSaveText(3), text);
+    assert.equal(
+      globalThis.DataManager._globalInfo[3].title,
+      "Custom SaveCore Game",
+    );
+    assert.equal(fs.existsSync(customPath("global")), true);
+
+    assert.throws(
+      () => SaveBackupCheat.restoreBackup(meta.id, 5),
+      /目标槽位|上限|target/i,
+    );
+
+    const deleted = SaveBackupCheat.deleteSaveSlot(2);
+    assert.equal(deleted.filePath, customPath("visu-2"));
+    assert.equal(fs.existsSync(customPath("visu-2")), false);
+    assert.equal(globalThis.DataManager._globalInfo[2], null);
+
+    const localCopy = SaveBackupCheat.copySaveFileToLocal(3);
+    assert.match(localCopy, /\.customsave$/);
   });
 });
 
@@ -1098,11 +1218,17 @@ test("SaveBackupCheat.getSaveFilePath 路径接口抛错时回退或返回 null"
       },
     };
 
-    const { result, warnings } = silenceWarn(() =>
-      SaveBackupCheat.getSaveFilePath(2),
+    const mvFallback = silenceWarn(() => SaveBackupCheat.getSaveFilePath(2));
+    assert.equal(
+      mvFallback.result,
+      path.join(dir, "www", "save", "file2.rpgsave"),
     );
-    assert.equal(result, path.join(dir, "www", "save", "file2.rpgsave"));
-    assert.equal(warnings.length, 2);
+    assert.equal(mvFallback.warnings.length, 1);
+
+    globalThis.Utils.RPGMAKER_NAME = "MZ";
+    const mzFallback = silenceWarn(() => SaveBackupCheat.getSaveFilePath(2));
+    assert.equal(mzFallback.result, path.join(dir, "save", "file2.rmmzsave"));
+    assert.equal(mzFallback.warnings.length, 1);
 
     const originalRequire = globalThis.require;
     globalThis.require = undefined;
