@@ -168,6 +168,7 @@ export class CommandParser {
 
         if (
           this.i < this.commands.length &&
+          this.commands[this.i] &&
           this.commands[this.i].code === 0 &&
           this.commands[this.i].indent > battleIndent
         ) {
@@ -200,9 +201,10 @@ export class CommandParser {
 
     while (
       this.i < this.commands.length &&
+      this.commands[this.i] &&
       this.commands[this.i].code === continuationCode
     ) {
-      textLines.push(String(this.commands[this.i].parameters[0] || ""));
+      textLines.push(String(this.commands[this.i].parameters?.[0] || ""));
       this.i++;
     }
 
@@ -234,6 +236,7 @@ export class CommandParser {
 
     if (
       this.i < this.commands.length &&
+      this.commands[this.i] &&
       this.commands[this.i].code === 411 &&
       this.commands[this.i].indent === branchIndent
     ) {
@@ -243,6 +246,7 @@ export class CommandParser {
 
     if (
       this.i < this.commands.length &&
+      this.commands[this.i] &&
       this.commands[this.i].code === 412 &&
       this.commands[this.i].indent === branchIndent
     ) {
@@ -269,6 +273,7 @@ export class CommandParser {
 
     if (
       this.i < this.commands.length &&
+      this.commands[this.i] &&
       this.commands[this.i].code === 413 &&
       this.commands[this.i].indent === loopIndent
     ) {
@@ -282,7 +287,8 @@ export class CommandParser {
     const commandIndex = this.i;
     const cmd = this.commands[this.i];
     const choiceIndent = cmd.indent;
-    const choiceTexts = (cmd.parameters && cmd.parameters[0]) || [];
+    const rawChoices = cmd.parameters ? cmd.parameters[0] : [];
+    const choiceTexts = Array.isArray(rawChoices) ? rawChoices : [];
     const cancelType = cmd.parameters ? cmd.parameters[1] : -1;
     this.i++;
 
@@ -303,7 +309,7 @@ export class CommandParser {
       }
 
       if (c.code === 402 && c.indent === choiceIndent) {
-        const choiceIdx = c.parameters[0];
+        const choiceIdx = c.parameters ? c.parameters[0] : 0;
         const choiceLabel = choiceTexts[choiceIdx] || `Choice ${choiceIdx + 1}`;
         this.i++;
         branches.push({

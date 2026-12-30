@@ -73,6 +73,8 @@ jobs:
       # 同时应用行 / 分支 / 函数覆盖率门槛，无需再单独跑一遍 test:unit。
       - name: unit tests + coverage check
         run: pnpm run test:coverage:check
+      - name: fuzz tests
+        run: pnpm run test:fuzz
       - name: typecheck
         run: pnpm run typecheck
       - name: build and package
@@ -133,6 +135,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: unit tests + coverage check
         run: pnpm run test:coverage:check
+      - name: fuzz tests
+        run: pnpm run test:fuzz
       - name: typecheck
         run: pnpm run typecheck
       - name: production build

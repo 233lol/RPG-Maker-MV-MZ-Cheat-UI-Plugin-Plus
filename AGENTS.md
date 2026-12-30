@@ -47,6 +47,7 @@ pnpm test           # headless MV + MZ + packaging (regenerates missing vendor a
 pnpm test:mv        # MV only
 pnpm test:mz        # MZ only
 pnpm test:unit      # node --test pure-logic unit tests (no game / nwjs required; regenerates missing vendor artifacts)
+pnpm test:fuzz      # deterministic seeded fuzz/property tests (FUZZ_SEED / FUZZ_ITERS override defaults)
 pnpm test:coverage  # coverage report (Node.js >= 22.8)
 pnpm test:coverage:check # coverage thresholds used by CI
 pnpm test:packaging # archive structure test (run `make` first for vendor files)
@@ -99,6 +100,7 @@ Code style: `pnpm run lint` (ESLint flat config), `pnpm run format` (Prettier), 
 | `preview/` | Browser UI preview page + mock RPG Maker data; not included in MV/MZ zips |
 | `tests/` | Headless MV/MZ tests (`tests/run.mjs`, `tests/lib/nw.mjs`, `tests/specs/*`) |
 | `tests/unit/` | `node --test` unit tests for pure helpers, settings migration, and classic-script bootstrap logic (`import-bootstrap.test.mjs` runs `init/import.js` in `node:vm`) (CI) |
+| `tests/fuzz/` | Seeded property / mutation fuzz tests driven by `harness.mjs`; failures save a reproducible case under `.cache/fuzz-failures/` (CI) |
 | `CHANGELOG.md` | Semver release history; bump together with `package.json` |
 
 The cheat replaces the game's `main.js` with a version that loads `cheat/init/import.js` → `cheat/init/setup.js` (ES module) → mounts Vue 3 `MainComponent`. The standalone Go installer instead injects a loader snippet into the existing `main.js`, backs the original up as `main.js.cheat-backup`, and skips files that already contain the cheat entry.
@@ -121,4 +123,4 @@ New features that need on-disk state should use `cheat/js/SettingsPath.js` inste
 
 ## CI
 
-GitHub Actions on push to `main` or `vue-3` and on `pull_request` (paths: `cheat-engine/**`, `tools/**`, `tests/**`, `installer/**`, `types/**`, `preview/**`, `Makefile`, `.github/workflows/**`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, `.editorconfig`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.vue.json`), plus manual `workflow_dispatch`. Runs `lint`, `format:check`, `test:unit`, `typecheck`, `make`, then `test:packaging`, and uploads both `.zip` archives as a zip artifact. It also runs the browser-based `test:perf` budget suite with a 1.5× CI allowance, and an MV / MZ e2e matrix that downloads the real test games and NW.js SDK fresh on every run; `.github/workflows/perf-browser.yml` is manual-only (`workflow_dispatch`) and does not run on a schedule.
+GitHub Actions on push to `main` or `vue-3` and on `pull_request` (paths: `cheat-engine/**`, `tools/**`, `tests/**`, `installer/**`, `types/**`, `preview/**`, `Makefile`, `.github/workflows/**`, `eslint.config.mjs`, `.prettierrc.json`, `.prettierignore`, `.editorconfig`, `package.json`, `pnpm-lock.yaml`, `pnpm-workspace.yaml`, `tsconfig.json`, `tsconfig.vue.json`), plus manual `workflow_dispatch`. Runs `lint`, `format:check`, `test:unit`, `test:fuzz`, `typecheck`, `make`, then `test:packaging`, and uploads both `.zip` archives as a zip artifact. It also runs the browser-based `test:perf` budget suite with a 1.5× CI allowance, and an MV / MZ e2e matrix that downloads the real test games and NW.js SDK fresh on every run; `.github/workflows/perf-browser.yml` is manual-only (`workflow_dispatch`) and does not run on a schedule.
