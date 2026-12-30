@@ -123,6 +123,7 @@ export function loadEncryptedBitmap(
           finish(error);
         }
       };
+      xhr.send();
     } catch (error: any) {
       finish(error);
     }

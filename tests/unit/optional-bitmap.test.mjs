@@ -264,6 +264,10 @@ test("loadOptionalAssetBitmap：ImageManager 失败后回退加密加载并应�
     open(method, url) {
       this.method = method;
       this.url = url;
+    }
+
+    send() {
+      this.sent = true;
       queueMicrotask(() => this.onload && this.onload());
     }
 
@@ -906,7 +910,9 @@ test("loadOptionalAssetBitmap：合成脸图层使用缓存位图，加密加载
   clearOptionalAssetCache();
 
   class FailingXHR {
-    open() {
+    open() {}
+
+    send() {
       queueMicrotask(() => this.onerror && this.onerror());
     }
 
@@ -1210,6 +1216,8 @@ test("loadOptionalAssetBitmap：NW.js chrome-extension 页用 fs 探测缺失素
       XMLHttpRequest: class {
         open(_method, url) {
           this.url = url;
+        }
+        send() {
           queueMicrotask(() => this.onerror && this.onerror());
         }
         abort() {}
@@ -1358,6 +1366,89 @@ test("loadOptionalAssetBitmap：NW.js chrome-extension 页用 fs 探测缺失素
     } else {
       globalThis.nw = originalNw;
     }
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("loadOptionalAssetBitmap：敌人战斗图按侧视 / 正视选择 sv_enemies / enemies 目录", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-optional-side-"));
+
+  try {
+    fs.mkdirSync(path.join(dir, "www", "img", "sv_enemies"), {
+      recursive: true,
+    });
+    fs.mkdirSync(path.join(dir, "www", "img", "enemies"), {
+      recursive: true,
+    });
+    fs.writeFileSync(
+      path.join(dir, "www", "img", "sv_enemies", "Side.png"),
+      "",
+    );
+    fs.writeFileSync(path.join(dir, "www", "img", "enemies", "Front.png"), "");
+
+    const requests = [];
+    class RecordingImage extends makeFakeImageCtor() {
+      set src(value) {
+        requests.push(value);
+        super.src = value;
+      }
+    }
+
+    const { canvas } = makeCanvas();
+    const game = {
+      location: { href: "chrome-extension://abcdef/www/index.html" },
+      nw: { App: { startPath: dir } },
+      Image: RecordingImage,
+      document: { createElement: () => canvas },
+      require(name) {
+        if (name === "fs") return fs;
+        if (name === "path") return path;
+        if (name === "url") return { fileURLToPath };
+        if (name === "process") return { cwd: () => "" };
+        return null;
+      },
+    };
+
+    const side = await loadOptionalAssetBitmap(game, {
+      type: "enemy",
+      name: "Side",
+      sideView: true,
+    });
+    assert.ok(side, "侧视敌人战斗图应该加载成功");
+    assert.equal(side.width, 96);
+    assert.equal(requests.length, 1);
+    assert.match(
+      requests[0],
+      /^chrome-extension:\/\/abcdef\/www\/img\/sv_enemies\/Side\.png$/,
+    );
+
+    clearOptionalAssetCache();
+
+    const front = await loadOptionalAssetBitmap(game, {
+      type: "enemy",
+      name: "Front",
+      sideView: false,
+    });
+    assert.ok(front, "正视敌人战斗图应该加载成功");
+    assert.equal(requests.length, 2);
+    assert.match(
+      requests[1],
+      /^chrome-extension:\/\/abcdef\/www\/img\/enemies\/Front\.png$/,
+    );
+
+    clearOptionalAssetCache();
+
+    // 侧视游戏只有正视文件时不应跨目录回退，也不发错误请求。
+    assert.equal(
+      await loadOptionalAssetBitmap(game, {
+        type: "enemy",
+        name: "Front",
+        sideView: true,
+      }),
+      null,
+    );
+    assert.equal(requests.length, 2);
+  } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });

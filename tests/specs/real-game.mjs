@@ -460,4 +460,66 @@ export function registerRealGame({ test, page }) {
       "场景测试后当前地图发生了变化",
     );
   });
+
+  test("真实游戏敌人战斗图按侧视 / 正视目录加载", async () => {
+    const result = await page.evaluate(async () => {
+      const base = new URL("cheat/", document.baseURI).href;
+      const { describeGameAsset } = await import(
+        new URL("js/assets/GameAsset.js", base).href
+      );
+      const { loadOptionalAssetBitmap } = await import(
+        new URL("js/assets/OptionalBitmap.js", base).href
+      );
+      const enemy = ($dataEnemies || []).find((row) => row && row.battlerName);
+
+      if (!enemy) {
+        throw new Error("测试游戏没有带战斗图的敌人");
+      }
+
+      const sideView = $gameSystem.isSideView();
+      const descriptor = describeGameAsset(window, "enemy", enemy.id);
+      const bitmap = await loadOptionalAssetBitmap(window, descriptor);
+      const source = bitmap
+        ? bitmap.canvas || bitmap._canvas || bitmap._image || null
+        : null;
+
+      return {
+        enemyId: enemy.id,
+        battlerName: enemy.battlerName,
+        sideView,
+        descriptor,
+        loaded: !!bitmap,
+        width: Number(
+          (bitmap && bitmap.width) ||
+            (bitmap && bitmap.canvas && bitmap.canvas.width) ||
+            (source && source.width) ||
+            0,
+        ),
+        height: Number(
+          (bitmap && bitmap.height) ||
+            (bitmap && bitmap.canvas && bitmap.canvas.height) ||
+            (source && source.height) ||
+            0,
+        ),
+      };
+    });
+
+    assert.ok(result.enemyId > 0, "没有找到真实的敌人记录");
+    assert.ok(result.descriptor, "没有为真实敌人生成素材描述");
+    assert.equal(result.descriptor.type, "enemy");
+    assert.equal(
+      result.descriptor.sideView,
+      result.sideView,
+      "敌人战斗图描述没有跟随游戏的侧视战斗设置",
+    );
+    assert.equal(
+      result.loaded,
+      true,
+      `真实敌人战斗图加载失败: ${result.battlerName} (sideView=${result.sideView})`,
+    );
+    assert.ok(
+      result.width > 0 && result.height > 0,
+      `真实敌人战斗图尺寸异常: ${result.width}x${result.height}`,
+    );
+  });
 }

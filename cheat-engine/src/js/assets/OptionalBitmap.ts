@@ -25,11 +25,20 @@ const ASSET_FOLDERS: Record<string, string> = {
   face: "faces",
   character: "characters",
   battler: "sv_actors",
-  enemy: "enemies",
   icon: "system",
   picture: "pictures",
   tileset: "tilesets",
 };
+
+function assetFolder(asset: GameAssetDescriptor): string {
+  // 侧视战斗的敌人战斗图在 img/sv_enemies，正视战斗在 img/enemies。
+  // 真实 MV 工程常常只带其中一套目录，选错目录会探测失败并回退成占位图。
+  if (asset.type === "enemy") {
+    return asset.sideView ? "sv_enemies" : "enemies";
+  }
+
+  return ASSET_FOLDERS[asset.type] || "";
+}
 
 const cache = new Map<string, Promise<any>>();
 interface AssetFileProbe {
@@ -369,7 +378,7 @@ async function loadEncryptedFallback(
 }
 
 function assetImageUrl(game: any, asset: GameAssetDescriptor): string | null {
-  const folder = ASSET_FOLDERS[asset.type];
+  const folder = assetFolder(asset);
 
   if (!folder) {
     return null;

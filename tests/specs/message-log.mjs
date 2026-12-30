@@ -36,6 +36,16 @@ export function registerMessageLog({ test, page }) {
       const hasSpeaker = typeof $gameMessage.setSpeakerName === "function";
 
       try {
+        // 先把面板挂载好再写入消息：真实引擎会在下一次地图帧渲染消息框，
+        // 渲染时会把同一页的多条 add 合并成一条记录。写入和 refresh 之间
+        // 不能有 await，否则测试会因为帧调度而时过时不过。
+        const panel = await api.openPanel(
+          "message-log-panel",
+          "MessageLogPanel",
+        );
+        panel.search = "";
+        panel.refresh();
+
         $gameMessage.setFaceImage(faceName, faceIndex);
 
         if (hasSpeaker) {
@@ -44,11 +54,6 @@ export function registerMessageLog({ test, page }) {
 
         $gameMessage.add(`${marker} 你好，\\C[2]红色\\C[0]世界`);
         $gameMessage.add(`${marker} 变量：\\V[1]`);
-
-        const panel = await api.openPanel(
-          "message-log-panel",
-          "MessageLogPanel",
-        );
         panel.refresh();
 
         const rows = panel.rows.filter((row) =>

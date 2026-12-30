@@ -30,6 +30,10 @@ function makeEncryptedGame({ mv = true } = {}) {
       this.url = url;
     }
 
+    send() {
+      this.sent = true;
+    }
+
     abort() {
       this.aborted = true;
 
@@ -129,6 +133,7 @@ test("loadEncryptedBitmap：MV 解密、解码并绘制到 Bitmap", async () => 
   assert.equal(xhr.url, "img/faces/Hero.rpgmvp");
   assert.equal(xhr.responseType, "arraybuffer");
   assert.equal(xhr.timeout, 8000);
+  assert.equal(xhr.sent, true, "请求必须真正调用 XMLHttpRequest.send()");
   assert.equal(typeof xhr.onload, "function");
   assert.equal(typeof xhr.onerror, "function");
   assert.equal(typeof xhr.ontimeout, "function");
@@ -328,6 +333,23 @@ test("loadEncryptedBitmap：构造请求抛错与 abort 抛错都能安全处理
   await assert.rejects(
     loadEncryptedBitmap(game, "img/faces/Hero.png", true),
     /open failed/,
+  );
+
+  const sendThrows = makeEncryptedGame();
+  sendThrows.game.XMLHttpRequest = class {
+    open() {}
+
+    send() {
+      throw new Error("send failed");
+    }
+
+    abort() {
+      throw new Error("abort failed");
+    }
+  };
+  await assert.rejects(
+    loadEncryptedBitmap(sendThrows.game, "img/faces/Hero.png", true),
+    /send failed/,
   );
 
   const second = makeEncryptedGame();
