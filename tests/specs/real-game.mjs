@@ -461,6 +461,102 @@ export function registerRealGame({ test, page }) {
     );
   });
 
+  test("真实游戏行走图素材（含 $ 单角色图）按正确网格取帧", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const fs = require("fs");
+      const path = require("path");
+      const base = new URL("cheat/", document.baseURI).href;
+      const characters = await import(
+        new URL("js/map/MapCharacters.js", base).href
+      );
+      const appRoot =
+        typeof nw !== "undefined" && nw.App && nw.App.startPath
+          ? nw.App.startPath
+          : process.cwd();
+      const webRoot = path.join(
+        appRoot,
+        Utils.RPGMAKER_NAME === "MV" ? "www" : "",
+      );
+      const names = fs
+        .readdirSync(path.join(webRoot, "img", "characters"))
+        .filter((entry) => /\.(png|png_|rpgmvp)$/i.test(entry))
+        .map((entry) => entry.replace(/\.(png|png_|rpgmvp)$/i, ""));
+      const bigName = names.find((name) => /^[!$]*\$/.test(name)) || "";
+      const normalName =
+        names.find((name) => !/^[!$]*\$/.test(name) && name) || "";
+      const inspect = async (name) => {
+        if (!name) {
+          return null;
+        }
+
+        const marker = {
+          characterName: name,
+          characterHue: 0,
+          characterIndex: 5,
+          direction: 4,
+          pattern: 2,
+        };
+        const sprite = await api.waitFor(
+          () => characters.characterSprite(window, marker),
+          8000,
+          100,
+        );
+
+        if (!sprite) {
+          return { name, loaded: false };
+        }
+
+        const width = Number(sprite.image.width) || 0;
+        const height = Number(sprite.image.height) || 0;
+
+        return {
+          name,
+          loaded: true,
+          width,
+          height,
+          sx: sprite.sx,
+          sy: sprite.sy,
+          sw: sprite.sw,
+          sh: sprite.sh,
+        };
+      };
+
+      return {
+        big: await inspect(bigName),
+        normal: await inspect(normalName),
+      };
+    });
+
+    const check = (entry, expectedColumns, expectedRows) => {
+      if (!entry) {
+        return;
+      }
+
+      assert.equal(entry.loaded, true, `真实行走图 ${entry.name} 没有加载`);
+      assert.ok(entry.width > 0 && entry.height > 0, "行走图尺寸异常");
+      assert.ok(
+        Math.abs(entry.sw - entry.width / expectedColumns) < 0.01,
+        `${entry.name} 帧宽不匹配`,
+      );
+      assert.ok(
+        Math.abs(entry.sh - entry.height / expectedRows) < 0.01,
+        `${entry.name} 帧高不匹配`,
+      );
+      assert.ok(
+        entry.sx >= -0.01 && entry.sx + entry.sw <= entry.width + 0.01,
+        `${entry.name} 帧横向越界`,
+      );
+      assert.ok(
+        entry.sy >= -0.01 && entry.sy + entry.sh <= entry.height + 0.01,
+        `${entry.name} 帧纵向越界`,
+      );
+    };
+
+    check(result.big, 3, 4);
+    check(result.normal, 12, 8);
+  });
+
   test("真实游戏敌人战斗图按侧视 / 正视目录加载", async () => {
     const result = await page.evaluate(async () => {
       const base = new URL("cheat/", document.baseURI).href;

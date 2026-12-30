@@ -628,6 +628,40 @@ test("prepareBattleAssets：chrome-extension 页面按 NW.js 应用目录探测�
   }
 });
 
+test("prepareBattleAssets：MV chrome-extension 页面探测 www/img 资源目录", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-battle-mv-www-"));
+
+  try {
+    writeFile(dir, "www/img/enemies/Exists.png");
+
+    for (const startPath of [dir, path.join(dir, "www")]) {
+      const game = makeGame(dir, {
+        location: { href: "chrome-extension://abcdef/www/index.html" },
+        nw: { App: { startPath } },
+        $dataEnemies: [
+          null,
+          { battlerName: "Exists" },
+          { battlerName: "Missing" },
+        ],
+        $gameParty: { members: () => [] },
+        $gameSystem: {
+          isSideView: () => false,
+          battleback1Name: () => "",
+          battleback2Name: () => "",
+        },
+      });
+      const replaced = prepareBattleAssets(game, [1, 2]);
+      const names = replaced.map((row) => row.name);
+
+      assert.ok(names.includes("Missing"), "缺失战斗图应写入占位位图");
+      assert.ok(!names.includes("Exists"), "存在的战斗图不应被覆盖");
+      assert.ok(game.ImageManager._cache["img/enemies/Missing.png"]);
+    }
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test("prepareTroopBattleAssets：读取敌群成员并忽略无效敌群", () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "cheat-battle-troop-"));
 

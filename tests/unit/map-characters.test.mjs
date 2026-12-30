@@ -62,6 +62,68 @@ test("characterSprite：方向 / 步帧 / 角色索引边界收敛", () => {
   assert.equal(sprite.sy, 80);
 });
 
+test("characterSprite：$ 单角色图按 3x4 网格计算，忽略角色索引", () => {
+  const image = { width: 72, height: 96 };
+  const loaded = [];
+  const game = {
+    ImageManager: {
+      loadCharacter(name, hue) {
+        loaded.push([name, hue]);
+        return { canvas: image, isReady: () => true };
+      },
+    },
+  };
+
+  const sprite = characterSprite(game, {
+    characterName: "$Hero",
+    characterHue: 2,
+    characterIndex: 7,
+    direction: 4,
+    pattern: 2,
+  });
+
+  assert.deepEqual(sprite, {
+    image,
+    sx: 48,
+    sy: 24,
+    sw: 24,
+    sh: 24,
+  });
+
+  const objectSprite = characterSprite(game, {
+    characterName: "!$Window",
+    characterIndex: 5,
+    direction: 8,
+    pattern: 0,
+  });
+
+  assert.deepEqual(objectSprite, {
+    image,
+    sx: 0,
+    sy: 72,
+    sw: 24,
+    sh: 24,
+  });
+
+  // 只有 ! 前缀的对象图块仍是 12x8 网格。
+  const normal = characterSprite(game, {
+    characterName: "!Object",
+    characterIndex: 1,
+    direction: 4,
+    pattern: 1,
+  });
+
+  assert.equal(normal.sw, 6);
+  assert.equal(normal.sh, 12);
+  assert.equal(normal.sx, 24);
+  assert.equal(normal.sy, 12);
+  assert.deepEqual(loaded, [
+    ["$Hero", 2],
+    ["!$Window", 0],
+    ["!Object", 0],
+  ]);
+});
+
 test("drawCharacterSprite：按格子大小居中绘制", () => {
   const calls = [];
   const ctx = {

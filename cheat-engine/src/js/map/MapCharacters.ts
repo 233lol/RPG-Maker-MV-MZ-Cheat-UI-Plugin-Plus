@@ -66,8 +66,15 @@ export function characterSprite(
     return null;
   }
 
-  const frameWidth = width / 12;
-  const frameHeight = height / 8;
+  const baseName = String(name).split(/[\\/]/).pop() || "";
+  // 与引擎 ImageManager.isBigCharacter 一致：以 `$` 开头的单角色图只有
+  // 3 列（步帧）× 4 行（方向），不受 characterIndex 影响；`!` 前缀只表示
+  // 不做偏移/对象图块，不改变网格尺寸。
+  const big = /^[!$]*\$/.test(baseName);
+  const columns = big ? 3 : 12;
+  const rows = big ? 4 : 8;
+  const frameWidth = width / columns;
+  const frameHeight = height / rows;
   const index = Math.max(
     0,
     Math.min(7, Math.floor(finiteNumber(marker.characterIndex, 0))),
@@ -84,8 +91,12 @@ export function characterSprite(
 
   return {
     image,
-    sx: (index % 4) * 3 * frameWidth + pattern * frameWidth,
-    sy: Math.floor(index / 4) * 4 * frameHeight + directionRow * frameHeight,
+    sx: big
+      ? pattern * frameWidth
+      : (index % 4) * 3 * frameWidth + pattern * frameWidth,
+    sy: big
+      ? directionRow * frameHeight
+      : Math.floor(index / 4) * 4 * frameHeight + directionRow * frameHeight,
     sw: frameWidth,
     sh: frameHeight,
   };

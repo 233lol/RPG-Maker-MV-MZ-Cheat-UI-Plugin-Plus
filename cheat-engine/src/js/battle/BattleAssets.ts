@@ -177,19 +177,41 @@ function resolveRootDirectory(
   return "";
 }
 
-function resolveAssetDirectory(
+function resolveAssetDirectories(
   game: any,
   folder: string,
   requireFn: ((name: string) => any) | null,
   pathModule: PathModule,
-): string | null {
+): string[] {
   const root = resolveRootDirectory(game, requireFn, pathModule);
 
   if (!root) {
-    return null;
+    return [];
   }
 
-  return pathModule.resolve(root, "img", folder);
+  const directories: string[] = [];
+  const add = (dir: string) => {
+    const resolved = pathModule.resolve(dir);
+
+    if (!directories.includes(resolved)) {
+      directories.push(resolved);
+    }
+  };
+  const href = getBaseHref(game);
+
+  // MV 的 NW.js package.json 在游戏根目录、页面在 www/ 下，
+  // startPath 可能是游戏根目录（此时资源在 <root>/www/img）或 www 目录本身。
+  if (/^chrome-extension:/i.test(href) && /\/www\//i.test(href)) {
+    add(pathModule.resolve(root, "www", "img", folder));
+  }
+
+  add(pathModule.resolve(root, "img", folder));
+
+  if (/^chrome-extension:/i.test(href) && !/\/www\//i.test(href)) {
+    add(pathModule.resolve(root, "www", "img", folder));
+  }
+
+  return directories;
 }
 
 interface AssetProbeContext {
@@ -244,46 +266,77 @@ function assetFileExists(
     return null;
   }
 
-  const directory = resolveAssetDirectory(
+  const directories = resolveAssetDirectories(
     context.game,
     folder,
     context.requireFn,
     context.path,
   );
 
-  if (!directory) {
+  if (directories.length === 0) {
     return null;
   }
 
   const normalizedName = name.replace(/\\/g, "/");
-  const filePath = context.path.join(directory, ...normalizedName.split("/"));
-  const fileName = context.path.basename(filePath);
+  const nameParts = normalizedName.split("/");
+  const fileName = context.path.basename(normalizedName);
   const base = fileName.replace(/\.png$/i, "").toLowerCase();
 
   if (!base) {
     return null;
   }
 
-  const entries = readDirectory(context, context.path.dirname(filePath));
+  let readableDirectory = false;
 
-  if (entries) {
-    // 同时兼容普通 png / MZ 加密 .png_ / MV 加密 .rpgmvp 等扩展名。
-    return entries.some((entry) => entry.toLowerCase().startsWith(base + "."));
+  for (const directory of directories) {
+    const filePath = context.path.join(directory, ...nameParts);
+    const entries = readDirectory(context, context.path.dirname(filePath));
+
+    if (entries) {
+      readableDirectory = true;
+
+      // 同时兼容普通 png / MZ 加密 .png_ / MV 加密 .rpgmvp 等扩展名。
+      if (entries.some((entry) => entry.toLowerCase().startsWith(base + "."))) {
+        return true;
+      }
+    }
+  }
+
+  if (readableDirectory) {
+    return false;
   }
 
   // 没有目录列表接口时，退回到显式的候选文件名探测。
   if (typeof context.fs.existsSync === "function") {
-    const dir = context.path.dirname(filePath);
+    let checked = false;
 
-    return ["png", "png_", "rpgmvp", "rpgmvo"].some((ext) => {
-      try {
-        return !!context.fs.existsSync?.(
-          context.path.join(dir, `${fileName.replace(/\.png$/i, "")}.${ext}`),
-        );
-      } catch (error: any) {
-        return false;
+    for (const directory of directories) {
+      const filePath = context.path.join(directory, ...nameParts);
+      const dir = context.path.dirname(filePath);
+
+      for (const ext of ["png", "png_", "rpgmvp", "rpgmvo"]) {
+        checked = true;
+
+        try {
+          if (
+            context.fs.existsSync(
+              context.path.join(
+                dir,
+                `${fileName.replace(/\.png$/i, "")}.${ext}`,
+              ),
+            )
+          ) {
+            return true;
+          }
+        } catch (error: any) {
+          // 忽略单个路径的探测异常
+        }
       }
-    });
+    }
+
+    if (checked) {
+      return false;
+    }
   }
 
   return null;
