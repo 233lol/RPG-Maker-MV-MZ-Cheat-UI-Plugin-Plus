@@ -387,6 +387,12 @@ export default defineComponent({
     this.initializeVariables();
   },
 
+  activated() {
+    // 面板被 keep-alive 缓存后切回，或 MZ 插件选项在 ConfigManager 异步加载
+    // 完成后才有值时，重新读取真实配置，避免一直显示空列表 / 过期值。
+    this.initializeVariables();
+  },
+
   methods: {
     t,
 

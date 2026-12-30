@@ -121,7 +121,9 @@ export function writeGameOption(key: string, value: any): boolean {
 export function discoverGameOptions(
   config: any = getConfigManager(),
 ): DiscoveredGameOption[] {
-  if (!config || typeof config !== "object") {
+  // 引擎的 ConfigManager 是静态类函数对象（typeof === "function"），
+  // 不是普通对象；只判断 object 会导致真实 MV / MZ 游戏的插件选项全部漏掉。
+  if (!config || (typeof config !== "object" && typeof config !== "function")) {
     return [];
   }
 

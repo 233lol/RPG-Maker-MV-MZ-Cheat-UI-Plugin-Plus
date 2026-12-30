@@ -182,6 +182,16 @@ test("discoverGameOptions：只收集原始类型并跳过标准 / 内部字段"
   );
 
   assert.deepEqual(discoverGameOptions(null), []);
+
+  // 真实 RPG Maker 的 ConfigManager 是静态类函数对象，而不是普通 object。
+  function StaticConfigManager() {}
+  StaticConfigManager.alwaysDash = false;
+  StaticConfigManager.pluginToggle = true;
+  StaticConfigManager._private = 1;
+
+  assert.deepEqual(discoverGameOptions(StaticConfigManager), [
+    { key: "pluginToggle", value: true, kind: "boolean" },
+  ]);
 });
 
 test("writeDiscoveredGameOption：按当前类型写回，拒绝危险 / 标准字段", () => {

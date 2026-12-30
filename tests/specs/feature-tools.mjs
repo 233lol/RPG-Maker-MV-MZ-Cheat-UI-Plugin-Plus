@@ -340,6 +340,84 @@ export function registerFeatureTools({ test, page }) {
     assert.equal(result.refreshedBgm, 42);
   });
 
+  test("游戏选项：切回面板时刷新真实游戏插件选项", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const main = api.main();
+      const standardKeys = new Set([
+        "alwaysDash",
+        "commandRemember",
+        "touchUI",
+        "bgmVolume",
+        "bgsVolume",
+        "meVolume",
+        "seVolume",
+      ]);
+      const primitiveKeys = () =>
+        Object.keys(ConfigManager).filter((key) => {
+          if (!/^[A-Za-z_$][\w$]*$/.test(key) || key.startsWith("_")) {
+            return false;
+          }
+          if (key.startsWith("$") || standardKeys.has(key)) {
+            return false;
+          }
+          const value = ConfigManager[key];
+          return (
+            typeof value === "boolean" ||
+            (typeof value === "number" && Number.isFinite(value)) ||
+            (typeof value === "string" && value.length <= 256)
+          );
+        });
+      const originalDash = !!ConfigManager.alwaysDash;
+      const panel = await api.openPanel(
+        "game-options-panel",
+        "GameOptionsPanel",
+      );
+      const expectedKeys = primitiveKeys();
+      const discovered = panel.discoveredOptions.map((option) => option.key);
+
+      try {
+        main.openCheatModal("general-panel");
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        ConfigManager.alwaysDash = !originalDash;
+        main.openCheatModal("game-options-panel");
+
+        const refreshed = await api.waitFor(
+          () => {
+            const current = api.panel("GameOptionsPanel");
+            return current && current.alwaysDash === !originalDash
+              ? current
+              : null;
+          },
+          5000,
+          50,
+        );
+
+        return {
+          expectedKeys,
+          discovered,
+          refreshed: !!refreshed,
+          dash: refreshed ? refreshed.alwaysDash : null,
+          expectedDash: !originalDash,
+        };
+      } finally {
+        ConfigManager.alwaysDash = originalDash;
+        if (typeof ConfigManager.save === "function") {
+          ConfigManager.save();
+        }
+        panel.initializeVariables();
+      }
+    });
+
+    assert.deepEqual(
+      result.discovered.slice().sort(),
+      result.expectedKeys.slice().sort(),
+      "真实游戏 ConfigManager 的插件选项没有被完整发现",
+    );
+    assert.equal(result.refreshed, true, "切回游戏选项面板后没有刷新配置");
+    assert.equal(result.dash, result.expectedDash);
+  });
+
   test("外观：不透明度 / 明暗主题 / 强调色即时生效", async () => {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;

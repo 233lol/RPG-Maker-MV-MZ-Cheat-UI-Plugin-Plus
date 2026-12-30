@@ -96,6 +96,18 @@ test("GameOptionsPanel：初始化读取配置与发现的插件选项", () => {
   );
 });
 
+test("GameOptionsPanel：activated 时重新读取配置与插件选项", () => {
+  const panel = makePanel();
+  let calls = 0;
+
+  panel.initializeVariables = () => {
+    calls += 1;
+  };
+
+  GameOptionsPanel.activated.call(panel);
+  assert.equal(calls, 1);
+});
+
 test("GameOptionsPanel：没有 ConfigManager 时显示不可用并使用默认音量", () => {
   const panel = makePanel();
 
