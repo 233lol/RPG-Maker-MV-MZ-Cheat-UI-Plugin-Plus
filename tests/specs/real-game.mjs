@@ -557,6 +557,44 @@ export function registerRealGame({ test, page }) {
     check(result.normal, 12, 8);
   });
 
+  test("真实游戏消息控制符可解码为道具 / 武器名称", async () => {
+    const result = await page.evaluate(async () => {
+      const base = new URL("cheat/", document.baseURI).href;
+      const { decodeMessage } = await import(
+        new URL("js/message/MessageText.js", base).href
+      );
+      const item = ($dataItems || []).find(
+        (row) => row && row.name && row.iconIndex > 0,
+      );
+      const weapon = ($dataWeapons || []).find((row) => row && row.name);
+      const raw = [
+        "\\pop[-1]\\c[1]You received",
+        item ? `\\ii[${item.id}]` : "",
+        weapon ? `\\iw[${weapon.id}]` : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
+      const decoded = decodeMessage(window, raw);
+
+      return {
+        text: decoded.text,
+        itemName: item ? String(item.name) : "",
+        weaponName: weapon ? String(weapon.name) : "",
+      };
+    });
+
+    assert.match(result.text, /^You received/, "真实消息文本没有正确解码");
+    assert.doesNotMatch(result.text, /\\\\(?:pop|ii|iw|c)\[/i);
+    assert.ok(
+      !result.itemName || result.text.includes(result.itemName),
+      `消息中的 \\ii 没有替换为真实道具名称: ${result.text}`,
+    );
+    assert.ok(
+      !result.weaponName || result.text.includes(result.weaponName),
+      `消息中的 \\iw 没有替换为真实武器名称: ${result.text}`,
+    );
+  });
+
   test("真实游戏敌人战斗图按侧视 / 正视目录加载", async () => {
     const result = await page.evaluate(async () => {
       const base = new URL("cheat/", document.baseURI).href;

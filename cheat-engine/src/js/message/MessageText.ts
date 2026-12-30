@@ -22,6 +22,48 @@ function actorName(game: any, id: number): string {
     : "";
 }
 
+const NAME_TABLES: Record<string, string> = {
+  NI: "$dataItems",
+  NW: "$dataWeapons",
+  NA: "$dataArmors",
+  NS: "$dataSkills",
+  NT: "$dataStates",
+  NC: "$dataClasses",
+};
+
+const ICON_NAME_TABLES: Record<string, string> = {
+  II: "$dataItems",
+  IW: "$dataWeapons",
+  IA: "$dataArmors",
+  IS: "$dataSkills",
+  IT: "$dataStates",
+};
+
+function databaseRecord(game: any, table: string, id: number): any {
+  const rows = game && game[table];
+  const record = rows ? rows[id] : null;
+
+  return record && typeof record === "object" ? record : null;
+}
+
+function databaseName(game: any, table: string, id: number): string {
+  const record = databaseRecord(game, table, id);
+
+  return record ? String(record.name || "") : "";
+}
+
+function databaseIconName(game: any, table: string, id: number): string {
+  const record = databaseRecord(game, table, id);
+
+  if (!record || !record.name) {
+    return "";
+  }
+
+  const icon = Math.max(0, Math.trunc(Number(record.iconIndex) || 0));
+
+  return (icon > 0 ? `[icon ${icon}]` : "") + String(record.name);
+}
+
 function partyId(game: any, index: number): number {
   const ids = game.$gameParty && game.$gameParty._actors;
   return ids ? ids[index - 1] : 0;
@@ -147,6 +189,30 @@ export function decodeMessage(
       game.$dataSystem ? String(game.$dataSystem.currencyUnit || "") : "G",
     );
 
+    // YEP_MessageCore / 同类插件：\ni[n] / \nw[n] / \ii[n] / \iw[n] 等。
+    // 真实游戏消息里经常用它们输出道具 / 武器名称与图标。
+    text = text.replace(
+      /\x1b(NI|NW|NA|NS|NT|NC)\[(\d+)\]/gi,
+      (match, code, id) => {
+        const table = NAME_TABLES[String(code).toUpperCase()];
+        const name = table ? databaseName(game, table, Number(id)) : "";
+
+        return name || match;
+      },
+    );
+    text = text.replace(
+      /\x1b(II|IW|IA|IS|IT)\[(\d+)\]/gi,
+      (match, code, id) => {
+        const table = ICON_NAME_TABLES[String(code).toUpperCase()];
+        const name = table ? databaseIconName(game, table, Number(id)) : "";
+
+        return name || match;
+      },
+    );
+
+    // GALV_MessageStyles 的 \pop[x] 只控制窗口位置，不参与文本显示。
+    text = text.replace(/\x1bPOP\[[^\]]*\]/gi, "");
+
     // 插件自定义脸图：\Face[name,index] / \FACE[name,index]
     text = text.replace(
       /\x1b(?:Face|FACE)\[([^,\]]+)(?:,(\d+))?\]/gi,
@@ -219,7 +285,8 @@ export function decodeMessage(
 
   const clean = (value: string) =>
     value
-      .replace(/\x1b(?:C|FS|FN|OC|OW|PX|PY|S|W)\[[^\]]*\]/gi, "")
+      .replace(/\x1b(?:C|FS|FN|OC|OW|PX|PY|S|W|POP)\[[^\]]*\]/gi, "")
+      .replace(/\x1b(?:FR|FB|FI)/gi, "")
       .replace(/\x1b(?:I|Icon|ICON)\[(\d+)\]/gi, "[icon $1]")
       .replace(/\x1b[{}$.|!><^]/g, "")
       .replace(/<\/?(?:WordWrap|br)>/gi, (tag) => (/br/i.test(tag) ? "\n" : ""))

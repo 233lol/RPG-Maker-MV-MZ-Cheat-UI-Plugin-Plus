@@ -123,6 +123,45 @@ test("decodeMessage：插件转义码读取静态角色与货币", () => {
   assert.equal(decoded.text, "Static0¥");
 });
 
+test("decodeMessage：YEP 名称 / 图标名称与 GALV pop 控制符", () => {
+  const game = makeGame({
+    $dataItems: [
+      null,
+      { name: "Potion", iconIndex: 12 },
+      { name: "", iconIndex: 0 },
+    ],
+    $dataWeapons: [null, { name: "Sword", iconIndex: 97 }],
+    $dataArmors: [null, { name: "Shield", iconIndex: 0 }],
+    $dataSkills: [null, { name: "Fire", iconIndex: 5 }],
+    $dataStates: [null, { name: "Poison", iconIndex: 0 }],
+    $dataClasses: [null, { name: "Hero" }],
+  });
+  const decoded = decodeMessage(
+    game,
+    "\\pop[-1]\\c[1]\\ii[1] / \\iw[1] / \\ia[1] / \\is[1] / \\it[1] / " +
+      "\\ni[1] / \\nw[1] / \\na[1] / \\ns[1] / \\nt[1] / \\nc[1] / \\ii[99]",
+  );
+
+  assert.equal(
+    decoded.text,
+    "[icon 12]Potion / [icon 97]Sword / Shield / [icon 5]Fire / Poison / " +
+      "Potion / Sword / Shield / Fire / Poison / Hero / \\ii[99]",
+  );
+
+  const emptyName = decodeMessage(game, "\\ii[2]\\ni[2]");
+  assert.equal(emptyName.text, "\\ii[2]\\ni[2]");
+});
+
+test("decodeMessage：rendered 模式忽略 pop 与字体切换控制符", () => {
+  const decoded = decodeMessage(
+    makeGame(),
+    "\x1bPOP[-1]\x1bC[1]Hi\x1bFB\x1bFIX\x1bFR",
+    true,
+  );
+
+  assert.equal(decoded.text, "HiX");
+});
+
 test("decodeMessage：未知控制符保留为文本，不执行脚本", () => {
   const game = makeGame();
   const decoded = decodeMessage(game, "\\X[999] \\{ \\} \\$ text");
