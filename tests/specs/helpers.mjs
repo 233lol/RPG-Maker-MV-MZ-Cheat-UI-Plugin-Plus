@@ -96,6 +96,20 @@ export function installTestApi() {
     },
 
     async startGame() {
+      const current = SceneManager._scene;
+
+      // 真实游戏的自定义标题画面（例如 GALV_CustomTitle 的「Press Start」
+      // 闪烁）会让 Scene_Title.isBusy() 一直为 true，导致 goto(Scene_Map)
+      // 永远停在 _nextScene。无头测试不发按键，直接清掉这个等待状态。
+      if (current && current.constructor?.name === "Scene_Title") {
+        if (typeof current._pressStart === "boolean") {
+          current._pressStart = false;
+        }
+        if (typeof current._fadeDuration === "number") {
+          current._fadeDuration = 0;
+        }
+      }
+
       DataManager.setupNewGame();
       SceneManager.goto(Scene_Map);
 

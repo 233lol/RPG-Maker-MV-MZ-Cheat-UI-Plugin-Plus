@@ -462,7 +462,15 @@ file and never touches `localStorage`.
 
 ### Headless End-to-End Tests (NW.js)
 
-Place two test games at the repo root (git-ignored) and install `nwjs-sdk`:
+Test games are never committed to the repository. After installing dependencies and `nwjs-sdk`, you can fetch two pinned free test games into the git-ignored `mv/` and `mz/` directories at the repo root:
+
+```shell
+pnpm run fetch:games         # MV: GameDev: The Beginning (pinned commit, sparse checkout) + MZ: Hitori (SHA-256 verified)
+pnpm run fetch:games:hp-bar  # optional smaller MV smoke game HP Bar (overwrites mv/)
+HTTPS_PROXY=http://127.0.0.1:7890 pnpm run fetch:games  # when a local proxy is needed
+```
+
+Downloads are cached in `.cache/test-games/`, so local runs download once and reuse it; CI downloads fresh every run. You can also place games manually:
 
 ```
 mv/   # MV game, must contain www/index.html
@@ -476,6 +484,8 @@ pnpm test:mz          # MZ only
 pnpm test:packaging   # packaging structure only
 make test-installer   # Go installer tests
 ```
+
+GameDev ships many real MV plugins and covers the NW.js bridge, plugin loading, saves and touch / cheat layer; Hitori ships encrypted MZ assets and VisuStella plugins and covers encrypted images / audio and real MZ plugin compatibility. `node tools/fetch-test-games.mjs [all|mv|mz]` also accepts `--mv hp-bar`, `--force`, `--cache <dir>` and `--proxy <url>`.
 
 | Variable | Description |
 | --- | --- |
@@ -610,8 +620,8 @@ through `EngineBridge`, and broadcast settings changes through `CrossWindowState
   short commit hash.
 - GitHub Actions runs on pushes to `main` / `vue-3` and related `pull_request`s: `lint`, `format:check`,
   `test:coverage:check` (including unit tests), `typecheck`, `make`, and `test:packaging`, then uploads MV / MZ `.zip`
-  artifacts. The browser performance budget suite also runs in CI; its standalone workflow is manual-only. Full NW.js
-  headless e2e tests still require local `mv/` and `mz/` test games.
+  artifacts. The browser performance budget suite also runs in CI; its standalone workflow is manual-only. CI also runs
+  the headless e2e suite in an MV / MZ matrix, downloading the test games and NW.js SDK fresh on every run.
 
 ## License & Credits
 

@@ -29,6 +29,10 @@ export function registerWatcherPanel({ test, page }) {
         }
       }
 
+      if (!variableId && variableNames.length > 1) {
+        variableId = 1;
+      }
+
       const switchNames = $dataSystem.switches || [];
       let switchId = 0;
 

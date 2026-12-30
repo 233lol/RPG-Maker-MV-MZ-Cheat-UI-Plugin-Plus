@@ -1,6 +1,7 @@
 node_modules/
 mv/
 mz/
+.cache/
 *.zip
 
 # Docs are edited by hand to keep Chinese line breaks readable.

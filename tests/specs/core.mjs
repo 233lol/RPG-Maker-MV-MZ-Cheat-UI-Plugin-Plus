@@ -76,6 +76,54 @@ export function registerCore({ test, page, type, state }) {
     state.environment = info;
   });
 
+  test("真实游戏插件已加载，加密资源开关可用", async () => {
+    const info = await page.evaluate(() => {
+      const enabled = ($plugins || [])
+        .filter((plugin) => plugin && plugin.status && plugin.name)
+        .map((plugin) => plugin.name);
+      const loaded =
+        typeof PluginManager !== "undefined" &&
+        Array.isArray(PluginManager._scripts)
+          ? PluginManager._scripts.slice()
+          : [];
+      const hasEncryptedImages =
+        typeof Utils !== "undefined" &&
+        typeof Utils.hasEncryptedImages === "function"
+          ? !!Utils.hasEncryptedImages()
+          : !!(
+              typeof Decrypter !== "undefined" && Decrypter.hasEncryptedImages
+            );
+      const hasEncryptedAudio =
+        typeof Utils !== "undefined" &&
+        typeof Utils.hasEncryptedAudio === "function"
+          ? !!Utils.hasEncryptedAudio()
+          : !!(typeof Decrypter !== "undefined" && Decrypter.hasEncryptedAudio);
+
+      return {
+        enabledCount: enabled.length,
+        loadedCount: loaded.length,
+        loadedEnabled: enabled.some((name) => loaded.includes(name)),
+        hasEncryptedImages,
+        hasEncryptedAudio,
+        decryptReady:
+          (typeof Utils !== "undefined" &&
+            typeof Utils.decryptArrayBuffer === "function") ||
+          (typeof Decrypter !== "undefined" &&
+            typeof Decrypter.decryptArrayBuffer === "function"),
+        error: document.getElementById("errorPrinter")?.innerText || null,
+      };
+    });
+
+    assert.ok(info.enabledCount > 0, "真实游戏没有启用任何插件");
+    assert.ok(info.loadedCount > 0, "插件脚本没有加载");
+    assert.equal(info.loadedEnabled, true, "启用的插件没有出现在加载列表里");
+    assert.equal(info.error, null, `游戏页面报错:\n${info.error}`);
+
+    if (info.hasEncryptedImages || info.hasEncryptedAudio) {
+      assert.equal(info.decryptReady, true, "加密资源已启用，但缺少解密函数");
+    }
+  });
+
   test("作弊 UI 已挂载，样式表与 Vue 组件可用", async () => {
     const info = await page.evaluate(() => {
       const app = document.getElementById("app");
@@ -380,6 +428,11 @@ export function registerCore({ test, page, type, state }) {
 
       return {
         panels: output,
+        databaseCounts: {
+          items: ($dataItems || []).length,
+          weapons: ($dataWeapons || []).length,
+          armors: ($dataArmors || []).length,
+        },
         version: versionModule.RPGVERSION,
         semver: versionModule.RPGSEMVER,
         modalText,
@@ -403,9 +456,22 @@ export function registerCore({ test, page, type, state }) {
     );
     assert.ok(metrics("stats-setting-panel").actors >= 1, "属性面板没有角色");
     assert.ok(metrics("party-panel").partyMembers >= 1, "队伍面板没有队伍成员");
-    assert.ok(metrics("item-setting-panel").items > 1, "道具列表为空");
-    assert.ok(metrics("weapon-setting-panel").items > 1, "武器列表为空");
-    assert.ok(metrics("armor-setting-panel").items > 1, "防具列表为空");
+    // 真实游戏可能没有防具等数据库分类，列表长度应与当前游戏数据一致。
+    assert.equal(
+      metrics("item-setting-panel").items,
+      result.databaseCounts.items,
+      "道具列表数量与 $dataItems 不一致",
+    );
+    assert.equal(
+      metrics("weapon-setting-panel").items,
+      result.databaseCounts.weapons,
+      "武器列表数量与 $dataWeapons 不一致",
+    );
+    assert.equal(
+      metrics("armor-setting-panel").items,
+      result.databaseCounts.armors,
+      "防具列表数量与 $dataArmors 不一致",
+    );
     assert.ok(metrics("skill-setting-panel").actors >= 1, "技能面板没有角色");
     assert.ok(metrics("skill-setting-panel").allSkills > 0, "技能列表为空");
     assert.ok(metrics("variable-setting-panel").variables > 0, "变量列表为空");

@@ -453,7 +453,15 @@ pnpm run typecheck            # tsc + vue-tsc
 
 ### 无头端到端测试（NW.js）
 
-在仓库根目录放置两个测试游戏（已被 `.gitignore` 忽略），并准备 `nwjs-sdk`：
+测试游戏不会提交到仓库。先安装依赖并准备 `nwjs-sdk`，然后可以用脚本自动下载两个固定版本的免费测试游戏到仓库根目录（`mv/`、`mz/` 已被 `.gitignore` 忽略）：
+
+```shell
+pnpm run fetch:games         # MV: GameDev: The Beginning（固定 commit 稀疏检出）+ MZ: Hitori（SHA-256 校验）
+pnpm run fetch:games:hp-bar  # 可选的更小 MV 快速冒烟游戏 HP Bar（覆盖 mv/）
+HTTPS_PROXY=http://127.0.0.1:7890 pnpm run fetch:games  # 本地需要代理时
+```
+
+下载物会缓存到 `.cache/test-games/`，本地下载一次后后续运行直接复用；CI 每次都会重新下载。也可以手动把游戏放到：
 
 ```
 mv/   # MV 游戏，需包含 www/index.html
@@ -467,6 +475,8 @@ pnpm test:mz          # 只测 MZ
 pnpm test:packaging   # 只跑压缩包结构测试
 make test-installer   # Go 安装器测试
 ```
+
+GameDev 带大量真实 MV 插件，用于覆盖 NW.js bridge、插件加载、存档与触摸 / 作弊层；Hitori 带 MZ 加密资源和 VisuStella 插件库，用于覆盖加密图片 / 音频与真实 MZ 插件兼容性。`node tools/fetch-test-games.mjs [all|mv|mz]` 还支持 `--mv hp-bar`、`--force`、`--cache <dir>`、`--proxy <url>`。
 
 | 环境变量 | 说明 |
 | --- | --- |
@@ -591,8 +601,8 @@ DOM / JS Heap 增长。`CHROME_PATH` 指定浏览器，`PERF_SAMPLES` 调整采�
 - 每次发版请同时更新 `package.json`、`CHANGELOG.md`，并打 `vX.Y.Z` 标签；压缩包仍按 commit 短哈希命名。
 - GitHub Actions 在推送到 `main`、`vue-3` 及相关 `pull_request` 时运行 `lint`、`format:check`、`test:coverage:check`（含单测）、
   `typecheck`、`make` 与 `test:packaging`，并上传 MV / MZ `.zip` 产物；浏览器性能预算套件也在 CI 中运行，
-  单独的浏览器性能工作流仅支持手动触发。
-  完整的 NW.js 无头端到端测试仍需本地准备 `mv/`、`mz/` 测试游戏。
+  单独的浏览器性能工作流仅支持手动触发。CI 还会在 MV / MZ 矩阵中每次重新下载测试游戏和 NW.js SDK，
+  运行真实游戏的无头端到端测试。
 
 ## 许可证与致谢
 

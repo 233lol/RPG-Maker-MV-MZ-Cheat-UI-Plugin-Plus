@@ -16,7 +16,7 @@ export function registerGameplay({ test, page, type, state }) {
 
       const before = {
         through: $gamePlayer._through,
-        speed: $gamePlayer.realMoveSpeed(),
+        speed: $gamePlayer.moveSpeed(),
         canEncounter: $gamePlayer.canEncounter(),
         rate: GameSpeedCheat.getRate(),
         hp: actor.hp,
@@ -35,7 +35,7 @@ export function registerGameplay({ test, page, type, state }) {
         before,
         during: {
           through: $gamePlayer._through,
-          speed: $gamePlayer.realMoveSpeed(),
+          speed: $gamePlayer.moveSpeed(),
           canEncounter: $gamePlayer.canEncounter(),
           rate: GameSpeedCheat.getRate(),
           hp: actor.hp,
@@ -72,7 +72,7 @@ export function registerGameplay({ test, page, type, state }) {
 
       return {
         through: $gamePlayer._through,
-        speed: $gamePlayer.realMoveSpeed(),
+        speed: $gamePlayer.moveSpeed(),
         canEncounter: $gamePlayer.canEncounter(),
         rate: GameSpeedCheat.getRate(),
         godMode: GeneralCheat.isGodMode(actor),

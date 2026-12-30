@@ -452,7 +452,15 @@ ResizeObserver ループエラーのフィルタリング、再読み込み防�
 
 ### ヘッドレス E2E テスト（NW.js）
 
-リポジトリルートに 2 つのテストゲーム（`.gitignore` 対象）を配置し、`nwjs-sdk` を用意します：
+テストゲームはリポジトリにコミットしません。依存関係と `nwjs-sdk` を用意した後、次のコマンドで固定バージョンの無料テストゲーム 2 つを `.gitignore` 対象の `mv/`、`mz/` にダウンロードできます：
+
+```shell
+pnpm run fetch:games         # MV: GameDev: The Beginning（固定 commit を疎 checkout）+ MZ: Hitori（SHA-256 検証）
+pnpm run fetch:games:hp-bar  # 任意の小型 MV スモークテスト HP Bar（mv/ を上書き）
+HTTPS_PROXY=http://127.0.0.1:7890 pnpm run fetch:games  # ローカルでプロキシが必要な場合
+```
+
+ダウンロード物は `.cache/test-games/` にキャッシュされ、ローカルでは一度だけダウンロードして再利用します。CI は毎回新しくダウンロードします。手動で配置することもできます：
 
 ```
 mv/   # MV ゲーム。www/index.html が必要
@@ -466,6 +474,8 @@ pnpm test:mz          # MZ のみ
 pnpm test:packaging   # アーカイブ構造テストのみ
 make test-installer   # Go インストーラーテスト
 ```
+
+GameDev は多数の実 MV プラグインを含み、NW.js bridge、プラグイン読み込み、セーブ、タッチ / チート層をカバーします。Hitori は暗号化された MZ 素材と VisuStella プラグインを含み、暗号化画像 / 音声と実 MZ プラグイン互換性をカバーします。`node tools/fetch-test-games.mjs [all|mv|mz]` は `--mv hp-bar`、`--force`、`--cache <dir>`、`--proxy <url>` にも対応します。
 
 | 環境変数 | 説明 |
 | --- | --- |
@@ -598,7 +608,7 @@ pnpm run test:perf:compare:js   # 純粋 JS ベンチマークの最適化前後
 - リリース時は `package.json` と `CHANGELOG.md` を同時に更新し `vX.Y.Z` タグを付けます。アーカイブ名は引き続き短いコミットハッシュです。
 - GitHub Actions は `main` / `vue-3` への push と関連 `pull_request` で `lint`、`format:check`、`test:coverage:check`（単体テスト含む）、
   `typecheck`、`make`、`test:packaging` を実行し、MV / MZ の `.zip` 成果物をアップロードします。ブラウザパフォーマンス予算テストは
-  CI でも実行されます。独立したブラウザパフォーマンスワークフローは手動実行のみです。完全な NW.js ヘッドレス E2E テストはローカルに `mv/`、`mz/` のテストゲームが必要です。
+  CI でも実行されます。独立したブラウザパフォーマンスワークフローは手動実行のみです。CI では MV / MZ のマトリクスで毎回テストゲームと NW.js SDK を新規ダウンロードし、ヘッドレス E2E テストも実行します。
 
 ## ライセンスとクレジット
 

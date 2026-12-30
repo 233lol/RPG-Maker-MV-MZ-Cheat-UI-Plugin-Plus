@@ -36,8 +36,13 @@ export function registerSnapshot({ test, page }) {
         }
       }
 
+      // 真实游戏可能没有给任何变量命名，退回 1 号变量继续测试。
+      if (!variableId && variableNames.length > 1) {
+        variableId = 1;
+      }
+
       if (!variableId) {
-        throw new Error("测试游戏没有带名字的变量");
+        throw new Error("测试游戏没有可用变量");
       }
 
       const switchNames = $dataSystem.switches || [];

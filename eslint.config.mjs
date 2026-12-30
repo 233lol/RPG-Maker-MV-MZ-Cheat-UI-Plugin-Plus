@@ -33,6 +33,7 @@ export default [
       "node_modules/**",
       "mv/**",
       "mz/**",
+      ".cache/**",
       "*.zip",
       "cheat-engine/www/cheat/**",
       "cheat-engine/src/libs/**",

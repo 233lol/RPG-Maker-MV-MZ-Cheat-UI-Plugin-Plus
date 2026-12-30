@@ -38,13 +38,22 @@ export function registerCrossWindow({ test, page }) {
       // 钩子来触发 map-loaded，验证包装函数仍在游戏窗口 realm 里。
       const loadMap = async (mapId) => {
         const previous = $dataMap;
-        DataManager.loadMapData(mapId);
+        const originalUpdateMain = SceneManager.updateMain;
+        // loadMapData 会先把 $dataMap 置空再异步读取；旧 Scene_Map 若在
+        // 这期间推进就会访问 null 地图。直接调用时暂停帧更新，读完恢复。
+        SceneManager.updateMain = function () {};
+        try {
+          DataManager.loadMapData(mapId);
 
-        return !!(await api.waitFor(
-          () => DataManager.isMapLoaded() && $dataMap && $dataMap !== previous,
-          10000,
-          50,
-        ));
+          return !!(await api.waitFor(
+            () =>
+              DataManager.isMapLoaded() && $dataMap && $dataMap !== previous,
+            10000,
+            50,
+          ));
+        } finally {
+          SceneManager.updateMain = originalUpdateMain;
+        }
       };
 
       let win = null;

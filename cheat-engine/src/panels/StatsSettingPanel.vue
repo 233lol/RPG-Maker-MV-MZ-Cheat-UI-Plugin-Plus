@@ -1452,15 +1452,32 @@ export default defineComponent({
           (sum: any, eq: any) => sum + (eq ? eq.params[paramIndex] : 0),
           0,
         );
-      // 引擎显示的是 (base + paramPlus) * paramBuffRate；不除掉 Buff 倍率，
-      // 有增益/减益时输入 100 会变成 125 / 75，和用户输入不一致。
+      // 引擎显示的是 (base + paramPlus) * paramRate * paramBuffRate + flatBonus；
+      // 不除掉倍率 / 固定加值，有增益或 VisuStella 等插件改写公式时，
+      // 输入 100 会变成 125 / 75 或直接不生效。
+      const paramRate =
+        typeof item._actor.paramRate === "function"
+          ? Number(item._actor.paramRate(paramIndex))
+          : 1;
       const buffRate =
         typeof item._actor.paramBuffRate === "function"
           ? Number(item._actor.paramBuffRate(paramIndex))
           : 1;
-      const rate = Number.isFinite(buffRate) && buffRate > 0 ? buffRate : 1;
+      const flatBonus =
+        typeof item._actor.paramFlatBonus === "function"
+          ? Number(item._actor.paramFlatBonus(paramIndex))
+          : 0;
+      const rate =
+        (Number.isFinite(paramRate) && paramRate > 0 ? paramRate : 1) *
+        (Number.isFinite(buffRate) && buffRate > 0 ? buffRate : 1);
+      const flat = Number.isFinite(flatBonus) ? flatBonus : 0;
       item._actor._paramPlus[paramIndex] =
-        newVal / rate - base - equipBonus - growth;
+        (newVal - flat) / rate - base - equipBonus - growth;
+      // RPG Maker MZ + VisuStella CoreEngine 会缓存 param 结果，修改
+      // _paramPlus 后必须 refresh()，否则面板显示 / 游戏读到的还是旧值。
+      if (typeof item._actor.refresh === "function") {
+        item._actor.refresh();
+      }
       this.initializeVariables();
     },
 

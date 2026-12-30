@@ -1255,6 +1255,10 @@ test("StatsSettingPanel.onLevelChange / onExpChange：合法值写回，非法�
 test("StatsSettingPanel.onParamChange：写入扣除基础值 / 装备 / 成长的追加值", () => {
   const actor = makeActor();
   let refreshed = 0;
+  let actorRefreshed = 0;
+  actor.refresh = () => {
+    actorRefreshed++;
+  };
   const panel = makeStatsPanel({
     initializeVariables() {
       refreshed++;
@@ -1284,7 +1288,17 @@ test("StatsSettingPanel.onParamChange：写入扣除基础值 / 装备 / 成长�
   panel.onParamChange(item, 1);
   assert.equal(actor._paramPlus[1], 2);
 
-  assert.equal(refreshed, 4);
+  // VisuStella CoreEngine 的参数公式还会乘 paramRate、加 paramFlatBonus。
+  actor.paramRate = () => 1.5;
+  actor.paramFlatBonus = () => 4;
+  actor.paramBuffRate = () => 1;
+  item.param[1] = 28;
+  panel.onParamChange(item, 1);
+  assert.equal(actor._paramPlus[1], (28 - 4) / 1.5 - 5 - 2 - 1);
+
+  // 已有 refresh() 的角色在写入 _paramPlus 后必须刷新参数缓存。
+  assert.equal(actorRefreshed, 3);
+  assert.equal(refreshed, 5);
 });
 
 test("StatsSettingPanel.onGodModeChange：切换无敌并刷新", () => {

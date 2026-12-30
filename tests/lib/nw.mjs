@@ -626,7 +626,17 @@ export class NwGame {
   }
 
   getCheatErrors() {
-    const fromCheat = (text) => /\/cheat\//.test(String(text));
+    const fromCheat = (text) => {
+      const value = String(text);
+      const firstFrame = value
+        .split(/\r?\n/)
+        .find((line) => /^\s+at\s/.test(line));
+
+      // 异常栈的首帧在游戏代码里、只是下面调用了作弊包装器时，不算作弊异常。
+      return firstFrame
+        ? /\/cheat\//.test(firstFrame)
+        : /\/cheat\//.test(value);
+    };
     return [
       ...this.exceptions.filter(fromCheat),
       ...this.consoleErrors.filter(fromCheat),

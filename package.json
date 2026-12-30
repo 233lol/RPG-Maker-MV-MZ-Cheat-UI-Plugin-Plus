@@ -40,6 +40,8 @@
     "test:mv": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs test && node tests/run.mjs mv --skip-packaging",
     "test:mz": "node tools/ensure-cheat-artifacts.mjs && node tools/build-cheat.mjs test && node tests/run.mjs mz --skip-packaging",
     "test:packaging": "node tests/run-packaging.mjs",
+    "fetch:games": "node tools/fetch-test-games.mjs",
+    "fetch:games:hp-bar": "node tools/fetch-test-games.mjs mv --mv hp-bar",
     "preview": "node tools/preview.mjs",
     "preview:prod": "node tools/preview.mjs --prod",
     "typecheck:ts": "node tools/ensure-cheat-artifacts.mjs && tsc -p tsconfig.json",

@@ -2,6 +2,8 @@
 venv/
 mv/
 mz/
+# 本地缓存的测试游戏压缩包 / 稀疏检出（不提交游戏本体）
+.cache/
 .history
 .vscode
 deploy/output

@@ -444,7 +444,15 @@ pnpm run typecheck            # tsc + vue-tsc
 
 ### 헤드리스 E2E 테스트(NW.js)
 
-저장소 루트에 테스트 게임 두 개(`.gitignore` 대상)를 두고 `nwjs-sdk`를 준비합니다:
+테스트 게임은 저장소에 커밋하지 않습니다. 의존성과 `nwjs-sdk`를 준비한 뒤 다음 명령으로 고정 버전의 무료 테스트 게임 두 개를 `.gitignore` 대상인 `mv/`, `mz/`에 내려받을 수 있습니다:
+
+```shell
+pnpm run fetch:games         # MV: GameDev: The Beginning(고정 commit sparse checkout) + MZ: Hitori(SHA-256 검증)
+pnpm run fetch:games:hp-bar  # 선택적 소형 MV 스모크 게임 HP Bar(mv/ 덮어쓰기)
+HTTPS_PROXY=http://127.0.0.1:7890 pnpm run fetch:games  # 로컬에서 프록시가 필요할 때
+```
+
+다운로드물은 `.cache/test-games/`에 캐시되어 로컬에서는 한 번만 내려받고 재사용합니다. CI는 매 실행마다 새로 내려받습니다. 직접 배치해도 됩니다:
 
 ```
 mv/   # MV 게임, www/index.html 필요
@@ -458,6 +466,8 @@ pnpm test:mz          # MZ만
 pnpm test:packaging   # 아카이브 구조 테스트만
 make test-installer   # Go 설치 프로그램 테스트
 ```
+
+GameDev는 실제 MV 플러그인을 다수 포함해 NW.js bridge, 플러그인 로딩, 세이브, 터치 / 치트 레이어를 검증합니다. Hitori는 암호화된 MZ 리소스와 VisuStella 플러그인을 포함해 암호화 이미지 / 오디오와 실제 MZ 플러그인 호환성을 검증합니다. `node tools/fetch-test-games.mjs [all|mv|mz]`는 `--mv hp-bar`, `--force`, `--cache <dir>`, `--proxy <url>`도 지원합니다.
 
 | 환경 변수 | 설명 |
 | --- | --- |
@@ -588,7 +598,7 @@ pnpm run test:perf:compare:js   # 순수 JS 벤치마크 최적화 전후 비교
 - 릴리스마다 `package.json`과 `CHANGELOG.md`를 함께 갱신하고 `vX.Y.Z` 태그를 붙입니다. 아카이브 이름은 계속 짧은 커밋 해시입니다.
 - GitHub Actions는 `main` / `vue-3` 푸시와 관련 `pull_request`에서 `lint`, `format:check`, `test:coverage:check`(단위 테스트 포함),
   `typecheck`, `make`, `test:packaging`을 실행하고 MV / MZ `.zip` 산출물을 업로드합니다. 브라우저 성능 예산 스위트도 CI에서
-  실행됩니다. 별도의 브라우저 성능 워크플로는 수동 실행만 지원합니다. 전체 NW.js 헤드리스 E2E 테스트는 로컬에 `mv/`, `mz/` 테스트 게임이 필요합니다.
+  실행됩니다. 별도의 브라우저 성능 워크플로는 수동 실행만 지원합니다. CI는 MV / MZ 매트릭스에서 매번 테스트 게임과 NW.js SDK를 새로 내려받아 헤드리스 E2E 테스트도 실행합니다.
 
 ## 라이선스 및 크레딧
 
