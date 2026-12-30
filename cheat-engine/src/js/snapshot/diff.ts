@@ -228,6 +228,12 @@ export function actorFieldRows(
     Array.isArray(after?.buffs) ? after?.buffs.join(", ") : undefined,
   );
   push(
+    "buffTurns",
+    "snapshot.fieldBuffTurns",
+    Array.isArray(before?.buffTurns) ? before?.buffTurns.join(", ") : undefined,
+    Array.isArray(after?.buffTurns) ? after?.buffTurns.join(", ") : undefined,
+  );
+  push(
     "skills",
     "snapshot.fieldSkills",
     Array.isArray(before?.skills) ? before?.skills.join(", ") : undefined,
@@ -670,6 +676,11 @@ export function diffEnemies(before: Snapshot, after: Snapshot): DiffRow[] {
       key: "buffs",
       labelKey: "snapshot.fieldBuffs",
       read: (enemy) => enemy.buffs.join(", "),
+    },
+    {
+      key: "buffTurns",
+      labelKey: "snapshot.fieldBuffTurns",
+      read: (enemy) => (enemy.buffTurns || []).join(", "),
     },
     {
       key: "hidden",

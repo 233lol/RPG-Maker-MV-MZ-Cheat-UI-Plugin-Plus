@@ -200,6 +200,7 @@ export function collectActors(): Snapshot["actors"] {
     const classId = Number(actor._classId) || 0;
     const params: number[] = [];
     const buffs: number[] = [];
+    const buffTurns: number[] = [];
 
     for (let index = 0; index < 8; index += 1) {
       params.push(
@@ -207,6 +208,11 @@ export function collectActors(): Snapshot["actors"] {
       );
       buffs.push(
         Array.isArray(actor._buffs) ? Number(actor._buffs[index]) || 0 : 0,
+      );
+      buffTurns.push(
+        Array.isArray(actor._buffTurns)
+          ? Number(actor._buffTurns[index]) || 0
+          : 0,
       );
     }
 
@@ -242,6 +248,7 @@ export function collectActors(): Snapshot["actors"] {
       tp: Number(actor._tp) || 0,
       params,
       buffs,
+      buffTurns,
       skills,
       states,
       equips,
@@ -581,6 +588,7 @@ export function collectBattle(): {
     const enemyData = enemyId > 0 && dataEnemies ? dataEnemies[enemyId] : null;
     const params: number[] = [];
     const buffs: number[] = [];
+    const buffTurns: number[] = [];
 
     for (let paramIndex = 0; paramIndex < 8; paramIndex += 1) {
       try {
@@ -595,6 +603,11 @@ export function collectBattle(): {
 
       buffs.push(
         Array.isArray(enemy._buffs) ? toNumber(enemy._buffs[paramIndex]) : 0,
+      );
+      buffTurns.push(
+        Array.isArray(enemy._buffTurns)
+          ? toNumber(enemy._buffTurns[paramIndex])
+          : 0,
       );
     }
 
@@ -613,6 +626,7 @@ export function collectBattle(): {
       params,
       states,
       buffs,
+      buffTurns,
       hidden: !!enemy._hidden,
       plugin: collectPluginFields(enemy, ENEMY_CORE_FIELDS),
     };

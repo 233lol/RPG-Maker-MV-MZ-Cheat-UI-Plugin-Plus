@@ -43,6 +43,22 @@ export const ACTOR_WATCH_FIELDS = Object.freeze([
   "mdf",
   "agi",
   "luk",
+  "buffmhp",
+  "buffmmp",
+  "buffatk",
+  "buffdef",
+  "buffmat",
+  "buffmdf",
+  "buffagi",
+  "buffluk",
+  "buffturnsmhp",
+  "buffturnsmmp",
+  "buffturnsatk",
+  "buffturnsdef",
+  "buffturnsmat",
+  "buffturnsmdf",
+  "buffturnsagi",
+  "buffturnsluk",
 ] as const);
 
 export type ActorWatchField = (typeof ACTOR_WATCH_FIELDS)[number];
@@ -98,6 +114,22 @@ const ACTOR_FIELD_LABELS: Record<ActorWatchField, TranslationKey> = {
   mdf: "watch.actorField.mdf",
   agi: "watch.actorField.agi",
   luk: "watch.actorField.luk",
+  buffmhp: "watch.actorField.buffMhp",
+  buffmmp: "watch.actorField.buffMmp",
+  buffatk: "watch.actorField.buffAtk",
+  buffdef: "watch.actorField.buffDef",
+  buffmat: "watch.actorField.buffMat",
+  buffmdf: "watch.actorField.buffMdf",
+  buffagi: "watch.actorField.buffAgi",
+  buffluk: "watch.actorField.buffLuk",
+  buffturnsmhp: "watch.actorField.buffTurnsMhp",
+  buffturnsmmp: "watch.actorField.buffTurnsMmp",
+  buffturnsatk: "watch.actorField.buffTurnsAtk",
+  buffturnsdef: "watch.actorField.buffTurnsDef",
+  buffturnsmat: "watch.actorField.buffTurnsMat",
+  buffturnsmdf: "watch.actorField.buffTurnsMdf",
+  buffturnsagi: "watch.actorField.buffTurnsAgi",
+  buffturnsluk: "watch.actorField.buffTurnsLuk",
 };
 
 const SYSTEM_FIELD_LABELS: Record<SystemWatchField, TranslationKey> = {
@@ -120,6 +152,27 @@ const PARAM_INDEX: Partial<Record<ActorWatchField, number>> = {
   mdf: 5,
   agi: 6,
   luk: 7,
+};
+
+const BUFF_WATCH_PARAMS: Partial<
+  Record<ActorWatchField, { paramId: number; turns: boolean }>
+> = {
+  buffmhp: { paramId: 0, turns: false },
+  buffmmp: { paramId: 1, turns: false },
+  buffatk: { paramId: 2, turns: false },
+  buffdef: { paramId: 3, turns: false },
+  buffmat: { paramId: 4, turns: false },
+  buffmdf: { paramId: 5, turns: false },
+  buffagi: { paramId: 6, turns: false },
+  buffluk: { paramId: 7, turns: false },
+  buffturnsmhp: { paramId: 0, turns: true },
+  buffturnsmmp: { paramId: 1, turns: true },
+  buffturnsatk: { paramId: 2, turns: true },
+  buffturnsdef: { paramId: 3, turns: true },
+  buffturnsmat: { paramId: 4, turns: true },
+  buffturnsmdf: { paramId: 5, turns: true },
+  buffturnsagi: { paramId: 6, turns: true },
+  buffturnsluk: { paramId: 7, turns: true },
 };
 
 export function normalizeWatchType(value: unknown): WatchType | "" {
@@ -321,6 +374,15 @@ export function readActorWatchValue(
 
     if (paramId !== undefined) {
       const value = Number(actor.param(paramId));
+
+      return Number.isFinite(value) ? value : 0;
+    }
+
+    const buffField = BUFF_WATCH_PARAMS[normalized];
+
+    if (buffField) {
+      const list = buffField.turns ? actor._buffTurns : actor._buffs;
+      const value = Number(Array.isArray(list) ? list[buffField.paramId] : 0);
 
       return Number.isFinite(value) ? value : 0;
     }

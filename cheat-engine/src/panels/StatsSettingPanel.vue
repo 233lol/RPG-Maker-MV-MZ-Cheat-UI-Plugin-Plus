@@ -554,6 +554,11 @@
                 v-for="buff in actor.buffs"
                 :key="buff.id"
                 class="d-flex align-center flex-wrap ga-2 mb-1"
+                :class="{
+                  'cheat-watch-highlight':
+                    highlightStat === buffWatchField(buff) ||
+                    highlightStat === buffWatchField(buff, true),
+                }"
               >
                 <span class="text-body-small" style="min-width: 96px">{{
                   buff.name
@@ -566,6 +571,14 @@
                   :aria-label="`${buff.name} ${t('stats.buffLevel')}`"
                   @update:model-value="onBuffLevelChange(actor, buff, $event)"
                 ></v-select>
+                <watch-toggle-button
+                  :watched="
+                    isActorStatWatched(actor.id, buffWatchField(buff, false))
+                  "
+                  @toggle="
+                    toggleActorStat(actor.id, buffWatchField(buff, false))
+                  "
+                />
                 <v-text-field
                   v-model="buff.turns"
                   type="number"
@@ -578,6 +591,14 @@
                   @change="onBuffTurnsChange(actor, buff)"
                   @keydown.stop
                 ></v-text-field>
+                <watch-toggle-button
+                  :watched="
+                    isActorStatWatched(actor.id, buffWatchField(buff, true))
+                  "
+                  @toggle="
+                    toggleActorStat(actor.id, buffWatchField(buff, true))
+                  "
+                />
                 <span class="text-caption text-medium-emphasis">
                   {{
                     t("stats.buffRate", {
@@ -1302,6 +1323,16 @@ export default defineComponent({
       return ACTOR_PARAM_FIELDS[Number(index)] || "";
     },
 
+    buffWatchField(buff: ActorBuffRow, turns: boolean = false): string {
+      const field = String(buff && buff.field ? buff.field : "").toLowerCase();
+
+      if (!field) {
+        return "";
+      }
+
+      return `${turns ? "buffturns" : "buff"}${field}`;
+    },
+
     isActorStatWatched(actorId: number, field: string): boolean {
       return this.isWatched("actor", actorId, { field });
     },
@@ -1321,7 +1352,9 @@ export default defineComponent({
         return;
       }
 
-      this.selectedSubTab = "attributes";
+      this.selectedSubTab = field.toLowerCase().startsWith("buff")
+        ? "states"
+        : "attributes";
       this.highlightStat = field;
     },
 

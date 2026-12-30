@@ -476,6 +476,73 @@ export function registerActorEditor({ test, page }) {
     assert.equal(result.cleared.allZero, true, "清除后面板仍显示增减益");
   });
 
+  test("战斗面板：能力增减益读写、清除与监视取值", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const base = new URL("cheat/", document.baseURI).href;
+      const { readActorWatchValue } = await import(
+        new URL("js/watch/WatchSources.js", base).href
+      );
+      const panel = await api.openPanel(
+        "health-setting-panel",
+        "HealthSettingPanel",
+      );
+      await api.waitFor(() => panel.partyStateRows.length > 0, 5000, 50);
+
+      const row = panel.partyStateRows[0];
+      const actor = row._member;
+      const actorId = actor.actorId();
+      const original = {
+        buffs: Array.isArray(actor._buffs) ? actor._buffs.slice() : [],
+        turns: Array.isArray(actor._buffTurns) ? actor._buffTurns.slice() : [],
+      };
+      const outcome = { actorId, rows: row.buffs.length };
+
+      try {
+        panel.onBuffLevelChange(row, row.buffs[2], 2);
+        outcome.level = actor._buffs[2];
+        outcome.watchLevel = readActorWatchValue(window, actorId, "buffatk");
+
+        const currentRow = panel.partyStateRows.find(
+          (entry) => entry._member === actor,
+        );
+        const buff = currentRow.buffs.find((entry) => entry.id === 2);
+        buff.turns = "4";
+        panel.onBuffTurnsChange(currentRow, buff);
+        outcome.turns = actor._buffTurns[2];
+        outcome.watchTurns = readActorWatchValue(
+          window,
+          actorId,
+          "buffturnsatk",
+        );
+
+        panel.clearPartyBuffs();
+        outcome.cleared = {
+          level: actor._buffs[2],
+          turns: actor._buffTurns[2],
+        };
+      } finally {
+        actor._buffs = original.buffs.slice();
+        actor._buffTurns = original.turns.slice();
+        if (typeof actor.refresh === "function") {
+          actor.refresh();
+        }
+        panel.initializeVariables();
+      }
+
+      return outcome;
+    });
+
+    assert.ok(result.actorId > 0, "没有可测试的队伍成员");
+    assert.equal(result.rows, 8, "战斗面板没有生成 8 项能力增减益");
+    assert.equal(result.level, 2, "战斗面板设置增减益等级没有写回");
+    assert.equal(result.watchLevel, 2, "监视器读取增减益等级不正确");
+    assert.equal(result.turns, 4, "战斗面板设置增减益回合没有写回");
+    assert.equal(result.watchTurns, 4, "监视器读取增减益回合不正确");
+    assert.equal(result.cleared.level, 0, "清除后仍有增减益等级");
+    assert.equal(result.cleared.turns, 0, "清除后仍有增减益回合");
+  });
+
   test("等级/属性面板隐藏身份区，角色面板保留身份区", async () => {
     const result = await page.evaluate(async () => {
       const api = window.__cheatTest;

@@ -7,7 +7,7 @@
 export const PARAM_COUNT = 8;
 export const MAX_BUFF_TURNS = 999;
 
-const PARAM_FIELDS = [
+export const BUFF_PARAM_FIELDS = [
   "mhp",
   "mmp",
   "atk",
@@ -110,8 +110,8 @@ export function readActorBuffs(
 
     rows.push({
       id,
-      field: PARAM_FIELDS[id] || `param${id}`,
-      name: String(names[id] || PARAM_FIELDS[id] || `Param ${id + 1}`),
+      field: BUFF_PARAM_FIELDS[id] || `param${id}`,
+      name: String(names[id] || BUFF_PARAM_FIELDS[id] || `Param ${id + 1}`),
       level,
       turns: level === 0 ? 0 : Math.max(1, rawTurns),
       rate,

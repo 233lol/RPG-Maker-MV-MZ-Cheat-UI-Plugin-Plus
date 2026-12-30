@@ -36,6 +36,8 @@ function makeGame() {
     mhp: 200,
     mmp: 100,
     currentExp: () => 123,
+    _buffs: [2, -1, 0, 1, 0, 0, 0, 0],
+    _buffTurns: [3, 5, 0, 2, 0, 0, 0, 0],
     _classId: 1,
     _exp: { 1: [0, 10, 20] },
     param: (index) => [200, 100, 30, 20, 10, 5, 8, 6][index],
@@ -133,6 +135,11 @@ test("类型 / 字段文案：覆盖全部类型和兜底", () => {
   }
 
   assert.ok(actorFieldLabel("hp").length > 0);
+  for (const field of ["buffmhp", "buffturnsluk"]) {
+    assert.ok(ACTOR_WATCH_FIELDS.includes(field));
+    assert.equal(normalizeActorField(field), field);
+    assert.ok(actorFieldLabel(field).length > 0);
+  }
   assert.equal(actorFieldLabel("bad"), "bad");
   assert.ok(systemFieldLabel("gold").length > 0);
   assert.equal(systemFieldLabel("bad"), "bad");
@@ -148,6 +155,11 @@ test("readActorWatchValue：HP / 经验 / 参数 / 缺少角色", () => {
   assert.equal(readActorWatchValue(game, 1, "exp"), 123);
   assert.equal(readActorWatchValue(game, 1, "atk"), 30);
   assert.equal(readActorWatchValue(game, 1, "luk"), 6);
+  assert.equal(readActorWatchValue(game, 1, "buffmhp"), 2);
+  assert.equal(readActorWatchValue(game, 1, "buffatk"), 0);
+  assert.equal(readActorWatchValue(game, 1, "buffturnsmhp"), 3);
+  assert.equal(readActorWatchValue(game, 1, "buffturnsdef"), 2);
+  assert.equal(readActorWatchValue(game, 1, "buffluk"), 0);
   assert.equal(readActorWatchValue(game, 2, "hp"), 0);
   assert.equal(readActorWatchValue(game, 1, "bad"), 0);
 

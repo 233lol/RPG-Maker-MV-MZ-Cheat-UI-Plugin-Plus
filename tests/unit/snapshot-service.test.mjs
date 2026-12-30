@@ -53,6 +53,7 @@ function makeActor(overrides = {}) {
     _tp: 0,
     _nickname: "Brave",
     _buffs: [0, 0, 0, 0, 0, 0, 0, 0],
+    _buffTurns: [0, 0, 0, 0, 0, 0, 0, 0],
     _faceName: "Actor1",
     _faceIndex: 0,
     _characterName: "Actor1",
@@ -96,6 +97,7 @@ function makeEnemy(overrides = {}) {
     tp: 0,
     _states: [1],
     _buffs: [0, 0, 0, 0, 0, 0, 0, 0],
+    _buffTurns: [0, 0, 0, 0, 0, 0, 0, 0],
     _hidden: false,
     _pluginFlag: "enemy",
     param: (index) => [200, 30, 20, 10, 8, 6, 4, 2][index],
@@ -257,6 +259,7 @@ test("buildSnapshot：记录变量 / 开关 / 角色 / 队伍 / 事件 / 画面 
     tp: 0,
     params: [100, 20, 10, 5, 4, 3, 2, 1],
     buffs: [0, 0, 0, 0, 0, 0, 0, 0],
+    buffTurns: [0, 0, 0, 0, 0, 0, 0, 0],
     skills: ["Fire"],
     states: ["Poison"],
     equips: ["Sword", ""],
@@ -340,6 +343,7 @@ test("buildSnapshot：记录变量 / 开关 / 角色 / 队伍 / 事件 / 画面 
     params: [200, 30, 20, 10, 8, 6, 4, 2],
     states: ["Poison"],
     buffs: [0, 0, 0, 0, 0, 0, 0, 0],
+    buffTurns: [0, 0, 0, 0, 0, 0, 0, 0],
     hidden: false,
     plugin: { _pluginFlag: "enemy" },
   });
@@ -365,6 +369,7 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
       _states: [],
       _nickname: "Veteran",
       _buffs: [0, 1, 0, 0, 0, 0, 0, 0],
+      _buffTurns: [0, 3, 0, 0, 0, 0, 0, 0],
       _faceIndex: 2,
       _pluginFlag: "actor2",
     });
@@ -394,6 +399,7 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
       mp: 5,
       tp: 10,
       _states: [],
+      _buffTurns: [0, 0, 4, 0, 0, 0, 0, 0],
       _hidden: true,
       _pluginFlag: "enemy2",
     }),
@@ -428,12 +434,14 @@ test("compareSnapshots：变量 / 开关 / 角色 / 队伍 / 事件 / 画面 / �
   assert.ok(diff.actors.some((row) => row.key === "actor:1:states"));
   assert.ok(diff.actors.some((row) => row.key === "actor:1:nickname"));
   assert.ok(diff.actors.some((row) => row.key === "actor:1:buffs"));
+  assert.ok(diff.actors.some((row) => row.key === "actor:1:buffTurns"));
   assert.ok(diff.actors.some((row) => row.key === "actor:1:face"));
   assert.ok(
     diff.actors.some((row) => row.key === "actor:1:plugin:_pluginFlag"),
   );
   assert.ok(diff.enemies.some((row) => row.key === "enemy:0:hp"));
   assert.ok(diff.enemies.some((row) => row.key === "enemy:0:states"));
+  assert.ok(diff.enemies.some((row) => row.key === "enemy:0:buffTurns"));
   assert.ok(diff.enemies.some((row) => row.key === "enemy:0:hidden"));
   assert.ok(
     diff.enemies.some((row) => row.key === "enemy:0:plugin:_pluginFlag"),

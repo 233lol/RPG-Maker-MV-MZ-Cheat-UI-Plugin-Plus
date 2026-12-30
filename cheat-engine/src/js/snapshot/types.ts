@@ -10,6 +10,7 @@ export type SnapshotActor = {
   tp: number;
   params: number[];
   buffs?: number[];
+  buffTurns?: number[];
   skills: string[];
   states: string[];
   equips: string[];
@@ -104,6 +105,7 @@ export type SnapshotEnemy = {
   params: number[];
   states: string[];
   buffs: number[];
+  buffTurns?: number[];
   hidden: boolean;
   plugin?: Record<string, unknown>;
 };

@@ -238,6 +238,63 @@
       </div>
     </section-card>
 
+    <section-card
+      v-if="enemyStateRows.length > 0"
+      :title="t('battle.enemyBuffs')"
+      icon="mdi-trending-up"
+    >
+      <template #actions>
+        <v-btn
+          size="x-small"
+          variant="text"
+          color="warning"
+          @click="clearEnemyBuffs"
+          >{{ t("stats.clearBuffs") }}</v-btn
+        >
+      </template>
+      <div v-for="row in enemyStateRows" :key="`buff-${row.id}`" class="mb-2">
+        <div class="text-body-small text-medium-emphasis mb-1">
+          {{ row.name }}
+        </div>
+        <div
+          v-for="buff in row.buffs"
+          :key="buff.id"
+          class="d-flex align-center flex-wrap ga-2 mb-1"
+        >
+          <span class="text-caption" style="min-width: 80px">{{
+            buff.name
+          }}</span>
+          <v-select
+            :items="buffLevelOptions"
+            :model-value="buff.level"
+            hide-details
+            style="max-width: 120px; flex: 0 0 120px"
+            :aria-label="`${buff.name} ${t('stats.buffLevel')}`"
+            @update:model-value="onBuffLevelChange(row, buff, $event)"
+          ></v-select>
+          <v-text-field
+            v-model="buff.turns"
+            type="number"
+            min="1"
+            max="999"
+            hide-details
+            style="max-width: 88px; flex: 0 0 88px"
+            :disabled="buff.level === 0"
+            :label="t('stats.buffTurns')"
+            @change="onBuffTurnsChange(row, buff)"
+            @keydown.stop
+          ></v-text-field>
+          <span class="text-caption text-medium-emphasis">
+            {{
+              t("stats.buffRate", {
+                rate: Number(buff.rate || 1).toFixed(2),
+              })
+            }}
+          </span>
+        </div>
+      </div>
+    </section-card>
+
     <section-card :title="t('battle.party')" icon="mdi-account-group-outline">
       <div class="cheat-action-grid">
         <v-btn
@@ -400,6 +457,63 @@
         </div>
       </div>
     </section-card>
+
+    <section-card
+      v-if="partyStateRows.length > 0"
+      :title="t('battle.partyBuffs')"
+      icon="mdi-trending-up"
+    >
+      <template #actions>
+        <v-btn
+          size="x-small"
+          variant="text"
+          color="warning"
+          @click="clearPartyBuffs"
+          >{{ t("stats.clearBuffs") }}</v-btn
+        >
+      </template>
+      <div v-for="row in partyStateRows" :key="`buff-${row.id}`" class="mb-2">
+        <div class="text-body-small text-medium-emphasis mb-1">
+          {{ row.name }}
+        </div>
+        <div
+          v-for="buff in row.buffs"
+          :key="buff.id"
+          class="d-flex align-center flex-wrap ga-2 mb-1"
+        >
+          <span class="text-caption" style="min-width: 80px">{{
+            buff.name
+          }}</span>
+          <v-select
+            :items="buffLevelOptions"
+            :model-value="buff.level"
+            hide-details
+            style="max-width: 120px; flex: 0 0 120px"
+            :aria-label="`${buff.name} ${t('stats.buffLevel')}`"
+            @update:model-value="onBuffLevelChange(row, buff, $event)"
+          ></v-select>
+          <v-text-field
+            v-model="buff.turns"
+            type="number"
+            min="1"
+            max="999"
+            hide-details
+            style="max-width: 88px; flex: 0 0 88px"
+            :disabled="buff.level === 0"
+            :label="t('stats.buffTurns')"
+            @change="onBuffTurnsChange(row, buff)"
+            @keydown.stop
+          ></v-text-field>
+          <span class="text-caption text-medium-emphasis">
+            {{
+              t("stats.buffRate", {
+                rate: Number(buff.rate || 1).toFixed(2),
+              })
+            }}
+          </span>
+        </div>
+      </div>
+    </section-card>
   </v-card>
 </template>
 
@@ -413,6 +527,13 @@ import { BattleCheat } from "../js/CheatHelper.js";
 import { isPartyReady, requirePartyReady } from "../js/GameState.js";
 import { gameDataWatcherMixin } from "../js/GameDataWatcher.js";
 import { getActiveStates, getAvailableStates } from "../js/actor/states.js";
+import {
+  buffRateForLevel,
+  clearActorBuffs,
+  readActorBuffs,
+  setActorBuff,
+} from "../js/actor/buffs.js";
+import type { ActorBuffRow } from "../js/actor/buffs.js";
 import { defineComponent, markRaw } from "../libs/vue.js";
 import { t } from "../js/strings.js";
 import { clampNumber, parseNumberInput } from "../js/Tools.js";
@@ -424,6 +545,7 @@ interface PartyStateRow {
   stateToAdd: number | null;
   activeStates: ReturnType<typeof getActiveStates>;
   availableStateOptions: ReturnType<typeof getAvailableStates>;
+  buffs: ActorBuffRow[];
 }
 
 interface HealthEditItem {
@@ -480,6 +602,16 @@ export default defineComponent({
     hpPercentPresets(): number[] {
       return [25, 50, 75];
     },
+
+    buffLevelOptions() {
+      return [-2, -1, 0, 1, 2].map((level) => ({
+        title:
+          level === 0
+            ? t("stats.buffNone")
+            : `${level > 0 ? "+" : ""}${level} (×${buffRateForLevel(level).toFixed(2)})`,
+        value: level,
+      }));
+    },
   },
 
   methods: {
@@ -523,6 +655,11 @@ export default defineComponent({
       kind: "enemy" | "party",
       dataStates: any,
     ): PartyStateRow[] {
+      const paramNames =
+        typeof $dataSystem !== "undefined" && $dataSystem?.terms?.params
+          ? $dataSystem.terms.params
+          : [];
+
       return members.map((member, index) => {
         const actorId =
           typeof member.actorId === "function"
@@ -546,6 +683,7 @@ export default defineComponent({
           stateToAdd: null as any,
           activeStates: getActiveStates(member, dataStates),
           availableStateOptions: getAvailableStates(member, dataStates),
+          buffs: readActorBuffs(member, paramNames),
         };
       });
     },
@@ -781,6 +919,50 @@ export default defineComponent({
 
       member.removeState(id);
       this.initializeVariables();
+    },
+
+    onBuffLevelChange(row: PartyStateRow, buff: ActorBuffRow, level: unknown) {
+      if (!requirePartyReady(t("features.modifyState"))) return;
+
+      const member = row && row._member;
+      if (!member) return;
+
+      const nextLevel = Number(level);
+      const turns = nextLevel === 0 ? 0 : buff.turns || 1;
+
+      setActorBuff(member, buff.id, nextLevel, turns);
+      this.initializeVariables();
+    },
+
+    onBuffTurnsChange(row: PartyStateRow, buff: ActorBuffRow) {
+      if (!requirePartyReady(t("features.modifyState"))) return;
+
+      const member = row && row._member;
+      if (!member || buff.level === 0) return;
+
+      const parsed = parseNumberInput(buff.turns);
+
+      setActorBuff(member, buff.id, buff.level, parsed ?? 1);
+      this.initializeVariables();
+    },
+
+    clearRowBuffs(rows: PartyStateRow[]) {
+      if (!requirePartyReady(t("features.modifyState"))) return;
+
+      for (const row of Array.isArray(rows) ? rows : []) {
+        if (row && row._member) {
+          clearActorBuffs(row._member);
+        }
+      }
+      this.initializeVariables();
+    },
+
+    clearEnemyBuffs() {
+      this.clearRowBuffs(this.enemyStateRows);
+    },
+
+    clearPartyBuffs() {
+      this.clearRowBuffs(this.partyStateRows);
     },
   },
 });

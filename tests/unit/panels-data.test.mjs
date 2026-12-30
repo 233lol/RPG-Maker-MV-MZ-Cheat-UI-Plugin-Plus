@@ -2076,6 +2076,95 @@ test("HealthSettingPanel：我方状态列表与增删状态", () => {
   );
 });
 
+test("HealthSettingPanel：敌方 / 我方能力增减益读写与清除", () => {
+  const makeBattler = (name) => {
+    const battler = {
+      _buffs: [0, 0, 0, 0, 0, 0, 0, 0],
+      _buffTurns: [0, 0, 0, 0, 0, 0, 0, 0],
+      refreshed: 0,
+      name: () => name,
+      paramBuffRate(id) {
+        return [0.5, 0.75, 1, 1.25, 1.5][this._buffs[id] + 2];
+      },
+      refresh() {
+        this.refreshed++;
+      },
+    };
+
+    return battler;
+  };
+  const enemy = makeBattler("Slime");
+  const ally = makeBattler("Alice");
+
+  globalThis.$gamePlayer = {};
+  globalThis.$gameParty = { members: () => [ally] };
+  globalThis.$gameTroop = { members: () => [enemy] };
+  globalThis.$dataSystem = { terms: { params: ["MHP", "MMP", "ATK"] } };
+  globalThis.$dataStates = [];
+
+  const panel = makePanel(HealthSettingPanel);
+  let refreshes = 0;
+  panel.initializeVariables = () => {
+    refreshes++;
+  };
+
+  const enemyRow = panel.buildStateRows([enemy], "enemy", [])[0];
+  const partyRow = panel.buildStateRows([ally], "party", [])[0];
+  assert.equal(enemyRow.buffs.length, 8);
+  assert.equal(enemyRow.buffs[2].name, "ATK");
+  assert.equal(partyRow.buffs.length, 8);
+  assert.equal(partyRow.buffs[1].name, "MMP");
+  assert.deepEqual(
+    HealthSettingPanel.computed.buffLevelOptions
+      .call(panel)
+      .map((option) => option.value),
+    [-2, -1, 0, 1, 2],
+  );
+
+  panel.onBuffLevelChange(enemyRow, enemyRow.buffs[2], 2);
+  assert.equal(enemy._buffs[2], 2);
+  assert.equal(enemy._buffTurns[2], 1);
+
+  const turnsBuff = { id: 2, level: 2, turns: "3" };
+  panel.onBuffTurnsChange(enemyRow, turnsBuff);
+  assert.equal(enemy._buffTurns[2], 3);
+
+  turnsBuff.turns = "";
+  panel.onBuffTurnsChange(enemyRow, turnsBuff);
+  assert.equal(enemy._buffTurns[2], 1);
+
+  panel.onBuffTurnsChange(enemyRow, { id: 2, level: 0, turns: "9" });
+  assert.equal(enemy._buffTurns[2], 1);
+
+  panel.onBuffLevelChange(partyRow, partyRow.buffs[0], -1);
+  assert.equal(ally._buffs[0], -1);
+
+  panel.onBuffTurnsChange(partyRow, { id: 0, level: 0, turns: "5" });
+  assert.equal(ally._buffTurns[0], 1);
+
+  panel.onBuffLevelChange({ _member: null }, partyRow.buffs[0], 1);
+  assert.equal(ally._buffs[0], -1);
+  panel.onBuffTurnsChange({ _member: null }, { id: 0, level: 1, turns: "5" });
+  assert.equal(ally._buffTurns[0], 1);
+
+  panel.enemyStateRows = [enemyRow];
+  panel.partyStateRows = [partyRow];
+  panel.clearEnemyBuffs();
+  assert.equal(enemy._buffs[2], 0);
+  assert.equal(enemy._buffTurns[2], 0);
+  panel.clearPartyBuffs();
+  assert.equal(ally._buffs[0], 0);
+  assert.equal(ally._buffTurns[0], 0);
+  panel.clearRowBuffs(null);
+  assert.ok(refreshes >= 7);
+
+  delete globalThis.$gamePlayer;
+  panel.onBuffLevelChange(enemyRow, enemyRow.buffs[2], 1);
+  panel.onBuffTurnsChange(enemyRow, turnsBuff);
+  panel.clearEnemyBuffs();
+  assert.equal(enemy._buffs[2], 0);
+});
+
 test("HealthSettingPanel：按百分比设置 HP 按钮转调并记住比例", () => {
   const calls = [];
   const originals = {

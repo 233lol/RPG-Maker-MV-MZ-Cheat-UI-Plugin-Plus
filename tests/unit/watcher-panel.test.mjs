@@ -486,7 +486,7 @@ test("WatcherPanel：生命周期 / 选项 / 失败分支", () => {
   }
 
   const optionsPanel = makePanel();
-  assert.equal(optionsPanel.actorFieldOptions.length, 13);
+  assert.equal(optionsPanel.actorFieldOptions.length, 29);
   assert.equal(optionsPanel.systemFieldOptions.length, 9);
 
   const originalWindow = globalThis.window;

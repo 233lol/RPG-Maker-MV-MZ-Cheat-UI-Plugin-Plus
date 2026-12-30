@@ -169,6 +169,33 @@ test("StatsSettingPanel：能力增减益选项与编辑方法", () => {
   assert.equal(options[0].title, "-2 (×0.50)");
   assert.equal(options[4].title, "+2 (×1.50)");
 
+  const watchPanel = { selectedSubTab: "equipment", highlightStat: "" };
+  assert.equal(
+    StatsSettingPanel.methods.buffWatchField.call(watchPanel, {
+      field: "atk",
+    }),
+    "buffatk",
+  );
+  assert.equal(
+    StatsSettingPanel.methods.buffWatchField.call(
+      watchPanel,
+      { field: "atk" },
+      true,
+    ),
+    "buffturnsatk",
+  );
+  assert.equal(
+    StatsSettingPanel.methods.buffWatchField.call(watchPanel, {}),
+    "",
+  );
+  StatsSettingPanel.methods.focusInitialStat.call(watchPanel, "buffatk");
+  assert.equal(watchPanel.selectedSubTab, "states");
+  assert.equal(watchPanel.highlightStat, "buffatk");
+  StatsSettingPanel.methods.focusInitialStat.call(watchPanel, "buffturnsdef");
+  assert.equal(watchPanel.selectedSubTab, "states");
+  StatsSettingPanel.methods.focusInitialStat.call(watchPanel, "atk");
+  assert.equal(watchPanel.selectedSubTab, "attributes");
+
   globalThis.$gamePlayer = {};
   globalThis.$gameParty = {};
 
