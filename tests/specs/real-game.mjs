@@ -627,6 +627,445 @@ export function registerRealGame({ test, page }) {
     );
   });
 
+  test("真实游戏素材矩阵：脸图 / 行走图 / 敌人图 / 战斗背景 / 视差 / 动画 / 图块 / 加密资源", async () => {
+    const result = await page.evaluate(async () => {
+      const api = window.__cheatTest;
+      const base = new URL("cheat/", document.baseURI).href;
+      const fs = require("fs");
+      const path = require("path");
+      const { clearOptionalAssetCache, loadOptionalAssetBitmap } = await import(
+        new URL("js/assets/OptionalBitmap.js", base).href
+      );
+
+      clearOptionalAssetCache();
+
+      const appRoot =
+        typeof nw !== "undefined" && nw.App && nw.App.startPath
+          ? nw.App.startPath
+          : process.cwd();
+      const webRoot = path.join(
+        appRoot,
+        Utils.RPGMAKER_NAME === "MV" ? "www" : "",
+      );
+      const dataDir = path.join(webRoot, "data");
+      const imgDir = path.join(webRoot, "img");
+      const readData = (name) => {
+        try {
+          return JSON.parse(fs.readFileSync(path.join(dataDir, name), "utf8"));
+        } catch (error) {
+          return [];
+        }
+      };
+      const mapFiles = fs.existsSync(dataDir)
+        ? fs.readdirSync(dataDir).filter((name) => /^Map\d+\.json$/.test(name))
+        : [];
+      const maps = mapFiles.map((name) => readData(name)).filter(Boolean);
+      const actors = readData("Actors.json");
+      const enemies = readData("Enemies.json");
+      const tilesets = readData("Tilesets.json");
+      const animations = readData("Animations.json");
+      const system = $dataSystem || {};
+      const hasEncryptedImages =
+        typeof Utils !== "undefined" &&
+        typeof Utils.hasEncryptedImages === "function"
+          ? !!Utils.hasEncryptedImages()
+          : !!(
+              typeof Decrypter !== "undefined" && Decrypter.hasEncryptedImages
+            );
+      const extensions = [".png", ".png_", ".rpgmvp"];
+      const fileCache = new Map();
+      const findAsset = (folder, name) => {
+        if (!name) return null;
+        const cacheKey = `${folder}:${name}`;
+        if (fileCache.has(cacheKey)) return fileCache.get(cacheKey);
+
+        for (const extension of extensions) {
+          const relative = `img/${folder}/${name}${extension}`;
+          const full = path.join(webRoot, relative);
+
+          if (fs.existsSync(full)) {
+            const info = {
+              folder,
+              name,
+              relative,
+              full,
+              encrypted: extension !== ".png",
+            };
+            fileCache.set(cacheKey, info);
+            return info;
+          }
+        }
+
+        fileCache.set(cacheKey, null);
+        return null;
+      };
+      const listFolderAssets = (folder) => {
+        const dir = path.join(imgDir, folder);
+
+        if (!fs.existsSync(dir)) return [];
+
+        return fs
+          .readdirSync(dir)
+          .filter((file) => /\.(png|png_|rpgmvp)$/i.test(file))
+          .map((file) => {
+            const extension = extensions.find((ext) =>
+              file.toLowerCase().endsWith(ext),
+            );
+            const name = file.slice(0, file.length - extension.length);
+
+            return {
+              folder,
+              name,
+              relative: `img/${folder}/${file}`,
+              full: path.join(dir, file),
+              encrypted: extension !== ".png",
+            };
+          });
+      };
+      const uniq = (values) => [...new Set(values.filter(Boolean))];
+      const sideView =
+        typeof $gameSystem?.isSideView === "function"
+          ? $gameSystem.isSideView()
+          : !!system.optSideView;
+      const enemyFolder = sideView ? "sv_enemies" : "enemies";
+      const mapEventCharacters = maps.flatMap((map) =>
+        Object.values(map.events || {}).flatMap((event) =>
+          event && Array.isArray(event.pages)
+            ? event.pages.map((page) => page?.image?.characterName)
+            : [],
+        ),
+      );
+      const specs = [
+        {
+          key: "face",
+          folder: "faces",
+          loader: "loadFace",
+          names: actors.filter((a) => a && a.id > 0).map((a) => a.faceName),
+        },
+        {
+          key: "character",
+          folder: "characters",
+          loader: "loadCharacter",
+          names: [
+            ...actors.filter((a) => a && a.id > 0).map((a) => a.characterName),
+            ...mapEventCharacters,
+          ],
+        },
+        {
+          key: "enemy",
+          folder: enemyFolder,
+          loader: sideView ? "loadSvEnemy" : "loadEnemy",
+          names: enemies.filter((e) => e && e.id > 0).map((e) => e.battlerName),
+        },
+        {
+          key: "svActor",
+          folder: "sv_actors",
+          loader: "loadSvActor",
+          names: actors.filter((a) => a && a.id > 0).map((a) => a.battlerName),
+        },
+        {
+          key: "battleback1",
+          folder: "battlebacks1",
+          loader: "loadBattleback1",
+          names: [
+            system.battleback1Name,
+            ...maps.map((map) => map.battleback1Name),
+          ],
+        },
+        {
+          key: "battleback2",
+          folder: "battlebacks2",
+          loader: "loadBattleback2",
+          names: [
+            system.battleback2Name,
+            ...maps.map((map) => map.battleback2Name),
+          ],
+        },
+        {
+          key: "parallax",
+          folder: "parallaxes",
+          loader: "loadParallax",
+          names: maps.map((map) => map.parallaxName),
+        },
+        {
+          key: "animation",
+          folder: "animations",
+          loader: "loadAnimation",
+          names: animations
+            .filter((animation) => animation && animation.id > 0)
+            .flatMap((animation) => [
+              animation.animation1Name,
+              animation.animation2Name,
+            ]),
+        },
+        {
+          key: "tileset",
+          folder: "tilesets",
+          loader: "loadTileset",
+          names: tilesets
+            .filter((tileset) => tileset && tileset.id > 0)
+            .flatMap((tileset) => tileset.tilesetNames || []),
+        },
+      ];
+      const magicOf = (buffer) =>
+        buffer
+          ? Array.from(
+              new Uint8Array(buffer, 0, Math.min(8, buffer.byteLength)),
+            )
+              .map((byte) => byte.toString(16).padStart(2, "0"))
+              .join(" ")
+          : "";
+      const inspectEncrypted = (asset) => {
+        try {
+          const raw = fs.readFileSync(asset.full);
+          const buffer = raw.buffer.slice(
+            raw.byteOffset,
+            raw.byteOffset + raw.byteLength,
+          );
+          const decrypted =
+            typeof Utils !== "undefined" &&
+            typeof Utils.decryptArrayBuffer === "function"
+              ? Utils.decryptArrayBuffer(buffer)
+              : typeof Decrypter !== "undefined" &&
+                  typeof Decrypter.decryptArrayBuffer === "function"
+                ? Decrypter.decryptArrayBuffer(buffer)
+                : null;
+
+          return {
+            size: decrypted ? decrypted.byteLength : 0,
+            magic: magicOf(decrypted),
+            error: decrypted ? "" : "没有可用的解密函数",
+          };
+        } catch (error) {
+          return {
+            size: 0,
+            magic: "",
+            error: String(error && error.message ? error.message : error),
+          };
+        }
+      };
+      const waitBitmap = async (bitmap) => {
+        if (!bitmap) {
+          return { loaded: false, error: "no-bitmap", width: 0, height: 0 };
+        }
+
+        const settled = await api.waitFor(
+          () => bitmap.isReady() || bitmap.isError(),
+          12000,
+          80,
+        );
+        return {
+          loaded: !!settled && !!bitmap.isReady(),
+          error: !!bitmap.isError(),
+          width: Number(bitmap.width) || 0,
+          height: Number(bitmap.height) || 0,
+        };
+      };
+
+      const categories = {};
+      const samples = [];
+      const optional = {};
+
+      for (const spec of specs) {
+        const referenced = [];
+        for (const name of uniq(spec.names)) {
+          const asset = findAsset(spec.folder, name);
+          if (asset) referenced.push(asset);
+        }
+
+        const seen = new Set();
+        const available = (
+          referenced.length ? referenced : listFolderAssets(spec.folder)
+        ).filter((asset) => {
+          if (seen.has(asset.relative)) return false;
+          seen.add(asset.relative);
+          return true;
+        });
+
+        const chosen = available.slice(0, 3);
+        const loadedSamples = [];
+
+        for (const asset of chosen) {
+          const loader =
+            typeof ImageManager !== "undefined"
+              ? ImageManager[spec.loader]
+              : null;
+          const bitmap =
+            typeof loader === "function"
+              ? loader.call(ImageManager, asset.name, 0)
+              : null;
+          const image = await waitBitmap(bitmap);
+          const encryptedInfo = asset.encrypted
+            ? inspectEncrypted(asset)
+            : null;
+          const sample = {
+            category: spec.key,
+            name: asset.name,
+            relative: asset.relative,
+            loader: spec.loader,
+            encrypted: asset.encrypted,
+            encryptedInfo,
+            ...image,
+          };
+          samples.push(sample);
+          loadedSamples.push(sample);
+        }
+
+        categories[spec.key] = {
+          referenced: referenced.length,
+          available: available.length,
+          sampled: chosen.length,
+          loaded: loadedSamples.filter((sample) => sample.loaded).length,
+          encrypted: loadedSamples.filter((sample) => sample.encrypted).length,
+          samples: loadedSamples,
+        };
+      }
+
+      // 统一的可选素材加载器：脸图 / 行走图 / 敌人图（含加密兜底）。
+      const firstAsset = (category) => categories[category]?.samples?.[0];
+      for (const [category, descriptor] of [
+        [
+          "face",
+          firstAsset("face")
+            ? { type: "face", name: firstAsset("face").name, index: 0 }
+            : null,
+        ],
+        [
+          "character",
+          firstAsset("character")
+            ? {
+                type: "character",
+                name: firstAsset("character").name,
+                index: 0,
+              }
+            : null,
+        ],
+        [
+          "enemy",
+          firstAsset("enemy")
+            ? {
+                type: "enemy",
+                name: firstAsset("enemy").name,
+                sideView,
+                hue: 0,
+              }
+            : null,
+        ],
+      ]) {
+        if (!descriptor) continue;
+        const bitmap = await loadOptionalAssetBitmap(window, descriptor);
+        const source = bitmap
+          ? bitmap.canvas || bitmap._canvas || bitmap._image || null
+          : null;
+        optional[category] = {
+          name: descriptor.name,
+          loaded: !!bitmap,
+          width: Number(
+            (bitmap && bitmap.width) ||
+              (bitmap && bitmap.canvas && bitmap.canvas.width) ||
+              (source && source.width) ||
+              0,
+          ),
+          height: Number(
+            (bitmap && bitmap.height) ||
+              (bitmap && bitmap.canvas && bitmap.canvas.height) ||
+              (source && source.height) ||
+              0,
+          ),
+        };
+      }
+
+      return {
+        engine: Utils.RPGMAKER_NAME,
+        hasEncryptedImages,
+        sideView,
+        categories,
+        samples,
+        optional,
+      };
+    });
+
+    const categorySummary = Object.fromEntries(
+      Object.entries(result.categories).map(([key, value]) => [
+        key,
+        {
+          referenced: value.referenced,
+          available: value.available,
+          sampled: value.sampled,
+          loaded: value.loaded,
+          encrypted: value.encrypted,
+        },
+      ]),
+    );
+
+    for (const [key, value] of Object.entries(result.categories)) {
+      if (value.available === 0) continue;
+      assert.ok(
+        value.sampled > 0,
+        `${key} 有 ${value.available} 个素材，但没有取样加载`,
+      );
+      assert.equal(
+        value.loaded,
+        value.sampled,
+        `${key} 素材加载失败: ${JSON.stringify(categorySummary[key])}`,
+      );
+    }
+
+    for (const key of [
+      "face",
+      "character",
+      "enemy",
+      "battleback1",
+      "tileset",
+    ]) {
+      assert.ok(
+        result.categories[key]?.loaded > 0,
+        `真实游戏缺少可加载的 ${key} 素材: ${JSON.stringify(categorySummary[key])}`,
+      );
+    }
+
+    for (const sample of result.samples) {
+      assert.ok(sample.loaded, `${sample.relative} 没有加载`);
+      assert.ok(
+        sample.width > 0 && sample.height > 0,
+        `${sample.relative} 尺寸异常: ${sample.width}x${sample.height}`,
+      );
+      if (sample.encrypted && result.hasEncryptedImages) {
+        assert.equal(
+          sample.encryptedInfo?.error,
+          "",
+          `${sample.relative} 加密图片解密失败: ${sample.encryptedInfo?.error}`,
+        );
+        assert.ok(
+          sample.encryptedInfo?.size > 0,
+          `${sample.relative} 解密后数据为空`,
+        );
+        assert.match(
+          sample.encryptedInfo.magic,
+          /^(89 50 4e 47|ff d8)/,
+          `${sample.relative} 解密后不是有效图片 (${sample.encryptedInfo.magic})`,
+        );
+      }
+    }
+
+    if (result.hasEncryptedImages) {
+      assert.ok(
+        result.samples.some((sample) => sample.encrypted),
+        "游戏声明图片加密，但素材矩阵没有覆盖到加密文件",
+      );
+    }
+
+    for (const key of ["face", "character", "enemy"]) {
+      const value = result.optional[key];
+      assert.ok(value, `可选素材加载器没有测试 ${key}`);
+      assert.equal(value.loaded, true, `可选素材加载器加载 ${key} 失败`);
+      assert.ok(
+        value.width > 0 && value.height > 0,
+        `可选素材加载器 ${key} 尺寸异常: ${value.width}x${value.height}`,
+      );
+    }
+  });
+
   test("真实游戏敌人战斗图按侧视 / 正视目录加载", async () => {
     const result = await page.evaluate(async () => {
       const base = new URL("cheat/", document.baseURI).href;

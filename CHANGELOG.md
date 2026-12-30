@@ -31,6 +31,9 @@
 
 ### Added
 
+- 真实游戏 E2E 新增素材矩阵测试：系统验证脸图、行走图、敌人战斗图、我方战斗图、
+  战斗背景、视差、动画与图块经由引擎加载器加载，逐一检查加密图片解密后的
+  文件头与尺寸，并覆盖统一可选素材加载器对脸图 / 行走图 / 敌人图的加载路径。
 - 消息控制符解码覆盖更多真实游戏插件：YEP_MessageCore 的 `\AC` / `\AN` / `\PC` /
   `\PN` actor / party 职业与昵称、`\NE` 敌人名；VisuMZ_1_MessageCore 的
   `\ClassName` / `\ItemName` / `\WeaponName` / `\ArmorName` / `\SkillName` /
