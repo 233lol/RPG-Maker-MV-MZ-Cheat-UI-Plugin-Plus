@@ -31,8 +31,26 @@ export function isCheatUiTarget(target: any): boolean {
 // 焦点在作弊菜单里时事件仍会被引擎的 Input / TouchInput 收到。
 let gameInputBlocked = false;
 
+// 把守卫状态同步到 window，供 init/import.js 里更早安装的 TouchInput 包装读取。
+function publishInputGuardGlobals(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  try {
+    const guardWindow = window as any;
+    guardWindow.__CHEAT_IS_UI_TARGET__ = isCheatUiTarget;
+    guardWindow.__CHEAT_GAME_INPUT_BLOCKED__ = gameInputBlocked;
+  } catch (error: any) {
+    // 沙箱环境不允许写 window 时忽略
+  }
+}
+
+publishInputGuardGlobals();
+
 export function setGameInputBlocked(blocked: any): void {
   gameInputBlocked = !!blocked;
+  publishInputGuardGlobals();
 }
 
 export function isGameInputBlocked(): boolean {

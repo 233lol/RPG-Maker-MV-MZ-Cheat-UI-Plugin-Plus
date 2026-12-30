@@ -37,6 +37,7 @@ function createEnvironment({
   nwjsVersion = MIN_NWJS_VERSION,
   language = "zh-CN",
   confirmResult = false,
+  touchInput = null,
 } = {}) {
   const confirmCalls = [];
   const openCalls = [];
@@ -92,6 +93,7 @@ function createEnvironment({
     document,
     SceneManager,
     process,
+    ...(touchInput ? { TouchInput: touchInput } : {}),
     // validateNwjsVersion 用 typeof require 判断是否运行在 NW.js 里；
     // 这里只提供一个不会被调用的占位函数。
     require: () => {},
@@ -213,6 +215,67 @@ test("import.js：setup.js 加载失败后清除已应用标记，允许重试",
 
   errorListener.listener();
   assert.equal(env.window.__CHEAT_APPLIED__, false);
+});
+
+test("import.js：在游戏初始化前包装 TouchInput 触摸回调并遵守守卫", () => {
+  const calls = [];
+  const alreadyGuarded = (event) => calls.push(["end", event]);
+  alreadyGuarded.__cheatTouchGuard = true;
+  const touchInput = {
+    _onTouchStart(event) {
+      calls.push(["start", this, event]);
+    },
+    _onTouchMove(event) {
+      calls.push(["move", event]);
+    },
+    _onTouchEnd: alreadyGuarded,
+  };
+  const env = runImport(createEnvironment({ touchInput }));
+  const guarded = env.context.TouchInput;
+
+  assert.equal(guarded._onTouchStart.__cheatTouchGuard, true);
+  assert.equal(guarded._onTouchMove.__cheatTouchGuard, true);
+  assert.equal(guarded._onTouchEnd, alreadyGuarded);
+  assert.equal(guarded._onPointerDown, undefined);
+
+  const event = { target: {} };
+  guarded._onTouchStart.call(guarded, event);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0][0], "start");
+  assert.equal(calls[0][1], guarded);
+  assert.equal(calls[0][2], event);
+
+  env.window.__CHEAT_GAME_INPUT_BLOCKED__ = true;
+  guarded._onTouchStart.call(guarded, event);
+  assert.equal(calls.length, 1);
+
+  env.window.__CHEAT_GAME_INPUT_BLOCKED__ = false;
+  env.window.__CHEAT_IS_UI_TARGET__ = (target) => target?.cheat === true;
+  guarded._onTouchMove.call(guarded, { target: { cheat: true } });
+  assert.equal(calls.length, 1);
+  guarded._onTouchMove.call(guarded, { target: { cheat: false } });
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1][0], "move");
+
+  guarded._onTouchMove.call(guarded, null);
+  assert.equal(calls.length, 3);
+});
+
+test("import.js：TouchInput 只挂在 window 上时也会被包装", () => {
+  const env = createEnvironment();
+  const calls = [];
+  env.window.TouchInput = {
+    _onTouchStart(event) {
+      calls.push(event);
+    },
+  };
+
+  runImport(env);
+
+  const wrapped = env.window.TouchInput._onTouchStart;
+  assert.equal(wrapped.__cheatTouchGuard, true);
+  wrapped({ type: "touchstart" });
+  assert.equal(calls.length, 1);
 });
 
 test("import.js：重复加载不会创建第二个 #app", () => {

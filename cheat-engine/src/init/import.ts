@@ -122,6 +122,67 @@ Click "OK" to see the solution.`,
   return true;
 }
 
+// 引擎在启动时就把 TouchInput 的回调绑定到了 document 上；如果作弊模块
+// 的 ESM 图加载稍慢，晚到的 customizeRPGMakerFunctions 再替换方法名就无法
+// 拦住已经绑定的原始回调，落在作弊 UI 上的触摸仍会被 preventDefault。
+// 因此在 classic 的 import.js 执行时立即包一层，确保发生在游戏初始化之前。
+function installEarlyTouchInputGuard(): void {
+  if (typeof window === "undefined") {
+    return;
+  }
+
+  const methods = [
+    "_onMouseDown",
+    "_onTouchStart",
+    "_onTouchMove",
+    "_onTouchEnd",
+    "_onTouchCancel",
+    "_onPointerDown",
+    "_onPointerMove",
+    "_onPointerUp",
+    "_onPointerCancel",
+  ];
+  const guardWindow = window as any;
+  const touchInput =
+    (typeof TouchInput !== "undefined" && TouchInput) || guardWindow.TouchInput;
+
+  if (!touchInput) {
+    return;
+  }
+
+  const shouldIgnore = (event: any): boolean => {
+    if (guardWindow.__CHEAT_GAME_INPUT_BLOCKED__) {
+      return true;
+    }
+
+    const isCheatUiTarget = guardWindow.__CHEAT_IS_UI_TARGET__;
+
+    return (
+      typeof isCheatUiTarget === "function" &&
+      !!(event && isCheatUiTarget(event.target))
+    );
+  };
+
+  for (const name of methods) {
+    const original = touchInput[name];
+
+    if (typeof original !== "function" || original.__cheatTouchGuard) {
+      continue;
+    }
+
+    const wrapped = function (this: any, event: any) {
+      if (shouldIgnore(event)) {
+        return;
+      }
+
+      return original.call(this, event);
+    };
+
+    wrapped.__cheatTouchGuard = true;
+    touchInput[name] = wrapped;
+  }
+}
+
 function applyCheat(): void {
   // 插件 / 启动器 / 热重载可能再次加载本文件。重复执行会创建第二个
   // #app、第二套 Vue 实例和 window 监听，必须在入口处拦截。
@@ -132,6 +193,7 @@ function applyCheat(): void {
 
   window.__CHEAT_APPLIED__ = true;
 
+  installEarlyTouchInputGuard();
   ignoreResizeObserverLoopErrors();
 
   function __addScript(type: string, src: string): HTMLScriptElement {

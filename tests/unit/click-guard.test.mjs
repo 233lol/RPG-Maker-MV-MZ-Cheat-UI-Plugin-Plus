@@ -73,3 +73,37 @@ test("setGameInputBlocked：默认放行，设为真后统一阻断游戏输入"
   setGameInputBlocked(null);
   assert.equal(isGameInputBlocked(), false);
 });
+
+test("ClickGuard：向 window 发布早期 TouchInput 包装需要的守卫状态", async () => {
+  const descriptor = Object.getOwnPropertyDescriptor(globalThis, "window");
+  const fakeWindow = {};
+  Object.defineProperty(globalThis, "window", {
+    value: fakeWindow,
+    configurable: true,
+    writable: true,
+  });
+
+  try {
+    const fresh =
+      await import("../../cheat-engine/www/cheat/js/ClickGuard.js?window-guard-test=1");
+
+    assert.equal(typeof fakeWindow.__CHEAT_IS_UI_TARGET__, "function");
+    assert.equal(
+      fakeWindow.__CHEAT_IS_UI_TARGET__(targetMatching(() => true)),
+      true,
+    );
+    assert.equal(fakeWindow.__CHEAT_GAME_INPUT_BLOCKED__, false);
+
+    fresh.setGameInputBlocked(true);
+    assert.equal(fakeWindow.__CHEAT_GAME_INPUT_BLOCKED__, true);
+
+    fresh.setGameInputBlocked(false);
+    assert.equal(fakeWindow.__CHEAT_GAME_INPUT_BLOCKED__, false);
+  } finally {
+    if (descriptor) {
+      Object.defineProperty(globalThis, "window", descriptor);
+    } else {
+      delete globalThis.window;
+    }
+  }
+});

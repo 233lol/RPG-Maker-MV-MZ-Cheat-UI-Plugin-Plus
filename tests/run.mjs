@@ -178,6 +178,30 @@ async function main() {
         },
       );
 
+      // 界面默认语言会跟随系统 navigator.language；e2e 断言以简体中文为基准，
+      // 在英文环境的 CI 上统一固定成 zh-CN，并持久化给后续打开的独立窗口。
+      await game.evaluate(async () => {
+        const strings = await import(
+          new URL("cheat/init/setup.js", document.baseURI).href
+        );
+
+        if (strings.getLocale() === "zh-CN") {
+          return;
+        }
+
+        try {
+          const localeService = await import(
+            new URL("cheat/js/LocaleService.js", document.baseURI).href
+          );
+          localeService.saveLocale("zh-CN");
+        } catch (error) {
+          // 生产 bundle 没有独立 LocaleService 文件时忽略，仅切换当前窗口
+        }
+
+        await strings.setLocale("zh-CN");
+        await new Promise((resolve) => setTimeout(resolve, 100));
+      });
+
       registerCore({ test: runner.test, page: game, type, state });
       registerRealGame({ test: runner.test, page: game, type, state });
       registerGameplay({ test: runner.test, page: game, type, state });
