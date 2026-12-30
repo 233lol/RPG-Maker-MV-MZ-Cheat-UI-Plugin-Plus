@@ -34,6 +34,7 @@ import { registerSaveRecall } from "./specs/save-recall.mjs";
 import { registerWatcherPanel } from "./specs/watcher.mjs";
 import { registerTroopPanel } from "./specs/troop-panel.mjs";
 import { registerCrossWindow } from "./specs/cross-window.mjs";
+import { registerTouch } from "./specs/touch.mjs";
 import { registerPackaging } from "./specs/packaging.mjs";
 
 const repoRoot = path.resolve(
@@ -199,6 +200,8 @@ async function main() {
       registerWatcherPanel({ test: runner.test, page: game, type, state });
       registerTroopPanel({ test: runner.test, page: game, type, state });
       registerCrossWindow({ test: runner.test, page: game, type, state });
+      // 触屏用例会切换 CDP 触摸模拟，放在最后，避免影响前面的键鼠用例。
+      registerTouch({ test: runner.test, page: game, type, state });
 
       runner.test("整个 e2e 过程没有作弊脚本异常", async () => {
         const errors = game.getCheatErrors();

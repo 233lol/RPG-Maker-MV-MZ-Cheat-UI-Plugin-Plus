@@ -2,7 +2,10 @@
   <v-card
     ref="cardRoot"
     class="z-index-cheat-0 cheat-window d-flex flex-column"
-    :class="{ 'cheat-window-idle-fade': fadeActive }"
+    :class="{
+      'cheat-window-idle-fade': fadeActive,
+      'cheat-window--touch': touchUi,
+    }"
     tabindex="-1"
     role="dialog"
     aria-modal="true"
@@ -77,7 +80,8 @@
         icon
         size="x-small"
         variant="text"
-        class="cheat-window-action"
+        class="cheat-window-action cheat-window-action--menu"
+        data-cheat-window-action="menu"
         :title="navToggleTitle"
         :aria-label="navToggleTitle"
         :aria-expanded="navToggleActive ? 'true' : 'false'"
@@ -131,7 +135,8 @@
         icon
         size="x-small"
         variant="text"
-        class="cheat-window-action"
+        class="cheat-window-action cheat-window-action--maximize"
+        data-cheat-window-action="maximize"
         :title="
           maximized ? t('common.restoreWindow') : t('common.maximizeWindow')
         "
@@ -323,8 +328,10 @@ import {
   getSnapZone,
   getSnappedGeometry,
   getViewportSize,
+  shouldAutoFitTouchWindow,
 } from "./js/CheatWindowGeometry.js";
 import { getNavExpandedWidth, resolveNavLayout } from "./js/NavLayout.js";
+import { isTouchUiActive, onTouchUiChange } from "./js/TouchMode.js";
 import { panelStateMixin } from "./js/PanelState.js";
 import PanelErrorBoundary from "./components/PanelErrorBoundary.vue";
 import PanelLoading from "./components/PanelLoading.vue";
@@ -415,6 +422,7 @@ interface ResizeState {
   direction: string;
   startX: number;
   startY: number;
+  pointerId?: number;
   origin: WindowGeometry;
 }
 
@@ -423,6 +431,7 @@ interface DragState {
   startY: number;
   originX: number;
   originY: number;
+  pointerId?: number;
   pointer?: { x: number; y: number } | null;
   moved?: boolean;
 }
@@ -444,6 +453,9 @@ interface CheatModalData {
   __resizeState?: ResizeState | null;
   __dragState?: DragState | null;
   __savedGeometry?: WindowGeometry | null;
+  touchUi: boolean;
+  __touchAutoFitted?: boolean;
+  __unsubscribeTouch?: (() => void) | null;
 }
 
 export default defineComponent({
@@ -502,10 +514,16 @@ export default defineComponent({
       navCollapsed: getAppearance().navCollapsed,
       fadeWhenIdle: getAppearance().fadeWhenIdle,
       drawerOpen: false,
+      touchUi: isTouchUiActive(),
+      __touchAutoFitted: false,
+      __unsubscribeTouch: null,
     };
   },
 
   created() {
+    this.__unsubscribeTouch = onTouchUiChange((active: boolean) => {
+      this.touchUi = active;
+    });
     this.__unsubscribeAppearance = subscribeAppearance((appearance: any) => {
       this.sidebarVisible = appearance.sidebarVisible !== false;
       this.navCollapsed = appearance.navCollapsed === true;
@@ -583,7 +601,11 @@ export default defineComponent({
 
     navStyle(): Record<string, string> {
       if (this.navOverlay) {
-        return { width: "min(224px, calc(100% - 32px))" };
+        return {
+          width: this.touchUi
+            ? "min(272px, calc(100% - 44px))"
+            : "min(224px, calc(100% - 32px))",
+        };
       }
 
       return { width: `${this.navWidth}px` };
@@ -697,6 +719,7 @@ export default defineComponent({
 
     this.setupResizeObserver();
     window.addEventListener("resize", this.onViewportResize);
+    this.fitTouchWindowOnce();
     this.focusModal();
 
     // 面板状态（含展开分组）在 mixin 的 mounted 里恢复，这里再保证
@@ -711,6 +734,11 @@ export default defineComponent({
     if (this.__unsubscribeAppearance) {
       this.__unsubscribeAppearance();
       this.__unsubscribeAppearance = null;
+    }
+
+    if (this.__unsubscribeTouch) {
+      this.__unsubscribeTouch();
+      this.__unsubscribeTouch = null;
     }
 
     window.removeEventListener(
@@ -751,6 +779,30 @@ export default defineComponent({
       }
     },
 
+    fitTouchWindowOnce() {
+      if (
+        !this.touchUi ||
+        this.__touchAutoFitted ||
+        this.maximized ||
+        isStandaloneWindow() ||
+        isPreviewWindow()
+      ) {
+        return;
+      }
+
+      this.__touchAutoFitted = true;
+
+      // 平板横屏仍保留可拖动窗口；窄屏或矮屏（手机、竖屏平板）直接铺满，
+      // 避免默认窗口里只剩一条很窄的内容区。
+      if (!shouldAutoFitTouchWindow(getViewportSize())) {
+        return;
+      }
+
+      this.__restoreGeometry = this.clampGeometry(this.geometry);
+      this.maximized = true;
+      this.geometry = getMaximizedGeometry();
+    },
+
     // MainComponent 的 Esc 处理会先询问这里：抽屉打开时只关抽屉，
     // 不要顺手把整个作弊窗口关掉。
     handleEscape(): boolean {
@@ -772,7 +824,12 @@ export default defineComponent({
     },
 
     startResize(event: PointerEvent, direction: string) {
-      if (isStandaloneWindow() || this.maximized || event.button !== 0) {
+      if (
+        isStandaloneWindow() ||
+        this.maximized ||
+        event.button !== 0 ||
+        (event.pointerType === "touch" && event.isPrimary === false)
+      ) {
         return;
       }
 
@@ -780,14 +837,24 @@ export default defineComponent({
         direction,
         startX: event.clientX,
         startY: event.clientY,
+        pointerId: event.pointerId,
         origin: { ...this.geometry },
       };
 
+      try {
+        if (
+          event.currentTarget &&
+          typeof (event.currentTarget as any).setPointerCapture === "function"
+        ) {
+          (event.currentTarget as any).setPointerCapture(event.pointerId);
+        }
+      } catch (error: any) {
+        // 指针捕获失败时仍由 window 监听兜底
+      }
+
       window.addEventListener("pointermove", this.onResizeMove);
-      window.addEventListener("pointerup", this.stopResize, { once: true });
-      window.addEventListener("pointercancel", this.stopResize, {
-        once: true,
-      });
+      window.addEventListener("pointerup", this.stopResize);
+      window.addEventListener("pointercancel", this.stopResize);
     },
 
     onResizeMove(event: PointerEvent) {
@@ -797,7 +864,17 @@ export default defineComponent({
         return;
       }
 
-      if (event.buttons === 0) {
+      if (
+        state.pointerId !== undefined &&
+        event.pointerId !== undefined &&
+        event.pointerId !== state.pointerId
+      ) {
+        return;
+      }
+
+      // 鼠标丢失 mouseup 后 buttons 会变成 0；触摸指针在手指仍接触时
+      // buttons 也是 1，不能用它来判断触摸是否结束。
+      if (event.pointerType !== "touch" && event.buttons === 0) {
         this.stopResize();
         return;
       }
@@ -826,8 +903,19 @@ export default defineComponent({
       this.updateGeometry({ x, y, width, height });
     },
 
-    stopResize() {
-      if (!this.__resizeState) {
+    stopResize(event?: PointerEvent) {
+      const state = this.__resizeState;
+
+      if (!state) {
+        return;
+      }
+
+      if (
+        event &&
+        state.pointerId !== undefined &&
+        event.pointerId !== undefined &&
+        event.pointerId !== state.pointerId
+      ) {
         return;
       }
 
@@ -1058,8 +1146,12 @@ export default defineComponent({
         return;
       }
 
-      // 拖动条上的关闭按钮不能触发拖动
-      if (event.button !== 0 || event.target.closest("button")) {
+      // 拖动条上的关闭按钮不能触发拖动；第二根手指也不能接管当前拖动。
+      if (
+        event.button !== 0 ||
+        (event.pointerType === "touch" && event.isPrimary === false) ||
+        event.target.closest("button")
+      ) {
         return;
       }
 
@@ -1070,6 +1162,7 @@ export default defineComponent({
         startY: event.clientY,
         originX: this.geometry.x,
         originY: this.geometry.y,
+        pointerId: event.pointerId,
         pointer: { x: Number(event.clientX), y: Number(event.clientY) },
         moved: false,
       };
@@ -1088,8 +1181,8 @@ export default defineComponent({
       }
 
       window.addEventListener("pointermove", this.onDragMove);
-      window.addEventListener("pointerup", this.stopDrag, { once: true });
-      window.addEventListener("pointercancel", this.stopDrag, { once: true });
+      window.addEventListener("pointerup", this.stopDrag);
+      window.addEventListener("pointercancel", this.stopDrag);
     },
 
     onDragMove(event: any) {
@@ -1097,8 +1190,16 @@ export default defineComponent({
         return;
       }
 
+      if (
+        this.__dragState.pointerId !== undefined &&
+        event.pointerId !== undefined &&
+        event.pointerId !== this.__dragState.pointerId
+      ) {
+        return;
+      }
+
       // 丢失 pointerup 时 mouseup 后 buttons 会变成 0，主动结束拖动。
-      if (event.buttons === 0) {
+      if (event.pointerType !== "touch" && event.buttons === 0) {
         this.stopDrag();
         return;
       }
@@ -1123,12 +1224,26 @@ export default defineComponent({
 
     stopDrag(event?: any) {
       const state = this.__dragState;
+
+      if (!state) {
+        return;
+      }
+
+      if (
+        event &&
+        state.pointerId !== undefined &&
+        event.pointerId !== undefined &&
+        event.pointerId !== state.pointerId
+      ) {
+        return;
+      }
+
       this.__dragState = null;
       window.removeEventListener("pointermove", this.onDragMove);
       window.removeEventListener("pointerup", this.stopDrag);
       window.removeEventListener("pointercancel", this.stopDrag);
 
-      if (!state || !state.moved || isStandaloneWindow()) {
+      if (!state.moved || isStandaloneWindow()) {
         return;
       }
 

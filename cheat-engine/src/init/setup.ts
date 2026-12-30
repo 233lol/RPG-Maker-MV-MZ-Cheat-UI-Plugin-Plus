@@ -24,6 +24,7 @@ import { initializeMouseControls } from "../js/MouseControls.js";
 import { installPinnedGameOptions } from "../js/GameOptions.js";
 import { isChildCheatWindow } from "../js/WindowRole.js";
 import { hydrateEngineState } from "../js/EngineStateSync.js";
+import { installTouchMode } from "../js/TouchMode.js";
 
 // 生产构建会把所有模块合并进 init/setup.js。e2e 测试直接 import 这个入口，
 // 通过下面的再导出访问内部模块，确保和游戏窗口里运行的是同一份模块实例
@@ -41,7 +42,11 @@ export * from "../js/LockService.js";
 export * from "../js/PaginationHelper.js";
 export * from "../js/SaveBackupHelper.js";
 export * from "../js/SettingsPath.js";
+export * from "../js/TouchMode.js";
 export * from "../js/strings.js";
+
+// 在挂载前确定触屏模式，首屏就使用对应的尺寸，不先画一帧桌面布局。
+installTouchMode();
 
 // 深色 / 浅色两套主题共用同一组语义色名。背景 / 表面 / 文字色来自
 // Appearance.CURRENT_THEME_COLORS（与 applyAppearanceTheme 共用同一来源），

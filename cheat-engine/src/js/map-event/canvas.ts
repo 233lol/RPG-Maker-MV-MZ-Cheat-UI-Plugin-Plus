@@ -460,7 +460,19 @@ export const mapEventCanvasMethods = {
     }
   },
 
-  onMapPointerCancel() {
+  onMapPointerCancel(event: any) {
+    const drag = this._mapDrag;
+
+    if (
+      drag &&
+      drag.pointerId !== undefined &&
+      event &&
+      event.pointerId !== undefined &&
+      event.pointerId !== drag.pointerId
+    ) {
+      return;
+    }
+
     this._mapDrag = null;
     this.mapDragging = false;
   },

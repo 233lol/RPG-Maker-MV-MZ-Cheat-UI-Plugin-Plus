@@ -76,6 +76,13 @@ export function clampGeometry(
 
 export type WindowSnapZone = "left" | "right" | "maximize";
 
+// 触屏设备首次打开时，窄屏 / 矮屏直接铺满；平板横屏仍保留可拖动窗口。
+export function shouldAutoFitTouchWindow(
+  viewport: { width: number; height: number } = getViewportSize(),
+): boolean {
+  return viewport.width < 720 || viewport.height < 480;
+}
+
 // 窗口最大化：铺满视口但保留 4px 边距，避免边框贴住屏幕边缘。
 export function getMaximizedGeometry(
   viewport: { width: number; height: number } = getViewportSize(),

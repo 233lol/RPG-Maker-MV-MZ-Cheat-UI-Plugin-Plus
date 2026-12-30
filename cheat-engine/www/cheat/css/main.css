@@ -4222,41 +4222,267 @@
 
 
 /* ============================================================================
-   触摸 / 手写笔等粗指针设备：放大按钮和缩放把手的点击热区
+   触屏模式（.cheat-touch-ui）
+   Android 平板 / 手机与 Windows 触屏平板优先；由 TouchMode.ts 根据粗指针或
+   真实触摸输入添加，桌面鼠标环境完全不会命中。所有点击热区至少 44px，
+   图标视觉尺寸不变，只扩大可点击范围，并允许内容正常滚动而不是让手指
+   与窗口拖动 / 缩放抢手势。
    ========================================================================== */
-@media (pointer: coarse) {
-  .cheat-window .v-btn--icon.v-btn--size-x-small,
-  .cheat-window .cheat-window-action.v-btn {
-    min-width: 32px;
-    min-height: 32px;
-  }
+.cheat-touch-ui #app {
+  -webkit-tap-highlight-color: transparent;
+  -webkit-touch-callout: none;
+}
 
-  .cheat-window .cheat-nav .v-list-item {
-    min-height: 36px !important;
-  }
+/* 触屏没有悬停：空闲淡出会让窗口几乎不可见，触屏模式下保持正常不透明度。 */
+.cheat-touch-ui .cheat-window-idle-fade.opaque-on-mouseover {
+  opacity: var(--cheat-window-opacity, 0.9);
+}
 
-  .cheat-window .v-table td,
-  .cheat-window .v-table th,
-  .cheat-window .v-data-table td,
-  .cheat-window .v-data-table th {
-    height: calc(36px * var(--cheat-ui-scale)) !important;
-  }
+/* ---------- 窗口顶栏 ---------- */
+.cheat-touch-ui .cheat-window-drag {
+  height: 48px;
+  min-height: 48px;
+  padding: 0 4px 0 8px;
+  gap: 0;
+  container-type: inline-size;
+  container-name: cheat-window-drag;
+}
 
-  .cheat-window .cheat-resize-handle--n,
-  .cheat-window .cheat-resize-handle--s {
-    height: 12px;
-  }
+.cheat-touch-ui .cheat-window-drag > .v-icon {
+  flex: 0 0 auto;
+  margin-right: 2px;
+}
 
-  .cheat-window .cheat-resize-handle--e,
-  .cheat-window .cheat-resize-handle--w {
-    width: 12px;
-  }
+.cheat-touch-ui .cheat-window-title {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 
-  .cheat-window .cheat-resize-handle--ne,
-  .cheat-window .cheat-resize-handle--nw,
-  .cheat-window .cheat-resize-handle--se,
-  .cheat-window .cheat-resize-handle--sw {
-    width: 22px;
-    height: 22px;
+@container cheat-window-drag (max-width: 560px) {
+  .cheat-window-title {
+    display: none;
   }
+}
+
+.cheat-touch-ui .cheat-window .cheat-window-action.v-btn {
+  flex: 0 0 44px;
+  width: 44px;
+  min-width: 44px;
+  height: 44px;
+  min-height: 44px;
+  padding: 0;
+}
+
+.cheat-touch-ui .cheat-pinned-tabs {
+  gap: 6px;
+  min-height: 48px;
+  padding: 2px 6px;
+  scroll-snap-type: x proximity;
+  touch-action: pan-x;
+}
+
+.cheat-touch-ui .cheat-pinned-tab {
+  scroll-snap-align: start;
+}
+
+.cheat-touch-ui .cheat-pinned-tab__main,
+.cheat-touch-ui .cheat-pinned-tab__close {
+  height: 44px;
+  font-size: 13px;
+}
+
+.cheat-touch-ui .cheat-pinned-tab__main {
+  padding-left: 10px;
+}
+
+.cheat-touch-ui .cheat-pinned-tab__close {
+  width: 44px;
+}
+
+/* ---------- 通用可点击控件 ---------- */
+.cheat-touch-ui #app .v-btn {
+  min-height: 44px;
+  font-size: 13px;
+  touch-action: manipulation;
+}
+
+.cheat-touch-ui #app .v-btn--icon {
+  min-width: 44px;
+}
+
+.cheat-touch-ui #app .v-btn--size-x-small {
+  font-size: 12px;
+}
+
+.cheat-touch-ui #app .v-btn .v-icon {
+  font-size: 22px;
+}
+
+.cheat-touch-ui #app .v-chip--link {
+  min-height: 44px;
+}
+
+.cheat-touch-ui #app .v-tab {
+  min-height: 44px;
+  font-size: 13px !important;
+  touch-action: manipulation;
+}
+
+.cheat-touch-ui #app .v-slider {
+  --v-slider-thumb-size: 22px;
+  min-height: 44px;
+  margin: 4px 0;
+}
+
+/* ---------- 导航与弹层列表 ---------- */
+.cheat-touch-ui .cheat-nav .v-list-item,
+.cheat-touch-ui #app .v-overlay .v-list-item {
+  min-height: 48px !important;
+  font-size: 13px;
+  touch-action: manipulation;
+}
+
+.cheat-touch-ui .cheat-nav .v-list-item .v-icon {
+  font-size: 22px;
+}
+
+.cheat-touch-ui .cheat-nav-backdrop {
+  touch-action: manipulation;
+}
+
+/* ---------- 表单与开关 ---------- */
+.cheat-touch-ui #app .v-input {
+  --v-input-control-height: 44px;
+}
+
+.cheat-touch-ui #app .v-field__input {
+  min-height: 44px !important;
+  padding-top: 18px !important;
+  font-size: 14px !important;
+  touch-action: manipulation;
+}
+
+.cheat-touch-ui #app .v-field-label {
+  font-size: 12px !important;
+}
+
+.cheat-touch-ui #app .v-field__append-inner .v-icon,
+.cheat-touch-ui #app .v-field__prepend-inner .v-icon {
+  font-size: 22px;
+}
+
+.cheat-touch-ui #app .v-selection-control {
+  min-height: 44px;
+  touch-action: manipulation;
+}
+
+.cheat-touch-ui #app .v-selection-control__input {
+  min-width: 44px;
+  min-height: 44px;
+}
+
+.cheat-touch-ui #app .v-switch .v-label,
+.cheat-touch-ui #app .v-checkbox .v-label {
+  font-size: 13px;
+}
+
+/* 表格里的小输入框同样用 44px 高，避免在行内反复点偏。 */
+.cheat-touch-ui #app .inline-field .v-field__input,
+.cheat-touch-ui #app .shortcut-key-cell .v-field__input {
+  min-height: 44px !important;
+  padding-top: 0 !important;
+  padding-inline: 6px !important;
+  font-size: 14px !important;
+}
+
+.cheat-touch-ui #app .inline-field-input {
+  width: 64px;
+  height: 44px;
+  font-size: 14px;
+  line-height: 42px;
+}
+
+.cheat-touch-ui #app .shortcut-key-cell .v-input {
+  --v-input-control-height: 44px;
+}
+
+/* ---------- 表格 ---------- */
+.cheat-touch-ui #app .v-table td,
+.cheat-touch-ui #app .v-table th,
+.cheat-touch-ui #app .v-data-table td,
+.cheat-touch-ui #app .v-data-table th {
+  height: 48px !important;
+}
+
+.cheat-touch-ui #app .v-table td,
+.cheat-touch-ui #app .v-data-table td {
+  padding-block: 2px !important;
+}
+
+.cheat-touch-ui #app .cheat-row-action {
+  width: 44px;
+  height: 44px;
+  touch-action: manipulation;
+}
+
+.cheat-touch-ui #app .cheat-row-action__icon {
+  font-size: 22px;
+}
+
+.cheat-touch-ui #app .v-table__wrapper {
+  overscroll-behavior-x: contain;
+}
+
+/* ---------- 滚动区域 ---------- */
+.cheat-touch-ui .cheat-nav-shell,
+.cheat-touch-ui .cheat-panel-scroll,
+.cheat-touch-ui #app .v-overlay__content,
+.cheat-touch-ui #app .v-dialog .v-card-text {
+  overscroll-behavior: contain;
+}
+
+.cheat-touch-ui .cheat-panel-scroll {
+  padding: 8px 10px 16px;
+}
+
+/* ---------- 窗口缩放把手 ---------- */
+.cheat-touch-ui .cheat-window .cheat-resize-handle {
+  touch-action: none;
+}
+
+.cheat-touch-ui .cheat-window .cheat-resize-handle--n,
+.cheat-touch-ui .cheat-window .cheat-resize-handle--s {
+  height: 16px;
+}
+
+.cheat-touch-ui .cheat-window .cheat-resize-handle--n {
+  top: -8px;
+}
+
+.cheat-touch-ui .cheat-window .cheat-resize-handle--s {
+  bottom: -8px;
+}
+
+.cheat-touch-ui .cheat-window .cheat-resize-handle--e,
+.cheat-touch-ui .cheat-window .cheat-resize-handle--w {
+  width: 16px;
+}
+
+.cheat-touch-ui .cheat-window .cheat-resize-handle--e {
+  right: -8px;
+}
+
+.cheat-touch-ui .cheat-window .cheat-resize-handle--w {
+  left: -8px;
+}
+
+.cheat-touch-ui .cheat-window .cheat-resize-handle--ne,
+.cheat-touch-ui .cheat-window .cheat-resize-handle--nw,
+.cheat-touch-ui .cheat-window .cheat-resize-handle--se,
+.cheat-touch-ui .cheat-window .cheat-resize-handle--sw {
+  width: 28px;
+  height: 28px;
 }

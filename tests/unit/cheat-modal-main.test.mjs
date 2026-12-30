@@ -420,6 +420,7 @@ test("CheatModal：拖动更新位置，松开 / buttons=0 结束拖动", () => 
     startY: 130,
     originX: 100,
     originY: 100,
+    pointerId: 7,
     pointer: { x: 120, y: 130 },
     moved: false,
   });

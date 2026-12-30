@@ -625,6 +625,59 @@ export class NwGame {
     await this.send("Input.dispatchKeyEvent", { ...base, type: "keyUp" });
   }
 
+  // 通过 CDP 发真实触摸事件（走浏览器命中测试 / 合成器滚动），
+  // 而不是页面内 dispatchEvent 合成事件，触屏回归才覆盖真实的滚动和点按。
+  async setTouchEmulation(enabled, maxTouchPoints = 5) {
+    await this.send("Emulation.setTouchEmulationEnabled", {
+      enabled: !!enabled,
+      maxTouchPoints,
+    });
+  }
+
+  async dispatchTouch(type, points = []) {
+    await this.send("Input.dispatchTouchEvent", {
+      type,
+      touchPoints: points.map((point) => ({
+        x: Math.round(point.x),
+        y: Math.round(point.y),
+        id: point.id || 1,
+        radiusX: 8,
+        radiusY: 8,
+        force: point.force ?? 1,
+      })),
+    });
+  }
+
+  async tap(x, y) {
+    const point = { x, y, id: 1 };
+
+    await this.dispatchTouch("touchStart", [point]);
+    await sleep(60);
+    await this.dispatchTouch("touchEnd", []);
+  }
+
+  async swipe({ fromX, fromY, toX, toY, steps = 8, duration = 180 }) {
+    const point = { x: fromX, y: fromY, id: 1 };
+
+    await this.dispatchTouch("touchStart", [point]);
+    await sleep(20);
+
+    for (let step = 1; step <= steps; step++) {
+      const ratio = step / steps;
+
+      await this.dispatchTouch("touchMove", [
+        {
+          x: fromX + (toX - fromX) * ratio,
+          y: fromY + (toY - fromY) * ratio,
+          id: 1,
+        },
+      ]);
+      await sleep(Math.max(1, Math.round(duration / steps)));
+    }
+
+    await this.dispatchTouch("touchEnd", []);
+  }
+
   getCheatErrors() {
     const fromCheat = (text) => {
       const value = String(text);

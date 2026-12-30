@@ -10,6 +10,7 @@ import {
   getSnapZone,
   getSnappedGeometry,
   getViewportSize,
+  shouldAutoFitTouchWindow,
 } from "../../cheat-engine/www/cheat/js/CheatWindowGeometry.js";
 
 test("getDefaultGeometry：居中且不超过最大尺寸", () => {
@@ -21,6 +22,13 @@ test("getDefaultGeometry：居中且不超过最大尺寸", () => {
     width: 775,
     height: 550,
   });
+});
+
+test("shouldAutoFitTouchWindow：窄屏 / 矮屏自动铺满，平板横屏保持窗口", () => {
+  assert.equal(shouldAutoFitTouchWindow({ width: 390, height: 844 }), true);
+  assert.equal(shouldAutoFitTouchWindow({ width: 844, height: 390 }), true);
+  assert.equal(shouldAutoFitTouchWindow({ width: 800, height: 1280 }), false);
+  assert.equal(shouldAutoFitTouchWindow({ width: 1280, height: 800 }), false);
 });
 
 test("getDefaultGeometry：小视口下收缩到视口内", () => {

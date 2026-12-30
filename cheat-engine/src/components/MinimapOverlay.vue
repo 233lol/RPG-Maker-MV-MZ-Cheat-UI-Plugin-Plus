@@ -188,10 +188,21 @@ export default defineComponent({
     },
 
     startDrag(event: any) {
-      if (!event || (event.button !== undefined && event.button !== 0)) {
+      if (
+        !event ||
+        (event.button !== undefined && event.button !== 0) ||
+        this.dragCleanup
+      ) {
         return;
       }
 
+      const pointerId =
+        event.pointerId === undefined ? undefined : Number(event.pointerId);
+      const samePointer = (candidate: any) =>
+        pointerId === undefined ||
+        !candidate ||
+        candidate.pointerId === undefined ||
+        Number(candidate.pointerId) === pointerId;
       const root = this.$el as any;
 
       if (!root || typeof root.getBoundingClientRect !== "function") {
@@ -208,6 +219,10 @@ export default defineComponent({
       this.dragPosition = { x: startLeft, y: startTop };
 
       const move = (moveEvent: any) => {
+        if (!samePointer(moveEvent)) {
+          return;
+        }
+
         const next = this.clampPosition(
           startLeft + (Number(moveEvent.clientX) || 0) - startX,
           startTop + (Number(moveEvent.clientY) || 0) - startY,
@@ -216,7 +231,11 @@ export default defineComponent({
         this.dragPosition = next;
       };
 
-      const finish = () => {
+      const finish = (finishEvent: any) => {
+        if (!samePointer(finishEvent)) {
+          return;
+        }
+
         const raw = this.dragPosition;
         this.stopDrag();
 
