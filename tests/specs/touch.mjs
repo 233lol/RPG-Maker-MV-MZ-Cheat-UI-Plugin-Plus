@@ -358,6 +358,136 @@ export function registerTouch({ test, page }) {
         );
       }
 
+      // 新增的能力增减益与道具数据库编辑器在窄屏触屏下不应横向溢出，
+      // 行列表和输入框仍需保持至少 44px 的可点击高度。
+      const newLayouts = await page.evaluate(async () => {
+        const api = window.__cheatTest;
+        const measure = () => {
+          const root = document.querySelector(".cheat-panel-scroll");
+          const rects = (selector) =>
+            [...document.querySelectorAll(selector)]
+              .filter((element) => {
+                const rect = element.getBoundingClientRect();
+                return rect.width > 0 && rect.height > 0;
+              })
+              .map((element) => {
+                const rect = element.getBoundingClientRect();
+                return {
+                  width: rect.width,
+                  height: rect.height,
+                  scrollWidth: element.scrollWidth,
+                  clientWidth: element.clientWidth,
+                };
+              });
+
+          return {
+            rootOverflow:
+              root && root.scrollWidth > root.clientWidth + 1
+                ? root.scrollWidth - root.clientWidth
+                : 0,
+            rows: rects(".cheat-buff-row"),
+            binds: rects(".cheat-buff-row .v-field"),
+            watchButtons: rects(".cheat-buff-row .v-btn"),
+          };
+        };
+
+        const stats = await api.openPanel(
+          "stats-setting-panel",
+          "StatsSettingPanel",
+        );
+        await api.waitFor(() => stats.actors.length > 0, 5000, 50);
+        stats.selectedSubTab = "states";
+        await stats.$nextTick();
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        const statsLayout = measure();
+
+        const database = await api.openPanel(
+          "item-database-panel",
+          "DatabaseEditorPanel",
+        );
+        await api.waitFor(
+          () => database.state && database.rows.length > 0,
+          10000,
+          100,
+        );
+        await new Promise((resolve) => setTimeout(resolve, 80));
+        const databaseRoot = document.querySelector(".cheat-panel-scroll");
+        const databaseLayout = {
+          rootOverflow:
+            databaseRoot &&
+            databaseRoot.scrollWidth > databaseRoot.clientWidth + 1
+              ? databaseRoot.scrollWidth - databaseRoot.clientWidth
+              : 0,
+          choices: [...document.querySelectorAll(".database-editor__choice")]
+            .filter((element) => {
+              const rect = element.getBoundingClientRect();
+              return rect.width > 0 && rect.height > 0;
+            })
+            .map((element) => {
+              const rect = element.getBoundingClientRect();
+              return { width: rect.width, height: rect.height };
+            }),
+          fields: [
+            ...document.querySelectorAll(
+              ".database-editor__inspector .v-field",
+            ),
+          ]
+            .filter((element) => {
+              const rect = element.getBoundingClientRect();
+              return rect.width > 0 && rect.height > 0;
+            })
+            .map((element) => element.getBoundingClientRect().height),
+        };
+
+        return { statsLayout, databaseLayout };
+      });
+
+      const { statsLayout, databaseLayout } = newLayouts;
+
+      assert.equal(
+        statsLayout.rootOverflow,
+        0,
+        `角色面板在窄屏触屏下横向溢出 ${statsLayout.rootOverflow}px`,
+      );
+      assert.ok(statsLayout.rows.length > 0, "角色面板没有渲染能力增减益行");
+      for (const row of statsLayout.rows) {
+        assert.ok(
+          row.scrollWidth <= row.clientWidth + 1,
+          `能力增减益行横向溢出: ${row.scrollWidth} > ${row.clientWidth}`,
+        );
+      }
+      for (const field of statsLayout.binds) {
+        assert.ok(
+          field.height >= 43.5,
+          `增减益输入框高度不足 44px: ${field.height}`,
+        );
+      }
+      for (const button of statsLayout.watchButtons) {
+        assert.ok(
+          button.width >= 43.5 && button.height >= 43.5,
+          `增减益监视按钮热区不足 44px: ${button.width}x${button.height}`,
+        );
+      }
+
+      assert.equal(
+        databaseLayout.rootOverflow,
+        0,
+        `数据库编辑器在窄屏触屏下横向溢出 ${databaseLayout.rootOverflow}px`,
+      );
+      assert.ok(
+        databaseLayout.choices.length > 0,
+        "数据库编辑器没有渲染记录列表",
+      );
+      for (const choice of databaseLayout.choices) {
+        assert.ok(
+          choice.height >= 43.5,
+          `数据库记录行高度不足 44px: ${choice.height}`,
+        );
+      }
+      for (const height of databaseLayout.fields) {
+        assert.ok(height >= 43.5, `数据库输入框高度不足 44px: ${height}`);
+      }
+
       // 点击关闭按钮（真实触摸）后窗口立即移除；随后游戏画布应重新收到触摸。
       const close = await centerOf(page, ".cheat-window-action--close");
       await page.tap(close.x, close.y);

@@ -1196,6 +1196,7 @@ import {
   weaponTypeOptions,
 } from "../js/database/DatabaseEditorOptions.js";
 import { readEnemyProfile } from "../js/profile/EnemyProfile.js";
+import { isTouchUiActive, onTouchUiChange } from "../js/TouchMode.js";
 
 const TITLES: Record<DatabaseKind, TranslationKey> = {
   enemy: "databaseEditor.title.enemy",
@@ -1234,6 +1235,7 @@ const CHOICE_GAP = 4;
 const MAX_CHOICE_COLUMNS = 4;
 const WIDE_ROW_HEIGHT = 48;
 const STACKED_ROW_HEIGHT = 36;
+const TOUCH_ROW_HEIGHT = 48;
 // 窄布局最多直接展示 4 行选项，其余继续在列表内部滚动（虚拟滚动）。
 const MAX_STACKED_ROWS = 4;
 
@@ -1259,7 +1261,9 @@ type DatabaseEditorData = {
   layoutWidth: number;
   hideIds: boolean;
   hideImages: boolean;
+  touchUi: boolean;
   __unsubscribe: (() => void) | null;
+  __touchUnsubscribe: (() => void) | null;
   __layoutObserver: ResizeObserver | null;
   __externalDirty: boolean;
 };
@@ -1309,7 +1313,9 @@ export default defineComponent({
       layoutWidth: 0,
       hideIds: false,
       hideImages: false,
+      touchUi: isTouchUiActive(),
       __unsubscribe: null,
+      __touchUnsubscribe: null,
       __layoutObserver: null,
       __externalDirty: false,
     };
@@ -1425,7 +1431,9 @@ export default defineComponent({
     },
 
     choiceRowHeight(): number {
-      return this.narrowLayout ? STACKED_ROW_HEIGHT : WIDE_ROW_HEIGHT;
+      const base = this.narrowLayout ? STACKED_ROW_HEIGHT : WIDE_ROW_HEIGHT;
+
+      return this.touchUi ? Math.max(base, TOUCH_ROW_HEIGHT) : base;
     },
 
     choiceListStyle(): Record<string, string> {
@@ -1613,6 +1621,10 @@ export default defineComponent({
     installDatabaseOverrides();
     this.initializeVariables();
 
+    this.__touchUnsubscribe = onTouchUiChange((active) => {
+      this.touchUi = active;
+    });
+
     this.__unsubscribe = subscribeGameData((reason) => {
       invalidateDatabaseReferenceCache();
 
@@ -1677,6 +1689,11 @@ export default defineComponent({
     if (this.__unsubscribe) {
       this.__unsubscribe();
       this.__unsubscribe = null;
+    }
+
+    if (this.__touchUnsubscribe) {
+      this.__touchUnsubscribe();
+      this.__touchUnsubscribe = null;
     }
 
     if (this.__layoutObserver) {

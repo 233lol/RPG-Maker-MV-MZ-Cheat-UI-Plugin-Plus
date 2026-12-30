@@ -3582,7 +3582,39 @@
 }
 
 /* ============================================================================
-   数据库编辑器（敌人 / 技能 / 职业）
+   能力增减益行（角色 / 战斗面板共用）
+   ========================================================================== */
+.cheat-buff-row {
+  min-width: 0;
+}
+
+.cheat-buff-row__name {
+  flex: 1 1 90px;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cheat-buff-row__level {
+  flex: 0 1 130px;
+  width: 130px;
+  min-width: 96px;
+  max-width: 100%;
+}
+
+.cheat-buff-row__turns {
+  flex: 0 1 96px;
+  width: 96px;
+  min-width: 72px;
+  max-width: 100%;
+}
+
+.cheat-buff-row__rate {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+/* ============================================================================
+   数据库编辑器（敌人 / 技能 / 职业 / 道具 / 武器 / 防具 / 状态）
    ========================================================================== */
 .database-editor__layout {
   display: flex;
@@ -4415,6 +4447,57 @@
 .cheat-touch-ui #app .v-data-table td,
 .cheat-touch-ui #app .v-data-table th {
   height: 48px !important;
+}
+
+/* 窄屏触屏下能力增减益行改为分组换行，避免固定列宽挤出卡片。 */
+.cheat-touch-ui #app .cheat-buff-row {
+  gap: 4px 8px;
+  padding: 4px 0;
+  border-bottom: 1px dashed var(--cheat-divider);
+}
+
+.cheat-touch-ui #app .cheat-buff-row:last-child {
+  border-bottom: 0;
+}
+
+.cheat-touch-ui #app .cheat-buff-row__name {
+  flex: 1 1 100%;
+  font-size: 13px;
+}
+
+.cheat-touch-ui #app .cheat-buff-row__level {
+  flex: 1 1 120px;
+  width: auto;
+}
+
+.cheat-touch-ui #app .cheat-buff-row__turns {
+  flex: 1 1 96px;
+  width: auto;
+}
+
+.cheat-touch-ui #app .cheat-buff-row__rate {
+  flex: 1 1 auto;
+  white-space: normal;
+}
+
+/* 数据库列表在触屏下使用 48px 行高与 44px 点击热区（JS 同步 choiceRowHeight）。 */
+.cheat-touch-ui #app .database-editor__choice {
+  min-height: 44px;
+  font-size: 13px;
+  touch-action: manipulation;
+}
+
+.cheat-touch-ui #app .database-editor__choice small {
+  font-size: 11px;
+}
+
+.cheat-touch-ui #app .database-editor__layout.is-stacked .database-editor__choice-row {
+  height: 48px;
+}
+
+.cheat-touch-ui #app .database-editor__layout.is-stacked .database-editor__choice {
+  height: 44px;
+  padding: 6px 10px;
 }
 
 .cheat-touch-ui #app .v-table td,

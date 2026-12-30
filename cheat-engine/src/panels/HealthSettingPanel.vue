@@ -259,16 +259,14 @@
         <div
           v-for="buff in row.buffs"
           :key="buff.id"
-          class="d-flex align-center flex-wrap ga-2 mb-1"
+          class="cheat-buff-row d-flex align-center flex-wrap ga-2 mb-1"
         >
-          <span class="text-caption" style="min-width: 80px">{{
-            buff.name
-          }}</span>
+          <span class="cheat-buff-row__name text-caption">{{ buff.name }}</span>
           <v-select
             :items="buffLevelOptions"
             :model-value="buff.level"
             hide-details
-            style="max-width: 120px; flex: 0 0 120px"
+            class="cheat-buff-row__level"
             :aria-label="`${buff.name} ${t('stats.buffLevel')}`"
             @update:model-value="onBuffLevelChange(row, buff, $event)"
           ></v-select>
@@ -278,13 +276,13 @@
             min="1"
             max="999"
             hide-details
-            style="max-width: 88px; flex: 0 0 88px"
+            class="cheat-buff-row__turns"
             :disabled="buff.level === 0"
             :label="t('stats.buffTurns')"
             @change="onBuffTurnsChange(row, buff)"
             @keydown.stop
           ></v-text-field>
-          <span class="text-caption text-medium-emphasis">
+          <span class="cheat-buff-row__rate text-caption text-medium-emphasis">
             {{
               t("stats.buffRate", {
                 rate: Number(buff.rate || 1).toFixed(2),
@@ -479,16 +477,14 @@
         <div
           v-for="buff in row.buffs"
           :key="buff.id"
-          class="d-flex align-center flex-wrap ga-2 mb-1"
+          class="cheat-buff-row d-flex align-center flex-wrap ga-2 mb-1"
         >
-          <span class="text-caption" style="min-width: 80px">{{
-            buff.name
-          }}</span>
+          <span class="cheat-buff-row__name text-caption">{{ buff.name }}</span>
           <v-select
             :items="buffLevelOptions"
             :model-value="buff.level"
             hide-details
-            style="max-width: 120px; flex: 0 0 120px"
+            class="cheat-buff-row__level"
             :aria-label="`${buff.name} ${t('stats.buffLevel')}`"
             @update:model-value="onBuffLevelChange(row, buff, $event)"
           ></v-select>
@@ -498,13 +494,13 @@
             min="1"
             max="999"
             hide-details
-            style="max-width: 88px; flex: 0 0 88px"
+            class="cheat-buff-row__turns"
             :disabled="buff.level === 0"
             :label="t('stats.buffTurns')"
             @change="onBuffTurnsChange(row, buff)"
             @keydown.stop
           ></v-text-field>
-          <span class="text-caption text-medium-emphasis">
+          <span class="cheat-buff-row__rate text-caption text-medium-emphasis">
             {{
               t("stats.buffRate", {
                 rate: Number(buff.rate || 1).toFixed(2),

@@ -553,21 +553,21 @@
               <div
                 v-for="buff in actor.buffs"
                 :key="buff.id"
-                class="d-flex align-center flex-wrap ga-2 mb-1"
+                class="cheat-buff-row d-flex align-center flex-wrap ga-2 mb-1"
                 :class="{
                   'cheat-watch-highlight':
                     highlightStat === buffWatchField(buff) ||
                     highlightStat === buffWatchField(buff, true),
                 }"
               >
-                <span class="text-body-small" style="min-width: 96px">{{
+                <span class="cheat-buff-row__name text-body-small">{{
                   buff.name
                 }}</span>
                 <v-select
                   :items="buffLevelOptions"
                   :model-value="buff.level"
                   hide-details
-                  style="max-width: 130px; flex: 0 0 130px"
+                  class="cheat-buff-row__level"
                   :aria-label="`${buff.name} ${t('stats.buffLevel')}`"
                   @update:model-value="onBuffLevelChange(actor, buff, $event)"
                 ></v-select>
@@ -585,7 +585,7 @@
                   min="1"
                   max="999"
                   hide-details
-                  style="max-width: 96px; flex: 0 0 96px"
+                  class="cheat-buff-row__turns"
                   :disabled="buff.level === 0"
                   :label="t('stats.buffTurns')"
                   @change="onBuffTurnsChange(actor, buff)"
@@ -599,7 +599,9 @@
                     toggleActorStat(actor.id, buffWatchField(buff, true))
                   "
                 />
-                <span class="text-caption text-medium-emphasis">
+                <span
+                  class="cheat-buff-row__rate text-caption text-medium-emphasis"
+                >
                   {{
                     t("stats.buffRate", {
                       rate: Number(buff.rate || 1).toFixed(2),

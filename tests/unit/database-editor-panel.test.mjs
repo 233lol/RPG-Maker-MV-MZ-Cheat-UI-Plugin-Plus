@@ -119,8 +119,10 @@ function makePanel(kind = "enemy", overrides = {}) {
     jsonText: "",
     jsonError: "",
     narrowLayout: false,
+    touchUi: false,
     __externalDirty: false,
     __unsubscribe: null,
+    __touchUnsubscribe: null,
     __layoutObserver: null,
     ...DatabaseEditorPanel.methods,
     ...overrides,
@@ -157,7 +159,9 @@ test("DatabaseEditorPanel：data 默认值与 kind 计算属性", () => {
     layoutWidth: 0,
     hideIds: false,
     hideImages: false,
+    touchUi: false,
     __unsubscribe: null,
+    __touchUnsubscribe: null,
     __layoutObserver: null,
     __externalDirty: false,
   });
@@ -409,12 +413,18 @@ test("DatabaseEditorPanel：初始化失败与外部数据变化", () => {
     assert.equal(panel.__externalDirty, false);
 
     let unsubscribed = false;
+    let touchUnsubscribed = false;
     panel.__unsubscribe = () => {
       unsubscribed = true;
     };
+    panel.__touchUnsubscribe = () => {
+      touchUnsubscribed = true;
+    };
     DatabaseEditorPanel.beforeUnmount.call(panel);
     assert.equal(unsubscribed, true);
+    assert.equal(touchUnsubscribed, true);
     assert.equal(panel.__unsubscribe, null);
+    assert.equal(panel.__touchUnsubscribe, null);
   } finally {
     if (previousWindow === undefined) {
       delete globalThis.window;
@@ -504,6 +514,10 @@ test("DatabaseEditorPanel：窄布局多列网格按宽度分列并分行虚拟�
     // 520px 窄布局：3 列，8 条数据分成 3 行。
     panel.narrowLayout = true;
     panel.layoutWidth = 520;
+    panel.touchUi = true;
+    assert.equal(panel.choiceRowHeight, 48);
+    assert.equal(panel.choiceListStyle.height, "144px");
+    panel.touchUi = false;
     assert.equal(panel.choiceColumns, 3);
     assert.equal(panel.choiceRowChunks.length, 3);
     assert.equal(panel.choiceRowChunks[0].rows.length, 3);
