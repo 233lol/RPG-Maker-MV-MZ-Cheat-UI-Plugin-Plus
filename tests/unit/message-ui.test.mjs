@@ -123,6 +123,8 @@ test("图标 / 头像：源矩形与等比缩放", () => {
   assert.deepEqual(iconSourceRect(0), { sx: 0, sy: 0, sw: 32, sh: 32 });
   assert.deepEqual(iconSourceRect(17), { sx: 32, sy: 32, sw: 32, sh: 32 });
   assert.deepEqual(iconSourceRect(-3), { sx: 0, sy: 0, sw: 32, sh: 32 });
+  assert.deepEqual(iconSourceRect(17, 48), { sx: 48, sy: 48, sw: 48, sh: 48 });
+  assert.deepEqual(iconSourceRect(0, 0), { sx: 0, sy: 0, sw: 32, sh: 32 });
 
   assert.deepEqual(faceSourceRect(0), { sx: 0, sy: 0, sw: 144, sh: 144 });
   assert.deepEqual(faceSourceRect(5), { sx: 144, sy: 144, sw: 144, sh: 144 });
@@ -210,6 +212,26 @@ test("MessageIcon.draw：图片就绪时按图标矩形绘制", () => {
     assert.equal(ctx.imageSmoothingEnabled, false);
     assert.deepEqual(drawCalls(ctx), [
       ["drawImage", image, 32, 32, 32, 32, 0, 0, 22, 22],
+    ]);
+
+    const customImage = { width: 768, height: 768 };
+    globalThis.ImageManager.loadSystem = () => ({
+      isReady: () => true,
+      canvas: customImage,
+    });
+    MessageIcon.methods.draw.call({ index: 17, size: 22, $refs: { canvas } });
+
+    assert.deepEqual(drawCalls(ctx).at(-1), [
+      "drawImage",
+      customImage,
+      48,
+      48,
+      48,
+      48,
+      0,
+      0,
+      22,
+      22,
     ]);
   } finally {
     globalThis.ImageManager = originalImageManager;

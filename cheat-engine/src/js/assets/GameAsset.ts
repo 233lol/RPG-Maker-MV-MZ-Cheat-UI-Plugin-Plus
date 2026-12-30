@@ -166,12 +166,18 @@ export function assetSourceRect(
 
   if (descriptor.type === "icon") {
     const index = Math.max(0, Math.trunc(Number(descriptor.index) || 0));
+    // MZ 允许通过 $dataSystem.iconSize 自定义图标尺寸；原版图标表固定 16 列，
+    // 所以用实际图片宽度 / 16 计算格子大小，标准 512px 正好是 32px。
+    const size =
+      width > 0 && width % ICON_COLUMNS === 0
+        ? width / ICON_COLUMNS
+        : ICON_SIZE;
 
     return {
-      sx: (index % ICON_COLUMNS) * ICON_SIZE,
-      sy: Math.floor(index / ICON_COLUMNS) * ICON_SIZE,
-      sw: ICON_SIZE,
-      sh: ICON_SIZE,
+      sx: (index % ICON_COLUMNS) * size,
+      sy: Math.floor(index / ICON_COLUMNS) * size,
+      sw: size,
+      sh: size,
     };
   }
 

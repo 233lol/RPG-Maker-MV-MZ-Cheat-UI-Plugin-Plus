@@ -112,6 +112,14 @@ test("assetSourceRect：图标、脸图与合成脸图", () => {
     { sx: 32, sy: 32, sw: 32, sh: 32 },
   );
   assert.deepEqual(
+    assetSourceRect({ type: "icon", name: "IconSet", index: 17 }, 768, 768),
+    { sx: 48, sy: 48, sw: 48, sh: 48 },
+  );
+  assert.deepEqual(
+    assetSourceRect({ type: "icon", name: "IconSet", index: 1 }, 513, 512),
+    { sx: 32, sy: 0, sw: 32, sh: 32 },
+  );
+  assert.deepEqual(
     assetSourceRect({ type: "face", name: "Actor1", index: 5 }, 576, 288),
     { sx: 144, sy: 144, sw: 144, sh: 144 },
   );

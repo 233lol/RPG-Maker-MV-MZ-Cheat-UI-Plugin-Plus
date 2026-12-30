@@ -18,19 +18,23 @@ import { defineComponent } from "../libs/vue.js";
 const ICON_SIZE = 32;
 const ICONS_PER_ROW = 16;
 
-export function iconSourceRect(index: number): {
+export function iconSourceRect(
+  index: number,
+  iconSize: number = ICON_SIZE,
+): {
   sx: number;
   sy: number;
   sw: number;
   sh: number;
 } {
   const safe = Math.max(0, Math.trunc(Number(index) || 0));
+  const size = Math.max(1, Math.trunc(Number(iconSize) || ICON_SIZE));
 
   return {
-    sx: (safe % ICONS_PER_ROW) * ICON_SIZE,
-    sy: Math.floor(safe / ICONS_PER_ROW) * ICON_SIZE,
-    sw: ICON_SIZE,
-    sh: ICON_SIZE,
+    sx: (safe % ICONS_PER_ROW) * size,
+    sy: Math.floor(safe / ICONS_PER_ROW) * size,
+    sw: size,
+    sh: size,
   };
 }
 
@@ -95,11 +99,17 @@ export default defineComponent({
             return false;
           }
 
-          const rect = iconSourceRect(this.index);
+          const source = bitmap.canvas || bitmap._canvas || bitmap._image;
+          const imageWidth = Number(source && source.width) || 0;
+          const iconSize =
+            imageWidth > 0 && imageWidth % ICONS_PER_ROW === 0
+              ? imageWidth / ICONS_PER_ROW
+              : ICON_SIZE;
+          const rect = iconSourceRect(this.index, iconSize);
           ctx.clearRect(0, 0, canvas.width, canvas.height);
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(
-            bitmap.canvas || bitmap._canvas || bitmap._image,
+            source,
             rect.sx,
             rect.sy,
             rect.sw,
